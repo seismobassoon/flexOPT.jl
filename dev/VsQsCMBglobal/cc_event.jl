@@ -17,7 +17,7 @@
 #
 # ASSUMPTIONS (please check, marked A1..A5):
 #  A1 data and synthetics are SAC binary (either endianness), evenly sampled.
-#  A2 absolute time = NZ* reference time + B (so data and synth can have different B/O).
+#  A2 times are taken relative to the origin: B - O, or B if O is unset (reference = origin).
 #  A3 pairing key = KNETWK.KSTNM + last char of KCMPNM (filename used if KCMPNM unset).
 #  A4 data are already instrument-corrected to the same quantity as the synthetics
 #     (otherwise CC is fine but the amplitude ratio is meaningless).
@@ -56,10 +56,12 @@ function readsac(path)
         fl[54], fl[52], fl[53], fl[39], Float64.(d), path)
 end
 hdr(s::Sac, k) = Float64(s.hdrf[FIDX[k]+1])
-# absolute time (s since 1970) of sample 1
-tstart(s::Sac) = (Dates.value(s.t0abs - DateTime(1970)))/1000 + s.b
-# absolute time of a header marker (relative to reference)
-tabs(s::Sac, k) = (v = hdr(s,k); v == -12345 ? NaN : (Dates.value(s.t0abs-DateTime(1970)))/1000 + v)
+# All times are relative to the event ORIGIN (A2): t = header time - O, and when O is
+# unset the SAC reference time is taken as the origin.  (The AxiSEM synthetics have
+# B = O = 0 and no NZ* reference, so absolute times cannot be used.)
+oref(s::Sac) = (o = hdr(s, "o"); o == -12345 ? 0.0 : o)
+tstart(s::Sac) = s.b - oref(s)
+tabs(s::Sac, k) = (v = hdr(s,k); v == -12345 ? NaN : v - oref(s))
 
 # ---------------- signal tools ----------------
 # RBJ biquad (lowpass/highpass) with quality factor Q
