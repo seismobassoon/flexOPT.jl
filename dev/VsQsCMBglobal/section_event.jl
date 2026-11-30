@@ -28,14 +28,14 @@ function section(args)
     ev = basename(normpath(pos[1]))
     out = get(o, "out", joinpath(@__DIR__, "outputs", "section", "$(ev)_$(comp).png"))
     D = loaddir(pos[1], comp); S = loaddir(pos[2], comp)
-    keys_ = sort(collect(intersect(keys(D), keys(S))); by=k -> S[k].gcarc)
-    @printf("data %d, synth %d, paired %d (comp %s)\n", length(D), length(S), length(keys_), comp)
+    @printf("data %d, synth %d (comp %s)\n", length(D), length(S), comp)
+    P = pairtraces(D, S); keys_ = sort(collect(keys(P)); by=k -> P[k][2].gcarc)
     isempty(keys_) && return
     stf = haskey(o, "stf") ? readsac(o["stf"]) : nothing
     dt = 0.5
     tr = Dict{String,Any}()
     for k in keys_
-        d = D[k]; s = S[k]; sx = s.x
+        d, s = P[k]; sx = s.x
         if stf !== nothing
             g = interp(stf.x, 0.0, stf.delta, 0:s.delta:(length(stf.x)-1)*stf.delta); g ./= sum(g); sx = convolve(sx, g)
         end
@@ -47,7 +47,7 @@ function section(args)
     end
     tc = median([v.tpk for v in values(tr)])
     t = collect((tc + tw[1]):dt:(tc + tw[2]))
-    Δs = [S[k].gcarc for k in keys_]
+    Δs = [P[k][2].gcarc for k in keys_]
     sp = length(Δs) > 1 ? max(median(diff(Δs)), 0.2) : 1.0
     fig = Figure(size=(900, max(600, 14 * length(keys_))))
     ax = Axis(fig[1, 1]; xlabel="t - O - $(p)·Δ (s)", ylabel="Δ (°)",

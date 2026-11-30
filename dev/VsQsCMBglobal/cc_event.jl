@@ -119,24 +119,39 @@ function loaddir(dir, comp)
     end; D
 end
 
+# Pair data and synthetics: NET.STA, then STA alone, then case-insensitive STA
+# (synthetic headers often carry a dummy or empty network). Prints what it did.
+function pairtraces(D, S)
+    for (name, f) in (("NET.STA", x -> "$(x.net).$(x.sta)"), ("STA", x -> x.sta), ("sta (case-insensitive)", x -> uppercase(strip(x.sta))))
+        Dk = Dict(f(x) => x for x in values(D)); Sk = Dict(f(x) => x for x in values(S))
+        ks = intersect(keys(Dk), keys(Sk))
+        if !isempty(ks)
+            println("pairing by ", name, ": ", length(ks), " pairs")
+            return Dict("$(Dk[k].net).$(Dk[k].sta)" => (Dk[k], Sk[k]) for k in ks)
+        end
+    end
+    println("No pairs. First data / synthetic traces (file | KNETWK | KSTNM | KCMPNM):")
+    for (lab, X) in (("data", D), ("synth", S)), x in first(collect(values(X)), 4)
+        println("  ", lab, "  ", basename(x.path), " | '", x.net, "' | '", x.sta, "' | '", x.cmp, "'")
+    end
+    return Dict{String,Tuple{Sac,Sac}}()
+end
+
 function main(args)
     pos, o = parseargs(args)
     length(pos) == 2 || (println("usage: julia cc_event.jl DATA_DIR SYNTH_DIR [opts]"); return)
     comp = uppercase(o["comp"]); fmin=parse(Float64,o["fmin"]); fmax=parse(Float64,o["fmax"])
     pre=parse(Float64,o["pre"]); post=parse(Float64,o["post"]); maxlag=parse(Float64,o["maxlag"])
     D = loaddir(pos[1], comp); S = loaddir(pos[2], comp)
-    keys_ = sort(collect(intersect(keys(D), keys(S))))
-    @printf("data %d traces, synth %d traces, comp %s, paired %d\n", length(D), length(S), comp, length(keys_))
-    if isempty(keys_)
-        println("No pairs. Sample data keys: ", first(collect(keys(D)), 5),
-                "  synth keys: ", first(collect(keys(S)), 5)); return
-    end
+    @printf("data %d traces, synth %d traces, comp %s\n", length(D), length(S), comp)
+    P = pairtraces(D, S); keys_ = sort(collect(keys(P)))
+    isempty(keys_) && return
     stf = haskey(o,"stf") ? readsac(o["stf"]) : nothing
     out = get(o,"out","cc_$(basename(normpath(pos[1]))).csv")
     io = open(out,"w")
     println(io,"station,gcarc,az,tref_src,tref_rel_o,cc0,ccmax,lag_s,ampratio,snr_proxy")
     for k in keys_
-        d = D[k]; s = S[k]
+        d, s = P[k]
         dt = max(d.delta, s.delta)
         sx = s.x
         if stf !== nothing   # resample STF to synth dt, unit area
