@@ -12,7 +12,7 @@ Nothing here writes into the dataset. Outputs go where you point `--out`.
 |---|---|---|
 | `inspect` | `inspect_event.sh ROOT BIN EVENT` | read-only: listing + `saclst` of one event in every folder, its STF, julia/flexOPT status |
 | `cc` | `julia cc_event.jl DATA_DIR SYNTH_DIR [--comp T\|Z\|R] [--fmin --fmax --tref --pre --post --maxlag --stf --out]` | data vs synthetic cross-correlation per station: cc0, ccmax, lag (+ = data late), amplitude ratio, SNR proxy. Stdlib only |
-| (next) kernels | to be built on `dev/spherical1DelasticKernel` (`traveltimeWeights`, `traveltimeKernelAt`, as in its `k4`) | dlnVs traveltime kernel and a Qs (amplitude / complex-modulus) kernel for the real event–station geometry |
+| `v1` kernels | `julia --project=. dev/VsQsCMBglobal/run.jl v1` | anelastic PREM SGT disks (dev/spherical1DelasticKernel/lib) for one source-receiver pair; cross-correlation traveltime and amplitude kernels for δln Vs (fixed κ, ρ) and δq = δ(1/Qμ), Q partials of Fuji et al. (2010) (`lib/vsqsKernels1D.jl`, forms `:dsm` = consistent with the forward, `:fuji` = eq. 2); brute-force check by Qμ(D'') ± 5 %. Placeholder geometry: 400 km, SHdiff at 110° |
 
 Assumptions of `cc_event.jl` (A1–A5) are listed at the top of the script. Untested on real files yet.
 

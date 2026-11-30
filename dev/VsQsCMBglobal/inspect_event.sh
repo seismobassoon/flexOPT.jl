@@ -2,7 +2,10 @@
 # Read-only inspection of one event across the dataset folders on stella.
 # Changes nothing. Usage:
 #   bash inspect_event.sh /path/to/DISK_juillet_2025 evdp400b 20160527_0408 > inspect_out.txt 2>&1
-ROOT=${1:-.}; BIN=${2:-evdp400b}; EV=${3:-20160527_0408}
+if [ $# -lt 1 ]; then echo "usage: bash inspect_event.sh /path/to/DISK_juillet_2025 [evdp400b] [20160527_0408]"; exit 1; fi
+ROOT=$1; BIN=${2:-evdp400b}; EV=${3:-20160527_0408}
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+[ -d "$ROOT/cmbdff.cp1" ] || echo "WARNING: $ROOT/cmbdff.cp1 not found -- is ROOT the DISK_juillet_2025 folder?"
 echo "== ROOT=$ROOT  BIN=$BIN  EV=$EV"; date; hostname
 for d in cmbdff.cp1 cmbdff.cp0 axisem.cp0.cp lm22.cp0 asem_lm22.cp0; do
   p="$ROOT/$d/$BIN/$EV"
@@ -21,8 +24,8 @@ for d in cmbdff.cp1 cmbdff.cp0 axisem.cp0.cp lm22.cp0 asem_lm22.cp0; do
   fi
 done
 echo; echo "################ scardec"; ls "$ROOT/scardec" | head; find "$ROOT/scardec" -maxdepth 3 -name "*${EV:0:8}*" | head -10
-echo; echo "################ readme-like files"; find "$ROOT" -maxdepth 2 -iname "*read*" -o -maxdepth 2 -iname "*.txt" | head
+echo; echo "################ readme-like files"; find "$ROOT" -maxdepth 2 \( -iname "*read*" -o -iname "*.txt" \) | head
 echo; echo "################ julia / flexOPT"
 which julia && julia --version
-julia -e 'using Pkg; Pkg.status()' 2>&1 | head -30
-julia -e 'import flexOPT; println(pathof(flexOPT)); println(names(flexOPT))' 2>&1 | head -20
+echo "flexOPT repo: $REPO"; (cd "$REPO" && git log --oneline -1)
+julia --project="$REPO" -e 'using Pkg; Pkg.status()' 2>&1 | head -30
