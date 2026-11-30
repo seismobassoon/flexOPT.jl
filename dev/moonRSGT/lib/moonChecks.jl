@@ -21,7 +21,9 @@ function moonCheck(ndFile, catFile, params; recipes, configs, outDir,
                    M=doubleCouple(strike=40, dip=55, rake=-70, M0=1e15),
                    sources=[(name="on grid, 300 km", src=(20.0, 15.0, 300.0)),
                             (name="off grid, 913 km", src=(-25.0, 70.0, 913.0)),
-                            (name="off grid, 9 km (crust)", src=(10.0, -60.0, 9.0))],
+                            (name="off grid, 9 km (crust)", src=(10.0, -60.0, 9.0)),
+                            (name="on grid, 10 km (crust)", src=(10.0, -60.0, 10.0)),
+                            (name="off grid, 9 km, 20 deg", src=(5.0, -40.0, 9.0))],
                    comps=(:Z, :R, :T), halfDuration=10.0)
     cat = loadMoonRSGT(catFile)
     mm = moonModelFromND(ndFile; fitTol=params["fitTol"])
