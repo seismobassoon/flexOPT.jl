@@ -17,6 +17,8 @@
 
 include(joinpath(@__DIR__, "cc_event.jl"))
 using CairoMakie, Statistics
+# epicentral distance: synthetic header, else data header (GCARC unset = -12345)
+gc(pr) = pr[2].gcarc > -1000 ? pr[2].gcarc : pr[1].gcarc
 
 function section(args)
     pos, o = parseargs(args)
@@ -29,7 +31,7 @@ function section(args)
     out = get(o, "out", joinpath(@__DIR__, "outputs", "section", "$(ev)_$(comp).png"))
     D = loaddir(pos[1], comp); S = loaddir(pos[2], comp)
     @printf("data %d, synth %d (comp %s)\n", length(D), length(S), comp)
-    P = pairtraces(D, S); keys_ = sort(collect(keys(P)); by=k -> P[k][2].gcarc)
+    P = pairtraces(D, S); keys_ = sort(collect(keys(P)); by=k -> gc(P[k]))
     isempty(keys_) && return
     stf = haskey(o, "stf") ? readsac(o["stf"]) : nothing
     dt = 0.5
@@ -41,13 +43,13 @@ function section(args)
         end
         yd = bandpass(d.x, d.delta, fmin, fmax); ys = bandpass(sx, s.delta, fmin, fmax)
         oabs = tabs(s, "o"); isnan(oabs) && (oabs = tabs(s, "b") - s.b)
-        t0 = oabs + p * s.gcarc                       # reduced-time zero (absolute)
+        t0 = oabs + p * gc(P[k])                       # reduced-time zero (absolute)
         tpk = tstart(s) + (argmax(abs.(ys)) - 1) * s.delta - t0
         tr[k] = (yd=yd, ys=ys, d=d, s=s, t0=t0, tpk=tpk)
     end
     tc = median([v.tpk for v in values(tr)])
     t = collect((tc + tw[1]):dt:(tc + tw[2]))
-    Δs = [P[k][2].gcarc for k in keys_]
+    Δs = [gc(P[k]) for k in keys_]
     sp = length(Δs) > 1 ? max(median(diff(Δs)), 0.2) : 1.0
     fig = Figure(size=(900, max(600, 14 * length(keys_))))
     ax = Axis(fig[1, 1]; xlabel="t - O - $(p)·Δ (s)", ylabel="Δ (°)",
@@ -56,7 +58,7 @@ function section(args)
         v = tr[k]
         a = interp(v.yd, tstart(v.d), v.d.delta, t .+ v.t0); b = interp(v.ys, tstart(v.s), v.s.delta, t .+ v.t0)
         ns = maximum(abs, b) + eps(); nd = norm == "each" ? maximum(abs, a) + eps() : ns
-        y0 = v.s.gcarc
+        y0 = gc(P[k])
         lines!(ax, t, y0 .+ scale * sp .* a ./ nd; color=:black, linewidth=0.8)
         lines!(ax, t, y0 .+ scale * sp .* b ./ ns; color=:red, linewidth=0.8)
         text!(ax, t[end], y0; text=k, fontsize=7, align=(:left, :center))

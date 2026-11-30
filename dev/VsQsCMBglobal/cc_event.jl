@@ -109,20 +109,38 @@ function parseargs(a)
         else push!(pos,a[i]); i += 1; end
     end; pos, o
 end
+# Network/station/component from the file name when it looks like
+#   data:   STA.NET.CHAN.LOC.EVENT   (AAM.US.BHT.00.20211009_1058)
+#   synth:  STA.NET.comp             (AAM.US.t)
+# otherwise from the SAC header.  Several location codes: keep "00", else the first.
+function fileinfo(path, s)
+    t = split(basename(path), '.')
+    if length(t) >= 3 && !isempty(t[3])
+        loc = length(t) >= 5 ? String(t[4]) : ""
+        return String(t[1]), String(t[2]), String(t[3]), loc
+    end
+    return s.sta, s.net, s.cmp, ""
+end
 function loaddir(dir, comp)
-    D = Dict{String,Sac}()
+    D = Dict{String,Sac}(); L = Dict{String,String}()
     for f in readdir(dir; join=true)
         isfile(f) || continue
         s = try readsac(f) catch; continue end
-        uppercase(s.cmp[end:end]) == comp || continue
-        D["$(s.net).$(s.sta)"] = s
+        sta, net, cmp, loc = fileinfo(f, s)
+        uppercase(cmp[end:end]) == comp || continue
+        k = "$(net).$(sta)"
+        if haskey(D, k)
+            (L[k] == "00" || (loc != "00" && L[k] <= loc)) && continue
+        end
+        D[k] = Sac(s.delta, s.b, s.t0abs, s.hdrf, net, sta, cmp, s.gcarc, s.az, s.baz, s.evdp, s.x, s.path)
+        L[k] = loc
     end; D
 end
 
 # Pair data and synthetics: NET.STA, then STA alone, then case-insensitive STA
 # (synthetic headers often carry a dummy or empty network). Prints what it did.
 function pairtraces(D, S)
-    for (name, f) in (("NET.STA", x -> "$(x.net).$(x.sta)"), ("STA", x -> x.sta), ("sta (case-insensitive)", x -> uppercase(strip(x.sta))))
+    for (name, f) in (("NET.STA (file name)", x -> "$(x.net).$(x.sta)"), ("STA", x -> x.sta), ("sta (case-insensitive)", x -> uppercase(strip(x.sta))))
         Dk = Dict(f(x) => x for x in values(D)); Sk = Dict(f(x) => x for x in values(S))
         ks = intersect(keys(Dk), keys(Sk))
         if !isempty(ks)
