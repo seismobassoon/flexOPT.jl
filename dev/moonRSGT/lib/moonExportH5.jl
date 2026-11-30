@@ -13,7 +13,8 @@
 #   strain_re_<k>, strain_im_<k>   float32 (nω, 10, nr, nθ_k)   θ block k = 1 … nblocks (3 digits)
 #   disp_re_<k>,   disp_im_<k>     float32 (nω,  5, nr, nθ_k)
 #   theta_block_start (nblocks)    first θ index (1-based) of each block
-#   pairs_*, omega, omega_i, tlen, r_km, layer, theta_deg, R_km, max_depth_km, model_id, keepbits, format
+#   pairs_*, omega, omega_i, tlen, r_km, layer, theta_deg, R_km, max_depth_km, model_id, keepbits, format,
+#   keepbits_r (nr): mantissa bits kept at each stored radius (more bits near the surface, see exportMoonH5)
 # (v1 = the same with single arrays strain_re, strain_im, disp_re, disp_im; still read by the readers.)
 
 using JLD2, Printf
@@ -63,22 +64,35 @@ end
 _toC(A) = permutedims(A, (4, 3, 2, 1))
 
 """
-    exportMoonH5(cat, out; keepbits=12, compressor=:deflate, θblock=16, withModel=false)
+    exportMoonH5(cat, out; keepbits=12, keepbitsShallow=keepbits, zShallowBits=60.0,
+                 compressor=:deflate, θblock=16, withModel=false)
+
+`keepbits` mantissa bits below `zShallowBits` km depth, `keepbitsShallow` above (near the free
+surface the strain components cancel strongly in ε : M, which amplifies rounding errors).
 
 Write the compact HDF5 file of one loaded catalogue (`loadMoonRSGT(id)`), to `out*".part"`
 then renamed.  Returns the file size in bytes.
 """
-function exportMoonH5(cat, out::AbstractString; keepbits::Integer=12, compressor::Symbol=:deflate,
+function exportMoonH5(cat, out::AbstractString; keepbits::Integer=12, keepbitsShallow::Integer=keepbits,
+                      zShallowBits::Real=60.0, compressor::Symbol=:deflate,
                       θblock::Integer=16, withModel::Bool=false)
     d = cat.disk
     nθ = length(d.θdeg)
     starts = collect(1:θblock:nθ)
     tmp = out * ".part"
-    prep(A) = bitround!(Float32.(A), keepbits)
+    kr = [cat.info.R - r <= zShallowBits + 1e-9 ? Int(keepbitsShallow) : Int(keepbits) for r in d.r_km]
+    function prep(A)                                   # A: (nω, np, nr, nθb)
+        B = Float32.(A)
+        for ir in axes(B, 3)
+            bitround!(view(B, :, :, ir, :), kr[ir])
+        end
+        return B
+    end
     jldopen(tmp, "w"; compress=moonH5Compressor(compressor)) do f
         f["format"] = MOON_H5_V2
         f["model_id"] = string(replace(basename(cat.file), r"^rsgt_|\.jld2$" => ""))
         f["keepbits"] = Int(keepbits)
+        f["keepbits_r"] = kr
         f["theta_block_start"] = starts
         for (k, s) in enumerate(starts)
             idx = s:min(s + θblock - 1, nθ)

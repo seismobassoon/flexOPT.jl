@@ -8,6 +8,7 @@
 # --in DIR          catalogue folder (default ENV MOON_RSGT_DIR, else /gpfs/scratch/nobuaki/moonRSGT/catalogue)
 # --out DIR         export folder   (default ENV MOON_RSGT_H5_DIR, else /gpfs/scratch/nobuaki/moonRSGT/catalogue_h5)
 # --keepbits=12     float32 mantissa bits kept (23 = lossless); relative error ≤ 2^-(keepbits+1)
+# --keepbits-shallow=16 --z-shallow-bits=60   more bits in the top 60 km (shallow sources)
 # --compressor=deflate|zstd|none   deflate (+shuffle) needs nothing in Python; zstd needs `import hdf5plugin`
 # --theta-block=16  distances per stored block (a reader decompresses only the blocks it needs)
 # --with-model      also copy the .nd table (CONFIDENTIAL, off by default)
@@ -37,6 +38,8 @@ o = exportArgs(ARGS)
 inDir = get(o, "in", moonRSGTDir())
 outDir = get(o, "out", get(ENV, "MOON_RSGT_H5_DIR", "/gpfs/scratch/nobuaki/moonRSGT/catalogue_h5"))
 keepbits = parse(Int, get(o, "keepbits", "12"))
+keepbitsShallow = parse(Int, get(o, "keepbits-shallow", string(keepbits)))
+zShallowBits = parse(Float64, get(o, "z-shallow-bits", "60"))
 compressor = Symbol(get(o, "compressor", "deflate"))
 θblock = parse(Int, get(o, "theta-block", "16"))
 withModel = haskey(o, "with-model")
@@ -90,31 +93,32 @@ if haskey(o, "test")
         end
     end
     relerr(a, b) = norm(a .- b) / max(norm(b), 1e-300)
-    @printf("model %s: plain Float32 = %.0f MB\n", tid, raw / 1e6)
-    @printf("%-9s %-8s %10s %7s %16s %16s\n", "keepbits", "compr.", "size (MB)", "ratio",
-            "err vs JLD2", EXPORT_EXACT ? "err vs exact" : "")
+    caseErr(tr, base, k) = maximum(relerr(tr[k][c], base[k][c]) for c in comps)       # worst of Z, R, T
+    hdr = join([@sprintf("%9s", @sprintf("%.0f km", c.evdp)) for c in cases])
+    @printf("model %s: plain Float32 = %.0f MB.  Errors = worst relative L2 of Z, R, T velocity per source depth\n", tid, raw / 1e6)
     if EXPORT_EXACT
-        e0 = maximum(relerr(ref[k][c], exact[k][c]) for k in eachindex(cases), c in comps)
-        @printf("%-9s %-8s %10s %7s %16s %16.2e\n", "JLD2", "-", "-", "-", "-", e0)
+        @printf("%-12s %9s %6s | vs exact: %s\n", "JLD2 (none)", "-", "-", join([@sprintf("%9.1e", caseErr(ref, exact, k)) for k in eachindex(cases)]))
     end
-    kept = Dict{Int,Any}()
-    for kb in (23, 16, 12, 10, 8)
+    configs = [(23, 23), (16, 16), (12, 12), (12, 16), (10, 16), (10, 14), (8, 14), (8, 8)]
+    @printf("%-12s %9s %6s | vs JLD2:  %s%s\n", "keep deep/sh", "size MB", "ratio", hdr, EXPORT_EXACT ? "  | vs exact: " * hdr : "")
+    kept = Dict{Tuple{Int,Int},Any}()
+    for (kd, ks) in configs
         f = joinpath(tdir, "rsgt_$(tid).h5")
-        sz = exportMoonH5(catl, f; keepbits=kb, compressor=compressor, θblock=θblock)
+        sz = exportMoonH5(catl, f; keepbits=kd, keepbitsShallow=ks, zShallowBits=zShallowBits,
+                          compressor=compressor, θblock=θblock)
         _MOON_H5_LAST[] = nothing
         tr = [moonH5Synthetics(f; c..., M..., comps="ZRT", quantity="velocity")[2] for c in cases]
-        kept[kb] = tr
-        ec = maximum(relerr(tr[k][c], ref[k][c]) for k in eachindex(cases), c in comps)
-        ex = EXPORT_EXACT ? maximum(relerr(tr[k][c], exact[k][c]) for k in eachindex(cases), c in comps) : NaN
-        @printf("%-9d %-8s %10.1f %7.2f %16.2e %16s\n", kb, string(compressor), sz / 1e6, raw / sz, ec,
-                EXPORT_EXACT ? @sprintf("%.2e", ex) : "")
+        kept[(kd, ks)] = tr
+        ej = join([@sprintf("%9.1e", caseErr(tr, ref, k)) for k in eachindex(cases)])
+        ex = EXPORT_EXACT ? "  | vs exact: " * join([@sprintf("%9.1e", caseErr(tr, exact, k)) for k in eachindex(cases)]) : ""
+        @printf("%-12s %9.1f %6.2f | vs JLD2:  %s%s\n", "$kd/$ks", sz / 1e6, raw / sz, ej, ex)
         rm(f; force=true)
     end
-    println("(max relative L2 misfit of Z, R, T velocity over 4 sources: 300, 913, 9 and 40 km; hd 10 s)")
+    println("(deep/shallow = mantissa bits below/above $(zShallowBits) km; Shuffle+$(compressor); hd 10 s)")
     if EXPORT_PLOT
         base = EXPORT_EXACT ? exact : ref
         bname = EXPORT_EXACT ? "exact (source side)" : "JLD2 catalogue"
-        showkb = [(12, :red), (8, :orange)]
+        showkb = [((12, 12), :red), ((12, 16), :green3)]
         fig = Main.CairoMakie.Figure(size=(1500, 300 * length(cases)))
         for (k, c) in enumerate(cases), (j, comp) in enumerate(comps)
             ax = Main.CairoMakie.Axis(fig[k, j]; xlabel=k == length(cases) ? "time (s)" : "", ylabel=j == 1 ? "velocity (m/s)" : "",
@@ -123,7 +127,7 @@ if haskey(o, "test")
             Main.CairoMakie.lines!(ax, tref, b; color=:black, linewidth=2, label=bname)
             EXPORT_EXACT && Main.CairoMakie.lines!(ax, tref, ref[k][comp]; color=:dodgerblue, linewidth=1, label="JLD2 catalogue")
             for (kb, col) in showkb
-                Main.CairoMakie.lines!(ax, tref, kept[kb][k][comp]; color=col, linewidth=0.8, label="compressed, $kb bits")
+                Main.CairoMakie.lines!(ax, tref, kept[kb][k][comp]; color=col, linewidth=0.8, label="compressed, $(kb[1])/$(kb[2]) bits")
                 # residual, offset below and magnified x10
                 Main.CairoMakie.lines!(ax, tref, -1.6amp .+ 10 .* (kept[kb][k][comp] .- b); color=col, linewidth=0.6)
             end
@@ -153,8 +157,10 @@ else
             println("skip (exists): ", out); continue
         end
         t0 = time()
-        sz = exportMoonH5(loadMoonRSGT(mid; dir=inDir), out; keepbits=keepbits, compressor=compressor,
+        sz = exportMoonH5(loadMoonRSGT(mid; dir=inDir), out; keepbits=keepbits, keepbitsShallow=keepbitsShallow,
+                          zShallowBits=zShallowBits, compressor=compressor,
                           θblock=θblock, withModel=withModel)
-        @printf("%s -> %s  %.0f MB (keepbits %d, %s)  %.0f s\n", mid, out, sz / 1e6, keepbits, compressor, time() - t0)
+        @printf("%s -> %s  %.0f MB (keepbits %d / %d above %.0f km, %s)  %.0f s\n", mid, out, sz / 1e6,
+                keepbits, keepbitsShallow, zShallowBits, compressor, time() - t0)
     end
 end
