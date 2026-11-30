@@ -12,9 +12,10 @@ Nothing here writes into the dataset. Outputs go where you point `--out`.
 |---|---|---|
 | `inspect` | `inspect_event.sh ROOT BIN EVENT` | read-only: listing + `saclst` of one event in every folder, its STF, julia/flexOPT status |
 | `cc` | `julia cc_event.jl DATA_DIR SYNTH_DIR [--comp T\|Z\|R] [--fmin --fmax --tref --pre --post --maxlag --stf --out]` | data vs synthetic cross-correlation per station: cc0, ccmax, lag (+ = data late), amplitude ratio, SNR proxy. Stdlib only |
-| `v1` kernels | `julia --project=. dev/VsQsCMBglobal/run.jl v1` | anelastic PREM SGT disks (dev/spherical1DelasticKernel/lib) for one source-receiver pair; cross-correlation traveltime and amplitude kernels for δln Vs (fixed κ, ρ) and δq = δ(1/Qμ), Q partials of Fuji et al. (2010) (`lib/vsqsKernels1D.jl`, forms `:dsm` = consistent with the forward, `:fuji` = eq. 2); brute-force check by Qμ(D'') ± 5 %. Placeholder geometry: 400 km, SHdiff at 110° |
+| `section` | `julia --project=. dev/VsQsCMBglobal/section_event.jl DATA_DIR SYNTH_DIR [--comp T --p 8.3 --twin -60,120 --norm synth\|each --stf --out]` | record section of one event, data (black) vs synthetics (red), reduced time t - O - p·Δ; PNG in `outputs/section/` |
+| `v1` kernels | `julia --project=. dev/VsQsCMBglobal/run.jl v1` | anelastic PREM SGT disks (dev/spherical1DelasticKernel/lib) for one source-receiver pair; cross-correlation traveltime and amplitude kernels for δln Vs (fixed κ, ρ) and δq = δ(1/Qμ), Q partials of Fuji et al. (2010) (`lib/vsqsKernels1D.jl`, forms `:dsm` = consistent with the forward, `:fuji` = eq. 2); brute-force check by Qμ(D'') ± 5 %; figures: disk (great-circle plane) and map at CMB + 5 km. Placeholder geometry: 400 km, SHdiff at 110° |
 
-On stella, run everything on compute nodes, not on the login nodes: `sbatch dev/VsQsCMBglobal/slurm_julia.sh [script args...]` (default `run.jl v1`, partition ncpushort, 32 cores, 2 h; log in `vsqs-<jobid>.out`).
+On stella, run everything on compute nodes, not on the login nodes: `sbatch dev/VsQsCMBglobal/slurm_julia.sh [script args...]` (default `run.jl v1`, partition ncpushort, 32 cores, 2 h; log in `dev/VsQsCMBglobal/tmp_log/vsqs-<jobid>.out`, gitignored, delete freely but keep the folder).
 
 Assumptions of `cc_event.jl` (A1–A5) are listed at the top of the script. Untested on real files yet.
 

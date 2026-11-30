@@ -84,14 +84,39 @@ let ε = 0.05
     @printf("δlnA : brute (dA+ - dA-)/2 = %.5f;     linear Re Σ cA δu = %.5f\n", (dAp - dAm) / 2, real(sum(w.cA .* δu)))
 end
 
-println("\n---- kernels on the great-circle section")
+println("\n---- kernels on the great-circle section (disk) and at the CMB (map)")
 kern(Q) = vsqsKernelAt(dS, dR, v1S, v1M, v1R, v1n, Q, w; model=prem, form=v1Form)
-lons = collect(-10.0:1.0:(v1Δ + 10)); rs = collect(3490.0:25.0:6365.0)
+v1Labels = ((:T_lnVs, "dT_dlnVs", "δT / δln Vs"), (:T_q, "dT_dq", "δT / δq"),
+            (:A_lnVs, "dlnA_dlnVs", "δln A / δln Vs"), (:A_q, "dlnA_dq", "δln A / δq"))
+lons = collect(-10.0:0.5:(v1Δ + 10)); rs = collect(3485.0:20.0:6365.0)
 @time sec = [kern(PointGeo(r, π / 2, deg2rad(lo))) for r in rs, lo in lons]
-for (k, lab) in ((:T_lnVs, "dT_dlnVs"), (:T_q, "dT_dq"), (:A_lnVs, "dlnA_dlnVs"), (:A_q, "dlnA_dq"))
+# disk: the great-circle plane seen from the pole, mid-path at the top
+v1ang(lo) = π / 2 - deg2rad(lo - v1Δ / 2)
+X = [r * cos(v1ang(lo)) for r in rs, lo in lons]; Y = [r * sin(v1ang(lo)) for r in rs, lo in lons]
+circ(r) = (a = range(0, 2π; length=361); (r .* cos.(a), r .* sin.(a)))
+for (k, lab, ttl) in v1Labels
     K = [getfield(x, k) for x in sec]; lim = quantile_abs(K, 0.99)
-    fig = Figure(size=(1100, 450)); ax = Axis(fig[1, 1]; xlabel="longitude along the equator (°)", ylabel="radius (km)",
-        title="$(lab), SHdiff on T, Δ = $(v1Δ)°, depth $(v1Depth) km, $(v1Scheme), form $(v1Form)")
-    hm = heatmap!(ax, lons, rs, permutedims(K); colormap=:balance, colorrange=(-lim, lim))
-    Colorbar(fig[1, 2], hm); devSave(fig, "v1_section_$(lab)")
+    fig = Figure(size=(900, 800)); ax = Axis(fig[1, 1]; aspect=DataAspect(),
+        title="$(ttl), SHdiff on T, Δ = $(v1Δ)°, depth $(v1Depth) km, $(v1Scheme), $(v1Form)")
+    hidedecorations!(ax); hidespines!(ax)
+    hm = surface!(ax, X, Y, zeros(size(X)); color=K, colormap=:balance, colorrange=(-lim, lim), shading=NoShading)
+    for (r, st) in ((Rp, :solid), (3480.0, :solid), (1221.5, :dash), (Rp - 660.0, :dot))
+        lines!(ax, circ(r)...; color=:gray40, linewidth=1, linestyle=st)
+    end
+    scatter!(ax, [v1S.r * cos(v1ang(0.0))], [v1S.r * sin(v1ang(0.0))]; marker=:star5, markersize=18, color=:black)
+    scatter!(ax, [Rp * cos(v1ang(v1Δ))], [Rp * sin(v1ang(v1Δ))]; marker=:utriangle, markersize=16, color=:black)
+    Colorbar(fig[1, 2], hm; label="per km³"); devSave(fig, "v1_disk_$(lab)")
+end
+v1rCMB = 3485.0                    # 5 km above the CMB (upper side)
+lats = collect(-60.0:1.5:60.0); lonm = collect(-40.0:1.5:(v1Δ + 40))
+@time cmb = [kern(PointGeo(v1rCMB, deg2rad(90 - la), deg2rad(lo))) for la in lats, lo in lonm]
+for (k, lab, ttl) in v1Labels
+    K = [getfield(x, k) for x in cmb]; lim = quantile_abs(K, 0.995)
+    fig = Figure(size=(1100, 520)); ax = Axis(fig[1, 1]; aspect=DataAspect(), xlabel="longitude (°)", ylabel="latitude (°)",
+        title="$(ttl) at r = $(v1rCMB) km (CMB + 5 km), SHdiff Δ = $(v1Δ)°")
+    hm = heatmap!(ax, lonm, lats, permutedims(K); colormap=:balance, colorrange=(-lim, lim))
+    lines!(ax, [0.0, v1Δ], [0.0, 0.0]; color=:black, linewidth=0.8, linestyle=:dash)
+    scatter!(ax, [0.0], [0.0]; marker=:star5, markersize=16, color=:black)
+    scatter!(ax, [v1Δ], [0.0]; marker=:utriangle, markersize=14, color=:black)
+    Colorbar(fig[1, 2], hm; label="per km³"); devSave(fig, "v1_cmb_$(lab)")
 end
