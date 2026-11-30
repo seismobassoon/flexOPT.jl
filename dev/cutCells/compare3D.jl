@@ -5,11 +5,13 @@
 # the flat (u_x, u_y, u_z). SPECFEM3D on the oblique mesh is drawn in grey (tests its meshing).
 # flexOPT: OPT3/OPT5 cut-cell (blue/red), zigzag (orange/purple dashed).
 # Error: rel. L2 against the reference, the three components together, mean/max over the
-# 9 receivers of a line, window 0-7 s (every code absorbs at its artificial boundaries).
+# 9 receivers of a line, window per receiver: up to the first possible return from flexOPT's Cerjan
+# layers (grey tick on the figures; flexOPT's 10-cell Cerjan reflects a slow signal after ~4.5 s).
 # Figures: wiggles of u_n, u_1, u_2 and the residual (code − reference) ×5 of u_n and u_1;
 # receivers 1-5 along x' (y' = 0), 6-9 along y' (x' = 0).
 #
-# Run:  julia --project=. dev/cutCells/compare3D.jl [oblique10 oblique20]   (add --small for the test size)
+# Run:  julia --project=. dev/cutCells/compare3D.jl [oblique10 oblique20]   (--small: test size;
+#       FLEXOPT_3D_BOX=large: the large flexOPT box, same as run3D.jl)
 
 if !@isdefined(flexopt_root)
     import Pkg
@@ -26,6 +28,7 @@ SMALL = "--small" in ARGS
 cases = filter(a -> !startswith(a, "--"), ARGS)
 isempty(cases) && (cases = ["flat3D", "oblique10", "oblique20"])
 size3D = SMALL ? (halfWidth=5e3, below=5e3, padding=6, duration=2.0) :
+    get(ENV, "FLEXOPT_3D_BOX", "standard") == "large" ? (halfWidth=14e3, below=14e3, padding=20, duration=GC3.duration) :
     (halfWidth=GC3.halfWidth, below=GC3.below, padding=GC3.cerjanCells, duration=GC3.duration)
 variants = [("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
 label = Dict(("OPT3", "cut") => "OPT3 cut-cell", ("OPT3", "zigzag") => "OPT3 zigzag",
@@ -76,14 +79,36 @@ tt = collect(0.0:0.01:size3D.duration)
 trace(r, key, comp) = [sampleAt(r["times"], getproperty(r["traces"][key], comp), t) for t in tt]
 codes(case) = vcat(haskey(data[case], "specfem") ? ["specfem"] : [], [v for v in variants if haskey(data[case], v)])
 
-outDir = joinpath(@__DIR__, "outputs", "compare3D" * (SMALL ? "_small" : ""))
+"""
+    windowEnd(case, key)
+
+End of the comparison window at a receiver: flexOPT's Cerjan layers (10 cells) are not perfect,
+so the window stops when a wave reflected at the inner edge of a Cerjan layer (the faces of the
+model box: x, y sides and bottom) can arrive: image-source distance / vp + (t0 - 1/f0), the
+onset of the Ricker. Same window for every code of a case (SPECFEM3D's boundaries are much
+farther). Capped at the duration.
+"""
+function windowEnd(case, key)
+    g = case3DGrid(case; halfWidth=size3D.halfWidth, below=size3D.below, padding=size3D.padding)
+    s = case3DSource(case)
+    line, i = split(key, "_")
+    r = case3DReceivers(case)[Symbol(line)][parse(Int, i)].r
+    mirrors = [[2g.x[1] - r[1], r[2], r[3]], [2g.x[end] - r[1], r[2], r[3]],
+               [r[1], 2g.y[1] - r[2], r[3]], [r[1], 2g.y[end] - r[2], r[3]],
+               [r[1], r[2], 2g.z[1] - r[3]]]
+    tr = minimum(sqrt(sum(abs2, m .- s)) for m in mirrors) / GC3.vp
+    min(size3D.duration, tr + gc3Delay() - 1 / gc3Frequency())
+end
+
+outDir = joinpath(@__DIR__, "outputs", "compare3D" * (SMALL ? "_small" : "") * (get(ENV, "FLEXOPT_3D_BOX", "standard") == "large" ? "_large" : ""))
 mkpath(outDir)
 rows = ["case,line,code,relL2_mean,relL2_max"]
-println("\n== raw rel. L2 against the flat SPECFEM3D reference (u_1, u_2, u_n together)")
+println("\n== raw rel. L2 against the flat SPECFEM3D reference (u_1, u_2, u_n together), window before the first possible return from flexOPT's Cerjan layers")
 for case in cases, line in ("deep", "shallow"), code in codes(case)
     errs = map(keysOf(line)) do key
-        num = sum(sum(abs2, trace(data[case][code], key, c) .- trace(reference, key, c)) for c in (:u1, :u2, :un))
-        den = sum(sum(abs2, trace(reference, key, c)) for c in (:u1, :u2, :un))
+        keep = tt .<= windowEnd(case, key)
+        num = sum(sum(abs2, (trace(data[case][code], key, c) .- trace(reference, key, c))[keep]) for c in (:u1, :u2, :un))
+        den = sum(sum(abs2, trace(reference, key, c)[keep]) for c in (:u1, :u2, :un))
         sqrt(num / den)
     end
     @printf("  %-10s %-8s %-28s %7.3f %7.3f\n", case, line, label[code], mean(errs), maximum(errs))
@@ -109,6 +134,8 @@ for case in cases
             for (ir, key) in enumerate(ks)
                 ref = trace(reference, key, comp)
                 residual || lines!(ax, tt, ir .+ gain .* ref; style["reference"]..., label=ir == 1 ? label["reference"] : nothing)
+                tEnd = windowEnd(case, key)
+                tEnd < size3D.duration && scatter!(ax, [tEnd], [ir]; marker=:vline, markersize=16, color=:gray30)
                 for code in cs
                     v = trace(data[case][code], key, comp)
                     residual && (v = 5 .* (v .- ref))

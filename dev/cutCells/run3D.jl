@@ -19,6 +19,8 @@
 #
 # Run (flexOPT root):
 #   FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/cutCells/run3D.jl flat3D oblique10 oblique20
+#   FLEXOPT_3D_BOX=large: ±14 km box, 14 km below the source, 20 Cerjan cells (0.6-0.84 M nodes):
+#   the clean window then holds the whole signal (≥ 4.4 s).
 #   options: --redo (recompute), --small (5 km box, 6 Cerjan cells, 2 s), --tiny (2 km, 0.6 s): pipeline tests
 # Cache: data/dev/cutCells/run3D_<hash>.jld2; traces "<line>_<i>" => (u1, u2, un).
 
@@ -40,6 +42,7 @@ cases3D = filter(a -> !startswith(a, "--"), ARGS)
 isempty(cases3D) && (cases3D = collect(CASES3D))
 size3D = TINY3D ? (halfWidth=2e3, below=2.5e3, padding=3, duration=0.6) :
     SMALL3D ? (halfWidth=5e3, below=5e3, padding=6, duration=2.0) :
+    get(ENV, "FLEXOPT_3D_BOX", "standard") == "large" ? (halfWidth=14e3, below=14e3, padding=20, duration=GC3.duration) :
     (halfWidth=GC3.halfWidth, below=GC3.below, padding=GC3.cerjanCells, duration=GC3.duration)
 haskey(ENV, "FLEXOPT_3D_DURATION") && (size3D = merge(size3D, (duration=parse(Float64, ENV["FLEXOPT_3D_DURATION"]),)))
 pc3D = (tolerance=1e-10, maxIterations=60, relaxation=1.0)
