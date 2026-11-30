@@ -320,3 +320,10 @@ FLEXOPT_CPU_RECIPE=1 FLEXOPT_CUT_GEOMETRY=zigzag julia --project=. -t auto dev/c
 julia --project=. dev/cutCells/compare3D.jl                            # errors.csv + wiggles3D_<case>.png
 ```
 `run3D.jl --small` runs a 5 km box for 2 s (pipeline test); `--redo` recomputes.
+
+The volume operator (A, L, R) of each case is cached in `data/operators/` (it does not
+depend on cut vs zigzag, so the zigzag run reuses the one of the cut-cell run). The key
+covers recipe, models, grid, Cerjan and the content of `src/` (except `src/cutCells/`), so
+any edit there rebuilds it. `FLEXOPT_OPERATOR_CACHE=0` disables the cache, `=redo` rebuilds
+it. `bash dev/cutCells/checkOperatorCache.sh flat3D` checks that the traces with and
+without the cache are bit-identical (see `src/numSolvers/operatorCache.jl`).

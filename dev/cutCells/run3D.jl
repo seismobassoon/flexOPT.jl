@@ -23,6 +23,8 @@
 #   the clean window then holds the whole signal (≥ 4.4 s).
 #   options: --redo (recompute), --small (5 km box, 6 Cerjan cells, 2 s), --tiny (2 km, 0.6 s): pipeline tests
 # Cache: data/dev/cutCells/run3D_<hash>.jld2; traces "<line>_<i>" => (u1, u2, un).
+# Volume operator cache (shared by cut and zigzag, see src/numSolvers/operatorCache.jl):
+#   data/operators/cutcells3d_<scheme>_<case>_<hash>.jld2; FLEXOPT_OPERATOR_CACHE=0 | redo.
 
 if !@isdefined(flexopt_root)
     import Pkg
@@ -158,16 +160,23 @@ function run3D(case)
     timeMarching = recipe3D["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching
     family = (models=models, modelPoints=getModelPoints(models[1], 3, timeMarching),
         Δ=(1.0, 1.0, 1.0, 1.0), modelName="cutcells3d_$(case)_$(TINY3D ? "tiny" : SMALL3D ? "small" : "std")")
-    tBuild = @elapsed numerical = numericalOperatorConstruction(Dict{String,Any}(
-        "optRec" => recipe3D, "modelFam" => family, "absorbingBoundaries" => nothing,
-        "maskedRegionInSpace" => nothing,
-        "boundaryConditions" => BoundaryConditionSet(free_surface=nothing, cerjan=cerjan, material_mask=nothing),
-        "representation" => "matrixfree"))["numOperators"]
-    volume = prepareLinearSystem(numerical)
-    numerical = nothing
+    # volume operator: independent of the geometry (cut / zigzag) -> cached on disk, shared
+    # by both geometries and by reruns on the same grid (src/numSolvers/operatorCache.jl)
+    opKey = flexOPT.volumeOperatorKey(optParameters3D, models; shape=Nwhole, Δ=family.Δ, cerjan=cerjan,
+        modelName=family.modelName, representation="matrixfree")
+    volume, opInfo = flexOPT.cachedVolumeOperator(opKey; label="cutcells3d_$(CUT_SCHEME)_$(case)") do
+        prepareLinearSystem(numericalOperatorConstruction(Dict{String,Any}(
+            "optRec" => recipe3D, "modelFam" => family, "absorbingBoundaries" => nothing,
+            "maskedRegionInSpace" => nothing,
+            "boundaryConditions" => BoundaryConditionSet(free_surface=nothing, cerjan=cerjan, material_mask=nothing),
+            "representation" => "matrixfree"))["numOperators"])
+    end
+    tBuild = opInfo.seconds
+    println(opInfo.loaded ? "  volume operator loaded from cache: $(opInfo.file)" :
+        "  volume operator built" * (isempty(opInfo.file) ? " (cache disabled)" : " and cached: $(opInfo.file)"))
     volume.spaceShape == Nwhole || error("operator grid $(volume.spaceShape) differs from $Nwhole")
     NP, NF = volume.NpointsSpace, volume.NField
-    @printf("  volume operator: %.0f s, nnz A %.1f M, L %.1f M, R %.1f M\n", tBuild,
+    @printf("  volume operator: %.1f s, nnz A %.1f M, L %.1f M, R %.1f M\n", tBuild,
         nnz(volume.A_unknown) / 1e6, nnz(volume.L_known) / 1e6, nnz(volume.R_force) / 1e6)
 
     # geometry on the whole grid
@@ -234,6 +243,21 @@ function run3D(case)
     @printf("  condensed system: %d material nodes (%.0f s); predictor %.0f s, worst block condition %.2e\n",
         Ns, tCond, tPred, predictor.worstCondition)
 
+    # sparse products of the march (perf step 2, src/numSolvers/stencilOperator.jl):
+    # FLEXOPT_SPMV=csc (SparseArrays, 1 thread) | csr (threaded) | stencil (threaded, 27/125 pts)
+    spmv = flexOPT.spmvKind()
+    stencilRadius = CUT_SCHEME == "OPT5" ? 2 : 1
+    tSpmv = @elapsed begin
+        ArOp = flexOPT.fastSpMV(Ar, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=solidPts)
+        LrOp = flexOPT.fastSpMV(Lr, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=1:NP)
+    end
+    if spmv != "csc"
+        Ar = nothing; Lr = nothing; GC.gc()
+        info = ArOp isa flexOPT.StencilOperator ? @sprintf(" (Ar: %d stencil points, %d CSR rows)",
+            flexOPT.nRegularPoints(ArOp), flexOPT.nIrregularRows(ArOp)) : ""
+        @printf("  sparse products: %s, %d threads, set up in %.1f s%s\n", spmv, Threads.nthreads(), tSpmv, info)
+    end
+
     # source: Gaussian weights (model-box nodes) → whole grid, 9 force columns per node
     specs = case3DSourceWeights(case, g.x, g.y, g.z)
     n = case3DForce(case)
@@ -280,9 +304,9 @@ function run3D(case)
         for q in eachindex(fvals)
             fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
         end
-        mul!(rhs, Lr, vec(known), -1.0, 0.0)
+        mul!(rhs, LrOp, vec(known), -1.0, 0.0)
         mul!(rhs, Rsrc, fvals, 1.0, 1.0)
-        used, rel = bicgstabLumped!(ur, Ar, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations)
+        used, rel = bicgstabLumped!(ur, ArOp, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations)
         iters[nstep] = used; resid[nstep] = rel
         mul!(u, E, ur)
         amp = maximum(abs, u)
@@ -313,7 +337,7 @@ function run3D(case)
     Dict{String,Any}("case" => case, "times" => collect(0:steps) .* dt, "traces" => traces,
         "selfCheck" => selfCheck, "nCut" => length(cut), "nMerged" => nMerged,
         "nExtended" => length(aggregation) - nMerged, "solverIterations" => iters, "solverResiduals" => resid,
-        "marchTime" => marchTime, "rowsTime" => tRows, "wholeShape" => Nwhole)
+        "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole)
 end
 
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,

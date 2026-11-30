@@ -81,6 +81,12 @@ module flexOPT
     include("../src/numSolvers/linearSolution.jl")
     include("../src/numSolvers/timeMarchingSchemes.jl")
     include("../src/numSolvers/diffTools.jl")
+    # cache of prepared volume operators on disk (Claude-authored, Nov 2026)
+    include("../src/numSolvers/operatorCache.jl")
+    export cachedVolumeOperator, volumeOperatorKey
+    # fast threaded / stencil sparse products for time marching (Claude-authored, Nov 2026)
+    include("../src/numSolvers/stencilOperator.jl")
+    export ThreadedCSR, StencilOperator, fastSpMV, spmvKind
     export prepareNumericalOperators,timeMarchingSchemePrepared,prepareLinearSystem,evaluateLinearSystem!,evaluateLinearSystem,timeMarchingSchemeLinear,propagateLinearSystem,overlapBoundaryLinearSystem
     export prepareLumpedFuturePredictor,applyLumpedFuturePredictor!
 
