@@ -9,9 +9,12 @@
 sphLoadEnv = !@isdefined(SPHERICAL_ENV)
 sphLoadHelpers = sphLoadEnv || DEV.reload
 @show VERSION Threads.nthreads() Base.active_project()
-# Metal must be loaded before batchGPU.jl selects the backend.
-using Metal
-Metal.functional() || error("Metal.jl is loaded, but cannot access the Apple GPU")
+# Metal must be loaded before batchGPU.jl selects the backend (macOS only;
+# elsewhere, e.g. on stella, batchGPU.jl falls back to the CPU backend).
+if Sys.isapple()
+    using Metal
+    Metal.functional() || error("Metal.jl is loaded, but cannot access the Apple GPU")
+end
 sphLoadEnv && include(joinpath(flexopt_root, "src", "batchFiles", "batchGPU.jl"))
 sphLoadEnv && include(joinpath(flexopt_root, "src", "commonBatchs.jl"))
 sphLoadEnv && include(joinpath(flexopt_root, "src", "planet1D.jl"))
