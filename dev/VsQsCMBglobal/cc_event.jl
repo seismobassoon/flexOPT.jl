@@ -1,0 +1,178 @@
+# cc_event.jl — first-version data vs synthetic cross-correlation for ONE event.
+# Pure Julia stdlib (no packages needed). Reads SAC binary, pairs traces by
+# header (network.station.component-last-letter), filters, windows, cross-correlates.
+# Writes ONLY the output CSV you name (default ./cc_<event>.csv). Never touches inputs.
+#
+# Usage on stella:
+#   julia cc_event.jl DATA_EVENT_DIR SYNTH_EVENT_DIR [options]
+# Options (all optional):
+#   --out file.csv        output table
+#   --comp T              component letter to use (T, R, Z ...; default T for SH)
+#   --fmin 0.01 --fmax 0.0333   bandpass in Hz (default 30-100 s)
+#   --tref t1             SAC header to centre the window on (a, t0..t9). If absent
+#                         or unset (-12345), window centres on the synthetic's peak.
+#   --pre 40 --post 60    window around tref (s)
+#   --maxlag 15           max |lag| searched (s)
+#   --stf file.sac        convolve the synthetic with this STF (e.g. SCARDEC avg)
+#
+# ASSUMPTIONS (please check, marked A1..A5):
+#  A1 data and synthetics are SAC binary (either endianness), evenly sampled.
+#  A2 absolute time = NZ* reference time + B (so data and synth can have different B/O).
+#  A3 pairing key = KNETWK.KSTNM + last char of KCMPNM (filename used if KCMPNM unset).
+#  A4 data are already instrument-corrected to the same quantity as the synthetics
+#     (otherwise CC is fine but the amplitude ratio is meaningless).
+#  A5 synthetics are NOT already convolved with an STF (use --stf if needed).
+# Sign convention: lag > 0  =>  data arrive LATER than synthetic (slow anomaly).
+
+using Printf, Dates
+
+# ---------------- SAC reader ----------------
+struct Sac
+    delta::Float64; b::Float64; t0abs::DateTime
+    hdrf::Vector{Float32}; net::String; sta::String; cmp::String
+    gcarc::Float64; az::Float64; baz::Float64; evdp::Float64
+    x::Vector{Float64}; path::String
+end
+const FIDX = Dict("delta"=>0,"b"=>5,"e"=>6,"o"=>7,"a"=>8,
+    (["t$i"=>10+i for i in 0:9])..., "gcarc"=>53,"az"=>51,"baz"=>52,"evdp"=>38)
+kstr(b, off, n) = strip(replace(String(b[off+1:off+n]), '\0'=>' '))
+
+function readsac(path)
+    raw = read(path)
+    length(raw) < 632 && error("too short for SAC: $path")
+    ints = reinterpret(Int32, raw[281:440])
+    swap = ints[7] != 6
+    swap && bswap.(ints)[7] != 6 && error("NVHDR!=6, not SAC? $path")
+    fl = reinterpret(Float32, raw[1:280]); fl = swap ? bswap.(fl) : collect(fl)
+    iv = swap ? bswap.(ints) : collect(ints)
+    npts = iv[10]
+    d = reinterpret(Float32, raw[633:632+4npts]); d = swap ? bswap.(d) : d
+    ch = raw[441:632]
+    yr, jd, hh, mi, ss, ms = iv[1:6]
+    ref = yr < 0 ? DateTime(1970) : DateTime(yr) + Day(jd-1) + Hour(hh) + Minute(mi) + Second(ss) + Millisecond(ms)
+    cmp = kstr(ch,160,8)
+    (isempty(cmp) || cmp == "-12345") && (cmp = split(basename(path), '.')[end])
+    Sac(fl[1], fl[6], ref, fl, kstr(ch,168,8), kstr(ch,0,8), cmp,
+        fl[54], fl[52], fl[53], fl[39], Float64.(d), path)
+end
+hdr(s::Sac, k) = Float64(s.hdrf[FIDX[k]+1])
+# absolute time (s since 1970) of sample 1
+tstart(s::Sac) = (Dates.value(s.t0abs - DateTime(1970)))/1000 + s.b
+# absolute time of a header marker (relative to reference)
+tabs(s::Sac, k) = (v = hdr(s,k); v == -12345 ? NaN : (Dates.value(s.t0abs-DateTime(1970)))/1000 + v)
+
+# ---------------- signal tools ----------------
+# RBJ biquad (lowpass/highpass) with quality factor Q
+function biquad(kind, fc, dt, Q)
+    w = 2π*fc*dt; c = cos(w); α = sin(w)/(2Q)
+    b = kind == :lp ? [(1-c)/2, 1-c, (1-c)/2] : [(1+c)/2, -(1+c), (1+c)/2]
+    a = [1+α, -2c, 1-α]
+    b ./ a[1], a ./ a[1]
+end
+function filt1(b, a, x)
+    y = similar(x); x1=x2=y1=y2=0.0
+    @inbounds for i in eachindex(x)
+        yi = b[1]*x[i]+b[2]*x1+b[3]*x2-a[2]*y1-a[3]*y2
+        x2=x1; x1=x[i]; y2=y1; y1=yi; y[i]=yi
+    end; y
+end
+# 4th-order Butterworth band-pass (2 HP + 2 LP biquads), zero-phase (fwd+bwd)
+function bandpass(x, dt, fmin, fmax)
+    y = x .- sum(x)/length(x)
+    n = length(y); tap = max(1, n ÷ 20)        # 5% cosine taper
+    for i in 1:tap; w = 0.5(1-cos(π*(i-1)/tap)); y[i]*=w; y[n-i+1]*=w; end
+    for Q in (0.5412, 1.3066), (kind,fc) in ((:hp,fmin),(:lp,fmax))
+        b,a = biquad(kind, fc, dt, Q)
+        y = reverse(filt1(b,a,reverse(filt1(b,a,y))))
+    end; y
+end
+# linear interpolation of trace s (filtered samples y) at absolute times t
+function interp(y, t1, dt, t)
+    out = zeros(length(t))
+    for (k,tk) in enumerate(t)
+        u = (tk-t1)/dt; i = floor(Int,u); f = u-i
+        (i >= 0 && i+2 <= length(y)) && (out[k] = (1-f)*y[i+1] + f*y[i+2])
+    end; out
+end
+function convolve(x, stf)
+    n = length(x); y = zeros(n)
+    for i in 1:n, j in 1:min(i,length(stf)); y[i] += x[i-j+1]*stf[j]; end; y
+end
+
+# ---------------- main ----------------
+function parseargs(a)
+    o = Dict{String,String}("comp"=>"T","fmin"=>"0.01","fmax"=>"0.0333",
+        "pre"=>"40","post"=>"60","maxlag"=>"15","tref"=>"")
+    pos = String[]; i = 1
+    while i <= length(a)
+        if startswith(a[i],"--"); o[a[i][3:end]] = a[i+1]; i += 2
+        else push!(pos,a[i]); i += 1; end
+    end; pos, o
+end
+function loaddir(dir, comp)
+    D = Dict{String,Sac}()
+    for f in readdir(dir; join=true)
+        isfile(f) || continue
+        s = try readsac(f) catch; continue end
+        uppercase(s.cmp[end:end]) == comp || continue
+        D["$(s.net).$(s.sta)"] = s
+    end; D
+end
+
+function main(args)
+    pos, o = parseargs(args)
+    length(pos) == 2 || (println("usage: julia cc_event.jl DATA_DIR SYNTH_DIR [opts]"); return)
+    comp = uppercase(o["comp"]); fmin=parse(Float64,o["fmin"]); fmax=parse(Float64,o["fmax"])
+    pre=parse(Float64,o["pre"]); post=parse(Float64,o["post"]); maxlag=parse(Float64,o["maxlag"])
+    D = loaddir(pos[1], comp); S = loaddir(pos[2], comp)
+    keys_ = sort(collect(intersect(keys(D), keys(S))))
+    @printf("data %d traces, synth %d traces, comp %s, paired %d\n", length(D), length(S), comp, length(keys_))
+    if isempty(keys_)
+        println("No pairs. Sample data keys: ", first(collect(keys(D)), 5),
+                "  synth keys: ", first(collect(keys(S)), 5)); return
+    end
+    stf = haskey(o,"stf") ? readsac(o["stf"]) : nothing
+    out = get(o,"out","cc_$(basename(normpath(pos[1]))).csv")
+    io = open(out,"w")
+    println(io,"station,gcarc,az,tref_src,tref_rel_o,cc0,ccmax,lag_s,ampratio,snr_proxy")
+    for k in keys_
+        d = D[k]; s = S[k]
+        dt = max(d.delta, s.delta)
+        sx = s.x
+        if stf !== nothing   # resample STF to synth dt, unit area
+            g = interp(stf.x, 0.0, stf.delta, 0:s.delta:(length(stf.x)-1)*stf.delta)
+            g ./= sum(g); sx = convolve(sx, g)
+        end
+        yd = bandpass(d.x, d.delta, fmin, fmax); ys = bandpass(sx, s.delta, fmin, fmax)
+        # window centre (absolute time)
+        src = "synpeak"; tc = NaN
+        if !isempty(o["tref"])
+            tc = tabs(s, lowercase(o["tref"])); isnan(tc) && (tc = tabs(d, lowercase(o["tref"])))
+            isnan(tc) || (src = o["tref"])
+        end
+        if isnan(tc)
+            tc = tstart(s) + (argmax(abs.(ys))-1)*s.delta
+        end
+        tw = (tc-pre):dt:(tc+post)
+        wd = interp(yd, tstart(d), d.delta, tw)
+        ws = interp(ys, tstart(s), s.delta, tw)
+        nl = round(Int, maxlag/dt); best=-Inf; bl=0; cc0=NaN
+        nd = sqrt(sum(abs2,wd))
+        for L in -nl:nl
+            sh = interp(ys, tstart(s), s.delta, tw .- L*dt)  # s(t - τ)
+            c = sum(wd .* sh) / (nd*sqrt(sum(abs2,sh)) + eps())
+            L == 0 && (cc0 = c)
+            c > best && (best = c; bl = L)
+        end
+        ssh = interp(ys, tstart(s), s.delta, tw .- bl*dt)
+        ar = nd / (sqrt(sum(abs2,ssh)) + eps())
+        # crude SNR proxy: window RMS / RMS of the 'pre'-long segment before the window
+        noise = interp(yd, tstart(d), d.delta, (tc-pre-2pre):dt:(tc-pre))
+        snr = sqrt(sum(abs2,wd)/length(wd)) / (sqrt(sum(abs2,noise)/length(noise)) + eps())
+        o_abs = tabs(s,"o"); trel = isnan(o_abs) ? NaN : tc - o_abs
+        @printf(io,"%s,%.3f,%.2f,%s,%.2f,%.4f,%.4f,%.2f,%.4g,%.2f\n",
+            k, s.gcarc, s.az, src, trel, cc0, best, bl*dt, ar, snr)
+    end
+    close(io); println("wrote ", out)
+end
+main(ARGS)
