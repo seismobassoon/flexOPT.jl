@@ -175,4 +175,6 @@ function main(args)
     end
     close(io); println("wrote ", out)
 end
-abspath(PROGRAM_FILE) == @__FILE__ && main(ARGS)
+if abspath(PROGRAM_FILE) == abspath(@__FILE__())
+    main(ARGS)
+end
