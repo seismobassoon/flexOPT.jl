@@ -157,6 +157,9 @@ function pairtraces(D, S)
     return Dict{String,Tuple{Sac,Sac}}()
 end
 
+"Event name from a data folder: the folder itself, or its parent for .../<event>/raw_bb."
+eventname(dir) = (d = rstrip(normpath(dir), '/'); b = basename(d); occursin(r"^\d{8}_\d{4}", b) ? b : basename(dirname(d)))
+
 function main(args)
     pos, o = parseargs(args)
     length(pos) == 2 || (println("usage: julia cc_event.jl DATA_DIR SYNTH_DIR [opts]"); return)
@@ -167,7 +170,7 @@ function main(args)
     P = pairtraces(D, S); keys_ = sort(collect(keys(P)))
     isempty(keys_) && return
     stf = haskey(o,"stf") ? readsac(o["stf"]) : nothing
-    out = get(o,"out","cc_$(basename(normpath(pos[1]))).csv")
+    out = get(o,"out","cc_$(eventname(pos[1]))_$(comp).csv")
     io = open(out,"w")
     println(io,"station,gcarc,az,tref_src,tref_rel_o,cc0,ccmax,lag_s,ampratio,snr_proxy")
     for k in keys_
