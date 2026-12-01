@@ -830,7 +830,7 @@ end
     propagateLinearSystem(prepared, Nt, dt; sourceFull, output_stride=1,
         scheme=:direct, predictor_mode=:prepared, predictor_prepared=nothing,
         corrector_iterations=1, corrector_tolerance=0,
-        corrector_relaxation=1)
+        corrector_relaxation=1, predictor_start=:predictor, residual_stride=1)
 
 Run an already prepared OPT time-marching system in memory and return field
 snapshots with layout `(space..., field, output_time)`. `sourceFull` uses
@@ -852,6 +852,19 @@ then applies one or more defect-correction iterations
 This is a stationary Richardson iteration preconditioned by `A_tr`. The full
 matrix is applied but never factorized; only the truncated matrix is
 factorized. `corrector_iterations=0` returns the predictor alone.
+
+`predictor_start=:extrapolated` replaces the predictor by the extrapolation
+`u = 2uⁿ - uⁿ⁻¹`, so that the corrections act on the second time difference
+only (Takeuchi & Geller 2000 idea). With lumped-future blocks this is what
+makes a few corrections accurate: on the 3-D cut-cell test (Dec. 2026,
+`dev/stencilKernel/HANDOFF_lumping.md`) 2 corrections gave 8e-4 relative
+trace error vs a converged solve and were stable over 2000 steps, whereas the
+default start (`:predictor`, u = A_tr⁻¹ b) gave 0.4 with one correction and the
+extrapolated start with only 1 correction became unstable.
+
+`residual_stride=n` computes the residual of the accepted field (one extra
+product with the full matrix) only every `n` steps; other steps record `NaN`.
+The default `1` keeps the previous behaviour.
 """
 function propagateLinearSystem(
     prepared,
@@ -869,6 +882,8 @@ function propagateLinearSystem(
     corrector_iterations::Integer=1,
     corrector_tolerance::Real=0.0,
     corrector_relaxation::Real=1.0,
+    predictor_start::Symbol=:predictor,
+    residual_stride::Integer=1,
 )
     Nt > 0 || throw(ArgumentError("Nt must be positive"))
     output_stride > 0 || throw(ArgumentError("output_stride must be positive"))
@@ -892,6 +907,10 @@ function propagateLinearSystem(
         throw(ArgumentError("corrector_tolerance must be nonnegative"))
     0 < corrector_relaxation <= 2 ||
         throw(ArgumentError("corrector_relaxation must lie in (0, 2]"))
+    predictor_start in (:predictor, :extrapolated) || throw(ArgumentError(
+        "predictor_start must be :predictor or :extrapolated"))
+    residual_stride > 0 ||
+        throw(ArgumentError("residual_stride must be positive"))
 
     predictor = predictor_mode === :prepared ? predictor_prepared : nothing
     scheme === :predictor_corrector && predictor_mode === :prepared &&
@@ -918,6 +937,9 @@ function propagateLinearSystem(
     knownField = fill(Float64(initialCondition), size(prepared.known_lhs_template))
     knownForce = fill(Float64(initialCondition), size(prepared.known_rhs_template))
     unknownField = fill(Float64(initialCondition), prepared.NpointsSpace, prepared.NField)
+    # uⁿ⁻¹ for predictor_start=:extrapolated (unknownField holds uⁿ at the start of a step)
+    previousField = scheme === :predictor_corrector &&
+        predictor_start === :extrapolated ? copy(vec(unknownField)) : nothing
     fullMatrix = nothing
     factor = nothing
     local_predictor = nothing
@@ -963,7 +985,12 @@ function propagateLinearSystem(
                     prepared.NpointsSpace, prepared.NField)
             else
                 unknownVector = vec(unknownField)
-                if predictor_mode === :prepared
+                if predictor_start === :extrapolated
+                    # u ← 2uⁿ - uⁿ⁻¹ and uⁿ⁻¹ ← uⁿ (residual used as scratch)
+                    residual .= unknownVector
+                    unknownVector .= 2 .* unknownVector .- previousField
+                    previousField .= residual
+                elseif predictor_mode === :prepared
                     predictor.b_fun!(predictor_b, knownInputs)
                     unknownVector .= factor \ predictor_b
                 else
@@ -989,10 +1016,15 @@ function propagateLinearSystem(
                     unknownVector .+= corrector_relaxation .* correction
                     iterations_used = iteration
                 end
-                # Report the residual of the field actually accepted.
-                mul!(residual, fullMatrix, unknownVector)
-                residual .= b .- residual
-                relative_residual = norm(residual) / max(norm(b), eps(Float64))
+                # Report the residual of the field actually accepted
+                # (every residual_stride steps: one extra product).
+                if step % residual_stride == 0 || step == Nt
+                    mul!(residual, fullMatrix, unknownVector)
+                    residual .= b .- residual
+                    relative_residual = norm(residual) / max(norm(b), eps(Float64))
+                else
+                    relative_residual = NaN
+                end
                 push!(corrector_iterations_per_step, iterations_used)
                 push!(corrector_relative_residuals, relative_residual)
             end
@@ -1021,6 +1053,8 @@ function propagateLinearSystem(
     end
     predictor_corrector = scheme === :predictor_corrector ? (
         predictor_mode,
+        predictor_start,
+        residual_stride,
         iterations_per_step=corrector_iterations_per_step,
         relative_residuals=corrector_relative_residuals,
         requested_iterations=corrector_iterations,

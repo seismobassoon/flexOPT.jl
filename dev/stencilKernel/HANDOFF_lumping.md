@@ -77,3 +77,12 @@ The extrapolated start (Takeuchi & Geller 2000 idea) is what makes lumping work:
 
 Open: long-time stability of k = 2 (k = 1 blew up only after ~1.7 s); compare the k = 2 error (8e-4)
 with the OPT3 discretisation error vs SPECFEM; flat3D to separate the cut-cell rows.
+
+### Long run, Dec. 1 (oblique10 --small, 10 s = 2079 steps, `FLEXOPT_3D_DURATION=10`)
+
+k = 2 and k = 3 (extrapolated start) are both stable over 2079 steps: residual flat (k=2 ~3e-6,
+k=3 ~8e-7), max|u| identical to 2–3 digits between k=2 and k=3 at every printed step (no k-dependent
+growth; the late ~1e-5 level is the reverberation of the small box with only 6 Cerjan cells, not a
+lumping instability). Timings: k=3 march 20.3 s (Ar 8.8 s at 1.41 ms, Lr 6.9 s at 3.3 ms); the k=2 run
+was slowed by machine load (Ar 3.65 ms/product, geometry 89 s instead of 70 s), so its 35.8 s is not
+meaningful; expected ≈ 15 s. Lr (two past levels, 18.5 M nnz) is now the largest single cost.

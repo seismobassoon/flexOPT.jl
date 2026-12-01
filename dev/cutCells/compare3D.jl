@@ -31,21 +31,31 @@ size3D = SMALL ? (halfWidth=5e3, below=5e3, padding=6, duration=2.0) :
     get(ENV, "FLEXOPT_3D_BOX", "standard") == "large" ? (halfWidth=14e3, below=14e3, padding=20, duration=GC3.duration) :
     (halfWidth=GC3.halfWidth, below=GC3.below, padding=GC3.cerjanCells, duration=GC3.duration)
 variants = [("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
+# perf step 3: cut-cell runs with the lumped explicit step (run3D.jl FLEXOPT_MARCH=lumped,
+# extrapolated start, k corrections), drawn when present. ENV FLEXOPT_COMPARE_LUMPED="2 3" (k list).
+lumpedKs = parse.(Int, split(get(ENV, "FLEXOPT_COMPARE_LUMPED", "2")))
+for k in lumpedKs, sch in ("OPT3", "OPT5")
+    push!(variants, (sch, "cut", "lumpedX$k"))
+end
 label = Dict(("OPT3", "cut") => "OPT3 cut-cell", ("OPT3", "zigzag") => "OPT3 zigzag",
     ("OPT5", "cut") => "OPT5 cut-cell", ("OPT5", "zigzag") => "OPT5 zigzag",
+    [(sch, "cut", "lumpedX$k") => "$sch cut-cell lumped k=$k" for k in lumpedKs for sch in ("OPT3", "OPT5")]...,
     "reference" => "reference: flat SPECFEM3D rotated (exact)", "specfem" => "SPECFEM3D, oblique mesh")
 style = Dict(("OPT3", "cut") => (color=:dodgerblue, linestyle=:solid, linewidth=1.5),
     ("OPT3", "zigzag") => (color=:darkorange, linestyle=:dash, linewidth=1.5),
     ("OPT5", "cut") => (color=:crimson, linestyle=:solid, linewidth=1.5),
     ("OPT5", "zigzag") => (color=:purple, linestyle=:dash, linewidth=1.8),
+    [(sch, "cut", "lumpedX$k") => (color=sch == "OPT3" ? :deepskyblue4 : :firebrick4, linestyle=:dot, linewidth=2.0)
+        for k in lumpedKs for sch in ("OPT3", "OPT5")]...,
     "reference" => (color=:black, linestyle=:solid, linewidth=3.0),
     "specfem" => (color=:gray55, linestyle=:solid, linewidth=2.0))
 
-function flexFile(case, scheme, geometry)
+function flexFile(case, scheme, geometry, march=nothing)
     p = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => scheme, "geometry" => geometry,
         "extension" => scheme == "OPT5" ? "cubic" : "linear", "dx" => GC3.dx,
         "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
         "duration" => size3D.duration, "codeVersion" => "v1-2026-11-26")
+    isnothing(march) || (p["march"] = march)          # same key as run3D.jl params3D
     datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(p)).jld2")
 end
 refFile(case) = joinpath(@__DIR__, "outputs", "references", "specfem3d_$(case).jld2")

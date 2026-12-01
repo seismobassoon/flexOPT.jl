@@ -75,15 +75,15 @@ details p{margin:8px 0}
 <main>
   <section>
     <div class="screens">
-      <figure><figcaption>OPT <span id="capO"></span></figcaption><canvas class="scr" id="cOPT"></canvas></figure>
-      <figure><figcaption>CONV <span id="capC"></span></figcaption><canvas class="scr" id="cCONV"></canvas></figure>
+      <figure><figcaption><span id="capOn">OPT</span> <span id="capO"></span></figcaption><canvas class="scr" id="cOPT"></canvas></figure>
+      <figure><figcaption><span id="capCn">CONV</span> <span id="capC"></span></figcaption><canvas class="scr" id="cCONV"></canvas></figure>
     </div>
     <div class="paper"><canvas id="seis"></canvas></div>
-    <div class="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i><span id="legO">OPT</span></span><span><i style="background:#d4231a"></i>CONV</span><span id="legQ"></span></div>
+    <div class="legend" id="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i><span id="legO">OPT</span></span><span><i style="background:#d4231a"></i>CONV</span><span id="legQ"></span></div>
   </section>
   <aside>
     <label class="f"><span data-i18n="what">What happens?</span>
-      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option></select></label>
+      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option></select></label>
     <div class="eqbox" id="custBox" hidden>
       <label class="f"><span data-i18n="your_eq">Your equation</span> <input id="eqText" type="text" value="u_tt = c^2*lap(u)" spellcheck="false" autocapitalize="off" autocomplete="off" dir="ltr"></label>
       <label class="f"><span data-i18n="pick_example">or pick an example</span>
@@ -96,17 +96,36 @@ details p{margin:8px 0}
     <label class="f"><span data-i18n="where">Where?</span>
       <select id="model"></select></label>
     <label class="file" id="fileLbl"><span data-i18n="photo">Use a photo or a drawing</span><input type="file" id="file" accept="image/*"></label>
-    <label class="f"><span data-i18n="edges">Edges of the box</span>
+    <label class="f wave"><span data-i18n="edges">Edges of the box</span>
       <select id="edges"><option value="open" data-i18n="edge_open">Open: waves leave</option><option value="walls" data-i18n="edge_walls">Walls: waves bounce</option><option value="freetop" data-i18n="edge_freetop">Free surface on top</option></select></label>
     <div><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="tap_puts">A tap on the screen puts a…</div>
       <div class="seg" role="group" data-i18n-aria="tap_mode" aria-label="Tap mode"><button id="mSource" aria-pressed="true"></button><button id="mRec" aria-pressed="false" data-i18n="mode_receiver">Receiver</button><button id="mPaint" aria-pressed="false" data-i18n="mode_paint">Paint</button></div></div>
-    <div class="rng"><span data-i18n="ppw">Points per wavelength</span><output id="oPpw"></output><input type="range" id="ppw" min="2" max="12" step="0.5" value="4"></div>
-    <div class="rng"><span data-i18n="grid">Grid points across</span><output id="oN"></output><input type="range" id="N" min="60" max="400" step="10" value="180"></div>
-    <div class="rng"><span data-i18n="speed">Speed</span><output id="oSp"></output><input type="range" id="speed" min="1" max="40" step="1" value="6"></div>
+    <div class="eqbox" id="tomoBox" hidden>
+      <label class="f"><span data-i18n="tomo_layout">Where are the shots and geophones?</span>
+        <select id="tLayout"><option value="line" data-i18n="tl_line">On the surface (field trip line)</option><option value="through" data-i18n="tl_through">Through the box (like a hospital scanner)</option><option value="around" data-i18n="tl_around">All around</option><option value="own" data-i18n="tl_own">My own (tap to place)</option></select></label>
+      <div class="rng"><span data-i18n="t_shots">Shots</span><output id="otS"></output><input type="range" id="tS" min="2" max="15" step="1" value="6"></div>
+      <div class="rng"><span data-i18n="t_geos">Geophones</span><output id="otG"></output><input type="range" id="tG" min="4" max="48" step="1" value="24"></div>
+      <div class="rng"><span data-i18n="t_noise">Picking error (%)</span><output id="otN"></output><input type="range" id="tN" min="0" max="5" step="0.5" value="1"></div>
+      <div class="rng"><span data-i18n="t_smooth">Smoothness of the image</span><output id="otSm"></output><input type="range" id="tSm" min="0" max="8" step="1" value="4"></div>
+      <div class="rng"><span data-i18n="t_cells">Image cells across</span><output id="otC"></output><input type="range" id="tC" min="8" max="40" step="1" value="20"></div>
+      <div class="row"><button class="primary" id="tMeasure" data-i18n="t_measure">Measure travel times</button><button class="primary" id="tInvert" data-i18n="t_invert">Make the image</button></div>
+      <div class="row"><button id="tReveal"></button><button id="tRays"></button></div>
+      <div class="row"><button id="tCopy" data-i18n="t_copy">Copy the data</button><button id="tPasteBtn" data-i18n="t_paste">Paste field data</button></div>
+      <div id="tPasteBox" hidden style="display:grid;gap:8px">
+        <p class="msg" data-i18n="t_paste_help"></p>
+        <textarea id="tPaste" rows="6" spellcheck="false" dir="ltr" style="font:14px ui-monospace,Menlo,monospace;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px;width:100%"></textarea>
+        <label class="f"><span data-i18n="t_units">Units</span><select id="tUnits"><option value="m_ms" data-i18n="u_m_ms">m and ms</option><option value="km_s" data-i18n="u_km_s">km and s</option></select></label>
+        <button class="primary" id="tUse" data-i18n="t_use">Use these data</button>
+      </div>
+      <p class="msg" id="tMsg"></p>
+    </div>
+    <div class="rng wave"><span data-i18n="ppw">Points per wavelength</span><output id="oPpw"></output><input type="range" id="ppw" min="2" max="12" step="0.5" value="4"></div>
+    <div class="rng wave"><span data-i18n="grid">Grid points across</span><output id="oN"></output><input type="range" id="N" min="60" max="400" step="10" value="180"></div>
+    <div class="rng wave"><span data-i18n="speed">Speed</span><output id="oSp"></output><input type="range" id="speed" min="1" max="40" step="1" value="6"></div>
     <div class="rng"><span data-i18n="brush">Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
-    <div class="row"><button class="primary" id="play"></button><button id="restart" data-i18n="restart">Restart</button></div>
-    <div class="row"><button id="listen" data-i18n="listen">Listen</button><button id="clear" data-i18n="clear">Clear receivers</button></div>
-    <div class="oct" role="group" data-i18n-aria="octave_group" aria-label="Pitch of the sound"><button id="octDown" data-i18n="oct_down">Lower</button><output id="oOct">0</output><button id="octUp" data-i18n="oct_up">Higher</button></div>
+    <div class="row wave"><button class="primary" id="play"></button><button id="restart" data-i18n="restart">Restart</button></div>
+    <div class="row wave"><button id="listen" data-i18n="listen">Listen</button><button id="clear" data-i18n="clear">Clear receivers</button></div>
+    <div class="oct wave" role="group" data-i18n-aria="octave_group" aria-label="Pitch of the sound"><button id="octDown" data-i18n="oct_down">Lower</button><output id="oOct">0</output><button id="octUp" data-i18n="oct_up">Higher</button></div>
     <div><div class="bar"></div><div class="barl"><span id="vlo">slow</span><span data-i18n="rock_speed">rock speed (km/s)</span><span id="vhi">fast</span></div></div>
     <p class="info" id="info"></p>
   </aside>
@@ -118,11 +137,13 @@ details p{margin:8px 0}
   <p data-i18n="about_3"></p>
   <p data-i18n="about_4"></p>
   <p data-i18n="about_5"></p>
+  <p data-i18n="about_6"></p>
   <p><span data-i18n="about_link">A toy version of flexOPT.jl (IPGP, Paris):</span> <a href="https://github.com/seismobassoon/flexOPT">github.com/seismobassoon/flexOPT</a></p>
 </details>
 <script>
 {
 /*ENGINE*/
+/*TOMO*/
 const PLANETS = /*PLANETS*/;   // DSM zones [rmin, rmax, Vp poly, Vs poly] in r/R: earth PREM, moon VPREMOON, mars TAYAK
 const I18N = /*I18N*/;
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,6 +243,7 @@ $('N').value = st.N; $('speed').value = st.speed;
 function seed() { if (st.eq === 'diffusion') addHeat(sim, ...st.src); else if (bumpMode()) dropBump(sim, ...st.src); }
 function rebuild() {
   const m = st.model;
+  if (st.eq === 'tomo') { labels(); $('vlo').textContent = m.vlo; $('vhi').textContent = m.vhi; tomoReset(); info(); sizeCanvases(); tomoDraw(); return; }
   try { sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType }); }
   catch (e) { $('eqMsg').textContent = errText(e); $('eqMsg').className = 'msg bad'; st.eqn = parseEquation('u_tt = c^2*lap(u)'); sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType }); }
   sim.src = km2idx(sim, ...st.src);
@@ -232,6 +254,7 @@ function rebuild() {
   info(); sizeCanvases(); draw();
 }
 async function selectModel(key) {
+  TS.field = false;
   try {
     if (!cache[key]) cache[key] = await LIB[key][1]();
     const m = cache[key]; st.key = key; st.model = m; st.src = m.src.slice(); st.recs = m.recs.map(r => r.slice()); st.edges = m.edges;
@@ -245,8 +268,15 @@ function labels() {
   $('mSource').textContent = T(st.eq === 'diffusion' ? 'mode_heat' : bumpMode() ? 'mode_bump' : 'mode_source');
   $('play').textContent = T(st.playing ? 'pause' : 'play'); $('oOct').textContent = (st.oct > 0 ? '+' : '') + st.oct;
   $('custBox').hidden = st.eq !== 'custom'; $('srcBox').hidden = st.eq !== 'elastic';
+  const tomo = st.eq === 'tomo';
+  $('tomoBox').hidden = !tomo; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo; $('legend').hidden = tomo;
+  $('capOn').textContent = tomo ? T('cap_truth_n') : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : 'CONV';
+  if (tomo) { $('capO').textContent = T('cap_truth'); $('capC').textContent = T('cap_image'); $('mSource').textContent = T('mode_shot'); $('mRec').textContent = T('mode_geo');
+    $('tReveal').textContent = T(TS.reveal ? 't_hide' : 't_reveal'); $('tRays').textContent = T(TS.rays ? 't_norays' : 't_rays'); }
+  else $('mRec').textContent = T('mode_receiver');
 }
 function info() {
+  if (st.eq === 'tomo') { $('info').textContent = T('info_tomo'); return; }
   const s = sim, f = x => Number(x.toPrecision(3));
   const grid = T('info_grid', { nx: s.nx, nz: s.nz, h: f(s.h), dt: f(s.dt) }), v = { f0: f(s.f0), ppw: st.ppw, grid, nx: s.nx, nz: s.nz };
   $('info').textContent = T(s.eq === 'wave' ? 'info_wave' : s.eq === 'elastic' ? 'info_elastic' : s.eq === 'custom' ? (s.eqn.order === 2 ? 'info_custom2' : 'info_custom1') : 'info_heat', v);
@@ -321,7 +351,7 @@ function seismo() {
 // ---------- loop
 let last = 0;
 function frame(ts) {
-  if (st.playing && sim) { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
+  if (st.playing && sim && st.eq !== 'tomo') { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
   requestAnimationFrame(frame);
 }
 
@@ -335,6 +365,7 @@ function keepPaint() { const s = sim, v = new Float64Array(s.nx * s.nz);
 for (const c of Object.values(cvs)) {
   c.addEventListener('pointerdown', e => {
     const [x, z] = kmAt(e, c); const mode = e.shiftKey ? 'rec' : st.mode;
+    if (st.eq === 'tomo') { tomoTap(mode, x, z, e, c); e.preventDefault(); return; }
     if (mode === 'rec') { st.recs.push([x, z]); addReceiver(sim, x, z); }
     else if (mode === 'paint') { painting = true; c.setPointerCapture(e.pointerId); doPaint(x, z); }
     else if (st.eq === 'diffusion') addHeat(sim, x, z);
@@ -342,12 +373,12 @@ for (const c of Object.values(cvs)) {
     else { st.src = [x, z]; sim.src = km2idx(sim, x, z); restart(sim); st.gain = 1e-12; st.peak = 0; }
     draw(); e.preventDefault();
   });
-  c.addEventListener('pointermove', e => { if (painting) { doPaint(...kmAt(e, c)); if (!st.playing) draw(); } });
-  c.addEventListener('pointerup', () => { if (painting) { painting = false; keepPaint(); } });
+  c.addEventListener('pointermove', e => { if (painting && st.eq === 'tomo') { tomoPaint(...kmAt(e, c)); return; } if (painting) { doPaint(...kmAt(e, c)); if (!st.playing) draw(); } });
+  c.addEventListener('pointerup', () => { if (painting) { painting = false; if (st.eq === 'tomo') { tomoChanged(); return; } keepPaint(); } });
 }
 const setMode = m => { st.mode = m; for (const [id, v] of [['mSource', 'source'], ['mRec', 'rec'], ['mPaint', 'paint']]) $(id).setAttribute('aria-pressed', String(v === m)); };
 $('mSource').onclick = () => setMode('source'); $('mRec').onclick = () => setMode('rec'); $('mPaint').onclick = () => setMode('paint');
-$('eq').onchange = e => { st.eq = e.target.value; rebuild(); };
+$('eq').onchange = e => { st.eq = e.target.value; if (st.eq !== 'tomo' && TS.field) { TS.field = false; selectModel(st.key); return; } rebuild(); };
 function applyEq() {
   try { st.eqn = parseEquation($('eqText').value); $('eqMsg').className = 'msg'; $('eqMsg').textContent = T(st.eqn.order === 2 ? 'eq_ok2' : 'eq_ok1');
     if (!st.playing) $('play').click(); rebuild(); }
@@ -373,6 +404,217 @@ $('file').onchange = async e => {
     $('model').add(new Option(libLabel(key), key)); $('model').value = key; selectModel(key); }
   catch (err) { $('info').textContent = T('err_photo'); }
 };
+// ---------- v2: tomography game and field data
+const TS = { g: null, layout: 'line', nS: 6, nG: 24, noise: 1, smoothIdx: 4, cells: 20, shots: [], geos: [], data: [], trueRays: null, res: null, reveal: false, rays: false, running: false, field: false, units: 'm_ms', score: null };
+const SMOOTH = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+const SHOTCOL = ['#d4231a', '#1f4fe0', '#e08a00', '#0a8f5a', '#8e3ccb', '#c2185b', '#00838f', '#6d4c41'];
+function tomoReset() {
+  if (TS.field) return;
+  const m = st.model, arr = m.vp || m.v, nx = 90, smp = sampleArr(m, arr, nx), n = smp.nx * smp.nz;
+  const s = new Float64Array(n), mask = new Uint8Array(n);
+  for (let k = 0; k < n; k++) { const v = smp.v[k]; const ok = Number.isFinite(v) && v > 0; mask[k] = ok ? 1 : 0; s[k] = ok ? 1 / v : 1e30; }
+  TS.g = { nx: smp.nx, nz: smp.nz, h: smp.h, s, mask, W: m.W, D: m.D };
+  tomoLayout(); tomoChanged(true);
+}
+const surfaceAt = x => { const g = TS.g, i = Math.min(g.nx - 1, Math.max(0, Math.floor(x / g.h)));
+  for (let j = 0; j < g.nz; j++) if (g.mask[i + j * g.nx]) return (j + 0.5) * g.h; return NaN; };
+function edgePoint(th) { // last point inside the medium going out from the centre
+  const g = TS.g, cx = g.W / 2, cz = g.D / 2; let last = null;
+  for (let r = 0; r < Math.hypot(g.W, g.D); r += g.h / 2) { const x = cx + r * Math.cos(th), z = cz + r * Math.sin(th);
+    if (x < 0 || z < 0 || x >= g.W || z >= g.D) break; const k = Math.floor(x / g.h) + Math.floor(z / g.h) * g.nx; if (g.mask[k]) last = [x, z]; else if (last) break; }
+  return last;
+}
+function sideCell(z, fromLeft) { const g = TS.g, j = Math.min(g.nz - 1, Math.max(0, Math.floor(z / g.h)));
+  for (let q = 0; q < g.nx; q++) { const i = fromLeft ? q : g.nx - 1 - q; if (g.mask[i + j * g.nx]) return [(i + 0.5) * g.h, (j + 0.5) * g.h]; } return null; }
+function tomoLayout() {
+  const g = TS.g, W = g.W, D = g.D, lin = (n, a, b) => Array.from({ length: n }, (_, k) => a + (b - a) * (n > 1 ? k / (n - 1) : 0.5));
+  if (TS.layout === 'own') return;
+  if (TS.layout === 'line') {
+    TS.geos = lin(TS.nG, 0.03 * W, 0.97 * W).map(x => [x, surfaceAt(x)]).filter(p => Number.isFinite(p[1]));
+    TS.shots = lin(TS.nS, 0.03 * W, 0.97 * W).map(x => [x, surfaceAt(x)]).filter(p => Number.isFinite(p[1]));
+  } else if (TS.layout === 'through') {
+    TS.shots = lin(TS.nS, 0.05 * D, 0.95 * D).map(z => sideCell(z, true)).filter(Boolean);
+    TS.geos = lin(TS.nG, 0.05 * D, 0.95 * D).map(z => sideCell(z, false)).filter(Boolean);
+  } else {
+    TS.shots = Array.from({ length: TS.nS }, (_, k) => edgePoint(-Math.PI / 2 + 2 * Math.PI * k / TS.nS)).filter(Boolean);
+    TS.geos = Array.from({ length: TS.nG }, (_, k) => edgePoint(-Math.PI / 2 + 2 * Math.PI * (k + 0.5) / TS.nG)).filter(Boolean);
+  }
+}
+function tomoChanged(quiet) {
+  TS.data = []; TS.trueRays = null; TS.res = null; TS.score = null;
+  if (!quiet) { $('tMsg').className = 'msg'; $('tMsg').textContent = ''; }
+  tomoDraw();
+}
+const pairs = () => { const d = []; for (const [sx, sz] of TS.shots) for (const [rx, rz] of TS.geos) if (Math.hypot(rx - sx, rz - sz) > 1.5 * TS.g.h) d.push({ sx, sz, rx, rz }); return d; };
+const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) * Math.SQRT2; };
+const tu = () => TS.field && TS.units === 'm_ms' ? ['m', 'ms', 1000] : (TS.g.W < 0.5 ? ['m', 'ms', 1000] : ['km', 's', 1]);
+function tomoMeasure() {
+  if (TS.field) return;
+  if (TS.shots.length < 1 || TS.geos.length < 2) { tMsg(T('t_need_geo'), true); return; }
+  const data = pairs(), fw = TOMO.forward(TS.g, data, true);
+  let mt = 0; data.forEach((d, n) => { d.t0 = fw.t[n]; mt += fw.t[n] / data.length; });
+  data.forEach(d => { const sig = TS.noise / 100 * d.t0; d.t = d.t0 + sig * gauss(); d.err = Math.max(sig, 0.002 * mt); });
+  TS.data = data; TS.trueRays = fw.rays; TS.res = null; TS.score = null;
+  tMsg(T('t_measured', { n: data.length, s: TS.shots.length, g: TS.geos.length }));
+  tomoDraw();
+}
+function tMsg(x, bad) { $('tMsg').textContent = x; $('tMsg').className = bad ? 'msg bad' : 'msg'; }
+function tomoInvert() {
+  if (TS.running) return;
+  if (!TS.data.length) { tMsg(T('t_need_data'), true); return; }
+  const g = TS.g, ch = g.W / TS.cells, c = { nx: TS.cells, nz: Math.max(2, Math.ceil(g.D / ch)), h: ch };
+  const surfaceLike = TS.data.every(d => Math.abs(d.sz - surfaceAt(d.sx)) < 2 * g.h && Math.abs(d.rz - surfaceAt(d.rx)) < 2 * g.h);
+  let v0, k = 0;
+  if (surfaceLike) { const b = TOMO.gradientStart(TS.data); v0 = b.v0; k = b.k; }
+  else { v0 = TS.data.reduce((a, d) => a + Math.hypot(d.rx - d.sx, d.rz - d.sz) / d.t, 0) / TS.data.length; }
+  const mErr = TS.data.reduce((a, d) => a + (d.err || 0), 0) / TS.data.length || 1e-3;
+  const it = TOMO.inverter({ g, mask: g.mask, data: TS.data, c, v0, k, surface: surfaceLike ? surfaceAt : null, iters: 6, smooth: SMOOTH[TS.smoothIdx], err: mErr });
+  TS.running = true; $('tInvert').disabled = true; $('tMeasure').disabled = true;
+  const [, tun, f] = tu();
+  const loop = () => {
+    let r; try { r = it.next(); } catch (e) { TS.running = false; $('tInvert').disabled = false; $('tMeasure').disabled = false; tMsg(String(e.message || e), true); return; }
+    if (!r.done) { TS.res = Object.assign({ c, partial: true }, r.value); tMsg(T('t_running', { it: r.value.it + 1, rms: (r.value.rms * f).toPrecision(3), tu: tun })); tomoDraw(); setTimeout(loop, 0); return; }
+    TS.res = Object.assign({ c }, r.value); TS.running = false; $('tInvert').disabled = false; $('tMeasure').disabled = TS.field;
+    const rms = r.value.hist[r.value.hist.length - 1];
+    let msg = T('t_done', { rms: (rms * f).toPrecision(3), tu: tun, noise: (mErr * f).toPrecision(2) });
+    if (!TS.field) { TS.score = tomoScore(); msg += ' ' + T('t_score', { err: TS.score.toFixed(0) }); }
+    tMsg(msg); tomoDraw();
+  };
+  setTimeout(loop, 0);
+}
+function tomoScore() { // mean |v_image − v_true| / v_true on cells crossed by rays
+  const g = TS.g, { c, vel, cover } = TS.res, sum = new Float64Array(c.nx * c.nz), cnt = new Float64Array(c.nx * c.nz);
+  for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) { const k = i + j * g.nx; if (!g.mask[k]) continue;
+    const q = Math.min(c.nx - 1, Math.floor((i + 0.5) * g.h / c.h)) + Math.min(c.nz - 1, Math.floor((j + 0.5) * g.h / c.h)) * c.nx; sum[q] += 1 / g.s[k]; cnt[q]++; }
+  let e = 0, n = 0; for (let q = 0; q < sum.length; q++) if (cover[q] > 0 && cnt[q] > 0) { const vt = sum[q] / cnt[q]; e += Math.abs(vel[q] - vt) / vt; n++; }
+  return n ? 100 * e / n : 0;
+}
+function tomoTap(mode, x, z, e, c) {
+  if (TS.running) return;
+  if (mode === 'paint') { if (TS.field) return; painting = true; c.setPointerCapture(e.pointerId); tomoPaint(x, z); return; }
+  if (TS.field) return;
+  if (TS.layout === 'line') { const zs = surfaceAt(x); if (Number.isFinite(zs)) z = zs; }
+  const k = Math.floor(x / TS.g.h) + Math.floor(z / TS.g.h) * TS.g.nx; if (!TS.g.mask[k]) return;
+  if (TS.layout !== 'own') { TS.layout = 'own'; $('tLayout').value = 'own'; }
+  (mode === 'rec' ? TS.geos : TS.shots).push([x, z]); tomoChanged();
+}
+function tomoPaint(x, z) {
+  const g = TS.g, m = st.model, v = m.vlo + st.brush * (m.vhi - m.vlo), R = Math.max(1.5, g.nx / 25);
+  const ic = x / g.h - 0.5, jc = z / g.h - 0.5;
+  for (let j = Math.max(0, Math.floor(jc - R)); j <= Math.min(g.nz - 1, Math.ceil(jc + R)); j++)
+    for (let i = Math.max(0, Math.floor(ic - R)); i <= Math.min(g.nx - 1, Math.ceil(ic + R)); i++) {
+      const k = i + j * g.nx; if (g.mask[k] && (i - ic) ** 2 + (j - jc) ** 2 <= R * R) g.s[k] = 1 / v; }
+  tomoDraw();
+}
+// ---- field data: one pick per line
+function parseField(text, units) {
+  const f = units === 'm_ms' ? 1000 : 1, data = [], lines = text.split(/\r?\n/);
+  lines.forEach((l, n) => { const s = l.replace(/#.*/, '').trim(); if (!s) return;
+    const v = s.split(/[\s,;\t]+/).map(Number);
+    if (v.some(x => !Number.isFinite(x)) || !(v.length === 3 || v.length === 5 || v.length === 6)) {
+      if (/[a-zA-Z]/.test(s) && !data.length) return;           // a header line
+      throw new Error(T('t_bad_line', { n: n + 1, text: s.slice(0, 40) })); }
+    const d = v.length === 3 ? { sx: v[0], sz: 0, rx: v[1], rz: 0, t: v[2] } : { sx: v[0], sz: v[1], rx: v[2], rz: v[3], t: v[4], err: v[5] };
+    for (const k of ['sx', 'sz', 'rx', 'rz', 't', 'err']) if (d[k] !== undefined) d[k] /= f;
+    if (d.t > 0) data.push(d); });
+  return data;
+}
+function useField() {
+  let data; try { data = parseField($('tPaste').value, $('tUnits').value); } catch (e) { tMsg(e.message, true); return; }
+  if (data.length < 3) { tMsg(T('t_need_data'), true); return; }
+  const xs = data.flatMap(d => [d.sx, d.rx]), zs = data.flatMap(d => [d.sz, d.rz]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), span = Math.max(x1 - x0, 1e-6), pad = 0.03 * span;
+  data.forEach(d => { d.sx += pad - x0; d.rx += pad - x0; d.sz = Math.max(d.sz, 0); d.rz = Math.max(d.rz, 0); });
+  const W = span + 2 * pad, D = Math.max(0.4 * W, 1.3 * Math.max(...zs, 0)), nx = 90, h = W / nx, nz = Math.max(10, Math.round(D / h));
+  const app = data.map(d => Math.hypot(d.rx - d.sx, d.rz - d.sz) / d.t).filter(v => v > 0).sort((a, b) => a - b);
+  const vlo = app[0] * 0.7, vhi = app[app.length - 1] * 2;
+  TS.field = true; TS.units = $('tUnits').value;
+  TS.g = { nx, nz, h: W / nx, s: new Float64Array(nx * nz).fill(1 / app[app.length >> 1]), mask: new Uint8Array(nx * nz).fill(1), W, D: nz * h };
+  const key = p => p[0].toFixed(9) + ',' + p[1].toFixed(9), uniq = a => [...new Map(a.map(p => [key(p), p])).values()];
+  TS.shots = uniq(data.map(d => [d.sx, d.sz])); TS.geos = uniq(data.map(d => [d.rx, d.rz]));
+  TS.data = data; TS.res = null; TS.trueRays = null; TS.layout = 'own'; $('tLayout').value = 'own';
+  st.model = { name: 'field', nx: 2, nz: 2, W, D: TS.g.D, v: new Float64Array(4).fill(1), vlo: +vlo.toPrecision(2), vhi: +vhi.toPrecision(2), src: [0, 0], recs: [], edges: 'open' };
+  $('vlo').textContent = st.model.vlo; $('vhi').textContent = st.model.vhi; $('tMeasure').disabled = true;
+  tMsg(T('t_field_ok', { n: data.length, s: TS.shots.length, g: TS.geos.length }));
+  sizeCanvases(); tomoDraw();
+}
+function copyData() {
+  const [xu, tun, f] = tu();
+  if (!TS.data.length) { tMsg(T('t_need_data'), true); return; }
+  const txt = `# x_shot (${xu}), z_shot (${xu}), x_geophone (${xu}), z_geophone (${xu}), time (${tun})\n` +
+    TS.data.map(d => [d.sx, d.sz, d.rx, d.rz, d.t].map(v => +(v * f).toPrecision(6)).join(', ')).join('\n');
+  $('tPaste').value = txt; $('tUnits').value = f === 1000 ? 'm_ms' : 'km_s';
+  try { navigator.clipboard.writeText(txt).then(() => tMsg(T('t_copied')), () => { $('tPasteBox').hidden = false; tMsg(T('t_copy_here')); }); }
+  catch (e) { $('tPasteBox').hidden = false; tMsg(T('t_copy_here')); }
+}
+// ---- drawing
+function tomoDraw() {
+  const g = TS.g; if (!g || st.eq !== 'tomo') return;
+  const m = st.model, span = (m.vhi - m.vlo) || 1, gray = v => { const t = Math.min(1, Math.max(0, (v - m.vlo) / span)); return [247 - 162 * t, 247 - 162 * t, 242 - 148 * t]; };
+  const img = new ImageData(g.nx, g.nz), cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.nz;
+  const put = (canvas, fill) => { for (let k = 0; k < g.nx * g.nz; k++) { const [r, gg, b] = fill(k); img.data.set([r, gg, b, 255], 4 * k); }
+    cv.getContext('2d').putImageData(img, 0, 0); const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, canvas.width, canvas.height); x.drawImage(cv, 0, 0, canvas.width, canvas.height); return x; };
+  const sky = [221, 232, 255];
+  // left: truth (or a curtain), right: image
+  let L;
+  if (TS.field) { L = put(cvs.OPT, k => [246, 246, 244]); }
+  else if (TS.reveal) L = put(cvs.OPT, k => g.mask[k] ? gray(1 / g.s[k]) : sky);
+  else { L = put(cvs.OPT, k => g.mask[k] ? ((((k % g.nx) >> 2) + ((k / g.nx | 0) >> 2)) % 2 ? [200, 200, 204] : [186, 186, 192]) : sky);
+    L.fillStyle = 'rgba(22,24,29,.55)'; L.font = `800 ${Math.round(cvs.OPT.height / 4)}px "Red Hat Display",sans-serif`; L.textAlign = 'center'; L.textBaseline = 'middle'; L.fillText('?', cvs.OPT.width / 2, cvs.OPT.height / 2); }
+  let Rx;
+  if (TS.res) {
+    const { c, vel, cover } = TS.res, sf = TOMO.fineSlowness(g, c, vel, g.mask);
+    Rx = put(cvs.CONV, k => { if (!g.mask[k]) return sky; const i = k % g.nx, j = k / g.nx | 0;
+      const q = Math.min(c.nx - 1, Math.floor((i + 0.5) * g.h / c.h)) + Math.min(c.nz - 1, Math.floor((j + 0.5) * g.h / c.h)) * c.nx;
+      const [r, gg, b] = gray(1 / sf[k]); return cover[q] > 0 ? [r, gg, b] : [r + (255 - r) * 0.65, gg + (255 - gg) * 0.65, b + (255 - b) * 0.65]; });
+  } else Rx = put(cvs.CONV, k => g.mask[k] ? [246, 246, 244] : sky);
+  const kx = cvs.OPT.width / g.W, dpr = devicePixelRatio || 1;
+  const rays = (ctx, R, col) => { if (!R) return; ctx.strokeStyle = col; ctx.lineWidth = 0.8 * dpr; ctx.globalAlpha = 0.45;
+    for (const pts of R) { ctx.beginPath(); pts.forEach(([x, z], i) => i ? ctx.lineTo(x * kx, z * kx) : ctx.moveTo(x * kx, z * kx)); ctx.stroke(); } ctx.globalAlpha = 1; };
+  if (TS.rays || TS.field) { rays(L, TS.res ? TS.res.rays : TS.trueRays, '#1f4fe0'); }
+  if (TS.rays && TS.res) rays(Rx, TS.res.rays, '#1f4fe0');
+  for (const ctx of [L, Rx]) tomoMarks(ctx, kx);
+  tomoPlot();
+}
+function tomoMarks(g, k) {
+  const dpr = devicePixelRatio || 1, sz = 7 * dpr; g.lineWidth = 1.2 * dpr; g.strokeStyle = '#111';
+  TS.geos.forEach(([x, z]) => { const X = x * k, Z = z * k; g.beginPath(); g.moveTo(X - sz * .7, Z - sz * .9); g.lineTo(X + sz * .7, Z - sz * .9); g.lineTo(X, Z + sz * .3); g.closePath(); g.fillStyle = '#2bbd4e'; g.fill(); g.stroke(); });
+  TS.shots.forEach(([x, z], s) => { const X = x * k, Z = z * k; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? sz * .45 : sz * 1.1, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(X + r * Math.cos(a), Z + r * Math.sin(a)); }
+    g.closePath(); g.fillStyle = SHOTCOL[s % SHOTCOL.length]; g.fill(); g.stroke(); });
+}
+function tomoPlot() {
+  const c = $('seis'), g = c.getContext('2d'), W = c.width, H = c.height, dpr = devicePixelRatio || 1;
+  g.clearRect(0, 0, W, H); g.font = `${12 * dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b';
+  if (!TS.data.length) { g.fillText(T('t_plot_empty'), 14 * dpr, 24 * dpr); return; }
+  const [xu, tun, f] = tu(), line = TS.data.every(d => d.rz < 0.15 * TS.g.D);
+  const gx = d => line ? d.rx : TS.geos.findIndex(p => Math.abs(p[0] - d.rx) + Math.abs(p[1] - d.rz) < 1e-9) + 1;
+  const xs = TS.data.map(gx), x0 = Math.min(...xs), x1 = Math.max(...xs), tmax = Math.max(...TS.data.map(d => d.t)) * 1.08;
+  const left = 46 * dpr, bot = 24 * dpr, top = 10 * dpr, X = v => left + (v - x0) / ((x1 - x0) || 1) * (W - left - 14 * dpr), Y = v => H - bot - v / tmax * (H - bot - top);
+  g.textAlign = 'center'; g.fillText(line ? T('t_axis_pos', { u: xu }) : T('t_axis_idx'), W / 2, H - 5 * dpr);
+  g.save(); g.translate(12 * dpr, H / 2); g.rotate(-Math.PI / 2); g.fillText(T('t_axis_t', { u: tun }), 0, 0); g.restore(); g.textAlign = 'right';
+  for (let k = 0; k <= 4; k++) { const v = tmax * k / 4; g.fillText(+(v * f).toPrecision(2), left - 4 * dpr, Y(v) + 4 * dpr); }
+  g.textAlign = 'start';
+  const shotKey = d => d.sx + ',' + d.sz, keys = [...new Set(TS.data.map(shotKey))];
+  keys.forEach((key, s) => {
+    const col = SHOTCOL[s % SHOTCOL.length], idx = TS.data.map((d, n) => [d, n]).filter(([d]) => shotKey(d) === key).sort((a, b) => gx(a[0]) - gx(b[0]));
+    g.fillStyle = col; for (const [d] of idx) { g.beginPath(); g.arc(X(gx(d)), Y(d.t), 2.6 * dpr, 0, 7); g.fill(); }
+    if (TS.res && TS.res.pred) { g.strokeStyle = col; g.lineWidth = 1.4 * dpr; g.beginPath(); idx.forEach(([d, n], i) => { const p = TS.res.pred[n]; if (Number.isFinite(p) && p < 1e20) (i ? g.lineTo : g.moveTo).call(g, X(gx(d)), Y(p)); }); g.stroke(); }
+  });
+}
+// ---- controls
+$('tLayout').onchange = e => { TS.layout = e.target.value; if (TS.layout !== 'own') tomoLayout(); else { TS.shots = []; TS.geos = []; } tomoChanged(); };
+const tRange = (id, out, set) => { $(id).oninput = e => { set(+e.target.value); $(out).textContent = e.target.value; }; $(out).textContent = $(id).value; };
+tRange('tS', 'otS', v => { TS.nS = v; if (!TS.field && TS.layout !== 'own') { tomoLayout(); tomoChanged(); } });
+tRange('tG', 'otG', v => { TS.nG = v; if (!TS.field && TS.layout !== 'own') { tomoLayout(); tomoChanged(); } });
+tRange('tN', 'otN', v => { TS.noise = v; });
+$('tSm').oninput = e => { TS.smoothIdx = +e.target.value; $('otSm').textContent = SMOOTH[TS.smoothIdx]; }; $('otSm').textContent = SMOOTH[TS.smoothIdx];
+tRange('tC', 'otC', v => { TS.cells = v; });
+$('tMeasure').onclick = tomoMeasure; $('tInvert').onclick = tomoInvert;
+$('tReveal').onclick = () => { TS.reveal = !TS.reveal; labels(); tomoDraw(); };
+$('tRays').onclick = () => { TS.rays = !TS.rays; labels(); tomoDraw(); };
+$('tPasteBtn').onclick = () => { $('tPasteBox').hidden = !$('tPasteBox').hidden; };
+$('tUse').onclick = useField; $('tCopy').onclick = copyData;
+
 // sound: wave-like traces are played as sound waves (playback speed sets the pitch, ×2 per octave);
 // slow ones (heat, bumps) as a melody whose pitch follows the value (two octaves of range)
 let actx = null;
@@ -419,14 +661,14 @@ function applyLang(l) {
   for (const o of $('model').options) o.textContent = libLabel(o.value);
   EXAMPLES.forEach(([lab, eq], i) => { $('eqEx').options[i].textContent = T(lab) + ':  ' + eq; });
   if (!$('eqMsg').classList.contains('bad')) $('eqMsg').textContent = T('eq_help');
-  if (sim) { labels(); info(); draw(); }
+  if (st.eq === 'tomo' && TS.g) { labels(); info(); tomoDraw(); } else if (sim) { labels(); info(); draw(); }
 }
 for (const [code, d] of Object.entries(I18N)) $('lang').add(new Option(d._name || code, code));
 $('lang').onchange = e => applyLang(e.target.value);
 LANG = pickLang(); $('lang').value = LANG; applyLang(LANG);
 
 addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
-new ResizeObserver(() => { if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
+new ResizeObserver(() => { if (st.eq === 'tomo' && TS.g) { sizeCanvases(); tomoDraw(); } else if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
 
 selectModel('box').then(() => requestAnimationFrame(frame));
 }

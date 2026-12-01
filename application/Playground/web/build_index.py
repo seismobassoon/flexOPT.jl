@@ -74,7 +74,8 @@ print("languages:", ", ".join(f"{c} ({d.get('_name', c)})" for c, d in langs.ite
 
 b64 = lambda p: base64.b64encode(open(p, "rb").read()).decode()
 t = open(os.path.join(here, "template.html"), encoding="utf-8").read()
-t = t.replace("/*ENGINE*/", open(os.path.join(here, "engine.js")).read())
+t = t.replace("/*ENGINE*/", open(os.path.join(here, "engine.js"), encoding="utf-8").read())
+t = t.replace("/*TOMO*/", open(os.path.join(here, "tomo.js"), encoding="utf-8").read())
 t = t.replace("/*PLANETS*/", json.dumps(planets, separators=(",", ":")))
 t = t.replace("/*MARM*/", b64(os.path.join(app, "models", "marmousi_vp_1.5-5.5kms.png")))
 t = t.replace("/*I18N*/", json.dumps(langs, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))

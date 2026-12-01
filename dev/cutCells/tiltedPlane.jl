@@ -29,6 +29,13 @@ const TP = (vp=6000.0, vs=3464.0, rho=2700.0, halfWidth=60e3, voidCapCells=3, du
     outputSampling=0.10, referenceDx=500.0, pointsPerSWavelength=16, rickerSharpness=1.5,
     temporalRefinement=2)
 TILT_CODE_VERSION = "v1-2026-11-24"   # results unchanged by the v2 metric/control additions
+# perf step 3: ENV FLEXOPT_MARCH=lumped -> lumped explicit step on the condensed system
+# (dev/stencilKernel/lumpedMarch.jl), FLEXOPT_CORRECTIONS=k (default 2), instead of LU.
+TILT_MARCH = get(ENV, "FLEXOPT_MARCH", "lu")
+TILT_MARCH in ("lu", "bicgstab", "lumped") || error("FLEXOPT_MARCH must be lu or lumped")
+TILT_MARCH == "bicgstab" && (TILT_MARCH = "lu")          # same switch name as run3D.jl
+TILT_K = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "2"))
+TILT_MARCH == "lumped" && include(joinpath(flexopt_root, "dev", "stencilKernel", "lumpedMarch.jl"))
 dxTilt = parse(Float64, get(ENV, "FLEXOPT_TILT_DX", "500.0"))
 fTilt = TP.rickerSharpness * TP.vs / (TP.pointsPerSWavelength * TP.referenceDx)
 delayTilt = 1.5 / fTilt
@@ -127,7 +134,7 @@ function runTiltedPlane(case)
     println("  cut-cell rows: $(round(rowsTime; digits=1)) s")
     system = freeSurface ?
         flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid) : volume
-    checkFactorization(system)
+    TILT_MARCH == "lu" && checkFactorization(system)
 
     # source: Gaussian weights around the source point, force along caseForce
     specs = caseSourceWeights(case, x, z)
@@ -145,8 +152,11 @@ function runTiltedPlane(case)
         source[linear[i, k], 2, :] .+= w * scale * force[2] .* wavelet
     end
     stride = max(1, round(Int, TP.outputSampling / dt))
-    marchTime = @elapsed propagation = propagateLinearSystem(system, steps, dt; sourceFull=source,
-        output_stride=stride, blowup_limit=1e8, solver_name="$(CUT_VARIANT) $(case)", scheme=:direct)
+    marchTime = @elapsed propagation = TILT_MARCH == "lu" ?
+        propagateLinearSystem(system, steps, dt; sourceFull=source,
+            output_stride=stride, blowup_limit=1e8, solver_name="$(CUT_VARIANT) $(case)", scheme=:direct) :
+        condensedLumpedPropagate(system, freeSurface ? solid : trues(nx, nz), freeSurface ? aggregation : [],
+            steps, dt; sourceFull=source, output_stride=stride, corrections=TILT_K, blowup_limit=1e8)
     propagation.stopped_early && error("propagation stopped early (blow-up) for $case")
     println("  propagation: $(round(marchTime; digits=1)) s")
     history = propagation.history                 # (nx, nz, 2, nt)
@@ -179,6 +189,7 @@ function topoCacheParams(case)
     caseKind(case) == :hill && (params["case"] = "hill")
     CUT_SCHEME == "OPT3" || (params["scheme"] = CUT_SCHEME)
     CUT_GEOMETRY == "cut" || (params["geometry"] = CUT_GEOMETRY)
+    TILT_MARCH == "lumped" && (params["march"] = "lumpedX$(TILT_K)")
     params
 end
 

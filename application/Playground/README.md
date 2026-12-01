@@ -98,6 +98,20 @@ Choose *Write your own equation*, then type a rule in the box (or pick an exampl
 
 For rock waves and your own equations, the left screen uses an **"OPT-style"** recipe: the biggest error of each derivative is cancelled, so it is 4th order. The right screen uses the usual 2nd-order recipe. This is a simplified cousin of flexOPT's optimally accurate operators, not flexOPT itself.
 
+### Find what is hidden (tomography game)
+
+Choose **Find what is hidden** in *What happens?*. The left screen hides the underground (a grey "?"); the right one shows your image.
+
+1. One person picks a model in *Where?*, or paints something with *Paint*, or loads a drawing. The others don't look!
+2. Choose where the **shots** (stars) and **geophones** (triangles) go: on the surface like a field trip line, through the box like a hospital scanner, all around, or tap to place them yourself.
+3. Press **Measure travel times**: the playground "shoots" and reads when the first wave reaches each geophone (with a small picking error you can choose).
+4. Press **Make the image**: the computer guesses the rocks from all the travel times, in a few rounds, while you watch. The plot below shows the measured times (dots) and the times your image predicts (lines).
+5. Press **Show the truth** and compare. The score is the image error, counted only where rays went (faded cells = no ray went there).
+
+**With real field data** (hammer seismics, geophones, phones…): pick the first-arrival time on each record, then press **Paste field data** and paste one line per pick, either `x_shot, x_geophone, time` (a straight line on flat ground) or `x_shot, z_shot, x_geophone, z_geophone, time`, in metres and milliseconds (or km and s). **Copy the data** gives the same format, so you can also play with the game's data in a spreadsheet.
+
+Good to know: a line on the surface only "sees" down to about a quarter or a third of its length, and rays go around slow bodies (so a slow lens can stay faint). Both are true in real life too.
+
 ---
 
 ## Things to try
@@ -177,6 +191,9 @@ application/Playground/
 ├── qr/                     QR codes (online version, this README) + printable cards
 └── web/                    the online version: ONE self-contained index.html (~150 KB)
     ├── template.html, engine.js   sources (engine.js = JavaScript port of core.jl)
+    ├── tomo.js             v2 tomography: eikonal (fast sweeping), rays down −∇T, damped + smoothed
+    │                       least squares (CGLS) on coarse cells, 6 nonlinear rounds; 1-D gradient start
+    │                       model (analytic v0 + k z travel times) for surface data
     ├── i18n/<code>.json    every text of the page, one file per language (en, fr, ja, ...)
     ├── i18n_sheet.py       language files <-> one spreadsheet (i18n/translations.csv) for translators
     └── build_index.py      rebuilds index.html (embeds engine, PREM, images, all languages)
@@ -187,5 +204,6 @@ application/Playground/
 * **Online copy:** `web/index.html` is published as `playground/index.html` in the `seismobassoon.github.io` repository (https://seismobassoon.github.io/playground/). After changing `template.html` or `engine.js`, run `web/build_index.py` and copy `index.html` there again.
 * **v1 schemes (typed equations, elastic):** these are *OPT-style*, not flexOPT's OPT recipes. For typed equations: RK4 in time for both panels, so the difference is purely spatial (2nd- vs 4th-order centred differences; time step from the spectral radius of the 4th-order operator, including the speed the brush can paint). For elastic: Virieux staggered velocity-stress with 2nd-order (CONV) or Levander 4th-order (OPT-style) derivatives, material at the nodes, vacuum above a free surface, Vs = Vp/√3 (0 if Vp ≤ 1.6 km/s), Gardner-like density, and PREM's own Vs for the Earth. The parser never evaluates code: it builds coefficient functions of `c` and refuses non-linear terms.
 * **Checked (JavaScript engine, Node + headless Chromium):** with typed waves at 3 points per wavelength, CONV arrives about 0.5 s late against OPT-style; advection moves at exactly the typed speed; the backwards heat equation blows up and is caught; an elastic explosion gives P only; there is no S below a vertical push; the PREM P wave refracts into the core. The Julia files mirror the same code.
-* **Next:** a "flexOPT engine" switch on the desktop that sends typed equations to flexOPT's real OPT recipes; webcam capture on the desktop; field-trip tomography (v2). The online version can be hosted anywhere (GitHub Pages, Dropbox, USB key), because `web/index.html` needs no server.
+* **v2 tomography (web only for now):** first-order eikonal on a 90-point grid, rays traced back from each geophone down −∇T, slowness on coarse cells solved by CGLS with neighbour smoothing (λ scaled to the column norm of G, set by the *Smoothness* slider) and light damping, each round's change capped at ±30 % per cell. Surface data start from the best 1-D model v0 + k·depth (grid search on the analytic gradient travel times). Checked in Node: crosswell slow lens recovered to ~10 % with the misfit at the noise level; a 5 m slow layer over fast rock (field-style picks in m and ms) fitted to 0.3 ms.
+* **Next:** the tomography in the desktop window; a "flexOPT engine" switch that sends typed equations to flexOPT's real OPT recipes; webcam capture on the desktop; reading phone or geophone recordings directly and picking first arrivals in the app. The online version can be hosted anywhere (GitHub Pages, Dropbox, USB key), because `web/index.html` needs no server.
 * Outputs (screenshots, WAV) go to `outputs/` (git-ignored).

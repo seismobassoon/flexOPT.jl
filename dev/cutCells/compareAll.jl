@@ -36,26 +36,36 @@ using DrWatson, JLD2, CairoMakie, Printf, LinearAlgebra, Statistics
 CairoMakie.activate!(type="png")
 
 const CA = (dx=500.0, codeVersion="v1-2026-11-24", residualGain=5.0)
-flexVariants = [("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
+flexVariants = Any[("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
+# perf step 3: cut-cell runs with the lumped explicit step (tiltedPlane.jl FLEXOPT_MARCH=lumped),
+# drawn dotted when present. ENV FLEXOPT_COMPARE_LUMPED="2 3" (list of k; "" = none).
+lumpedKs = parse.(Int, split(get(ENV, "FLEXOPT_COMPARE_LUMPED", "2")))
+for k in lumpedKs, sch in ("OPT3", "OPT5")
+    push!(flexVariants, (sch, "cut", "lumpedX$k"))
+end
 codeLabel = Dict(("OPT3", "cut") => "OPT3 cut-cell", ("OPT3", "zigzag") => "OPT3 zigzag",
     ("OPT5", "cut") => "OPT5 cut-cell", ("OPT5", "zigzag") => "OPT5 zigzag",
-    "specfem" => "SPECFEM2D (case mesh, 2 km)", "swpc" => "SeismicWavePC (staircase)")
+    "specfem" => "SPECFEM2D (case mesh, 2 km)", "swpc" => "SeismicWavePC (staircase)",
+    [(sch, "cut", "lumpedX$k") => "$sch cut-cell lumped k=$k" for k in lumpedKs for sch in ("OPT3", "OPT5")]...)
 codeStyle = Dict(("OPT3", "cut") => (color=:dodgerblue, linestyle=:solid, linewidth=1.5),
     ("OPT3", "zigzag") => (color=:darkorange, linestyle=:dash, linewidth=1.5),
     ("OPT5", "cut") => (color=:crimson, linestyle=:solid, linewidth=1.5),
     ("OPT5", "zigzag") => (color=:purple, linestyle=:dash, linewidth=1.8),
     "reference" => (color=:black, linestyle=:solid, linewidth=3.0),
     "specfem" => (color=:gray55, linestyle=:solid, linewidth=2.0),
-    "swpc" => (color=:forestgreen, linestyle=:dot, linewidth=1.8))
+    "swpc" => (color=:forestgreen, linestyle=:dot, linewidth=1.8),
+    [(sch, "cut", "lumpedX$k") => (color=sch == "OPT3" ? :deepskyblue4 : :firebrick4, linestyle=:dot, linewidth=2.0)
+        for k in lumpedKs for sch in ("OPT3", "OPT5")]...)
 
 # ---------------------------------------------------------------- loading
-function flexCacheFile(case, scheme, geometry)
+function flexCacheFile(case, scheme, geometry, march=nothing)
     params = Dict{String,Any}("stage" => "tiltedPlane", "theta" => caseTheta(case), "dx" => CA.dx,
         "halfWidth" => GC.halfWidth, "duration" => GC.duration,
         "extension" => scheme == "OPT5" ? "cubic" : "linear", "codeVersion" => CA.codeVersion)
     caseKind(case) == :hill && (params["case"] = "hill")
     scheme == "OPT3" || (params["scheme"] = scheme)
     geometry == "cut" || (params["geometry"] = geometry)
+    isnothing(march) || (params["march"] = march)          # same key as tiltedPlane.jl topoCacheParams
     datadir("dev/cutCells", "tiltedPlane_$(commonBatchs.hash_parameters(params)).jld2")
 end
 referenceFile(code, case) = joinpath(@__DIR__, "outputs", "references", "$(code)_$(case).jld2")
