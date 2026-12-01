@@ -58,3 +58,22 @@ user's OK; Claude-authored code otherwise goes in `dev/`, `helpers/`, `notebooks
   constraints (extension rows have zero lumped blocks).
 - Validation against SPECFEM in 1-D, 2-D, then 3-D, as for the cut cells; raw traces,
   no normalisation, wiggle plots. Possible material for the OPT paper (Fuji & Duretz).
+
+## Results, Dec. 1 2026 (oblique10 --small, 416 steps, csr, 8 threads; `runLumping.sh`)
+
+Lumped blocks P, k Richardson corrections x += P (b - A x), k products Ar per step. Error = raw traces
+(all receivers, 3 components) vs BiCGStab 1e-10 (march 18.7 s).
+
+| start x0            | k | max|Δu|/max|u| | ‖Δu‖/‖u‖ | march | note |
+|---------------------|---|---------|---------|-------|------|
+| P b                 | 1 | 1.7e-1  | 3.9e-1  | 3.7 s | stable but wrong: error on u, not on its 2nd time difference |
+| 2u^n − u^(n−1)      | 1 | 2.5e-2  | 2.4e-2  | 3.2 s | **unstable**: residual 1e-5 → 13 and max|u| ×100 after step ~360 |
+| 2u^n − u^(n−1)      | 2 | 1.0e-3  | 8.4e-4  | 3.9 s | stable over 2 s, residual decreasing to 5e-6 |
+| 2u^n − u^(n−1)      | 3 | 4.8e-5  | 7.3e-5  | 4.7 s | stable |
+
+The extrapolated start (Takeuchi & Geller 2000 idea) is what makes lumping work: each correction gains
+×10–20. With k = 2 the Ar products are no longer the main cost: right-hand side (Lr, 18.5 M nnz,
+~3 ms/product) 1.2–1.4 s + rest 0.7 s. Each run still spends ~330 s on geometry + cut-cell rows (not cached).
+
+Open: long-time stability of k = 2 (k = 1 blew up only after ~1.7 s); compare the k = 2 error (8e-4)
+with the OPT3 discretisation error vs SPECFEM; flat3D to separate the cut-cell rows.
