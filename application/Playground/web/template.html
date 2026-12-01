@@ -51,6 +51,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within
 .eqbox input{font:500 16px ui-monospace,Menlo,Consolas,monospace;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 10px;width:100%}
 .msg{font-size:13px;margin:0;color:var(--mute)}.msg.bad{color:var(--red);font-weight:600}
 [hidden]{display:none!important}
+.home{display:inline-block;margin-bottom:4px;font-size:.9em;color:inherit;opacity:.75;text-decoration:none}.home:hover{opacity:1;text-decoration:underline}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .lang select{font:500 15px "Red Hat Text",sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -68,6 +69,7 @@ details p{margin:8px 0}
 </head>
 <body>
 <header>
+  <a id="home" class="home" href="https://seismobassoon.github.io/">← Nobuaki Fuji</a>
   <div class="top"><h1 data-i18n="title">flexOPT.jl playground</h1>
     <label class="lang"><span class="sr" data-i18n="language">Language</span><select id="lang" aria-label="Language"></select></label></div>
   <p data-i18n="intro">The same wave is computed twice on the same grid: with **OPT**, the optimally accurate operators, and with **CONV**, ordinary finite differences. Lower the points per wavelength and watch which one breaks.</p>
@@ -658,6 +660,7 @@ function applyLang(l) {
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = rich(T(el.dataset.i18n));
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', T(el.dataset.i18nAria));
   document.title = T('title');
+  $('home').href = 'https://seismobassoon.github.io/' + ({ en: '', ja: 'jp/', zh: 'cn/' }[l] ?? l + '/');
   for (const o of $('model').options) o.textContent = libLabel(o.value);
   EXAMPLES.forEach(([lab, eq], i) => { $('eqEx').options[i].textContent = T(lab) + ':  ' + eq; });
   if (!$('eqMsg').classList.contains('bad')) $('eqMsg').textContent = T('eq_help');
