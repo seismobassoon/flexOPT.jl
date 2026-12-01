@@ -473,6 +473,36 @@ function famousEquation(::Val{:eq_3DsismoTimeIsoHeteroForce})
 end
 
 
+function famousEquation(::Val{:eq_3DsismoFreqIsoHetero})
+    # 3D isotropic elastic equation in the frequency domain (added 2026-12-01,
+    # dev/japanTrench_nov2026), Fourier convention e^{iωt}:
+    #     m u - ∇·(C:∇u) = F,   e.g. m = -ρω² + iωργ  (ρ ∂t²u + ργ ∂tu - ∇·σ = F)
+    # m, λ and μ are all spatial fields, so the assembled operator is LINEAR in
+    # (m, λ, μ): one assembly with (ρ, 0, 0) gives the mass matrix, one with
+    # (0, λ, μ) the stiffness, and A(ω) = -ω² M[ρ] + iω M[ργ] + K[λ, μ]
+    # + c(ω) K[λ/Q..., μ/Qμ] for every (complex) frequency and constant-Q
+    # complex moduli, without re-assembling per frequency.
+    @variables m(x,y,z) (C(x,y,z))[1:3,1:3,1:3,1:3]
+    @variables u(x,y,z)[1:3] F(x,y,z)[1:3]
+    @variables λ(x,y,z) μ(x,y,z)
+    δ = Matrix(I, 3, 3)
+    @tullio C[i,j,k,l] := λ * δ[i,j]*δ[k,l] +
+        μ*(δ[i,k]*δ[j,l] + δ[i,l]*δ[j,k])
+    @tullio traction[i] := ∇₃[j](C[i,j,k,l] * ∇₃[l](u[k]))
+
+    exprs = ntuple(i -> m * u[i] - traction[i], 3)
+    fields = ntuple(i -> u[i], 3)
+    vars = (m, λ, μ)
+    extexprs = ntuple(i -> F[i], 3)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
+
 function famousEquation(::Val{:eq_2Dgoundwater})
     @variables hₚ(x,z,t) hₚᵏ(x,z) f(x,z,t)
     @variables cₛ Λ c₁ γ
