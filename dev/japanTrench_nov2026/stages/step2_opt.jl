@@ -28,7 +28,7 @@ optCacheParams = Dict{String,Any}(
     "recipe" => (supplementaryOrder=optSupplementaryOrder, gpu=recipeOnGPU),
     "marching" => (scheme=string(optTimeMarchingScheme), predictor=string(optPredictorMode),
         iterations=optCorrectorIterations, tolerance=optCorrectorTolerance,
-        relaxation=optCorrectorRelaxation),
+        relaxation=optCorrectorRelaxation, predictorStart=string(optPredictorStart)),
     "output" => (traceStride=traceStride, snapStride=snapStride),
 )
 optPrefix = "opt_$(japanTrenchCase)"

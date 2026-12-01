@@ -86,3 +86,14 @@ growth; the late ~1e-5 level is the reverberation of the small box with only 6 C
 lumping instability). Timings: k=3 march 20.3 s (Ar 8.8 s at 1.41 ms, Lr 6.9 s at 3.3 ms); the k=2 run
 was slowed by machine load (Ar 3.65 ms/product, geometry 89 s instead of 70 s), so its 35.8 s is not
 meaningful; expected ≈ 15 s. Lr (two past levels, 18.5 M nnz) is now the largest single cost.
+
+### Dec. 1 evening: src + projects
+
+* `src/numSolvers/linearSolution.jl` (approved): `propagateLinearSystem(...; predictor_start=:extrapolated,
+  residual_stride=n)`; defaults unchanged.
+* `dev/stencilKernel/lumpedMarch.jl`: `condensedLumpedPropagate` (condensed cut-cell systems, any dimension:
+  the src path cannot lump extension rows, block 1 − Σw = 0). Validation scripts: `lumping1D.jl` (exact),
+  `validateLumping2D.sh` (LU, SPECFEM2D), `validateLumping3D.sh` (BiCGStab, SPECFEM3D).
+* `dev/greenland_nov2026`, `dev/japanTrench_nov2026`: march now starts from 2uⁿ − uⁿ⁻¹ with 3 corrections
+  (was P⁻¹b + 8); `FLEXOPT_PREDICTOR_START=predictor FLEXOPT_CORRECTIONS=8` restores the old march (cache key
+  `marching.predictorStart`). Time vs frequency benchmark: `run.jl fcomp tiny` (figures tagged with the march).

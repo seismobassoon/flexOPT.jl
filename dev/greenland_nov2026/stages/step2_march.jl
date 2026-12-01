@@ -48,6 +48,7 @@ residualPerStep = zeros(optSteps)
 stoppedEarly = false
 lastStep = optSteps
 progressStride = max(1, optSteps ÷ 25)
+uPrev = zeros(Np * NF)                   # uⁿ⁻¹ for optPredictorStart = :extrapolated
 marchStart = time()
 
 for n in 1:optSteps
@@ -60,7 +61,11 @@ for n in 1:optSteps
     end
     mul!(rhs, Lknown, vec(knownField), -1.0, 0.0)
     mul!(rhs, Rsource, forceValues, 1.0, 1.0)
-    applyLumpedFuturePredictor!(u, lumpedPredictor, rhs)
+    if optPredictorStart === :extrapolated    # u ← 2uⁿ − uⁿ⁻¹ (u holds uⁿ), uⁿ⁻¹ ← uⁿ
+        correction .= u; u .= 2 .* u .- uPrev; uPrev .= correction
+    else                                      # before Dec. 2026: u ← P⁻¹ b
+        applyLumpedFuturePredictor!(u, lumpedPredictor, rhs)
+    end
     rhsNorm = max(norm(rhs), eps())
     used = 0
     for it in 1:optCorrectorIterations
@@ -71,10 +76,15 @@ for n in 1:optSteps
         u .+= optCorrectorRelaxation .* correction
         used = it
     end
-    mul!(residual, Afuture, u)
-    residual .= rhs .- residual
+    # residual of the accepted field: one extra product, only on the progress lines
+    if n % progressStride == 0 || n == optSteps
+        mul!(residual, Afuture, u)
+        residual .= rhs .- residual
+        residualPerStep[n] = norm(residual) / rhsNorm
+    else
+        residualPerStep[n] = NaN
+    end
     iterationsPerStep[n] = used
-    residualPerStep[n] = norm(residual) / rhsNorm
 
     amplitude = maximum(abs, u)
     if !isfinite(amplitude) || amplitude > blowupLimit

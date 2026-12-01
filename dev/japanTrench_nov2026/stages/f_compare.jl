@@ -28,10 +28,10 @@ function compareFigure(along)
             along == :x ? "E-W" : "N-S", componentName[c], misfit)
     end
     Label(fig[0, :], (along == :x ? "E-W line (y = 0)" : "N-S line (x = 0)") *
-        @sprintf(": time domain (black, Cerjan) vs frequency domain (red, sponge + ω_I), Q off, common scale (max %.2e m)\n",
-            amax) * planeWaveLabel(PLANE_WAVE, sheet) * " — " * japanTrenchCase; fontsize=13)
+        @sprintf(": time domain (black, Cerjan, march %s) vs frequency domain (red, sponge + ω_I), Q off, common scale (max %.2e m)\n",
+            optMarchTag, amax) * planeWaveLabel(PLANE_WAVE, sheet) * " — " * japanTrenchCase; fontsize=13)
     return fig
 end
-devSave(compareFigure(:x), "compare_time_freq_EW")
-devSave(compareFigure(:y), "compare_time_freq_NS")
+devSave(compareFigure(:x), "compare_time_freq_EW_$(optMarchTag)")
+devSave(compareFigure(:y), "compare_time_freq_NS_$(optMarchTag)")
 nothing

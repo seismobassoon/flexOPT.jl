@@ -23,7 +23,7 @@ optCacheParams = Dict{String,Any}(
     "freeSurface" => freeSurfaceClosure,
     "marching" => (scheme=optTimeMarchingScheme, predictor=optPredictorMode,
         iterations=optCorrectorIterations, tolerance=optCorrectorTolerance,
-        relaxation=optCorrectorRelaxation),
+        relaxation=optCorrectorRelaxation, predictorStart=string(optPredictorStart)),
     "snapshotEvery" => snapshotEvery,
 )
 devRedo!("opt", optCacheParams, GREENLAND_CACHE_DIR, "opt_$(greenlandCase)")

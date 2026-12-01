@@ -81,7 +81,15 @@ duration = 200.0          # s
 courant = 0.25            # dt = courant * dx / (sqrt(3) * Vp_max)
 optTimeMarchingScheme = :predictor_corrector
 optPredictorMode = :lumped_future
-optCorrectorIterations = 8
+# Dec. 2026 (dev/stencilKernel/HANDOFF_lumping.md): start each step from u = 2uⁿ − uⁿ⁻¹ so the
+# lumped corrections only act on the second time difference; 2–3 corrections then match a
+# converged solve to 1e-3–1e-4 (3-D cut-cell test). Before: u = P⁻¹b and 8 corrections
+# ("3 left accepted residuals up to 4e-2 (median 3e-4) on the quick grid").
+# ENV FLEXOPT_PREDICTOR_START=predictor and FLEXOPT_CORRECTIONS=8 give the old march back.
+optPredictorStart = Symbol(get(ENV, "FLEXOPT_PREDICTOR_START", "extrapolated"))
+optPredictorStart in (:extrapolated, :predictor) || error("FLEXOPT_PREDICTOR_START must be extrapolated or predictor")
+optCorrectorIterations = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "3"))
+optMarchTag = (optPredictorStart === :extrapolated ? "lumpedX" : "lumpedPb") * string(optCorrectorIterations)
 optCorrectorTolerance = 1e-6
 optCorrectorRelaxation = 1.0
 blowupLimit = 1e3         # m
