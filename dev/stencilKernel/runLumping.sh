@@ -21,6 +21,6 @@ done
 echo; echo "=== summary ($CASE $SIZE)"
 for K in $KS; do
     printf "k=%s  " "$K"
-    grep -h "vs BiCGStab\|blow-up\|stopping" "$OUT/${CASE}${SIZE}_k$K.log" | tail -1
+    grep -h "vs BiCGStab\|blow-up\|stopping\|ERROR" "$OUT/${CASE}${SIZE}_k$K.log" | tail -1
     grep -h "^  march" "$OUT/${CASE}${SIZE}_k$K.log" | tail -1
 done

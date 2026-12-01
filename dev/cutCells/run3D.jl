@@ -154,7 +154,6 @@ function bicgstabLumped!(x, A, b, P, w; tol=1e-10, maxit=60)
     return maxit, rel
 end
 
-"Trilinear weights and the 8 whole-grid nodes around p."
 """
     richardsonLumped!(x, A, b, P, w, k; monitor=false)
 
@@ -173,6 +172,7 @@ function richardsonLumped!(x, A, b, P, w, k; monitor=false)
     return k, norm(w.r) / max(norm(b), eps())
 end
 
+"Trilinear weights and the 8 whole-grid nodes around p."
 function trilinear(xw, yw, zw, p)
     h = xw[2] - xw[1]
     f = ((p[1] - xw[1]) / h, (p[2] - yw[1]) / h, (p[3] - zw[1]) / h)
