@@ -65,8 +65,8 @@ function newSim(st::State)
     return sim
 end
 
-function launch(appDir::String; size = (1500, 920))
-    GLMakie.activate!(title = "flexOPT.jl playground")
+function launch(appDir::String; figsize = (1500, 920))
+    GLMakie.activate!(title = "flexOPT.jl playground", focus_on_show = true)
     outDir = mkpath(joinpath(appDir, "outputs"))
     library = modelLibrary(appDir)
     m0 = library[1].second()
@@ -75,7 +75,7 @@ function launch(appDir::String; size = (1500, 920))
                m0.src, copy(m0.recs))
     st.sim = newSim(st)
 
-    fig = Figure(size = size, fontsize = 15)
+    fig = Figure(size = figsize, fontsize = 15)
     gl = fig[1, 1] = GridLayout()
     cp = fig[1, 2] = GridLayout(tellheight = false, valign = :top)
     colsize!(fig.layout, 2, Fixed(340))
