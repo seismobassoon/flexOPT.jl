@@ -9,7 +9,7 @@ module PlaygroundModels
 
 using FileIO, Colors
 
-export PGModel, resampleModel, modelLibrary, pictureModel, listPictures
+export PGModel, resampleModel, resampleArray, modelLibrary, pictureModel, listPictures
 
 struct PGModel
     name::String
@@ -20,11 +20,17 @@ struct PGModel
     src::Tuple{Float64,Float64}              # (x, z) km
     recs::Vector{Tuple{Float64,Float64}}     # (x, z) km
     edges::Symbol                            # :open, :walls or :freetop
+    vp::Union{Nothing,Matrix{Float64}}       # elastic: P speed if `values` is not it (PREM S model)
+    vs::Union{Nothing,Matrix{Float64}}       # elastic: S speed (else Vp/√3, fluid where Vp ≤ 1.6)
 end
+PGModel(name, values, width, depth, vrange, src, recs, edges) =
+    PGModel(name, values, width, depth, vrange, src, recs, edges, nothing, nothing)
 
 "Nearest-neighbour resampling to `N` points across. Returns (values, h)."
-function resampleModel(m::PGModel, N::Int)
-    nx0, nz0 = size(m.values)
+resampleModel(m::PGModel, N::Int) = resampleArray(m, m.values, N)
+
+function resampleArray(m::PGModel, A::AbstractMatrix, N::Int)
+    nx0, nz0 = size(A)
     h = m.width / N
     nx = N
     nz = max(10, round(Int, m.depth / h))
@@ -32,7 +38,7 @@ function resampleModel(m::PGModel, N::Int)
     for j in 1:nz, i in 1:nx
         i0 = clamp(floor(Int, (i - 0.5) * nx0 / nx) + 1, 1, nx0)
         j0 = clamp(floor(Int, (j - 0.5) * nz0 / nz) + 1, 1, nz0)
-        out[i, j] = m.values[i0, j0]
+        out[i, j] = A[i0, j0]
     end
     return out, h
 end
@@ -63,18 +69,20 @@ function marmousi(dir)
             [(x, 0.25) for x in 1.0:1.5:7.0], :freetop)
 end
 
-# ------------------------------------------------------------------ PREM (from dataInput/)
-# DSM-format file (no ocean layer in this one): per zone, 6 lines: (rmin rmax ρ0..ρ3), Vpv, Vph, Vsv, Vsh, (η, Qμ, Qκ),
-# each a cubic polynomial in r/6371.
-function readPREM(path)
+# ------------------------------------------------------------------ planets (from dataInput/model/)
+# DSM .psv.model: per zone 6 lines (rmin rmax ρ0..ρ3 / Vpv / Vph / Vsv / Vsh / η Qμ Qκ), cubic
+# polynomials in r/R with R the outer radius. A first line with a single number (nzone), comments,
+# the final "end" and zero-thickness zones are skipped.
+function readDSM(path)
     nums = Vector{Float64}[]
-    for l in Iterators.drop(eachline(path), 1)           # first line: number of zones
+    for l in eachline(path)
         l = strip(l)
         (isempty(l) || startswith(l, "#")) && continue
         v = tryparse.(Float64, split(l))
-        any(isnothing, v) && continue                     # e.g. the final "end"
+        any(isnothing, v) && continue                     # "12 nzone", "end"
         push!(nums, Float64.(v))
     end
+    !isempty(nums) && length(nums[1]) == 1 && popfirst!(nums)
     zones = NamedTuple[]
     for k in 1:6:length(nums)-5
         hdr = nums[k]
@@ -83,39 +91,69 @@ function readPREM(path)
     end
     return zones
 end
+readPREM(path) = readDSM(path)
 
 poly(c, x) = c[1] + c[2] * x + c[3] * x^2 + c[4] * x^3
 
-"Isotropic average (Vpv+Vph)/2 or (Vsv+Vsh)/2 at radius r (km)."
-function premValue(zones, r, wave::Symbol)
-    x = r / 6371.0
+"""
+Isotropic average (Vpv+Vph)/2 or (Vsv+Vsh)/2 at radius r (km). The outermost 1 % of the radius
+takes the layer found at 0.99 R: a 1-km regolith cannot be seen on a 20-km grid and would only
+slow the source down.
+"""
+function planetValue(zones, r, wave::Symbol)
+    R = zones[end].rmax
+    rr = min(r, 0.99R); x = r / R
     for z in zones
-        if z.rmin <= r <= z.rmax
+        if z.rmax > z.rmin && z.rmin <= rr <= z.rmax
             return wave == :P ? (poly(z.vpv, x) + poly(z.vph, x)) / 2 : (poly(z.vsv, x) + poly(z.vsh, x)) / 2
         end
     end
     return NaN
 end
+premValue(zones, r, wave::Symbol) = planetValue(zones, r, wave)
 
-function premDisk(dir, wave::Symbol)
-    path = joinpath(dir, "..", "..", "dataInput", "model", "earth", "PREM.psv.model")
-    zones = readPREM(path)
-    R = 6371.0; margin = 250.0
+const PLANETFILES = Dict(:earth => ("earth", "PREM.psv.model", "Earth (PREM)"),        # Dziewonski & Anderson 1981
+                         :moon => ("moon", "vprem.psv.model", "Moon (VPREMOON)"),       # Garcia et al. 2011
+                         :mars => ("mars", "TAYAKr.psv.model", "Mars (TAYAK)"))         # Khan et al. 2016
+planetPath(dir, p) = joinpath(dir, "..", "..", "dataInput", "model", PLANETFILES[p][1], PLANETFILES[p][2])
+
+function planetDisk(dir, planet::Symbol, wave::Symbol)
+    zones = readDSM(planetPath(dir, planet))
+    R = zones[end].rmax; margin = 0.04R
     W = 2R + 2margin
     n = 700
-    v = fill(NaN, n, n)
+    v = fill(NaN, n, n); vpM = fill(NaN, n, n); vsM = fill(NaN, n, n)
     for j in 1:n, i in 1:n
         x = (i - 0.5) * W / n - W / 2; z = (j - 0.5) * W / n - W / 2
         r = hypot(x, z)
         r <= R || continue
-        val = premValue(zones, r, wave)
+        vpM[i, j] = planetValue(zones, r, :P); vsM[i, j] = max(0.0, planetValue(zones, r, :S))
+        val = wave == :P ? vpM[i, j] : vsM[i, j]
         v[i, j] = val > 0 ? val : NaN            # liquid core has no S waves: masked
     end
     vals = filter(isfinite, v)
-    src = (W / 2, margin + 600.0)                # 600 km deep under the "north pole"
-    recs = [(W / 2 + (R - 50) * sind(θ), W / 2 - (R - 50) * cosd(θ)) for θ in 30:30:180]
-    name = wave == :P ? "Earth (PREM) - P waves" : "Earth (PREM) - S waves (no S in the liquid core!)"
-    PGModel(name, v, W, W, (floor(minimum(vals)), ceil(maximum(vals))), src, recs, :walls)
+    src = (W / 2, margin + 0.1R)                 # 10 % of the radius deep under the "north pole"
+    recs = [(W / 2 + 0.98R * sind(θ), W / 2 - 0.98R * cosd(θ)) for θ in 30:30:180]
+    label = PLANETFILES[planet][3]
+    name = planet == :earth ? (wave == :P ? "Earth (PREM) - P waves" : "Earth (PREM) - S waves (no S in the liquid core!)") : label
+    PGModel(name, v, W, W, (floor(minimum(vals)), ceil(maximum(vals))), src, recs, :walls, vpM, vsM)
+end
+premDisk(dir, wave::Symbol) = planetDisk(dir, :earth, wave)
+
+# ------------------------------------------------------------------ volcano
+"Hard rock (4.5 km/s), a liquid magma chamber and conduit (2.5 km/s, no S waves), air above (free surface)."
+function volcanoModel()
+    W = 10.0; D = 6.0; nx = 400; nz = 240
+    v = fill(NaN, nx, nz); vs = fill(NaN, nx, nz)
+    ground(x) = x < 2.5 || x > 7.5 ? 2.5 : x < 4.4 ? 2.5 - (x - 2.5) : x > 5.6 ? 0.6 + (x - 5.6) : 0.6
+    for j in 1:nz, i in 1:nx
+        x = (i - 0.5) * W / nx; z = (j - 0.5) * D / nz
+        z < ground(x) && continue                                    # air: outside the medium
+        magma = ((x - 5) / 1.3)^2 + ((z - 3.6) / 0.6)^2 < 1 || (abs(x - 5) < 0.14 && z < 3.1)
+        v[i, j] = magma ? 2.5 : 4.5; vs[i, j] = magma ? 0.0 : 4.5 / sqrt(3)
+    end
+    PGModel("Volcano: rock, magma, air above", v, W, D, (2.0, 5.0), (1.5, 3.2),
+            [(5.0, 0.75), (3.5, 1.65), (6.5, 1.65), (8.8, 2.6)], :open, copy(v), vs)
 end
 
 # ------------------------------------------------------------------ pictures
@@ -159,10 +197,13 @@ function modelLibrary(appDir)
         "Slow lens (waves get focused)" => lens,
         "Marmousi (oil exploration model)" => () -> marmousi(appDir),
     ]
-    if isfile(joinpath(appDir, "..", "..", "dataInput", "model", "earth", "PREM.psv.model"))
-        push!(lib, "Earth (PREM) - P waves" => () -> premDisk(appDir, :P))
-        push!(lib, "Earth (PREM) - S waves" => () -> premDisk(appDir, :S))
+    push!(lib, "Volcano: rock, magma, air above" => volcanoModel)
+    if isfile(planetPath(appDir, :earth))
+        push!(lib, "Earth (PREM) - P waves" => () -> planetDisk(appDir, :earth, :P))
+        push!(lib, "Earth (PREM) - S waves" => () -> planetDisk(appDir, :earth, :S))
     end
+    isfile(planetPath(appDir, :moon)) && push!(lib, "Moon (VPREMOON)" => () -> planetDisk(appDir, :moon, :P))
+    isfile(planetPath(appDir, :mars)) && push!(lib, "Mars (TAYAK)" => () -> planetDisk(appDir, :mars, :P))
     for p in listPictures(joinpath(appDir, "pictures"))
         push!(lib, "Picture: " * splitext(basename(p))[1] => () -> pictureModel(p))
     end

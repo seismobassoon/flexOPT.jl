@@ -31,7 +31,7 @@ module PlaygroundCore
 using Base.Threads
 
 export Sim, buildSim, step!, addHeat!, addReceiver!, clearReceivers!, setSource!,
-       interiorView, ricker, PAD, SCHEMES
+       interiorView, ricker, PAD, SCHEMES, parseEquation, ParsedEquation, EquationError, dropBump!
 
 const PAD = 40                   # sponge / wall padding (cells)
 const SCHEMES = (:OPT, :CONV)    # left panel, right panel
@@ -44,10 +44,11 @@ mutable struct Field
     acc::Matrix{Float64}
     tmp::Matrix{Float64}
     traces::Vector{Vector{Float64}}
+    aux::Dict{Symbol,Matrix{Float64}}      # extra arrays: v and RK4 work (custom), vx vz σ (elastic)
 end
 
 Field(NX, NZ) = Field(zeros(NX, NZ), zeros(NX, NZ), zeros(NX, NZ), zeros(NX, NZ), zeros(NX, NZ),
-                      Vector{Float64}[])
+                      Vector{Float64}[], Dict{Symbol,Matrix{Float64}}())
 
 mutable struct Sim
     equation::Symbol            # :wave or :diffusion
@@ -66,6 +67,11 @@ mutable struct Sim
     t::Float64
     it::Int
     fields::Dict{Symbol,Field}
+    eqn::Any                                # ParsedEquation (custom) or nothing
+    coef::Dict{Symbol,Matrix{Float64}}      # custom: coefficient of each basis term
+    mat::Dict{Symbol,Matrix{Float64}}       # elastic: :lam, :mu, :b (buoyancy)
+    srcType::Symbol                         # elastic: :force or :explosion
+    bumpSigma::Float64                      # custom 1st order: bump width (cells)
 end
 
 ricker(t, f0, t0) = (a = (π * f0 * (t - t0))^2; (1 - 2a) * exp(-a))
@@ -76,10 +82,14 @@ ricker(t, f0, t0) = (a = (π * f0 * (t - t0))^2; (1 - 2a) * exp(-a))
 `model` is an (nx, nz) matrix of the physical property (NaN = outside the medium),
 `h` the grid step in km. `ppw` = points per *shortest* wavelength (at 2.5 f0 and the
 slowest velocity); it sets the Ricker frequency. `vmaxStable` ≥ maximum(model) fixes Δt.
+`equation` is :wave, :diffusion, :custom (with `eqn = parseEquation(...)`) or :elastic
+(model = Vp; optional `vs` matrix of the same size, else Vs = Vp/√3 and 0 where Vp ≤ 1.6 km/s;
+`srcType` = :force or :explosion).
 """
 function buildSim(model::AbstractMatrix{<:Real}, h::Real, equation::Symbol;
                   ppw::Real = 4.0, open = (true, true, true, true), vmaxStable::Real = NaN,
-                  src = nothing, recs = Tuple{Int,Int}[])
+                  src = nothing, recs = Tuple{Int,Int}[], eqn = nothing, srcType = :force,
+                  vs = nothing)
     nx, nz = size(model)
     NX, NZ = nx + 2PAD, nz + 2PAD
     prop = zeros(NX, NZ)
@@ -122,18 +132,36 @@ function buildSim(model::AbstractMatrix{<:Real}, h::Real, equation::Symbol;
         damp[ix, jz] = exp(-(a * d)^2)
     end
 
+    eqnP = nothing; coef = Dict{Symbol,Matrix{Float64}}(); mat = Dict{Symbol,Matrix{Float64}}(); bumpSigma = 3.0
     if equation == :wave
         dt = 0.5 * h / vmaxS                    # CFL 0.5 (2-D limit ≈ 0.707; OPT tested to 0.7)
         f0 = vmin / (2.5 * ppw * h)
-    else
+    elseif equation == :diffusion
         dt = 0.15 * h^2 / vmaxS                 # explicit Euler; OPT needs ≤ 2h²/(10.7κ)
         f0 = 0.0
+    elseif equation == :custom
+        eqnP = eqn === nothing ? parseEquation("u_tt = c^2*lap(u)") : eqn
+        dt, f0 = customSetup!(coef, eqnP, prop, inside, h, ppw, vmaxS)
+        bumpSigma = 0.4 * ppw
+    elseif equation == :elastic
+        dt, f0 = elasticSetup!(mat, prop, inside, h, ppw, vmaxS, vs, nx, nz)
+    else
+        error("unknown equation $equation")
     end
     t0 = f0 > 0 ? 1.2 / f0 : 0.0
 
     s = src === nothing ? (PAD + nx ÷ 2, PAD + nz ÷ 2) : (src[1] + PAD, src[2] + PAD)
     sim = Sim(equation, nx, nz, NX, NZ, Float64(h), dt, prop, inside, damp, vmaxS, f0, t0, s,
-              Tuple{Int,Int}[], 0.0, 0, Dict(k => Field(NX, NZ) for k in SCHEMES))
+              Tuple{Int,Int}[], 0.0, 0, Dict(k => Field(NX, NZ) for k in SCHEMES),
+              eqnP, coef, mat, Symbol(srcType), bumpSigma)
+    for f in values(sim.fields)
+        names = equation == :custom ? (eqnP.order == 2 ? (:v, :ku, :kv, :au, :av, :bu, :bv, :Lu) : (:ku, :au, :bu, :Lu)) :
+                equation == :elastic ? (:vx, :vz, :sxx, :szz, :sxz) : ()
+        for nm in names
+            f.aux[nm] = zeros(NX, NZ)
+        end
+        equation == :elastic && (f.u = f.aux[:vz])      # what is shown and recorded: up-down speed
+    end
     for r in recs
         addReceiver!(sim, r[1], r[2])
     end
@@ -169,6 +197,9 @@ function restart!(sim::Sim)
     sim.t = 0.0; sim.it = 0
     for f in values(sim.fields)
         fill!(f.u, 0); fill!(f.uold, 0); fill!(f.unew, 0); fill!(f.acc, 0); fill!(f.tmp, 0)
+        for A in values(f.aux)
+            fill!(A, 0)
+        end
         for tr in f.traces
             empty!(tr)
         end
@@ -196,8 +227,20 @@ function paint!(sim::Sim, i::Int, j::Int, value::Real; radius::Int = 5)
         (ix - ic)^2 + (jz - jc)^2 <= radius^2 || continue
         sim.inside[ix, jz] || continue
         sim.prop[ix, jz] = v
+        repaint!(sim, ix, jz)
     end
     return sim
+end
+
+function repaint!(sim::Sim, i, j)
+    if sim.equation == :custom
+        for (b, f) in sim.eqn.terms
+            sim.coef[b][i, j] = f(sim.prop[i, j])
+        end
+    elseif sim.equation == :elastic
+        vp = sim.prop[i, j]; vs = vsRule(vp); ρ = rhoRule(vp)
+        sim.mat[:mu][i, j] = ρ * vs^2; sim.mat[:lam][i, j] = ρ * vp^2 - 2ρ * vs^2; sim.mat[:b][i, j] = 1 / ρ
+    end
 end
 
 @inline lap5(u, i, j) = u[i+1, j] + u[i-1, j] + u[i, j+1] + u[i, j-1] - 4u[i, j]
@@ -283,7 +326,16 @@ function step!(sim::Sim, n::Int = 1)
     for _ in 1:n
         for s in SCHEMES
             f = sim.fields[s]
-            sim.equation == :wave ? stepWave!(sim, f, s) : stepDiffusion!(sim, f, s)
+            o = s == :OPT
+            if sim.equation == :wave
+                stepWave!(sim, f, s)
+            elseif sim.equation == :diffusion
+                stepDiffusion!(sim, f, s)
+            elseif sim.equation == :custom
+                stepCustom!(sim, f, o)
+            else
+                stepElastic!(sim, f, o)
+            end
             if sim.it < MAXSAMPLES
                 for (k, (i, j)) in enumerate(sim.recs)
                     push!(f.traces[k], f.u[i, j])
@@ -298,5 +350,7 @@ end
 
 "The visible part of a padded array."
 interiorView(sim::Sim, A::AbstractMatrix) = view(A, PAD+1:PAD+sim.nx, PAD+1:PAD+sim.nz)
+
+include("core_extras.jl")
 
 end # module

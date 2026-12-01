@@ -13,7 +13,14 @@ using GLMakie, FileIO, WAV, Printf, Dates
 using ..PlaygroundCore, ..PlaygroundModels
 const PC = PlaygroundCore
 
-const EQUATIONS = ["Waves (sound, earthquakes)" => :wave, "Heat (diffusion)" => :diffusion]
+const EQUATIONS = ["Waves (sound, earthquakes)" => :wave, "Rock waves: P and S (elastic)" => :elastic,
+                   "Heat (diffusion)" => :diffusion, "Write your own equation (box below)" => :custom]
+const EXAMPLES = ["Waves" => "u_tt = c^2*lap(u)", "Damped waves" => "u_tt = c^2*lap(u) - 1.5*u_t",
+    "Stretched waves" => "u_tt = 2*c^2*u_xx + 0.5*c^2*u_zz", "Tilted waves" => "u_tt = c^2*lap(u) + 0.8*c^2*u_xz",
+    "Waves with mass" => "u_tt = c^2*lap(u) - 30*u", "Wind (advection)" => "u_t = -2*u_x",
+    "Wind and heat" => "u_t = -2*u_x - u_z + 0.02*lap(u)", "Heat" => "u_t = 0.05*c*lap(u)",
+    "Boom! (backwards heat)" => "u_t = -0.05*lap(u)"]
+const SOURCES = ["Elastic source: push down" => :force, "Elastic source: explosion" => :explosion]
 const EDGES = ["Open: waves leave the box" => :open,
                "Walls: waves bounce back" => :walls,
                "Free surface on top, open elsewhere" => :freetop]
@@ -37,6 +44,14 @@ mutable struct State
     peak::Float64
     srcKm::Tuple{Float64,Float64}
     recKm::Vector{Tuple{Float64,Float64}}
+    eqn::ParsedEquation
+    srcType::Symbol
+end
+
+bumpMode(st) = st.equation == :diffusion || (st.equation == :custom && st.eqn.order == 1)
+function seed!(st)
+    i, j = st.sim.src .- PC.PAD
+    st.equation == :diffusion ? addHeat!(st.sim, i, j) : bumpMode(st) ? dropBump!(st.sim, i, j) : nothing
 end
 
 # colours: wave field transparent around zero (the model shows through), blue < 0 < red
@@ -54,25 +69,28 @@ km2idx(sim, (x, z)) = (clamp(floor(Int, x / sim.h) + 1, 1, sim.nx), clamp(floor(
 idx2km(sim, (i, j)) = ((i - 0.5) * sim.h, (j - 0.5) * sim.h)
 
 function newSim(st::State)
-    v, h = resampleModel(st.model, st.N)
-    sim = buildSim(v, h, st.equation; ppw = st.ppw, open = edgeFlags(st.edges),
-                   vmaxStable = st.model.vrange[2])
+    m = st.model
+    useVp = st.equation == :elastic && m.vp !== nothing
+    v, h = useVp ? resampleArray(m, m.vp, st.N) : resampleModel(m, st.N)
+    vs = (st.equation == :elastic && m.vs !== nothing) ? resampleArray(m, m.vs, st.N)[1] : nothing
+    vmaxS = useVp ? maximum(filter(isfinite, v)) : m.vrange[2]
+    sim = buildSim(v, h, st.equation; ppw = st.ppw, open = edgeFlags(st.edges), vmaxStable = vmaxS,
+                   eqn = st.eqn, srcType = st.srcType, vs = vs)
     sim.src = km2idx(sim, st.srcKm) .+ PC.PAD
     for r in st.recKm
         addReceiver!(sim, km2idx(sim, r)...)
     end
-    st.equation == :diffusion && addHeat!(sim, (sim.src .- PC.PAD)...)
     return sim
 end
 
-function launch(appDir::String; figsize = (1500, 920))
+function launch(appDir::String; figsize = (1500, 980))
     GLMakie.activate!(title = "flexOPT.jl playground", focus_on_show = true)
     outDir = mkpath(joinpath(appDir, "outputs"))
     library = modelLibrary(appDir)
     m0 = library[1].second()
     st = State(appDir, library, Dict(library[1].first => m0), m0,
                buildSim(fill(1.0, 20, 20), 1.0, :wave), :wave, 200, 4.0, 8, m0.edges, true, 1e-12, 0.0,
-               m0.src, copy(m0.recs))
+               m0.src, copy(m0.recs), parseEquation("u_tt = c^2*lap(u)"), :force)
     st.sim = newSim(st)
 
     fig = Figure(size = figsize, fontsize = 15)
@@ -95,6 +113,7 @@ function launch(appDir::String; figsize = (1500, 920))
     traceObs = Dict(s => Observable(Point2f[]) for s in PC.SCHEMES)
     timeText = Observable("t = 0 s")
     infoText = Observable("")
+    eqMsg = Observable("u = the wave or heat, c = rock speed. Words: u, u_x, u_z, u_xx, u_zz, u_xz, u_t, lap(u), c, numbers.")
     paintMode = Observable(false)
     painting = Ref(false)
 
@@ -131,6 +150,10 @@ function launch(appDir::String; figsize = (1500, 920))
     Label(cp[r += 1, 1], "flexOPT.jl playground"; fontsize = 26, font = :bold, halign = :left)
     Label(cp[r += 1, 1], "1. What happens?"; halign = :left, font = :bold)
     mEq = Menu(cp[r += 1, 1]; options = first.(EQUATIONS), default = EQUATIONS[1].first, width = 320)
+    tbEq = Textbox(cp[r += 1, 1]; stored_string = "u_tt = c^2*lap(u)", width = 320, fontsize = 14)
+    mEx = Menu(cp[r += 1, 1]; options = [k * ":  " * v for (k, v) in EXAMPLES], prompt = "Example equations…", default = nothing, width = 320)
+    Label(cp[r += 1, 1], eqMsg; halign = :left, justification = :left, word_wrap = true, width = 320, fontsize = 12, color = :gray30)
+    mSrc = Menu(cp[r += 1, 1]; options = first.(SOURCES), default = SOURCES[1].first, width = 320)
     Label(cp[r += 1, 1], "2. Where?"; halign = :left, font = :bold)
     mModel = Menu(cp[r += 1, 1]; options = first.(library), default = library[1].first, width = 320)
     Label(cp[r += 1, 1], "3. Edges of the box"; halign = :left, font = :bold)
@@ -148,6 +171,11 @@ function launch(appDir::String; figsize = (1500, 920))
     bRestart = Button(b1[1, 2]; label = "Restart", width = 150)
     bClear = Button(b1[2, 1]; label = "Clear receivers", width = 150)
     bListen = Button(b1[2, 2]; label = "Listen (receiver)", width = 150)
+    octObs = Observable(0)
+    bo = GridLayout(b1[4, 1:2])
+    bOctDown = Button(bo[1, 1]; label = "Lower (octave)", width = 120)
+    Label(bo[1, 2], lift(o -> (o > 0 ? "+" : "") * string(o), octObs); fontsize = 18, width = 50)
+    bOctUp = Button(bo[1, 3]; label = "Higher (octave)", width = 120)
     bp = GridLayout(b1[3, 1])
     tPaint = Toggle(bp[1, 1]; active = false)
     Label(bp[1, 2], "Paint"; halign = :left)
@@ -155,8 +183,7 @@ function launch(appDir::String; figsize = (1500, 920))
     Label(cp[r += 1, 1], infoText; halign = :left, justification = :left, word_wrap = true, width = 320,
           fontsize = 13)
     Label(cp[r += 1, 1],
-          "Click = put the source (star)\nShift + click = add a receiver (triangle)\n" *
-          "Paint on + drag = change the rock\nDrop an image file on the window = new model\nSpace bar = play / pause";
+          "Click = source (star) or bump.  Shift + click = receiver.\nPaint on + drag = change the rock.  Drop an image = new model.";
           halign = :left, justification = :left, fontsize = 13, color = :gray30)
     Colorbar(cp[r += 1, 1]; colormap = MODELCMAP, limits = vrangeObs, vertical = false, width = 300,
              label = "rock speed (km/s): light = slow, dark = fast", flipaxis = false)
@@ -172,10 +199,19 @@ function launch(appDir::String; figsize = (1500, 920))
     # ---------------------------------------------------------------- refresh helpers
     function refreshInfo()
         s = st.sim
+        g = @sprintf("Grid %d x %d, h = %.3g km, dt = %.3g s.", s.nx, s.nz, s.h, s.dt)
         infoText[] = st.equation == :wave ?
-            @sprintf("Source frequency f0 = %.3g Hz.  Shortest wavelength = %.1f grid points.\nGrid %d x %d, h = %.3g km, dt = %.3g s.\nFewer points per wavelength = cheaper but CONV gets wrong (dispersion).",
-                     s.f0, st.ppw, s.nx, s.nz, s.h, s.dt) :
+            @sprintf("Source frequency f0 = %.3g Hz.  Shortest wavelength = %.1f grid points.\n", s.f0, st.ppw) * g *
+                "\nFewer points per wavelength = cheaper but CONV gets wrong (dispersion)." :
+            st.equation == :elastic ?
+            @sprintf("P and S waves (S = P/1.73, none in water or liquid core). f0 = %.3g Hz, shortest S wave = %.1f points.\n", s.f0, st.ppw) * g * " Colours: up-down speed." :
+            st.equation == :custom ?
+            (st.eqn.order == 2 ? "Your equation (2nd order in time): waves start at the star.\n" :
+                                 "Your equation (1st order in time): click to drop a bump.\n") * g :
             @sprintf("Heat diffusion: click to drop heat. Grid %d x %d.\n(points per wavelength is not used here)", s.nx, s.nz)
+        styl = st.equation in (:custom, :elastic)
+        axes[:OPT].title = styl ? "OPT-style  (4th order, leading error cancelled)" : titles[:OPT]
+        axes[:CONV].title = styl ? "CONV  (conventional, 2nd order)" : titles[:CONV]
     end
     function refreshMarkers()
         srcObs[] = [Point2f(st.srcKm...)]
@@ -183,7 +219,15 @@ function launch(appDir::String; figsize = (1500, 920))
         recObs[] = [Point2f(r...) for r in st.recKm]
     end
     function rebuild!()
-        st.sim = newSim(st)
+        try
+            st.sim = newSim(st)
+        catch err
+            err isa EquationError || rethrow()
+            eqMsg[] = err.msg
+            st.eqn = parseEquation("u_tt = c^2*lap(u)")
+            st.sim = newSim(st)
+        end
+        seed!(st)
         st.gain = 1e-12; st.peak = 0.0
         modelObs[] = modelMat()
         vrangeObs[] = Float32.(st.model.vrange)
@@ -236,6 +280,12 @@ function launch(appDir::String; figsize = (1500, 920))
             m = max(m, maximum(abs, W[]))
             notify(W)
         end
+        if !isfinite(m) || m > 1e30
+            st.playing = false; bPlay.label[] = "Play"
+            PC.restart!(sim); seed!(st); st.gain = 1e-12; st.peak = 0.0
+            eqMsg[] = infoText[] = "Boom! The numbers exploded: this equation is unstable (for example heat flowing backwards). Change it and press Play."
+            m = 1e-30
+        end
         st.gain = max(0.97 * st.gain, m); st.peak = max(st.peak, m)
         G = Float32(0.6 * max(st.gain, 0.04 * st.peak))   # floor: do not blow up leftover noise
         crange[] = (-G, G)
@@ -269,6 +319,32 @@ function launch(appDir::String; figsize = (1500, 920))
         e == st.edges && return
         st.edges = e; rebuild!()
     end
+    function applyEq(text)
+        text === nothing && return
+        try
+            st.eqn = parseEquation(text)
+            eqMsg[] = st.eqn.order == 2 ? "OK: second order in time, waves start at the star." : "OK: first order in time, click to drop a bump."
+            st.equation == :custom || (mEq.i_selected[] = findfirst(e -> e.second == :custom, EQUATIONS))
+            st.equation = :custom
+            st.playing || togglePlay()
+            rebuild!()
+        catch err
+            err isa EquationError || rethrow()
+            eqMsg[] = err.msg
+        end
+    end
+    on(applyEq, tbEq.stored_string)
+    on(mEx.selection) do label
+        label === nothing && return
+        txt = EXAMPLES[findfirst(e -> startswith(label, e.first * ":"), EXAMPLES)].second
+        tbEq.displayed_string[] = txt
+        tbEq.stored_string[] = txt
+    end
+    on(mSrc.selection) do label
+        label === nothing && return
+        st.srcType = Dict(SOURCES)[label]
+        st.equation == :elastic && rebuild!()
+    end
     on(v -> (st.N = v; rebuild!()), sN.value)
     on(v -> (st.ppw = v; rebuild!()), sPPW.value)
     on(v -> (st.speed = v), sSpeed.value)
@@ -278,10 +354,12 @@ function launch(appDir::String; figsize = (1500, 920))
     on(_ -> togglePlay(), bPlay.clicks)
     on(bRestart.clicks) do _
         PC.restart!(st.sim)
-        st.equation == :diffusion && addHeat!(st.sim, (st.sim.src .- PC.PAD)...)
+        seed!(st)
         st.gain = 1e-12; st.peak = 0.0
         updateFrame!()
     end
+    on(_ -> (octObs[] = max(-4, octObs[] - 1)), bOctDown.clicks)
+    on(_ -> (octObs[] = min(4, octObs[] + 1)), bOctUp.clicks)
     on(bClear.clicks) do _
         empty!(st.recKm); clearReceivers!(st.sim); refreshMarkers(); updateTraces!()
     end
@@ -294,7 +372,7 @@ function launch(appDir::String; figsize = (1500, 920))
         end
     end
     on(bListen.clicks) do _
-        msg = listen(st, outDir)
+        msg = listen(st, outDir, octObs[])
         msg === nothing || (infoText[] = msg)
     end
     on(events(fig.scene).keyboardbutton) do ev
@@ -329,7 +407,7 @@ function launch(appDir::String; figsize = (1500, 920))
     function keepPaint()   # store the painted model so that it survives a change of grid
         M = Float64.(modelMat())
         st.model = PGModel(st.model.name, M, st.model.width, st.model.depth, st.model.vrange,
-                           st.model.src, st.model.recs, st.model.edges)
+                           st.model.src, st.model.recs, st.model.edges, nothing, nothing)
         st.cache[st.model.name] = st.model
     end
     for ax in values(axes)
@@ -350,6 +428,8 @@ function launch(appDir::String; figsize = (1500, 920))
                 painting[] = true; paintAt(p)
             elseif st.equation == :diffusion
                 addHeat!(st.sim, km2idx(st.sim, (p[1], p[2]))...)
+            elseif bumpMode(st)
+                dropBump!(st.sim, km2idx(st.sim, (p[1], p[2]))...)
             else
                 st.srcKm = (p[1], p[2])
                 setSource!(st.sim, km2idx(st.sim, st.srcKm)...)
@@ -384,23 +464,41 @@ function launch(appDir::String; figsize = (1500, 920))
     return fig, screen, st
 end
 
-"Play the last receiver: OPT, a short silence, then CONV (same loudness scale)."
-function listen(st::State, outDir)
+"""
+Play the last receiver: OPT, a short silence, then CONV (same loudness scale), shifted by `oct` octaves.
+Wave-like traces are played as sound waves (playback speed sets the pitch, ×2 per octave); slow ones
+(heat, bumps) as a melody whose pitch follows the value (two octaves of range, base 220 Hz × 2^oct).
+"""
+function listen(st::State, outDir, oct::Int = 0)
     sim = st.sim
-    sim.equation == :wave || return "Listening works for waves only."
     isempty(sim.recs) && return "Add a receiver first (Shift + click)."
     k = length(sim.recs)
     a = sim.fields[:OPT].traces[k]; b = sim.fields[:CONV].traces[k]
     length(a) < 10 && return "Let the waves run a little first."
     m = max(maximum(abs, a), maximum(abs, b), 1e-30)
-    fdt = sim.f0 * sim.dt                       # cycles per sample at f0
-    R = clamp(length(a) / 2.0, 150 / fdt, 800 / fdt)   # playback rate: ~2 s, pitch 150-800 Hz
-    Fs = 44100
-    resample(x) = (n = max(2, round(Int, length(x) * Fs / R));
-                   [(p = 1 + (i - 1) * (length(x) - 1) / (n - 1); i0 = floor(Int, p); w = p - i0;
-                     i0 >= length(x) ? x[end] : (1 - w) * x[i0] + w * x[i0+1]) for i in 1:n])
-    y = vcat(resample(a), zeros(Fs ÷ 2), resample(b)) .* (0.8 / m)
-    f = joinpath(outDir, "receiver$(k)_OPT_then_CONV.wav")
+    Fs = 44100; o2 = 2.0^oct
+    interp(x, p) = (i0 = floor(Int, p); w = p - i0; i0 >= length(x) ? x[end] : (1 - w) * x[i0] + w * x[i0+1])
+    if sim.f0 > 0
+        fdt = sim.f0 * sim.dt                                  # cycles per sample at f0
+        R = clamp(length(a) / 2.0, 150 / fdt, 800 / fdt) * o2   # playback rate
+        resample(x) = (n = clamp(round(Int, length(x) * Fs / R), 2, 20Fs);
+                       [interp(x, 1 + (i - 1) * (length(x) - 1) / (n - 1)) * (0.8 / m) for i in 1:n])
+        A = resample(a); B = resample(b); kind = "as sound"
+    else
+        f0 = 220 * o2; n = 3Fs
+        function melody(x)
+            y = zeros(n); ph = 0.0
+            for i in 1:n
+                v = abs(interp(x, 1 + (i - 1) * (length(x) - 1) / (n - 1))) / m
+                ph += 2π * f0 * 2^(2v) / Fs
+                y[i] = min(1, i / 2000, (n - i) / 2000) * (0.15 + 0.5v) * sin(ph)
+            end
+            y
+        end
+        A = melody(a); B = melody(b); kind = "as a melody (higher = more)"
+    end
+    y = vcat(A, zeros(Fs ÷ 2), B)
+    f = joinpath(outDir, "receiver$(k)_OPT_then_CONV_oct$(oct).wav")
     wavwrite(y, f; Fs = Fs)
     try
         if Sys.isapple()
@@ -413,7 +511,7 @@ function listen(st::State, outDir)
     catch
         return "Sound saved (could not play it here): " * f
     end
-    return "Playing receiver $k: first OPT, then CONV. Saved in " * f
+    return "Playing receiver $k $kind: first OPT, then CONV (octave $oct). Saved in " * f
 end
 
 end # module

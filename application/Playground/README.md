@@ -19,7 +19,7 @@ No programming needed. It works for kids, students and grown-ups.
 Scan the left QR code with a phone or tablet, or open this link on any computer:
 **https://seismobassoon.github.io/playground/**
 
-It works in any recent browser (Safari, Chrome, Firefox, Edge), including on iPhone and Android.
+It works in any recent browser (Safari, Chrome, Firefox, Edge), including on iPhone and Android. It speaks English, French and Japanese for now (menu at the top right; your browser's language is picked automatically).
 On a phone, the **"Use a photo or a drawing"** button lets you take a picture with the camera.
 
 ### 2. On your computer (bigger, faster)
@@ -54,7 +54,7 @@ You see **two screens showing the same wave**. Both are computed on the same gri
 | Record the shaking at a spot (put a 🔻 receiver) | **Shift + click** (computer), or choose **Receiver** then tap (online) |
 | Change the rock | Switch on **Paint**, then drag. The "slow to fast" slider picks the rock |
 | Use your own picture | **Drop the image file on the window** (computer) or press **Use a photo or a drawing** (online) |
-| Hear the wave | Press **Listen**. You hear the last receiver, first OPT, then CONV |
+| Hear the wave | Press **Listen**. You hear the last receiver, first OPT, then CONV. Too low or too high to hear? Press **Lower** or **Higher** (one octave each). Heat is played as a melody: the higher the note, the more heat |
 | Pause | **Play/Pause** button or the **space bar** |
 | Save a picture of the screen | **Save picture** (computer: goes into the `outputs` folder) |
 
@@ -63,24 +63,56 @@ Below the screens, the **seismograms** show what each receiver felt over time, i
 
 ### The controls
 
-* **What happens?** Waves (sound, earthquakes) or Heat (heat slowly spreading)
-* **Where?** Empty box, two layers, a slow lens, Marmousi (a famous oil-exploration model), the whole Earth (PREM model, P waves or S waves), a volcano drawing, or your own pictures
+* **What happens?** Waves (sound, earthquakes), Rock waves P and S (elastic), Heat (heat slowly spreading), or **Write your own equation** (see below)
+* **Where?** Empty box, two layers, a slow lens, Marmousi (a famous oil-exploration model), a volcano (hard rock, a liquid magma chamber and conduit, air above), the whole Earth (PREM model, P waves or S waves), the Moon (VPREMOON model), Mars (TAYAK model, from the InSight mission), or your own pictures
 * **Edges of the box:** open (waves leave), walls (waves bounce), or free surface on top (like the ground or the sea surface)
 * **Points per wavelength:** how many grid points fit in the shortest wave. *Fewer points = faster but less exact.*
 * **Grid points:** how fine the grid is. More points = sharper but slower.
 * **Speed:** how many computer steps per picture.
+
+### Rock waves: P and S
+
+Real rock carries two kinds of waves. **P waves** push and pull, and they are fast. **S waves** shake sideways, are slower (here P speed ÷ 1.73), and **cannot travel in water or in a liquid**.
+The colours show the up-and-down speed of the ground. You can choose the source: a **push down** (like a hammer blow, which makes P and S waves) or an **explosion** (mostly P waves).
+
+### Write your own equation
+
+Choose *Write your own equation*, then type a rule in the box (or pick an example) and press **Use this equation** (Enter on the computer).
+
+* Start with `u_tt =` for something that **swings like a wave**, or `u_t =` for something that **flows or spreads**, like heat or smoke in the wind.
+* The words you can use:
+
+| word | means |
+|---|---|
+| `u` | the thing that moves (the wave, the heat…) |
+| `u_x`, `u_z` | how fast `u` changes going right, going down |
+| `u_xx`, `u_zz`, `u_xz` | how much `u` bends (the "curvature") |
+| `lap(u)` | `u_xx + u_zz`, the bending in all directions (also `∇²u`) |
+| `u_t` | how fast `u` changes in time (only after `u_tt =`) |
+| `c` | the rock speed at that spot (from the model) |
+
+* You can also use numbers, `pi`, `+ − * / ^` and brackets. `4u_xx` means `4*u_xx`.
+* Examples: `u_tt = c^2*lap(u) - 1.5*u_t` (waves that die out), `u_tt = 2*c^2*u_xx + 0.5*c^2*u_zz` (waves faster sideways), `u_t = -2*u_x` (wind blowing to the right), `u_t = 0.05*c*lap(u)` (heat).
+* Only **linear** rules work for now: `u*u_x` is refused, and the box tells you why.
+* If the numbers explode, the playground stops and says **Boom!**. Try `u_t = -0.05*lap(u)` (heat flowing backwards) to see it happen.
+
+For rock waves and your own equations, the left screen uses an **"OPT-style"** recipe: the biggest error of each derivative is cancelled, so it is 4th order. The right screen uses the usual 2nd-order recipe. This is a simplified cousin of flexOPT's optimally accurate operators, not flexOPT itself.
 
 ---
 
 ## Things to try
 
 1. **Break the computer.** Set *Points per wavelength* to **3**. The CONV wave (red) drags a long tail of wiggles behind it; OPT (black) stays a clean pulse. This mistake is called **numerical dispersion**. It is the computer's fault, not nature's. Now try **8**: both agree.
-2. **Lens.** Choose *Slow lens* and watch the wave bend and focus behind it, like light through a magnifying glass.
-3. **Echoes.** Choose *Two layers* and put receivers at the surface: you see the wave coming back up from the boundary (a *reflection*). Seismologists find oil and map the Earth this way.
-4. **The Earth's shadow.** Choose *Earth (PREM): S waves*. S waves cannot cross the liquid outer core, so a big part of the planet stays quiet. This is how we discovered that the core is liquid!
-5. **Draw your own planet.** On white paper, draw with a thick dark pen (dark = hard rock). Take a photo and load it. Where do waves go faster? Where do they get trapped?
-6. **Listen.** Put a receiver far away, use 3 points per wavelength, and press *Listen*: the CONV sound "rings", the OPT sound is a clean knock.
-7. **Heat.** Switch to *Heat*, then tap several times. Heat spreads quicker in dark (fast) rock.
+2. **Volcano.** Choose *Volcano* and put the source under one flank: the waves slow down in the magma, and with *Rock waves* the S waves cannot go through it.
+3. **Lens.** Choose *Slow lens* and watch the wave bend and focus behind it, like light through a magnifying glass.
+4. **Echoes.** Choose *Two layers* and put receivers at the surface: you see the wave coming back up from the boundary (a *reflection*). Seismologists find oil and map the Earth this way.
+5. **The Earth's shadow.** Choose *Earth (PREM): S waves*. S waves cannot cross the liquid outer core, so a big part of the planet stays quiet. This is how we discovered that the core is liquid!
+6. **Draw your own planet.** On white paper, draw with a thick dark pen (dark = hard rock). Take a photo and load it. Where do waves go faster? Where do they get trapped?
+7. **Listen.** Put a receiver far away, use 3 points per wavelength, and press *Listen*: the CONV sound "rings", the OPT sound is a clean knock.
+8. **Heat.** Switch to *Heat*, then tap several times. Heat spreads quicker in dark (fast) rock.
+9. **Other planets.** Choose *Moon* or *Mars* with *Rock waves*: the Moon has a tiny liquid core, Mars a huge one (more than half of its radius). Which planet has the biggest S-wave shadow?
+10. **The S-wave shadow, for real.** Choose *Rock waves: P and S*, then *Earth (PREM)*, then *Explosion*, and lower *Speed* to 2. The P wave dives, slows down and bends into the liquid core. Now choose *Push down*: the S waves never enter the core.
+11. **Invent a world.** In *Write your own equation*, try `u_tt = c^2*lap(u) - 30*u` (waves with "mass", where the pitch changes the speed), then `u_t = -2*u_x - u_z + 0.02*lap(u)` (smoke in a diagonal wind). Lower *Points per wavelength* and watch CONV go wrong first.
 
 ---
 
@@ -132,20 +164,28 @@ application/Playground/
 ├── run.jl                  activates the SMALL local environment (Project.toml) and opens the window
 ├── Project.toml            GLMakie, FileIO, ImageIO, Colors, WAV only (not the full flexOPT environment)
 ├── core.jl                 the engine: 2-D wave + diffusion, CONV vs OPT, sponge, receivers (no package)
-├── models.jl               models: analytic ones, Marmousi (8-bit PNG, 52 KB), PREM disk read from
-│                           dataInput/model/earth/PREM.psv.model, pictures as models
+├── core_extras.jl          v1: equation parser, typed equations (RK4; CONV 2nd vs OPT-style 4th order),
+│                           elastic P-SV (velocity-stress staggered grid; 2nd vs 4th order)
+├── models.jl               models: analytic ones (incl. the volcano: rock 4.5 km/s, liquid magma 2.5 km/s, air =
+│                           free surface), Marmousi (8-bit PNG, 52 KB), planet disks read from dataInput/model/:
+│                           Earth PREM, Moon VPREMOON (Garcia et al. 2011), Mars TAYAK (Khan et al. 2016); the
+│                           outer 1 % of the radius takes the layer at 0.99 R (thin regolith/crust is sub-grid)
 ├── gui.jl                  GLMakie window
 ├── build_fast_start.jl     optional sysimage (PackageCompiler, built locally, git-ignored)
 ├── precompile_workload.jl  what the sysimage rehearses
 ├── models/  pictures/      small built-in images
 ├── qr/                     QR codes (online version, this README) + printable cards
-└── web/                    the online version: ONE self-contained index.html (~100 KB)
+└── web/                    the online version: ONE self-contained index.html (~150 KB)
     ├── template.html, engine.js   sources (engine.js = JavaScript port of core.jl)
-    └── build_index.py      rebuilds index.html (embeds engine, PREM, images)
+    ├── i18n/<code>.json    every text of the page, one file per language (en, fr, ja, ...)
+    ├── i18n_sheet.py       language files <-> one spreadsheet (i18n/translations.csv) for translators
+    └── build_index.py      rebuilds index.html (embeds engine, PREM, images, all languages)
 ```
 
 * **Nothing in `src/` is used or modified.** The Playground has its own minimal engine, so it starts fast and runs in real time. The OPT stencil is the 2-D predictor-corrector form (3×3 stencil, 4th-order dispersion): `a = c²Δₕu`, then `a_OPT = c²[Δₕu + h²/6·DxxDzz u] − (h² − c²Δt²)/12·Δₕa`, with CFL 0.5. For diffusion it is the same correction with explicit Euler.
 * Checked with a NumPy prototype and Node (JS engine): at 3 points per wavelength the CONV late ringing is about 38 % of the peak, against under 5 % for OPT. The Cerjan sponge (40 cells, a = 0.32/PAD) reflects about 0.5 to 1 %.
 * **Online copy:** `web/index.html` is published as `playground/index.html` in the `seismobassoon.github.io` repository (https://seismobassoon.github.io/playground/). After changing `template.html` or `engine.js`, run `web/build_index.py` and copy `index.html` there again.
-* **Not yet:** elastic (P-SV), "type your own equation", webcam capture on the desktop, field-trip tomography. The online version can be hosted anywhere (GitHub Pages, Dropbox, USB key), because `web/index.html` needs no server.
+* **v1 schemes (typed equations, elastic):** these are *OPT-style*, not flexOPT's OPT recipes. For typed equations: RK4 in time for both panels, so the difference is purely spatial (2nd- vs 4th-order centred differences; time step from the spectral radius of the 4th-order operator, including the speed the brush can paint). For elastic: Virieux staggered velocity-stress with 2nd-order (CONV) or Levander 4th-order (OPT-style) derivatives, material at the nodes, vacuum above a free surface, Vs = Vp/√3 (0 if Vp ≤ 1.6 km/s), Gardner-like density, and PREM's own Vs for the Earth. The parser never evaluates code: it builds coefficient functions of `c` and refuses non-linear terms.
+* **Checked (JavaScript engine, Node + headless Chromium):** with typed waves at 3 points per wavelength, CONV arrives about 0.5 s late against OPT-style; advection moves at exactly the typed speed; the backwards heat equation blows up and is caught; an elastic explosion gives P only; there is no S below a vertical push; the PREM P wave refracts into the core. The Julia files mirror the same code.
+* **Next:** a "flexOPT engine" switch on the desktop that sends typed equations to flexOPT's real OPT recipes; webcam capture on the desktop; field-trip tomography (v2). The online version can be hosted anywhere (GitHub Pages, Dropbox, USB key), because `web/index.html` needs no server.
 * Outputs (screenshots, WAV) go to `outputs/` (git-ignored).

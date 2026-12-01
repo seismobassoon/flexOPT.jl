@@ -54,6 +54,11 @@ pc3D = (tolerance=1e-10, maxIterations=60, relaxation=1.0)
 MARCH3D = get(ENV, "FLEXOPT_MARCH", "bicgstab")
 MARCH3D in ("bicgstab", "lumped") || error("FLEXOPT_MARCH must be bicgstab or lumped")
 CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
+#   FLEXOPT_GUESS=extrap (default): start from x = 2u^n - u^(n-1), so the corrections act on the
+#   second time difference (Takeuchi & Geller 2000 idea); = pb: start from x = P b (Dec. 1 first test).
+GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
+GUESS3D in ("extrap", "pb") || error("FLEXOPT_GUESS must be extrap or pb")
+MARCH_LABEL3D = MARCH3D == "bicgstab" ? "bicgstab" : GUESS3D == "pb" ? "lumped$(CORRECTIONS3D)" : "lumpedX$(CORRECTIONS3D)"
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
 optParameters3D = Dict{String,Any}(
@@ -157,11 +162,13 @@ end
 """
     richardsonLumped!(x, A, b, P, w, k; monitor=false)
 
-Lumped predictor x = P b, then k Richardson corrections x += P (b - A x) (k products A x).
+Lumped predictor x = P b (or, with `guess=true`, the initial x as given), then k Richardson corrections x += P (b - A x) (k products A x).
 With `monitor`, one extra product gives the relative residual of the accepted x (else NaN).
 """
-function richardsonLumped!(x, A, b, P, w, k; monitor=false)
-    tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+function richardsonLumped!(x, A, b, P, w, k; monitor=false, guess=false)
+    if !guess        # else x already holds the initial guess (e.g. 2u^n - u^(n-1))
+        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+    end
     for _ in 1:k
         mul!(w.r, A, x); w.r .= b .- w.r
         tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
@@ -341,7 +348,7 @@ function run3D(case)
     steps = ceil(Int, size3D.duration / dt)
     known = zeros(NP, NF, 2)
     nr = Ns * NF
-    ur = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF)
+    ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF)
     work = (r=zeros(nr), rhat=zeros(nr), p=zeros(nr), v=zeros(nr), s=zeros(nr), t=zeros(nr), y=zeros(nr), z=zeros(nr))
     fvals = zeros(length(srcCols))
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
@@ -358,9 +365,13 @@ function run3D(case)
             mul!(rhs, Rsrc, fvals, 1.0, 1.0)
         end
         tS = time_ns()
+        if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
+            work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
+        end
         used, rel = MARCH3D == "bicgstab" ?
             bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
-            richardsonLumped!(ur, ArT, rhs, predictor, work, CORRECTIONS3D; monitor=nstep % max(1, steps ÷ 20) == 0)
+            richardsonLumped!(ur, ArT, rhs, predictor, work, CORRECTIONS3D;
+                monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
         tSolve += (time_ns() - tS) / 1e9
         iters[nstep] = used; resid[nstep] = rel
         mul!(u, E, ur)
@@ -404,7 +415,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "geometry" => CUT_GEOMETRY, "extension" => String(CUT_EXTENSION), "dx" => GC3.dx,
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
-    (MARCH3D == "bicgstab" ? () : ("march" => "lumped$(CORRECTIONS3D)",))...)
+    (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 
 results3D = Dict{String,Any}()
