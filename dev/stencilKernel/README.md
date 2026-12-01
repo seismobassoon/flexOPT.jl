@@ -4,8 +4,8 @@ Code under test: `src/numSolvers/stencilOperator.jl` (included in `flexOPT`).
 
 | kernel (`FLEXOPT_SPMV`) | what | rows handled |
 |---|---|---|
-| `csc` (default) | `mul!` of SparseArrays, 1 thread | all |
-| `csr` (2a) | `ThreadedCSR`: rows contiguous, multithreaded gather | all |
+| `csc` | `mul!` of SparseArrays, 1 thread | all |
+| `csr` (2a, default) | `ThreadedCSR`: rows contiguous, multithreaded gather | all |
 | `stencil` (2b) | `StencilOperator`: coefficients (offset, block, equation, point), no column indices; 27/125 points in 3-D, 9/25 in 2-D | stencil rows; other rows (cut cells, extensions, pins) via a CSR part |
 
 Both fast kernels add each row in the same order and with the same operations as

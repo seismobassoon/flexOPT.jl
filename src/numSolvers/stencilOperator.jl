@@ -26,7 +26,8 @@
 #
 #   op = fastSpMV(A, "stencil"; shape, NE=3, radius=1, rowPoints, colPoints)
 #   mul!(y, op, x); mul!(y, op, x, α, β)
-# kind = "csc" returns A itself; ENV FLEXOPT_SPMV=csc|csr|stencil is read by spmvKind().
+# kind = "csc" returns A itself; ENV FLEXOPT_SPMV=csc|csr|stencil is read by spmvKind()
+# (default csr since 1 Dec. 2026: bit-identical to csc on flat3D and oblique10 runs, ~5x per product).
 
 using SparseArrays, LinearAlgebra
 
@@ -164,6 +165,12 @@ function StencilOperator(A::SparseMatrixCSC, shape::NTuple{N,Int}; NE::Integer, 
         offsets, regular, coeffs, irrRows, irr)
 end
 
+# acc[e] += c[e]*xa for the NE rows of one point. Separate functions: a closure over a
+# variable that is reassigned in the loop (acc) would be boxed (allocation per term).
+@inline _accumulate(acc::NTuple{NE,T}, coeffs, o, b, j, xa) where {NE,T} =
+    ntuple(e -> (@inbounds acc[e] + coeffs[e, o, b, j] * xa), Val(NE))
+@inline _initrows(y, r0, β, ::Val{NE}) where {NE} = ntuple(e -> (@inbounds _rowinit(y, r0 + e, β)), Val(NE))
+
 # The NE rows of a point read the same x: they are advanced together, one accumulator per
 # row. Each accumulator still sees exactly the operations and order of its own row
 # (bit-identical), but the NE add chains are independent and x is read once.
@@ -182,14 +189,14 @@ function _stencil_points!(y, S::StencilOperator{N}, x, α, β, js, nbr, ::Val{NE
             nbr[o] = inside ? Int(f2c[LI[q...]]) : 0
         end
         r0 = NE * (i - 1)
-        acc = ntuple(e -> _rowinit(y, r0 + e, β), Val(NE))
+        acc = _initrows(y, r0, β, Val(NE))
         for b in 1:NB                                      # = increasing column order
             base = Ncp * (b - 1)
             for o in 1:noff
                 k = nbr[o]
                 k == 0 && continue
                 xa = x[base+k] * α
-                acc = ntuple(e -> acc[e] + coeffs[e, o, b, j] * xa, Val(NE))
+                acc = _accumulate(acc, coeffs, o, b, j, xa)
             end
         end
         for e in 1:NE
@@ -213,8 +220,8 @@ LinearAlgebra.mul!(y::AbstractVector, S::StencilOperator, x::AbstractVector) = m
 
 # ------------------------------------------------------------------ selection
 
-"Kernel requested by ENV FLEXOPT_SPMV (csc | csr | stencil), default csc."
-spmvKind() = lowercase(get(ENV, "FLEXOPT_SPMV", "csc"))
+"Kernel requested by ENV FLEXOPT_SPMV (csc | csr | stencil), default csr (bit-identical to csc, threaded)."
+spmvKind() = lowercase(get(ENV, "FLEXOPT_SPMV", "csr"))
 
 """
     fastSpMV(A, kind=spmvKind(); shape, NE, radius=1, rowPoints, colPoints)

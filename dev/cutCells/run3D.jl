@@ -64,6 +64,22 @@ optParameters3D = schemeParameters(optParameters3D, CUT_SCHEME)
 recipe3D = cachedRecipe(optParameters3D, "elastic3D_$(CUT_SCHEME)")
 @time scheme3D = flexOPT.CutCellScheme(optParameters3D)
 
+# time spent in the sparse products of the march (same arithmetic: results unchanged)
+if !@isdefined(TimedOp)
+    mutable struct TimedOp{T}
+        op::T
+        seconds::Float64
+        calls::Int
+    end
+    TimedOp(op) = TimedOp(op, 0.0, 0)
+    function LinearAlgebra.mul!(y::AbstractVector, M::TimedOp, x::AbstractVector, α::Number, β::Number)
+        t0 = time_ns(); mul!(y, M.op, x, α, β)
+        M.seconds += (time_ns() - t0) / 1e9; M.calls += 1
+        y
+    end
+    LinearAlgebra.mul!(y::AbstractVector, M::TimedOp, x::AbstractVector) = mul!(y, M, x, true, false)
+end
+
 "Lumped-future inverse blocks; at `diagonalPoints` only the point's own coefficients."
 function predictorBlocks(A::SparseMatrixCSC, NF::Int, NP::Int, diagonalPoints::BitVector)
     blocks = zeros(NF, NF, NP)
@@ -244,7 +260,7 @@ function run3D(case)
         Ns, tCond, tPred, predictor.worstCondition)
 
     # sparse products of the march (perf step 2, src/numSolvers/stencilOperator.jl):
-    # FLEXOPT_SPMV=csc (SparseArrays, 1 thread) | csr (threaded) | stencil (threaded, 27/125 pts)
+    # FLEXOPT_SPMV=csr (default, threaded) | csc (SparseArrays, 1 thread) | stencil (threaded, 27/125 pts)
     spmv = flexOPT.spmvKind()
     stencilRadius = CUT_SCHEME == "OPT5" ? 2 : 1
     tSpmv = @elapsed begin
@@ -299,14 +315,20 @@ function run3D(case)
     fvals = zeros(length(srcCols))
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
     iters = zeros(Int, steps); resid = zeros(steps)
+    ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
+    tSolve = 0.0; tRhs = 0.0
     t0 = time(); stopped = false; lastStep = steps
     for nstep in 1:steps
         for q in eachindex(fvals)
             fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
         end
-        mul!(rhs, LrOp, vec(known), -1.0, 0.0)
-        mul!(rhs, Rsrc, fvals, 1.0, 1.0)
-        used, rel = bicgstabLumped!(ur, ArOp, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations)
+        tRhs += @elapsed begin
+            mul!(rhs, LrT, vec(known), -1.0, 0.0)
+            mul!(rhs, Rsrc, fvals, 1.0, 1.0)
+        end
+        tS = time_ns()
+        used, rel = bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations)
+        tSolve += (time_ns() - tS) / 1e9
         iters[nstep] = used; resid[nstep] = rel
         mul!(u, E, ur)
         amp = maximum(abs, u)
@@ -327,6 +349,10 @@ function run3D(case)
     end
     stopped && error("propagation stopped early (blow-up) for $case")
     marchTime = time() - t0
+    @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor + vectors %.1f s]\n",
+        marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), tSolve - ArT.seconds)
+    @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
+        tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     traces = Dict{String,Any}()
     for line in (:deep, :shallow), (ir, p) in enumerate(receivers[line])
         haskey(rec, "$(line)_$(ir)") || continue
