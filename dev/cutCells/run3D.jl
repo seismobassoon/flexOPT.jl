@@ -48,6 +48,12 @@ size3D = TINY3D ? (halfWidth=2e3, below=2.5e3, padding=3, duration=0.6) :
     (halfWidth=GC3.halfWidth, below=GC3.below, padding=GC3.cerjanCells, duration=GC3.duration)
 haskey(ENV, "FLEXOPT_3D_DURATION") && (size3D = merge(size3D, (duration=parse(Float64, ENV["FLEXOPT_3D_DURATION"]),)))
 pc3D = (tolerance=1e-10, maxIterations=60, relaxation=1.0)
+# perf step 3 (lumping): FLEXOPT_MARCH=bicgstab (default, reference) | lumped
+#   lumped: x = P b (explicit lumped step), then FLEXOPT_CORRECTIONS=k Richardson corrections
+#   x += P (b - A x): k products Ar per step (k = 0: pure explicit step).
+MARCH3D = get(ENV, "FLEXOPT_MARCH", "bicgstab")
+MARCH3D in ("bicgstab", "lumped") || error("FLEXOPT_MARCH must be bicgstab or lumped")
+CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
 optParameters3D = Dict{String,Any}(
@@ -149,6 +155,24 @@ function bicgstabLumped!(x, A, b, P, w; tol=1e-10, maxit=60)
 end
 
 "Trilinear weights and the 8 whole-grid nodes around p."
+"""
+    richardsonLumped!(x, A, b, P, w, k; monitor=false)
+
+Lumped predictor x = P b, then k Richardson corrections x += P (b - A x) (k products A x).
+With `monitor`, one extra product gives the relative residual of the accepted x (else NaN).
+"""
+function richardsonLumped!(x, A, b, P, w, k; monitor=false)
+    tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+    for _ in 1:k
+        mul!(w.r, A, x); w.r .= b .- w.r
+        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+        x .+= w.y
+    end
+    monitor || return k, NaN
+    mul!(w.r, A, x); w.r .= b .- w.r
+    return k, norm(w.r) / max(norm(b), eps())
+end
+
 function trilinear(xw, yw, zw, p)
     h = xw[2] - xw[1]
     f = ((p[1] - xw[1]) / h, (p[2] - yw[1]) / h, (p[3] - zw[1]) / h)
@@ -334,7 +358,9 @@ function run3D(case)
             mul!(rhs, Rsrc, fvals, 1.0, 1.0)
         end
         tS = time_ns()
-        used, rel = bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations)
+        used, rel = MARCH3D == "bicgstab" ?
+            bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
+            richardsonLumped!(ur, ArT, rhs, predictor, work, CORRECTIONS3D; monitor=nstep % max(1, steps ÷ 20) == 0)
         tSolve += (time_ns() - tS) / 1e9
         iters[nstep] = used; resid[nstep] = rel
         mul!(u, E, ur)
@@ -350,7 +376,7 @@ function run3D(case)
         end
         if nstep % max(1, steps ÷ 20) == 0
             el = time() - t0
-            @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  BiCGStab it %d res %.1e  (%.0f s, ETA %.0f s)\n",
+            @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  solver it %d res %.1e  (%.0f s, ETA %.0f s)\n",
                 nstep, steps, nstep * dt, amp, used, resid[nstep], el, el / nstep * (steps - nstep))
         end
     end
@@ -377,7 +403,8 @@ end
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,
     "geometry" => CUT_GEOMETRY, "extension" => String(CUT_EXTENSION), "dx" => GC3.dx,
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
-    "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION)
+    "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
+    (MARCH3D == "bicgstab" ? () : ("march" => "lumped$(CORRECTIONS3D)",))...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 
 results3D = Dict{String,Any}()
@@ -390,4 +417,22 @@ for case in cases3D
     @printf("  check above the source: max(|u_1|,|u_2|)/max|u_n| = %.3f (≈ 0)\n",
         max(maximum(abs, tr.u1), maximum(abs, tr.u2)) / max(maximum(abs, tr.un), eps()))
     println("  -> ", cacheFile3D(case))
+    if MARCH3D != "bicgstab"           # compare with the BiCGStab reference (raw traces) if cached
+        refParams = delete!(copy(params3D(case)), "march")
+        refFile = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(refParams)).jld2")
+        if isfile(refFile)
+            ref = load(refFile)
+            ref = haskey(ref, "traces") ? ref : first(values(ref))
+            worst = 0.0; l2n = 0.0; l2d = 0.0
+            for (key, t) in results3D[case]["traces"], comp in (:u1, :u2, :un)
+                a, b = getproperty(t, comp), getproperty(ref["traces"][key], comp)
+                worst = max(worst, maximum(abs, a .- b)); l2n += sum(abs2, a .- b); l2d += sum(abs2, b)
+            end
+            peak = maximum(maximum(abs, getproperty(t, c)) for t in values(ref["traces"]) for c in (:u1, :u2, :un))
+            @printf("  vs BiCGStab 1e-10 (all traces, raw): max|Δu|/max|u| = %.2e, ‖Δu‖/‖u‖ = %.2e; march %.1f s vs %.1f s\n",
+                worst / peak, sqrt(l2n / l2d), results3D[case]["marchTime"], ref["marchTime"])
+        else
+            println("  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)")
+        end
+    end
 end

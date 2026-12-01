@@ -34,6 +34,7 @@ mutable struct State
     edges::Symbol
     playing::Bool
     gain::Float64
+    peak::Float64
     srcKm::Tuple{Float64,Float64}
     recKm::Vector{Tuple{Float64,Float64}}
 end
@@ -70,7 +71,7 @@ function launch(appDir::String; size = (1500, 920))
     library = modelLibrary(appDir)
     m0 = library[1].second()
     st = State(appDir, library, Dict(library[1].first => m0), m0,
-               buildSim(fill(1.0, 20, 20), 1.0, :wave), :wave, 200, 4.0, 8, m0.edges, true, 1e-12,
+               buildSim(fill(1.0, 20, 20), 1.0, :wave), :wave, 200, 4.0, 8, m0.edges, true, 1e-12, 0.0,
                m0.src, copy(m0.recs))
     st.sim = newSim(st)
 
@@ -165,7 +166,7 @@ function launch(appDir::String; size = (1500, 920))
         axQ = Axis(qr[1, 1]; aspect = DataAspect(), width = 90, height = 90)
         image!(axQ, rotr90(load(qrPath)))
         hidedecorations!(axQ); hidespines!(axQ)
-        Label(qr[1, 2], "Instructions\n(scan me)"; fontsize = 13, halign = :left)
+        Label(qr[1, 2], "Play on a phone\n(scan me)"; fontsize = 13, halign = :left)
     end
 
     # ---------------------------------------------------------------- refresh helpers
@@ -183,7 +184,7 @@ function launch(appDir::String; size = (1500, 920))
     end
     function rebuild!()
         st.sim = newSim(st)
-        st.gain = 1e-12
+        st.gain = 1e-12; st.peak = 0.0
         modelObs[] = modelMat()
         vrangeObs[] = Float32.(st.model.vrange)
         for s in PC.SCHEMES
@@ -235,8 +236,9 @@ function launch(appDir::String; size = (1500, 920))
             m = max(m, maximum(abs, W[]))
             notify(W)
         end
-        st.gain = max(0.97 * st.gain, m)
-        crange[] = (-0.6f0 * st.gain, 0.6f0 * st.gain)
+        st.gain = max(0.97 * st.gain, m); st.peak = max(st.peak, m)
+        G = Float32(0.6 * max(st.gain, 0.04 * st.peak))   # floor: do not blow up leftover noise
+        crange[] = (-G, G)
         timeText[] = @sprintf("t = %.3g s", sim.t)
         updateTraces!()
     end
@@ -277,7 +279,7 @@ function launch(appDir::String; size = (1500, 920))
     on(bRestart.clicks) do _
         PC.restart!(st.sim)
         st.equation == :diffusion && addHeat!(st.sim, (st.sim.src .- PC.PAD)...)
-        st.gain = 1e-12
+        st.gain = 1e-12; st.peak = 0.0
         updateFrame!()
     end
     on(bClear.clicks) do _
@@ -351,7 +353,7 @@ function launch(appDir::String; size = (1500, 920))
             else
                 st.srcKm = (p[1], p[2])
                 setSource!(st.sim, km2idx(st.sim, st.srcKm)...)
-                st.gain = 1e-12
+                st.gain = 1e-12; st.peak = 0.0
                 refreshMarkers()
             end
             return Consume(true)

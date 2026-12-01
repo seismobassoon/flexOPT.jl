@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a hands-on science-museum bench — friendly, exact, nothing decorative.
+   IDEA: a seismograph station: two live screens of the same wave, a paper drum of traces below.
+   PICTURE: the two live wavefields themselves (OPT | CONV) and the seismogram paper under them.
+   COLOUR and TYPE: white paper / deep slate at night; seismic red and blue for the waves, red accent; Red Hat Display + Text.
+   LAYOUT: screens + paper on the left, a calm control column on the right; stacks on phones (screens, paper, controls). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171c);--ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5b616b,#a3aab5);--line:light-dark(#e3e5e9,#2b3039);--panel:light-dark(#f5f6f8,#1c2027);--red:#d4231a;--blue:#1f4fe0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1{font:800 clamp(28px,4vw,44px)/1.05 "Red Hat Display",system-ui,sans-serif;margin:0 0 6px;text-wrap:balance}
+header{padding:20px max(3vw,14px) 6px}
+header p{margin:0;max-width:70ch;color:var(--mute)}
+header b.o{color:var(--ink)} header b.c{color:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;padding:12px max(3vw,14px) 28px;align-items:start}
+.screens{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+figure{margin:0}
+figcaption{font:600 14px/1.3 "Red Hat Text",sans-serif;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+figcaption span{color:var(--mute);font-weight:500}
+.scr{width:100%;display:block;border-radius:6px;background:#dfe8ff;touch-action:none;cursor:crosshair}
+.paper{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:6px;position:relative;height:clamp(180px,26vh,300px)}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.time{font:700 18px "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+aside{background:var(--panel);border-radius:10px;padding:16px;display:grid;gap:12px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:600}
+select,button,.file{font:500 16px "Red Hat Text",sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:44px;background:var(--bg);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rng{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;font-weight:600;align-items:center}
+.rng output{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:500}
+.rng input{grid-column:1/-1;width:100%;accent-color:var(--red);height:28px}
+.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.file{display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.info{font-size:13px;color:var(--mute);margin:0}
+.bar{height:12px;border-radius:3px;background:linear-gradient(90deg,#f7f7f2,#55555e)}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+details{max-width:80ch;padding:0 max(3vw,14px) 32px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details p{margin:8px 0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.screens{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wave Playground</h1>
+  <p>The same wave is computed twice on the same grid: with <b class="o">OPT</b>, the optimally accurate operators, and with <b class="c">CONV</b>, ordinary finite differences. Lower the points per wavelength and watch which one breaks.</p>
+</header>
+<main>
+  <section>
+    <div class="screens">
+      <figure><figcaption>OPT <span>optimally accurate</span></figcaption><canvas class="scr" id="cOPT"></canvas></figure>
+      <figure><figcaption>CONV <span>conventional</span></figcaption><canvas class="scr" id="cCONV"></canvas></figure>
+    </div>
+    <div class="paper"><canvas id="seis"></canvas></div>
+    <div class="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i>OPT</span><span><i style="background:#d4231a"></i>CONV</span><span>same scale, raw amplitudes</span></div>
+  </section>
+  <aside>
+    <label class="f">What happens?
+      <select id="eq"><option value="wave">Waves (sound, earthquakes)</option><option value="diffusion">Heat spreading (diffusion)</option></select></label>
+    <label class="f">Where?
+      <select id="model"></select></label>
+    <label class="file" id="fileLbl">Use a photo or a drawing<input type="file" id="file" accept="image/*"></label>
+    <label class="f">Edges of the box
+      <select id="edges"><option value="open">Open: waves leave</option><option value="walls">Walls: waves bounce</option><option value="freetop">Free surface on top</option></select></label>
+    <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">A tap on the screen puts a…</div>
+      <div class="seg" role="group" aria-label="Tap mode"><button id="mSource" aria-pressed="true">Source</button><button id="mRec" aria-pressed="false">Receiver</button><button id="mPaint" aria-pressed="false">Paint</button></div></div>
+    <div class="rng"><span>Points per wavelength</span><output id="oPpw"></output><input type="range" id="ppw" min="2" max="12" step="0.5" value="4"></div>
+    <div class="rng"><span>Grid points across</span><output id="oN"></output><input type="range" id="N" min="60" max="400" step="10" value="180"></div>
+    <div class="rng"><span>Speed</span><output id="oSp"></output><input type="range" id="speed" min="1" max="40" step="1" value="6"></div>
+    <div class="rng"><span>Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
+    <div class="row"><button class="primary" id="play">Pause</button><button id="restart">Restart</button></div>
+    <div class="row"><button id="listen">Listen</button><button id="clear">Clear receivers</button></div>
+    <div><div class="bar"></div><div class="barl"><span id="vlo">slow</span><span>rock speed (km/s)</span><span id="vhi">fast</span></div></div>
+    <p class="info" id="info"></p>
+  </aside>
+</main>
+<details>
+  <summary>What am I looking at?</summary>
+  <p>A computer cannot follow a wave everywhere: it only knows its value on a grid of points. If the wave is short compared with the grid spacing (few points per wavelength), the grid makes the wave travel at a slightly wrong speed that depends on its pitch. The pulse then smears into a trail of wiggles. This is called <b>numerical dispersion</b>, and it is a mistake of the computer, not of nature.</p>
+  <p><b>CONV</b> uses the textbook recipe. <b>OPT</b> uses the same grid points but mixes them with weights chosen so that the errors of the time step and of the space step cancel each other (Geller &amp; Takeuchi, 1995; Takeuchi &amp; Geller, 2000). At 3 points per wavelength the CONV trace rings for a long time, while the OPT trace stays a clean pulse.</p>
+  <p>Light grey is slow rock, dark grey is fast rock. Red is a push and blue is a pull. Put a source with a tap, put receivers to record the shaking at a point, then press Listen to hear OPT and then CONV. Your own photo becomes a model too: dark means fast. Part of flexOPT (IPGP).</p>
+</details>
+<script>
+{
+/*ENGINE*/
+const PREM = /*PREM*/;
+const IMG = { marm: "data:image/png;base64,/*MARM*/", volc: "data:image/png;base64,/*VOLC*/" };
+
+const $ = id => document.getElementById(id);
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+function grayOf(im, maxpix) {
+  const sc = Math.min(1, maxpix / Math.max(im.width, im.height)), w = Math.max(2, Math.round(im.width * sc)), h = Math.max(2, Math.round(im.height * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, L = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
+  return { L, w, h };
+}
+function gridModel(name, W, D, f, o) {
+  const nx = 300, nz = Math.round(nx * D / W), v = new Float64Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) v[i + j * nx] = f((i + .5) * W / nx, (j + .5) * D / nz);
+  return Object.assign({ name, nx, nz, W, D, v, edges: 'open' }, o);
+}
+async function pictureModel(name, src, vslow = 1.5, vfast = 4.0) {
+  const { L, w, h } = grayOf(await loadImg(src), 360), v = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) v[i] = vfast - L[i] * (vfast - vslow);
+  const W = 10, D = W * h / w;
+  return { name, nx: w, nz: h, W, D, v, vlo: vslow, vhi: vfast, src: [0.15 * W, 0.5 * D], recs: [[0.85 * W, 0.3 * D], [0.85 * W, 0.5 * D], [0.85 * W, 0.7 * D]], edges: 'open' };
+}
+const poly = (c, x) => c[0] + c[1] * x + c[2] * x * x + c[3] * x * x * x;
+function premDisk(wave) {
+  const R = 6371, mg = 250, W = 2 * R + 2 * mg, n = 360, v = new Float64Array(n * n).fill(NaN);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + .5) * W / n - W / 2, z = (j + .5) * W / n - W / 2, r = Math.hypot(x, z);
+    if (r > R) continue;
+    const zn = PREM.find(q => r >= q[0] && r <= q[1]); const val = poly(wave === 'P' ? zn[2] : zn[3], r / R);
+    v[i + j * n] = val > 0 ? val : NaN;
+  }
+  let lo = Infinity, hi = 0; for (const q of v) if (q > 0) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
+  const recs = [30, 60, 90, 120, 150, 180].map(t => [W / 2 + (R - 60) * Math.sin(t * Math.PI / 180), W / 2 - (R - 60) * Math.cos(t * Math.PI / 180)]);
+  return { name: 'Earth', nx: n, nz: n, W, D: W, v, vlo: Math.floor(lo), vhi: Math.ceil(hi), src: [W / 2, mg + 600], recs, edges: 'walls' };
+}
+const LIB = {
+  box: ['Empty box', () => gridModel('box', 10, 7, () => 2, { vlo: 1, vhi: 4, src: [3, 3.5], recs: [[5, 3.5], [6.5, 3.5], [8, 3.5]] })],
+  layers: ['Two layers', () => gridModel('layers', 10, 7, (x, z) => z < 3 ? 2 : 3.5, { vlo: 1.5, vhi: 4, src: [3, 1.5], recs: [4, 5, 6, 7, 8, 9].map(x => [x, .3]), edges: 'freetop' })],
+  lens: ['Slow lens (waves focus)', () => gridModel('lens', 10, 7, (x, z) => (x - 5) ** 2 + (z - 3.5) ** 2 < 2.25 ? 1.8 : 3, { vlo: 1.5, vhi: 4, src: [1, 3.5], recs: [2.5, 3, 3.5, 4, 4.5].map(z => [9, z]) })],
+  marm: ['Marmousi (oil exploration)', async () => { const { L, w, h } = grayOf(await loadImg(IMG.marm), 1000), v = L.map(g => 1.5 + 4 * g); const W = 8;
+    return { name: 'marm', nx: w, nz: h, W, D: W * h / w, v, vlo: 1.5, vhi: 5.5, src: [W / 2, .25], recs: [1, 2.5, 4, 5.5, 7].map(x => [x, .25]), edges: 'freetop' }; }],
+  earthP: ['Earth (PREM): P waves', () => premDisk('P')],
+  earthS: ['Earth (PREM): S waves, none in the liquid core', () => premDisk('S')],
+  volc: ['Drawing: volcano', () => pictureModel('volc', IMG.volc)],
+};
+const cache = {};
+for (const [k, [lab]] of Object.entries(LIB)) $('model').add(new Option(lab, k));
+
+const st = { eq: 'wave', key: 'box', model: null, N: innerWidth < 700 ? 120 : 180, ppw: 4, speed: innerWidth < 700 ? 4 : 6, edges: 'open', playing: true, mode: 'source', brush: 1, gain: 1e-12, src: [0, 0], recs: [] };
+let sim = null;
+$('N').value = st.N; $('speed').value = st.speed;
+
+function rebuild() {
+  const m = st.model; sim = buildSim(m, st.N, st.eq, st.ppw, st.edges);
+  sim.src = km2idx(sim, ...st.src);
+  st.recs.forEach(r => addReceiver(sim, ...r));
+  if (st.eq === 'diffusion') addHeat(sim, ...st.src);
+  st.gain = 1e-12; st.peak = 0; off = null;
+  $('vlo').textContent = m.vlo; $('vhi').textContent = m.vhi;
+  info(); sizeCanvases(); draw();
+}
+async function selectModel(key) {
+  try {
+    if (!cache[key]) cache[key] = await LIB[key][1]();
+    const m = cache[key]; st.key = key; st.model = m; st.src = m.src.slice(); st.recs = m.recs.map(r => r.slice()); st.edges = m.edges;
+    $('edges').value = m.edges; rebuild();
+  } catch (e) { $('info').textContent = 'Could not load this model.'; }
+}
+function info() {
+  const s = sim, f = x => Number(x.toPrecision(3));
+  $('info').textContent = s.eq === 'wave'
+    ? `Source pitch ${f(s.f0)} Hz. Shortest wave = ${st.ppw} grid points. Grid ${s.nx} × ${s.nz}, spacing ${f(s.h)} km, time step ${f(s.dt)} s.`
+    : `Heat: tap to drop some heat (Source mode). Grid ${s.nx} × ${s.nz}. Points per wavelength is not used here.`;
+  $('oPpw').textContent = st.ppw; $('oN').textContent = st.N; $('oSp').textContent = st.speed; $('oBr').textContent = st.brush;
+}
+
+// ---------- drawing
+const cvs = { OPT: $('cOPT'), CONV: $('cCONV') };
+let off = null;
+function sizeCanvases() {
+  const dpr = devicePixelRatio || 1;
+  for (const c of Object.values(cvs)) { const w = c.clientWidth || 300; c.style.height = (w * st.model.D / st.model.W) + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(w * st.model.D / st.model.W * dpr); }
+  const p = $('seis'); p.width = Math.round(p.clientWidth * dpr); p.height = Math.round(p.clientHeight * dpr);
+}
+function draw() {
+  const s = sim, m = st.model, nx = s.nx, nz = s.nz;
+  if (!off) { off = { OPT: new ImageData(nx, nz), CONV: new ImageData(nx, nz), cv: document.createElement('canvas') }; off.cv.width = nx; off.cv.height = nz; }
+  let mx = 1e-30;
+  for (const k of ['OPT', 'CONV']) { const u = s.F[k].u; for (let j = 0; j < nz; j++) { const b = (j + PAD) * s.NX + PAD; for (let i = 0; i < nx; i++) { const a = Math.abs(u[b + i]); if (a > mx) mx = a; } } }
+  st.gain = Math.max(0.97 * st.gain, mx); st.peak = Math.max(st.peak || 0, mx);
+  const G = 0.6 * Math.max(st.gain, 0.04 * st.peak), span = m.vhi - m.vlo || 1;
+  for (const k of ['OPT', 'CONV']) {
+    const u = s.F[k].u, d = off[k].data;
+    for (let j = 0; j < nz; j++) { const b = (j + PAD) * s.NX + PAD;
+      for (let i = 0; i < nx; i++) {
+        const q = b + i, p = 4 * (i + j * nx), c = s.prop[q];
+        let R, Gc, B;
+        if (!(c > 0)) { R = 221; Gc = 232; B = 255; }
+        else { const t = Math.min(1, Math.max(0, (c - m.vlo) / span)); R = 247 - 162 * t; Gc = 247 - 162 * t; B = 242 - 148 * t; }
+        const w = Math.max(-1, Math.min(1, u[q] / G)), al = Math.min(1, Math.abs(w) * 1.8) ** 0.8;
+        const [r2, g2, b2] = w < 0 ? [31, 79, 224] : [212, 35, 26];
+        d[p] = R + (r2 - R) * al; d[p + 1] = Gc + (g2 - Gc) * al; d[p + 2] = B + (b2 - B) * al; d[p + 3] = 255;
+      } }
+    const c = cvs[k], g = c.getContext('2d');
+    off.cv.getContext('2d').putImageData(off[k], 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(off.cv, 0, 0, c.width, c.height);
+    marks(g, c.width / m.W);
+  }
+  $('time').textContent = `t = ${Number(s.t.toPrecision(3))} s`;
+  seismo();
+}
+function marks(g, k) {
+  const dpr = devicePixelRatio || 1, sz = 9 * dpr;
+  g.lineWidth = 1.5 * dpr; g.strokeStyle = '#111'; g.font = `600 ${12 * dpr}px "Red Hat Text",sans-serif`;
+  st.recs.forEach(([x, z], i) => { const X = x * k, Z = z * k;
+    g.beginPath(); g.moveTo(X - sz * .8, Z - sz * .6); g.lineTo(X + sz * .8, Z - sz * .6); g.lineTo(X, Z + sz * .7); g.closePath(); g.fillStyle = '#2bbd4e'; g.fill(); g.stroke();
+    g.fillStyle = '#111'; g.fillText(i + 1, X + sz, Z - sz * .4); });
+  const [x, z] = st.src, X = x * k, Z = z * k;
+  g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? sz * .45 : sz * 1.1, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(X + r * Math.cos(a), Z + r * Math.sin(a)); }
+  g.closePath(); g.fillStyle = '#ffc400'; g.fill(); g.stroke();
+}
+function seismo() {
+  const c = $('seis'), g = c.getContext('2d'), W = c.width, H = c.height, dpr = devicePixelRatio || 1, s = sim, n = s.recs.length;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#5b616b'; g.font = `${12 * dpr}px "Red Hat Text",sans-serif`;
+  if (!n) { g.fillText('Add a receiver to record the shaking here.', 14 * dpr, 24 * dpr); return; }
+  const L = s.F.OPT.tr[0].length, Tm = Math.max(L * s.dt, 1e-9), left = 30 * dpr, bot = 22 * dpr, top = 8 * dpr;
+  let m = 1e-30; for (const k of ['OPT', 'CONV']) for (const tr of s.F[k].tr) for (const v of tr) { const a = Math.abs(v); if (a > m) m = a; }
+  const dy = (H - bot - top) / n, gain = 0.45 * dy / m, sx = (W - left - 10 * dpr) / Tm, stride = Math.max(1, Math.floor(L / (W / dpr)));
+  for (let i = 0; i < n; i++) g.fillText(i + 1, 8 * dpr, top + dy * (i + .5) + 4 * dpr);
+  const raw = Tm / 5, p10 = 10 ** Math.floor(Math.log10(raw)), stp = [1, 2, 5, 10].map(q => q * p10).find(q => q >= raw);
+  g.textAlign = 'center'; for (let t = 0; t <= Tm * 0.97; t += stp) g.fillText(Number(t.toPrecision(3)) + ' s', left + t * sx, H - 6 * dpr); g.textAlign = 'start';
+  for (const [k, col] of [['CONV', '#d4231a'], ['OPT', '#16181d']]) {
+    g.strokeStyle = col; g.lineWidth = 1.3 * dpr;
+    s.F[k].tr.forEach((tr, i) => { const y0 = top + dy * (i + .5); g.beginPath();
+      for (let q = 0; q < tr.length; q += stride) { const X = left + q * s.dt * sx, Y = y0 - tr[q] * gain; q ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke(); });
+  }
+}
+
+// ---------- loop
+let last = 0;
+function frame(ts) {
+  if (st.playing && sim) { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
+  requestAnimationFrame(frame);
+}
+
+// ---------- input
+function kmAt(e, c) { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * st.model.W, (e.clientY - r.top) / r.height * st.model.D]; }
+let painting = false;
+function doPaint(x, z) { const m = st.model; paint(sim, x, z, m.vlo + st.brush * (m.vhi - m.vlo), Math.max(2, Math.round(sim.nx / 50))); }
+function keepPaint() { const s = sim, v = new Float64Array(s.nx * s.nz);
+  for (let j = 0; j < s.nz; j++) for (let i = 0; i < s.nx; i++) { const c = s.prop[(j + PAD) * s.NX + PAD + i]; v[i + j * s.nx] = c > 0 ? c : NaN; }
+  st.model = Object.assign({}, st.model, { nx: s.nx, nz: s.nz, v }); cache[st.key] = st.model; }
+for (const c of Object.values(cvs)) {
+  c.addEventListener('pointerdown', e => {
+    const [x, z] = kmAt(e, c); const mode = e.shiftKey ? 'rec' : st.mode;
+    if (mode === 'rec') { st.recs.push([x, z]); addReceiver(sim, x, z); }
+    else if (mode === 'paint') { painting = true; c.setPointerCapture(e.pointerId); doPaint(x, z); }
+    else if (st.eq === 'diffusion') addHeat(sim, x, z);
+    else { st.src = [x, z]; sim.src = km2idx(sim, x, z); restart(sim); st.gain = 1e-12; st.peak = 0; }
+    draw(); e.preventDefault();
+  });
+  c.addEventListener('pointermove', e => { if (painting) { doPaint(...kmAt(e, c)); if (!st.playing) draw(); } });
+  c.addEventListener('pointerup', () => { if (painting) { painting = false; keepPaint(); } });
+}
+const setMode = m => { st.mode = m; for (const [id, v] of [['mSource', 'source'], ['mRec', 'rec'], ['mPaint', 'paint']]) $(id).setAttribute('aria-pressed', String(v === m)); };
+$('mSource').onclick = () => setMode('source'); $('mRec').onclick = () => setMode('rec'); $('mPaint').onclick = () => setMode('paint');
+$('eq').onchange = e => { st.eq = e.target.value; $('mSource').textContent = st.eq === 'wave' ? 'Source' : 'Heat'; rebuild(); };
+$('model').onchange = e => selectModel(e.target.value);
+$('edges').onchange = e => { st.edges = e.target.value; rebuild(); };
+$('ppw').oninput = e => { st.ppw = +e.target.value; rebuild(); };
+$('N').oninput = e => { st.N = +e.target.value; rebuild(); };
+$('speed').oninput = e => { st.speed = +e.target.value; info(); };
+$('brush').oninput = e => { st.brush = +e.target.value; info(); };
+$('play').onclick = () => { st.playing = !st.playing; $('play').textContent = st.playing ? 'Pause' : 'Play'; };
+$('restart').onclick = () => { restart(sim); if (st.eq === 'diffusion') addHeat(sim, ...st.src); st.gain = 1e-12; st.peak = 0; draw(); };
+$('clear').onclick = () => { st.recs = []; clearReceivers(sim); draw(); };
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), key = 'photo' + Object.keys(cache).length;
+  try { cache[key] = await pictureModel(key, url); LIB[key] = ['Photo: ' + f.name.slice(0, 24), () => cache[key]];
+    $('model').add(new Option(LIB[key][0], key)); $('model').value = key; selectModel(key); }
+  catch (err) { $('info').textContent = 'This file is not a picture I can read.'; }
+};
+$('listen').onclick = async () => {
+  const s = sim; if (s.eq !== 'wave') { $('info').textContent = 'Listening works for waves only.'; return; }
+  if (!s.recs.length) { $('info').textContent = 'Add a receiver first.'; return; }
+  const k = s.recs.length - 1, a = s.F.OPT.tr[k], b = s.F.CONV.tr[k];
+  if (a.length < 10) { $('info').textContent = 'Let the waves run a little first.'; return; }
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), Fs = ctx.sampleRate, fdt = s.f0 * s.dt;
+    const R = Math.min(800 / fdt, Math.max(150 / fdt, a.length / 2));
+    let m = 1e-30; for (const v of a.concat(b)) m = Math.max(m, Math.abs(v));
+    const rs = x => { const n = Math.max(2, Math.round(x.length * Fs / R)), y = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const p = i * (x.length - 1) / (n - 1), i0 = Math.floor(p), w = p - i0; y[i] = 0.8 / m * (i0 >= x.length - 1 ? x[x.length - 1] : (1 - w) * x[i0] + w * x[i0 + 1]); } return y; };
+    const A = rs(a), B = rs(b), gap = Math.round(Fs / 2), buf = ctx.createBuffer(1, A.length + gap + B.length, Fs);
+    buf.getChannelData(0).set(A, 0); buf.getChannelData(0).set(B, A.length + gap);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+    $('info').textContent = `Playing receiver ${k + 1}: first OPT, then CONV.`;
+  } catch (err) { $('info').textContent = 'Sound is not available in this browser.'; }
+};
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+new ResizeObserver(() => { if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
+
+selectModel('box').then(() => requestAnimationFrame(frame));
+}
+</script>
+</body>
+</html>

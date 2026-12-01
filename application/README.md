@@ -67,6 +67,7 @@ benchmarked in `dev/` (it works, but its options and outputs may change);
 
 | folder | equation / physics | tasks | status |
 |---|---|---|---|
+| [`Playground/`](Playground/README.md) | toy GUI for non-programmers: 2-D waves and heat, OPT vs CONV side by side, built-in models (Marmousi, PREM disk), photos and drawings as models, sound; also an online version (one HTML file) | double-click `Start-Mac.command` / `Start-Windows.bat`, or the online link in its README | **new** (own small environment, does not use `src/`) |
 | [`Poisson_1D/`](Poisson_1D/) | d/dx(κ dT/dx) = f, heterogeneous κ, exact solution | `forward`, `convergence`, `list` | **ready** (template) |
 | [`Elastic_Spherical1D_Freq/`](Elastic_Spherical1D_Freq/) | 1-D spherical Earth, TI + attenuation, frequency domain (DSM-like SH, P-SV, fluid core) | `forward` (seismograms, eigenfrequencies), `partials` (strain Green's tensors, Fréchet kernels) | via `dev/spherical1Delastic`, `dev/spherical1DelasticKernel` |
 | [`Elastic_Cartesian2D_Time/`](Elastic_Cartesian2D_Time/) | 2-D/3-D Cartesian elastic waves with topography (Kirishima, NIED model) vs SPECFEM2D | `step1`, `step2`, `step3` | via `dev/kirishima_oct2026` |

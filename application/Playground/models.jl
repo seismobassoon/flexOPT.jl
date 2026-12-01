@@ -59,16 +59,22 @@ function marmousi(dir)
     g = Float64.(gray.(convert.(Gray, img)))                           # rows = z, cols = x
     v = permutedims(1.5 .+ 4.0 .* g)                                   # (nx, nz)
     W = 8.0; D = W * size(v, 2) / size(v, 1)
-    PGModel("Marmousi (oil exploration model)", v, W, D, (1.5, 5.5), (W / 2, 0.08),
-            [(x, 0.05) for x in 1.0:1.5:7.0], :freetop)
+    PGModel("Marmousi (oil exploration model)", v, W, D, (1.5, 5.5), (W / 2, 0.25),
+            [(x, 0.25) for x in 1.0:1.5:7.0], :freetop)
 end
 
 # ------------------------------------------------------------------ PREM (from dataInput/)
-# DSM-format file: per zone, 6 lines: (rmin rmax ρ0..ρ3), Vpv, Vph, Vsv, Vsh, (η, Qμ, Qκ),
+# DSM-format file (no ocean layer in this one): per zone, 6 lines: (rmin rmax ρ0..ρ3), Vpv, Vph, Vsv, Vsh, (η, Qμ, Qκ),
 # each a cubic polynomial in r/6371.
 function readPREM(path)
-    lines = [strip(l) for l in eachline(path)]
-    nums = [parse.(Float64, split(l)) for l in lines[2:end] if !isempty(l) && !startswith(l, "#")]
+    nums = Vector{Float64}[]
+    for l in Iterators.drop(eachline(path), 1)           # first line: number of zones
+        l = strip(l)
+        (isempty(l) || startswith(l, "#")) && continue
+        v = tryparse.(Float64, split(l))
+        any(isnothing, v) && continue                     # e.g. the final "end"
+        push!(nums, Float64.(v))
+    end
     zones = NamedTuple[]
     for k in 1:6:length(nums)-5
         hdr = nums[k]
@@ -80,22 +86,15 @@ end
 
 poly(c, x) = c[1] + c[2] * x + c[3] * x^2 + c[4] * x^3
 
+"Isotropic average (Vpv+Vph)/2 or (Vsv+Vsh)/2 at radius r (km)."
 function premValue(zones, r, wave::Symbol)
-    R = 6371.0
-    # skip the 3-km ocean (vs = 0 near the surface): use the crust up to the surface
+    x = r / 6371.0
     for z in zones
         if z.rmin <= r <= z.rmax
-            vs = (poly(z.vsv, r / R) + poly(z.vsh, r / R)) / 2
-            if r > 6000 && vs <= 0
-                continue
-            end
-            return wave == :P ? (poly(z.vpv, r / R) + poly(z.vph, r / R)) / 2 : vs
+            return wave == :P ? (poly(z.vpv, x) + poly(z.vph, x)) / 2 : (poly(z.vsv, x) + poly(z.vsh, x)) / 2
         end
     end
-    # the ocean zone was skipped: extrapolate the zone just below
-    zb = zones[findlast(z -> z.rmax < r || z.rmax <= 6368.0, zones)]
-    return wave == :P ? (poly(zb.vpv, r / R) + poly(zb.vph, r / R)) / 2 :
-                        (poly(zb.vsv, r / R) + poly(zb.vsh, r / R)) / 2
+    return NaN
 end
 
 function premDisk(dir, wave::Symbol)
