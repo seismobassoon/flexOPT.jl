@@ -1,4 +1,4 @@
-# Wave Playground 🌊
+# flexOPT.jl playground 🌊
 
 **Make waves, watch them travel through rock, the Earth, or your own drawing, and see how computers sometimes get them wrong.**
 
@@ -17,7 +17,7 @@ No programming needed. It works for kids, students and grown-ups.
 ### 1. Online (nothing to install)
 
 Scan the left QR code with a phone or tablet, or open this link on any computer:
-**https://claude.ai/artifact/WAgBoUSTim4Tva1g434f8Z**
+**https://seismobassoon.github.io/playground/**
 
 It works in any recent browser (Safari, Chrome, Firefox, Edge), including on iPhone and Android.
 On a phone, the **"Use a photo or a drawing"** button lets you take a picture with the camera.
@@ -112,7 +112,6 @@ The `Start-…` launchers use it automatically. To undo it, delete the `build/` 
 * **Mac says the file is from an "unidentified developer":** right-click the file, choose **Open**, then **Open**.
 * **It is slow:** lower *Grid points* or *Speed*. Heat is slower than waves, so use about 100 to 150 grid points for heat.
 * **No sound:** check the volume. Online, the sound starts only after you press the button (browsers require it).
-* **The online link asks me to log in:** the owner of the page has to share it publicly first.
 
 ---
 
@@ -120,7 +119,7 @@ The `Start-…` launchers use it automatically. To undo it, delete the `build/` 
 
 A computer only knows the wave at the grid points, so it must *guess* how the wave curves between them. The classic guess (CONV) makes small errors in time and in space, and short waves then travel at a wrong speed. The **optimally accurate operators** (Geller & Takeuchi 1995, 1998; Takeuchi & Geller 2000) use exactly the same neighbouring points, but with weights chosen so that the time error and the space error **cancel each other**. The error drops from "proportional to the grid step squared" to "proportional to the step to the power 4", for about twice the work per point.
 
-This playground is a toy version of **flexOPT**, a research code (IPGP, Paris) that uses the same idea for real seismology: inside the Earth, the Moon, volcanoes and more.
+This playground is a toy version of **flexOPT.jl**, a research code (IPGP, Paris) that uses the same idea for real seismology: inside the Earth, the Moon, volcanoes and more.
 
 ---
 
@@ -147,5 +146,6 @@ application/Playground/
 
 * **Nothing in `src/` is used or modified.** The Playground has its own minimal engine, so it starts fast and runs in real time. The OPT stencil is the 2-D predictor-corrector form (3×3 stencil, 4th-order dispersion): `a = c²Δₕu`, then `a_OPT = c²[Δₕu + h²/6·DxxDzz u] − (h² − c²Δt²)/12·Δₕa`, with CFL 0.5. For diffusion it is the same correction with explicit Euler.
 * Checked with a NumPy prototype and Node (JS engine): at 3 points per wavelength the CONV late ringing is about 38 % of the peak, against under 5 % for OPT. The Cerjan sponge (40 cells, a = 0.32/PAD) reflects about 0.5 to 1 %.
+* **Online copy:** `web/index.html` is published as `playground/index.html` in the `seismobassoon.github.io` repository (https://seismobassoon.github.io/playground/). After changing `template.html` or `engine.js`, run `web/build_index.py` and copy `index.html` there again.
 * **Not yet:** elastic (P-SV), "type your own equation", webcam capture on the desktop, field-trip tomography. The online version can be hosted anywhere (GitHub Pages, Dropbox, USB key), because `web/index.html` needs no server.
 * Outputs (screenshots, WAV) go to `outputs/` (git-ignored).

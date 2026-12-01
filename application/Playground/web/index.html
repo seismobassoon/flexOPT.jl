@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wave Playground</title>
+<title>flexOPT.jl playground</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -58,7 +58,7 @@ details p{margin:8px 0}
 </head>
 <body>
 <header>
-  <h1>Wave Playground</h1>
+  <h1>flexOPT.jl playground</h1>
   <p>The same wave is computed twice on the same grid: with <b class="o">OPT</b>, the optimally accurate operators, and with <b class="c">CONV</b>, ordinary finite differences. Lower the points per wavelength and watch which one breaks.</p>
 </header>
 <main>
@@ -94,7 +94,7 @@ details p{margin:8px 0}
   <summary>What am I looking at?</summary>
   <p>A computer cannot follow a wave everywhere: it only knows its value on a grid of points. If the wave is short compared with the grid spacing (few points per wavelength), the grid makes the wave travel at a slightly wrong speed that depends on its pitch. The pulse then smears into a trail of wiggles. This is called <b>numerical dispersion</b>, and it is a mistake of the computer, not of nature.</p>
   <p><b>CONV</b> uses the textbook recipe. <b>OPT</b> uses the same grid points but mixes them with weights chosen so that the errors of the time step and of the space step cancel each other (Geller &amp; Takeuchi, 1995; Takeuchi &amp; Geller, 2000). At 3 points per wavelength the CONV trace rings for a long time, while the OPT trace stays a clean pulse.</p>
-  <p>Light grey is slow rock, dark grey is fast rock. Red is a push and blue is a pull. Put a source with a tap, put receivers to record the shaking at a point, then press Listen to hear OPT and then CONV. Your own photo becomes a model too: dark means fast. Part of flexOPT (IPGP).</p>
+  <p>Light grey is slow rock, dark grey is fast rock. Red is a push and blue is a pull. Put a source with a tap, put receivers to record the shaking at a point, then press Listen to hear OPT and then CONV. Your own photo becomes a model too: dark means fast. A toy version of <a href="https://github.com/seismobassoon/flexOPT">flexOPT.jl</a> (IPGP, Paris).</p>
 </details>
 <script>
 {

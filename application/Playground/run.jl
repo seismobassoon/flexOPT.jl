@@ -24,6 +24,6 @@ include(joinpath(@__DIR__, "core.jl"))
 include(joinpath(@__DIR__, "models.jl"))
 include(joinpath(@__DIR__, "gui.jl"))
 
-println("  flexOPT Playground is opening (threads: $(Threads.nthreads())). Close the window to quit.")
+println("  flexOPT.jl playground is opening (threads: $(Threads.nthreads())). Close the window to quit.")
 fig, screen, playground = PlaygroundGUI.launch(@__DIR__)
 isinteractive() || wait(screen)

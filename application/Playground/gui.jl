@@ -66,7 +66,7 @@ function newSim(st::State)
 end
 
 function launch(appDir::String; size = (1500, 920))
-    GLMakie.activate!(title = "flexOPT Playground")
+    GLMakie.activate!(title = "flexOPT.jl playground")
     outDir = mkpath(joinpath(appDir, "outputs"))
     library = modelLibrary(appDir)
     m0 = library[1].second()
@@ -128,7 +128,7 @@ function launch(appDir::String; size = (1500, 920))
 
     # ---------------------------------------------------------------- controls
     r = 0
-    Label(cp[r += 1, 1], "flexOPT Playground"; fontsize = 26, font = :bold, halign = :left)
+    Label(cp[r += 1, 1], "flexOPT.jl playground"; fontsize = 26, font = :bold, halign = :left)
     Label(cp[r += 1, 1], "1. What happens?"; halign = :left, font = :bold)
     mEq = Menu(cp[r += 1, 1]; options = first.(EQUATIONS), default = EQUATIONS[1].first, width = 320)
     Label(cp[r += 1, 1], "2. Where?"; halign = :left, font = :bold)
