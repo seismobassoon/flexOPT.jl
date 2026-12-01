@@ -12,12 +12,17 @@
 #   julia --project=. -t auto dev/japanTrench_nov2026/run.jl step2 coarse     # plane wave, OPT3 3-D (8 km, fast)
 #   julia --project=. -t auto dev/japanTrench_nov2026/run.jl step3 coarse     # fences + record sections
 #   julia --project=. -t auto dev/japanTrench_nov2026/run.jl step4 coarse     # movie (~20 s)
+#   julia --project=. -t auto dev/japanTrench_nov2026/run.jl f2 tiny         # frequency domain (10 km), Q on
+#   julia --project=. -t auto dev/japanTrench_nov2026/run.jl f3 tiny         # same figures as step3, from the spectra
+#   julia --project=. -t auto dev/japanTrench_nov2026/run.jl f4 tiny         # movie
+#   julia --project=. -t auto dev/japanTrench_nov2026/run.jl fcomp tiny      # benchmark: frequency (Q off) vs time domain
 #   julia --project=. -t auto dev/japanTrench_nov2026/run.jl all quick
 # From a REPL (fastest):
 #   include("dev/japanTrench_nov2026/run.jl")      # default: step1 quick
 #   japanTrench("step1", "standard")               # afterwards
 # Outputs: dev/japanTrench_nov2026/outputs/step1_<case>/
-# Cached stages (--redo=...): model, opt  ->  data/dev/japanTrench_nov2026/{model,opt_<case>}_<hash>.jld2
+# Cached stages (--redo=...): model, opt, fsol -> data/dev/japanTrench_nov2026/{model,opt_<case>,fsol_<case>}_<hash>.jld2
+# (frequency operators: data/operators/japanTrenchFreq_*; FLEXOPT_OPERATOR_CACHE=redo rebuilds them)
 
 include(joinpath(@__DIR__, "..", "common", "devBootstrap.jl"))
 JAPANTRENCH_STAGES = joinpath(@__DIR__, "stages")
@@ -29,9 +34,9 @@ japanTrenchArgs = let a = collect(String, @isdefined(DEV_ARGS) ? DEV_ARGS : ARGS
     isnothing(k) ? a : a[1:k-1]
 end
 DEV = parseDevArgs(japanTrenchArgs;
-    steps=["step1", "step2", "step3", "step4"], defaultStep="step1",
-    cases=["coarse", "quick", "standard", "full"], defaultCases=["quick"])
-length(DEV.cases) == 1 || error("give one grid case at a time (coarse | quick | standard | full)")
+    steps=["step1", "step2", "step3", "step4", "f2", "f3", "f4", "fcomp"], defaultStep="step1",
+    cases=["tiny", "coarse", "quick", "standard", "full"], defaultCases=["quick"])
+length(DEV.cases) == 1 || error("give one grid case at a time (tiny | coarse | quick | standard | full)")
 DEV_OUTPUT_DIR[] = joinpath(@__DIR__, "outputs")
 println("Japan Trench dev run: ", DEV)
 
@@ -45,6 +50,7 @@ for stage in ("step1_box.jl", "step1_model.jl")
     @time stage include(joinpath(JAPANTRENCH_STAGES, stage))
 end
 japanTrenchNeedOPT && include(joinpath(JAPANTRENCH_STAGES, "ocean_load.jl"))
+any(startswith("f"), DEV.steps) && include(joinpath(JAPANTRENCH_STAGES, "f_grid.jl"))
 japanTrenchOptLoaded = false        # per run: never reuse another case's optResult from the REPL
 for step in DEV.steps
     DEV_STEP[] = step * "_" * japanTrenchCase
@@ -57,12 +63,35 @@ for step in DEV.steps
     elseif step == "step3"
         japanTrenchOptLoaded || include(joinpath(JAPANTRENCH_STAGES, "step2_opt.jl"))   # cache hit
         global japanTrenchOptLoaded = true
+        global runDomainLabel = "time domain (Cerjan)"
         include(joinpath(JAPANTRENCH_STAGES, "step3_common.jl"))
         include(joinpath(JAPANTRENCH_STAGES, "step3_figures.jl"))
     elseif step == "step4"
         japanTrenchOptLoaded || include(joinpath(JAPANTRENCH_STAGES, "step2_opt.jl"))   # cache hit
         global japanTrenchOptLoaded = true
+        global runDomainLabel = "time domain (Cerjan)"
         include(joinpath(JAPANTRENCH_STAGES, "step3_common.jl"))
         include(joinpath(JAPANTRENCH_STAGES, "step4_movie.jl"))
+    elseif step in ("f2", "f3", "f4")
+        global freqUseQOverride = FREQ.useQ
+        @time "frequency domain" include(joinpath(JAPANTRENCH_STAGES, "f_solve.jl"))   # cache hit after f2
+        include(joinpath(JAPANTRENCH_STAGES, "f_series.jl"))
+        global japanTrenchOptLoaded = false          # surfaceU & co. now hold the frequency-domain run
+        global runDomainLabel = "frequency domain (sponge, ω_I), Q " * (freqUseQ ? "on" : "off")
+        if step != "f2"
+            include(joinpath(JAPANTRENCH_STAGES, "step3_common.jl"))
+            include(joinpath(JAPANTRENCH_STAGES, step == "f3" ? "step3_figures.jl" : "step4_movie.jl"))
+        end
+    elseif step == "fcomp"
+        include(joinpath(JAPANTRENCH_STAGES, "step2_opt.jl"))   # time domain (computed if not cached yet)
+        global tdSurfaceU = copy(surfaceU)
+        global tdTimes = copy(surfaceTimes)
+        global freqUseQOverride = false
+        include(joinpath(JAPANTRENCH_STAGES, "f_solve.jl"))
+        include(joinpath(JAPANTRENCH_STAGES, "f_series.jl"))
+        global japanTrenchOptLoaded = false
+        global runDomainLabel = "frequency domain, Q off"
+        include(joinpath(JAPANTRENCH_STAGES, "step3_common.jl"))
+        include(joinpath(JAPANTRENCH_STAGES, "f_compare.jl"))
     end
 end

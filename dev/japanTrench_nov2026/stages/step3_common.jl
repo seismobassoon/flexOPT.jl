@@ -38,9 +38,10 @@ function drawFence!(ax, S, E, N; clim)
     return h
 end
 
-waveLabel = @sprintf("%s plane wave, incidence %g°, towards azimuth %g°, Ricker %g s; ocean load %s; %s (dx = %.1f km)",
-    PLANE_WAVE.type, PLANE_WAVE.incidence, PLANE_WAVE.azimuth, PLANE_WAVE.period, OCEAN_LOAD,
-    japanTrenchCase, dx / 1e3)
+include(joinpath(JAPANTRENCH_STAGES, "planewave_sheet.jl"))     # planeWaveLabel
+runDomainLabel = @isdefined(runDomainLabel) ? runDomainLabel : "time domain"
+waveLabel = planeWaveLabel(PLANE_WAVE, sheet) *
+    @sprintf("; ocean load %s; %s, OPT3, %s (dx = %.1f km)", OCEAN_LOAD, runDomainLabel, japanTrenchCase, dx / 1e3)
 
 "wiggle record section: traces (ntraces, nt) at `offsets` (km), common `scale` (km per m)"
 function wiggles!(ax, times, offsets, traces, scale)

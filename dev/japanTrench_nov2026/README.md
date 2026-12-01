@@ -1,5 +1,10 @@
 # dev/japanTrench_nov2026 — Japan Trench box (towards a Vs / Qs inversion)
 
+**Since 2026-12-01**: box down to **150 km** below sea level (mantle wedge and
+slab inside), teleseismic P plane wave from the south (p = 0.06 s/km,
+back azimuth 160°, sheet at 130 km), and a **frequency-domain** version
+(`f2`–`f4`, `fcomp`) with constant-Q complex moduli. See "Frequency domain" below.
+
 Region of Yamaya, Kubo, Shiomi & Takemura (2024, *JGR Solid Earth* 129,
 e2024JB029944; S-net + F-net CMT with 3-D Green's functions), but a small
 box first: centre **37°N 142°E**, **±200 km east and north**, down to
@@ -68,6 +73,48 @@ it off.
 * step3: `ocean_load`, `fence_uz`, `fence_ux` (3-D fences at 6 times),
   `record_EW`, `record_NS` (wiggles, x/y/z, red = imposed p). step4:
   `planewave_<case>.mp4`.
+
+## Frequency domain (f2, f3, f4, fcomp) — 2026-12-01
+
+```sh
+julia --project=. -t auto dev/japanTrench_nov2026/run.jl f2 tiny     # 10 km grid, Q on
+julia --project=. -t auto dev/japanTrench_nov2026/run.jl f3 tiny     # fences + record sections (outputs/f3_tiny)
+julia --project=. -t auto dev/japanTrench_nov2026/run.jl f4 tiny     # movie
+julia --project=. -t auto dev/japanTrench_nov2026/run.jl fcomp tiny  # Q off vs the time-domain run (runs step2 if needed)
+```
+
+* Equation: new `famousEquation` **`3DsismoFreqIsoHetero`** in
+  `src/motorsOPT/famousEquations.jl`: `m u − ∇·(C:∇u) = F` with m, λ, μ all
+  spatial fields, OPT3 recipe in space only (`pointsInTime = 1`, as the
+  validated Poisson OPT3), cached in `data/semiSymbolic/elastic3DFreq_OPT3_*`.
+* Because the operator is linear in (m, λ, μ), four assemblies give it for
+  every frequency (e^{iωt}):
+  `A(ω̃) = −ω̃² M[ρ] + iω̃ M[ργ] + K[λ, μ] + c(ω) K[κ/Qκ − 2μ/(3Qμ), μ/Qμ]`,
+  `c(ω) = (2/π) ln(ω/ω_ref) + i` (constant Q, ω_ref = 1 Hz), `ω̃ = ω − iω_I`
+  (complex frequency as in DSM, ω_I = ln 50 / 256 s). Q = planet1D (PREM: Qμ 600
+  in crust and lid, 80 below 80 km). Operators cached in `data/operators/`.
+* Absorbing: physical box + `SPONGE_CELLS` (12/12/16/24/40) on the sides and the
+  bottom, edge model extended, mass damping γ0 (d/L)². Free surface: the
+  staircase closure `apply_free_surface_3d` (land + sea floor); ocean = load on
+  the top rock cell, as in step2.
+* Source: the same sheet as the time domain (`stages/planewave_sheet.jl`),
+  Ricker spectrum × e^{−iω̃(t0+τ)}; `FREQ.sheetInSponge = true` makes it full
+  amplitude over the whole box (taper inside the sponge) for science runs.
+* One sparse LU per frequency (UMFPACK), 38 frequencies (Δf = 1/256 s, up to
+  0.15 Hz). Spectra kept at the rock top and on the two sections; `f_series.jl`
+  turns them into the same arrays as step2, so step3/step4 figures are reused.
+* Sizes: tiny 10 km ≈ 0.4 M complex unknowns, coarse 8 km ≈ 0.6 M. Start with
+  tiny and watch the memory of the first LU.
+* `fcomp` = benchmark: frequency (Q off) vs time domain on the same box/model/
+  source, raw traces, u_x and u_z, E-W and N-S lines (`outputs/fcomp_<case>`).
+  Early arrivals must agree; late ones differ (Cerjan vs sponge + ω_I).
+
+`obs1d/` (Python, 2026-12-01): exact layered plane-wave seismograms at OBS
+along 37°N for PREM / water load / real water / NIED column — the 1-D
+reference the 3-D runs should reproduce for flat layering.
+
+Next (not done yet): water as a real fluid (q = P/ω, coupled on the cut-cell
+sea floor), PML, 10 s on stella.
 
 ## Notes for the next steps
 

@@ -21,50 +21,16 @@ toWhole(I::CartesianIndex{3}) = wholeLI[I + padLower]
 
 # ---------------------------------------------------------------- sheet source
 pw = PLANE_WAVE
-pw.type in (:P, :SV, :SH) || error("PLANE_WAVE.type must be :P, :SV or :SH")
-k0 = argmin(abs.(zBox .+ pw.depth))
-z0 = zBox[k0]
-σz = 1.5dx
-layerRock = rockMask[:, :, k0]
-@assert count(layerRock) > 0.9 * Nx * Ny "the sheet layer must be in rock"
-vRef = 1e3 * median((pw.type === :P ? VpModel : VsModel)[:, :, k0][layerRock])   # m/s
-pSlow = sind(pw.incidence) / vRef                                                   # s/m
-eh = (sind(pw.azimuth), cosd(pw.azimuth))          # horizontal propagation (x = east, y = north)
-px, py = pSlow * eh[1], pSlow * eh[2]
-polar = pw.type === :SV ? (eh[2], -eh[1], 0.0) : (0.0, 0.0, 1.0)   # a in f = ∇m × a (unused for P)
-fPeak = 1 / pw.period
-t0 = 1.5 * pw.period                                # Ricker centre at the first sheet node
-
-inner = BOX_HALF_WIDTH - pw.taper
-tukey(s) = abs(s) <= inner ? 1.0 : (abs(s) >= BOX_HALF_WIDTH ? 0.0 :
-    0.5 * (1 + cos(π * (abs(s) - inner) / pw.taper)))
-tukeyDot(s) = (abs(s) <= inner || abs(s) >= BOX_HALF_WIDTH) ? 0.0 :
-    -0.5 * π / pw.taper * sin(π * (abs(s) - inner) / pw.taper) * sign(s)
-
-sHorizontal = [xBox[i] * eh[1] + yBox[j] * eh[2] for i in 1:Nx, j in 1:Ny]
-sMin = minimum(sHorizontal)
-sheetLin = Int[]; sheetW = Float64[]; sheetWx = Float64[]; sheetWy = Float64[]
-sheetWz = Float64[]; sheetTau = Float64[]
-for k in 1:Nz
-    ζ = (zBox[k] - z0) / σz
-    abs(ζ) <= 3 || continue
-    G = exp(-ζ^2)
-    Gz = -2ζ / σz * G
-    for j in 1:Ny, i in 1:Nx
-        tx, ty = tukey(xBox[i]), tukey(yBox[j])
-        (tx > 0 && ty > 0) || continue
-        rockMask[i, j, k] || continue
-        push!(sheetLin, toWhole(CartesianIndex(i, j, k)))
-        push!(sheetW, tx * ty * G)
-        push!(sheetWx, tukeyDot(xBox[i]) * ty * G)
-        push!(sheetWy, tx * tukeyDot(yBox[j]) * G)
-        push!(sheetWz, tx * ty * Gz)
-        push!(sheetTau, pSlow * (sHorizontal[i, j] - sMin))
-    end
-end
+include(joinpath(JAPANTRENCH_STAGES, "planewave_sheet.jl"))
+sheetGeom = planeWaveSheet(xBox, yBox, zBox, rockMask, pw.type === :P ? VpModel : VsModel, pw;
+    inner=BOX_HALF_WIDTH - pw.taper, outer=BOX_HALF_WIDTH, dx=dx, halfWidth=BOX_HALF_WIDTH)
+sheetLin = [toWhole(I) for I in sheetGeom.idx]
+sheetW, sheetWx, sheetWy, sheetWz, sheetTau = sheetGeom.W, sheetGeom.Wx, sheetGeom.Wy, sheetGeom.Wz, sheetGeom.Tau
+z0, σz, vRef, pSlow = sheetGeom.z0, sheetGeom.sigma, sheetGeom.vRef, sheetGeom.p
+px, py, polar, t0, fPeak = sheetGeom.px, sheetGeom.py, sheetGeom.polar, sheetGeom.t0, sheetGeom.fPeak
 nSheet = length(sheetLin)
-@printf("sheet: %d nodes at z = %.1f km (± %.1f km), V_ref = %.2f km/s, p = %.4f s/km, delays 0-%.1f s\n",
-    nSheet, z0 / 1e3, 3σz / 1e3, vRef / 1e3, pSlow * 1e3, maximum(sheetTau))
+@printf("sheet: %d nodes at z = %.1f km (± %.1f km), V_ref = %.2f km/s, p = %.4f s/km (%.0f°), delays %.1f-%.1f s\n",
+    nSheet, z0 / 1e3, 3σz / 1e3, vRef / 1e3, pSlow * 1e3, sheetGeom.incidence, extrema(sheetTau)...)
 
 NFP, NFF = preparedOPT.NforcePoints, preparedOPT.NForceField
 sheetColumns = [sheetLin[q] + (c - 1) * NFP + (s - 1) * NFP * NFF for q in 1:nSheet, c in 1:3, s in 1:3]
@@ -96,7 +62,7 @@ function sheetForce!(F, slot, t, W, Wx, Wy, Wz, Tau, t0, px, py, fPeak, scale, i
     end
     return F
 end
-sheetIsP = pw.type === :P
+sheetIsP = sheetGeom.isP
 
 # ---------------------------------------------------------------- outputs
 surfaceLinear = [toWhole(CartesianIndex(i, j, topRock[i, j])) for i in 1:Nx, j in 1:Ny]
@@ -189,7 +155,8 @@ Dict{String,Any}(
     "secEW" => ewOut[:, :, :, 1:iSnap], "secNS" => nsOut[:, :, :, 1:iSnap],
     "rawDt" => dtOPT,
     "sheet" => (z0=z0, sigma=σz, vRef=vRef, p=pSlow, t0=t0, nodes=nSheet,
-                maxDelay=maximum(sheetTau), sMin=sMin),
+                maxDelay=maximum(sheetTau), sRef=sheetGeom.sRef, incidence=sheetGeom.incidence,
+                eh=sheetGeom.eh),
     "sourceScale" => sourceScale, "rho0" => rho0,
     "pcDiagnostics" => (iterations=iterationsPerStep[1:max(lastStep, 1)],
                         residuals=residualPerStep[1:max(lastStep, 1)]),

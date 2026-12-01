@@ -37,17 +37,17 @@ for c in (3, 1)
 end
 
 # ---------------------------------------------------------------- record sections
-eh = (sind(PLANE_WAVE.azimuth), cosd(PLANE_WAVE.azimuth))
+eh = sheet.eh
 function recordSection(along)
     idx = 1:2:(along == :x ? Nx : Ny)                       # every other node
     offsets = along == :x ? xKm[idx] : yKm[idx]
     tr(c) = along == :x ? Float64.(surfaceU[c, idx, jc, :]) : Float64.(surfaceU[c, ic, idx, :])
     amax = maximum(maximum(abs, tr(c)) for c in 1:3)
     scale = 1.5 * 2dx / 1e3 / max(amax, eps())
-    # moveout of the imposed slowness through the peak |u_z| of the centre trace
-    centre = along == :x ? ic : jc
-    uzCentre = along == :x ? surfaceU[3, ic, jc, :] : surfaceU[3, ic, jc, :]
-    tc = surfaceTimes[argmax(abs.(uzCentre))]
+    # moveout of the imposed slowness through the FIRST arrival of the centre
+    # trace (first time |u_z| exceeds 20 % of its maximum), not its largest peak
+    uzCentre = abs.(surfaceU[3, ic, jc, :])
+    tc = surfaceTimes[something(findfirst(>(0.2 * maximum(uzCentre)), uzCentre), 1)]
     sOf(o) = along == :x ? o * eh[1] : o * eh[2]
     fig = Figure(size=(1500, 800))
     for c in 1:3
@@ -59,7 +59,7 @@ function recordSection(along)
         xlims!(ax, 0, last(surfaceTimes))
     end
     Label(fig[0, :], (along == :x ? "E-W line through the centre (y = 0)" : "N-S line through the centre (x = 0)") *
-        @sprintf(" — common scale (max %.2e m); red: imposed p = %.4f s/km\n", amax, sheet.p * 1e3) * waveLabel;
+        @sprintf(" — common scale (max %.2e m); red: imposed p = %.4f s/km through the first arrival at the centre\n", amax, sheet.p * 1e3) * waveLabel;
         fontsize=13)
     return fig
 end
