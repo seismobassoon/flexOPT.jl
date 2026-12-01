@@ -64,6 +64,13 @@ optParameters3D = schemeParameters(optParameters3D, CUT_SCHEME)
 recipe3D = cachedRecipe(optParameters3D, "elastic3D_$(CUT_SCHEME)")
 @time scheme3D = flexOPT.CutCellScheme(optParameters3D)
 
+# OpenBLAS threads (dot, norm in BiCGStab) spin after each call and steal the cores of the
+# Julia threads (@threads in the predictor and the sparse products): one BLAS thread when
+# Julia is threaded. ENV FLEXOPT_BLAS_THREADS overrides.
+BLAS.set_num_threads(parse(Int, get(ENV, "FLEXOPT_BLAS_THREADS", Threads.nthreads() > 1 ? "1" : string(Sys.CPU_THREADS))))
+println("  threads: Julia $(Threads.nthreads()), BLAS $(BLAS.get_num_threads())")
+const PREDICTOR_SECONDS = Ref(0.0)
+
 # time spent in the sparse products of the march (same arithmetic: results unchanged)
 if !@isdefined(TimedOp)
     mutable struct TimedOp{T}
@@ -122,7 +129,7 @@ function bicgstabLumped!(x, A, b, P, w; tol=1e-10, maxit=60)
         ρnew = dot(w.rhat, w.r)
         β = (ρnew / ρ) * (α / ω); ρ = ρnew
         w.p .= w.r .+ β .* (w.p .- ω .* w.v)
-        flexOPT.applyLumpedFuturePredictor!(w.y, P, w.p)
+        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.y, P, w.p); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
         mul!(w.v, A, w.y)
         α = ρ / dot(w.rhat, w.v)
         w.s .= w.r .- α .* w.v
@@ -130,7 +137,7 @@ function bicgstabLumped!(x, A, b, P, w; tol=1e-10, maxit=60)
             x .+= α .* w.y
             return it, norm(w.s) / nb
         end
-        flexOPT.applyLumpedFuturePredictor!(w.z, P, w.s)
+        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.z, P, w.s); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
         mul!(w.t, A, w.z)
         ω = dot(w.t, w.s) / dot(w.t, w.t)
         x .+= α .* w.y .+ ω .* w.z
@@ -316,7 +323,7 @@ function run3D(case)
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
     iters = zeros(Int, steps); resid = zeros(steps)
     ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
-    tSolve = 0.0; tRhs = 0.0
+    tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
     t0 = time(); stopped = false; lastStep = steps
     for nstep in 1:steps
         for q in eachindex(fvals)
@@ -349,8 +356,9 @@ function run3D(case)
     end
     stopped && error("propagation stopped early (blow-up) for $case")
     marchTime = time() - t0
-    @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor + vectors %.1f s]\n",
-        marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), tSolve - ArT.seconds)
+    @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor %.1f s, vectors %.1f s]\n",
+        marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), PREDICTOR_SECONDS[],
+        tSolve - ArT.seconds - PREDICTOR_SECONDS[])
     @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
         tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     traces = Dict{String,Any}()
