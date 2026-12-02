@@ -28,6 +28,9 @@ figcaption span{color:var(--mute);font-weight:500}
 .scr{width:100%;display:block;border-radius:6px;background:#dfe8ff;touch-action:none;cursor:crosshair}
 .paper{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:6px;position:relative;height:clamp(180px,26vh,300px)}
 .paper canvas{position:absolute;inset:0;width:100%;height:100%}
+.zbar{position:absolute;top:4px;right:6px;display:flex;gap:4px;z-index:2}
+.zbar button{min-width:30px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#16181d;font:600 14px "Red Hat Text",sans-serif;cursor:pointer}
+.zbar button:hover{border-color:#16181d}
 .legend{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
 .time{font:700 18px "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
@@ -81,7 +84,8 @@ details p{margin:8px 0}
       <figure><figcaption><span id="capOn">OPT</span> <span id="capO"></span></figcaption><canvas class="scr" id="cOPT"></canvas></figure>
       <figure><figcaption><span id="capCn">CONV</span> <span id="capC"></span></figcaption><canvas class="scr" id="cCONV"></canvas></figure>
     </div>
-    <div class="paper"><canvas id="seis"></canvas></div>
+    <div class="paper"><canvas id="seis"></canvas>
+      <div class="zbar" id="zbar" hidden data-i18n-title="z_tip"><button id="zIn" data-i18n-aria="z_in" aria-label="Zoom in">+</button><button id="zOut" data-i18n-aria="z_out" aria-label="Zoom out">−</button><button id="zAmpUp" data-i18n-aria="z_ampup" aria-label="Bigger wiggles">↕+</button><button id="zAmpDn" data-i18n-aria="z_ampdn" aria-label="Smaller wiggles">↕−</button><button id="zFit" data-i18n="z_fit">Whole trace</button></div></div>
     <div class="legend" id="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i><span id="legO">OPT</span></span><span><i style="background:#d4231a"></i><span id="legC">CONV</span></span><span id="legQ"></span></div>
   </section>
   <aside>
@@ -101,14 +105,19 @@ details p{margin:8px 0}
         <select id="gPlanet"><option value="earth" data-i18n="g_earth">Earth (PREM)</option><option value="moon" data-i18n="m_moon">Moon (VPREMOON model)</option><option value="mars" data-i18n="m_mars">Mars (TAYAK model)</option></select></label>
       <div><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="g_edit">Drag on the left plot to change</div>
         <div class="seg" role="group"><button id="gKvs" aria-pressed="true">Vs</button><button id="gKvp" aria-pressed="false">Vp</button><button id="gKrho" aria-pressed="false">ρ</button></div></div>
-      <div class="rng"><span data-i18n="g_width">Width of the change (km)</span><output id="ogW"></output><input type="range" id="gW" min="50" max="1500" step="50" value="300"></div>
-      <button id="gReset" data-i18n="g_reset">Back to the original model</button>
+      <div class="seg" role="group" style="margin-top:2px"><button id="gBsm" aria-pressed="true" data-i18n="g_bsmooth">Smooth brush</button><button id="gBsh" aria-pressed="false" data-i18n="g_bsharp">Sharp brush (layers)</button></div>
+      <div class="rng"><span data-i18n="g_width">Width of the change (km)</span><output id="ogW"></output><input type="range" id="gW" min="10" max="1500" step="10" value="300"></div>
+      <div class="row"><button id="gRough" data-i18n="g_rough">Add random zigzags</button>
+        <label class="f"><span data-i18n="g_ramp">Size</span><select id="gRamp"><option value="0.02">±2 %</option><option value="0.05" selected>±5 %</option><option value="0.1">±10 %</option><option value="0.2">±20 %</option></select></label></div>
+      <div class="row"><button id="gUndo" data-i18n="g_undo">Undo</button><button id="gReset" data-i18n="g_reset">Back to the original model</button></div>
     </div>
     <div class="eqbox" id="globeBox" hidden>
       <div class="row"><label class="f"><span data-i18n="g_period">Shortest period</span><select id="gT"><option value="50">50 s</option><option value="30">30 s</option></select></label>
         <label class="f"><span data-i18n="g_window">Duration</span><select id="gTw"><option value="2400">40 min</option><option value="3600">60 min</option><option value="5400" selected>90 min</option></select></label></div>
       <div class="row"><label class="f"><span data-i18n="g_operator">Operator</span><select id="gOp"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option></select></label>
-        <label class="f"><span data-i18n="g_comp">Component</span><select id="gComp"><option value="T">T (SH)</option><option value="Z" disabled>Z (soon)</option><option value="R" disabled>R (soon)</option></select></label></div>
+        <label class="f"><span data-i18n="g_comp">Component</span><select id="gComp"><option value="T">T (SH)</option><option value="Z" disabled data-i18n="g_soonZ">Z (P-SV, soon)</option><option value="R" disabled data-i18n="g_soonR">R (P-SV, soon)</option></select></label>
+        <label class="f"><span data-i18n="g_kind">Waveform</span><select id="gKind"><option value="disp" data-i18n="g_disp">Displacement</option><option value="vel" data-i18n="g_vel">Velocity</option><option value="acc" data-i18n="g_acc">Acceleration</option></select></label></div>
+      <div class="hint" style="font-size:12px;opacity:.75" data-i18n="g_psvnote">Z and R need P-SV: about 4× the time and memory of T (SH). They will come with a warning before computing.</div>
       <div class="rng"><span data-i18n="g_ppw">Radial points per wavelength</span><output id="ogP"></output><input type="range" id="gP" min="2" max="8" step="0.5" value="4"></div>
       <div class="rng"><span data-i18n="g_depth">Source depth (km)</span><output id="ogD"></output><input type="range" id="gD" min="0" max="700" step="10" value="100"></div>
       <div class="rng"><span data-i18n="g_gain">Amplitude</span><output id="ogG"></output><input type="range" id="gG" min="-2" max="3" step="0.25" value="0"></div>
@@ -119,6 +128,7 @@ details p{margin:8px 0}
     <div class="eqbox" id="nuBox" hidden>
       <label class="f"><span data-i18n="n_energy">Neutrino energies</span><select id="nE"><option value="1,10">1–10 GeV</option><option value="1,100" selected>1–100 GeV</option><option value="10,100">10–100 GeV</option></select></label>
       <p class="msg" data-i18n="n_help"></p>
+      <p class="msg"><span data-i18n="n_ref">Learn more in our study:</span> <a href="https://arxiv.org/abs/2512.05840" target="_blank" rel="noopener">Goos, Fuji et al. (2026), <i>Earth and Planetary Science Letters</i></a></p>
     </div>
     <p class="msg" id="gMsg" hidden></p>
     <label class="f pane2d nodeep"><span data-i18n="where">Where?</span>
@@ -317,7 +327,7 @@ function labels() {
   $('custBox').hidden = st.eq !== 'custom'; $('srcBox').hidden = st.eq !== 'elastic';
   const tomo = st.eq === 'tomo', g1 = st.eq === 'globe' || st.eq === 'nu';
   $('tomoBox').hidden = !tomo; document.querySelector('.bar').style.background = tomo ? 'linear-gradient(90deg,' + TCOL.map(c => `rgb(${c})`).join(',') + ')' : ''; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo || g1; $('legend').hidden = tomo || g1;
-  for (const el of document.querySelectorAll('.pane2d')) el.hidden = g1; $('earthBox').hidden = !g1; document.querySelector('.bar').parentElement.hidden = g1; $('globeBox').hidden = st.eq !== 'globe'; $('nuBox').hidden = st.eq !== 'nu'; $('gMsg').hidden = !g1;
+  for (const el of document.querySelectorAll('.pane2d')) el.hidden = g1; $('earthBox').hidden = !g1; document.querySelector('.bar').parentElement.hidden = g1; $('globeBox').hidden = st.eq !== 'globe'; $('nuBox').hidden = st.eq !== 'nu'; $('gMsg').hidden = !g1; $('zbar').hidden = st.eq !== 'globe';
   if (g1) { $('schBox').hidden = true; $('deepBox').hidden = true; $('capOn').textContent = T('g_profile_n'); $('capO').textContent = T('g_profile'); $('capCn').textContent = T(st.eq === 'globe' ? 'g_section_n' : 'n_counts_n'); $('capC').textContent = T(st.eq === 'globe' ? 'g_section' : 'n_counts'); return; }
   $('capOn').textContent = tomo ? T('cap_truth_n') : wave ? st.schemes.OPT : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : wave ? st.schemes.CONV : 'CONV';
   if (tomo) { $('capO').textContent = T('cap_truth'); $('capC').textContent = T('cap_image'); $('mSource').textContent = T('mode_shot'); $('mRec').textContent = T('mode_geo');
@@ -685,13 +695,13 @@ $('tPasteBtn').onclick = () => { $('tPasteBox').hidden = !$('tPasteBox').hidden;
 $('tUse').onclick = useField; $('tCopy').onclick = copyData;
 
 // ---------- 1-D Earth: global SH seismograms and neutrinos
-const G1 = { planet: null, E: null, E0: null, key: 'vs', width: 300, T: 50, Tw: 5400, op: 'OPT3', ppw: 4, depth: 100, gain: 0, other: false, ref: true, tt: true,
+const G1 = { planet: null, E: null, E0: null, key: 'vs', width: 300, T: 50, Tw: 5400, op: 'OPT3', ppw: 4, depth: 100, gain: 0, kind: 'disp', shape: 'smooth', last: null, zt: null, za: 1, zsel: null, other: false, ref: true, tt: true,
   res: null, resOther: null, resRef: null, refKey: '', TT: null, sel: 60, nu: null, nuRef: null, nuRefKey: '', nuSel: 0, Er: [1, 100], drag: false, busy: false, timer: 0 };
 const DISTS = Array.from({ length: 89 }, (_, i) => 2 + 2 * i);
 const g1Msg = x => { $('gMsg').textContent = x; };
 function g1Enter() {
   const pl = $('gPlanet').value;
-  if (G1.planet !== pl || !G1.E) { G1.planet = pl; G1.E0 = E1D.fromZones(PLANETS[pl], pl); G1.E = E1D.clone(G1.E0); G1.res = G1.resRef = G1.nu = G1.nuRef = null; G1.refKey = G1.nuRefKey = ''; }
+  if (G1.planet !== pl || !G1.E) { G1.planet = pl; G1.E0 = E1D.fromZones(PLANETS[pl], pl); G1.E = E1D.clone(G1.E0); G1.undo = []; G1.res = G1.resRef = G1.nu = G1.nuRef = null; G1.refKey = G1.nuRefKey = ''; }
   g1Compute();
 }
 function g1Compute() {
@@ -699,7 +709,7 @@ function g1Compute() {
   G1.timer = setTimeout(() => {
     const t0 = performance.now();
     if (st.eq === 'globe') {
-      const o = { tmin: G1.T, Tw: G1.Tw, Nt: 900, ppw: G1.ppw, depth: G1.depth, dists: DISTS };
+      const o = { tmin: G1.T, Tw: G1.Tw, Nt: 900, ppw: G1.ppw, depth: G1.depth, dists: DISTS, kind: G1.kind };
       G1.res = E1D.sh(G1.E, Object.assign({ scheme: G1.op }, o));
       G1.resOther = G1.other ? E1D.sh(G1.E, Object.assign({ scheme: G1.op === 'OPT3' ? 'CONV3' : 'OPT3' }, o)) : null;
       const rk = [G1.planet, G1.T, G1.Tw, G1.ppw, G1.depth, G1.op].join();
@@ -765,18 +775,68 @@ function drawSection() {
   }
   g.strokeStyle = '#1f4fe0'; g.lineWidth = 1.5 * A.dpr; g.strokeRect(A.L - 2, Y(G1.sel) - 4 * A.dpr, A.W - A.L - A.Rm + 4, 8 * A.dpr);
 }
-function drawTrace() {   // paper: the selected distance
-  const c = $('seis'), g = c.getContext('2d'), W = c.width, H = c.height, dpr = devicePixelRatio || 1; g.clearRect(0, 0, W, H);
+// paper: the selected distance, with zoom (G1.zt = [t0, t1] in s, null = whole window; G1.za = extra amplitude factor)
+function g1TraceGeom() { const c = $('seis'), dpr = devicePixelRatio || 1, W = c.width, H = c.height, L = 40 * dpr, B = 22 * dpr, Rm = 24 * dpr;
+  const [t0, t1] = G1.zt || [0, G1.Tw]; return { c, dpr, W, H, L, B, Rm, t0, t1, X: t => L + (t - t0) / (t1 - t0) * (W - L - Rm), tAt: x => t0 + (x - L) / (W - L - Rm) * (t1 - t0) }; }
+function g1SetZoom(t0, t1) {                     // clamp to [0, Tw], at least 30 s wide
+  const Tw = G1.Tw; let w = Math.max(30, Math.min(Tw, t1 - t0)); if (w >= Tw - 1e-6) { G1.zt = null; drawTrace(); return; }
+  t0 = Math.max(0, Math.min(Tw - w, t0)); G1.zt = [t0, t0 + w]; drawTrace(); }
+function g1Zoom(f, tc) { const [t0, t1] = G1.zt || [0, G1.Tw]; if (tc === undefined) tc = (t0 + t1) / 2; g1SetZoom(tc - (tc - t0) * f, tc + (t1 - tc) * f); }
+function drawTrace() {
+  const { c, dpr, W, H, L, B, t0, t1, X } = g1TraceGeom(), g = c.getContext('2d'); g.clearRect(0, 0, W, H);
   if (!G1.res) return;
-  const j = Math.max(0, Math.min(DISTS.length - 1, Math.round((G1.sel - 2) / 2))), d = DISTS[j], L = 40 * dpr, B = 22 * dpr, Tmax = G1.Tw, X = t => L + t / Tmax * (W - L - 10 * dpr);
-  const sc = 0.42 * (H - B) / g1Scale(j) * 10 ** G1.gain, y0 = (H - B) / 2;
-  g.font = `${12 * dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b'; g.fillText(T('g_paper', { d }), L, 14 * dpr);
-  for (let m = 0; m <= Tmax / 60; m += 10) { g.textAlign = 'center'; g.fillText(m + ' min', X(m * 60), H - 6 * dpr); } g.textAlign = 'start';
-  if (G1.tt && G1.TT) for (const ph of G1.TT) { let best = null; for (let i = 1; i < ph.pts.length; i++) { const [d0, t0] = ph.pts[i - 1], [d1, t1] = ph.pts[i]; if ((d0 - d) * (d1 - d) <= 0 && d0 !== d1) { const tt = t0 + (t1 - t0) * (d - d0) / (d1 - d0); if (best === null || tt < best) best = tt; } }
-    if (best !== null && best < Tmax) { g.strokeStyle = '#c9ccd2'; g.beginPath(); g.moveTo(X(best), 18 * dpr); g.lineTo(X(best), H - B); g.stroke(); g.fillText(ph.name, X(best) + 2 * dpr, 28 * dpr); } }
-  const plot = (R, col) => { if (!R) return; const y = R.traces[j]; g.strokeStyle = col; g.lineWidth = 1.3 * dpr; g.beginPath();
-    for (let n = 0; n < y.length; n++) { const xx = X(n * R.dt), yy = y0 - y[n] * sc; n ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); };
+  if (G1.zt && G1.zt[1] > G1.Tw) G1.zt = null;
+  const j = Math.max(0, Math.min(DISTS.length - 1, Math.round((G1.sel - 2) / 2))), d = DISTS[j];
+  // one factor for all curves (raw amplitudes kept): the largest value inside the visible window, × gain × zoom
+  const R0 = (G1.ref && G1.resRef) || G1.res, q0 = Math.max(0, Math.floor(t0 / R0.dt)), q1 = Math.min(R0.traces[j].length - 1, Math.ceil(t1 / R0.dt));
+  let m = 0; for (let q = q0; q <= q1; q++) m = Math.max(m, Math.abs(R0.traces[j][q]));
+  const sc = 0.42 * (H - B) / (m || 1) * 10 ** G1.gain * G1.za, y0 = (H - B) / 2;
+  g.font = `${12 * dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b';
+  { const room = W - L - ($('zbar').offsetWidth + 16) * dpr, t1_ = T('g_paper', { d }) + ' · ' + T('g_' + G1.kind), t2_ = t1_ + '  ·  ' + T('z_hint');
+    let txt = !G1.zt && g.measureText(t2_).width <= room ? t2_ : t1_;
+    while (txt.length > 8 && g.measureText(txt).width > room) txt = txt.slice(0, -2);
+    g.fillText(txt === t1_ || txt === t2_ ? txt : txt + '…', L, 14 * dpr); }
+  // ticks: pick a step giving ~6–10 labels
+  const span = t1 - t0, steps = [10, 20, 30, 60, 120, 300, 600, 1200]; let st_ = steps.find(s_ => span / s_ <= 10) || 1200;
+  g.textAlign = 'center'; g.strokeStyle = '#eceef1'; g.lineWidth = 1;
+  for (let t = Math.ceil(t0 / st_) * st_; t <= t1 + 1e-6; t += st_) {
+    const lab = st_ >= 60 ? (t / 60) + ' min' : (t % 60 === 0 ? (t / 60) + ' min' : Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0'));
+    g.fillText(lab, X(t), H - 6 * dpr); g.beginPath(); g.moveTo(X(t), 18 * dpr); g.lineTo(X(t), H - B); g.stroke(); }
+  g.textAlign = 'start';
+  g.save(); g.beginPath(); g.rect(L, 0, W - L, H - B); g.clip();
+  if (G1.tt && G1.TT) for (const ph of G1.TT) { let best = null; for (let i = 1; i < ph.pts.length; i++) { const [d0, ta] = ph.pts[i - 1], [d1, tb] = ph.pts[i]; if ((d0 - d) * (d1 - d) <= 0 && d0 !== d1) { const tt = ta + (tb - ta) * (d - d0) / (d1 - d0); if (best === null || tt < best) best = tt; } }
+    if (best !== null && best >= t0 && best <= t1) { g.strokeStyle = '#c9ccd2'; g.beginPath(); g.moveTo(X(best), 18 * dpr); g.lineTo(X(best), H - B); g.stroke(); g.fillStyle = '#5b616b'; g.fillText(ph.name, X(best) + 2 * dpr, 28 * dpr); } }
+  const plot = (R, col) => { if (!R) return; const y = R.traces[j], a = Math.max(0, Math.floor(t0 / R.dt) - 1), b = Math.min(y.length - 1, Math.ceil(t1 / R.dt) + 1);
+    g.strokeStyle = col; g.lineWidth = 1.3 * dpr; g.beginPath();
+    for (let n = a; n <= b; n++) { const xx = X(n * R.dt), yy = y0 - y[n] * sc; n > a ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); };
   if (G1.ref) plot(G1.resRef, '#b9bdc4'); if (G1.resOther) plot(G1.resOther, '#d4231a'); plot(G1.res, '#16181d');
+  if (G1.zsel) { const [a, b] = G1.zsel; g.fillStyle = 'rgba(31,79,224,.12)'; g.fillRect(Math.min(a, b), 0, Math.abs(b - a), H - B); }
+  g.restore();
+}
+// zoom gestures on the paper: drag = zoom to that span, wheel / pinch = zoom around the pointer, double-click = whole trace
+{ const c = $('seis'), ptr = new Map(); let pinch0 = null, down = null;
+  const px = e => (e.clientX - c.getBoundingClientRect().left) * (devicePixelRatio || 1);
+  const on = () => st.eq === 'globe' && G1.res;
+  c.addEventListener('pointerdown', e => { if (!on()) return; c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, px(e));
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()], G = g1TraceGeom(); pinch0 = { d: Math.abs(b - a) || 1, z: [G.t0, G.t1], tc: G.tAt((a + b) / 2) }; down = null; G1.zsel = null; }
+    else down = px(e); });
+  c.addEventListener('pointermove', e => { if (!on() || !ptr.has(e.pointerId)) return; ptr.set(e.pointerId, px(e));
+    if (pinch0 && ptr.size === 2) { const [a, b] = [...ptr.values()], f = pinch0.d / (Math.abs(b - a) || 1), [z0, z1] = pinch0.z;
+      g1SetZoom(pinch0.tc - (pinch0.tc - z0) * f, pinch0.tc + (z1 - pinch0.tc) * f); return; }
+    if (down !== null) { G1.zsel = [down, px(e)]; drawTrace(); } });
+  const up = e => { if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (ptr.size < 2) pinch0 = null;
+    if (down !== null && G1.zsel) { const G = g1TraceGeom(), [a, b] = G1.zsel; G1.zsel = null;
+      if (Math.abs(b - a) > 8 * G.dpr) { const ta = G.tAt(Math.min(a, b)), tb = G.tAt(Math.max(a, b)); g1SetZoom(ta, tb); } else drawTrace(); }
+    down = null; };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('wheel', e => { if (!on()) return; e.preventDefault(); const G = g1TraceGeom();
+    if (e.shiftKey) { G1.za *= e.deltaY < 0 ? 1.25 : 0.8; drawTrace(); return; }
+    g1Zoom(e.deltaY < 0 ? 0.8 : 1.25, G.tAt(px(e))); }, { passive: false });
+  c.addEventListener('dblclick', () => { if (!on()) return; G1.zt = null; G1.za = 1; drawTrace(); });
+  c.style.touchAction = 'none';
+  $('zIn').onclick = () => g1Zoom(0.5); $('zOut').onclick = () => g1Zoom(2);
+  $('zAmpUp').onclick = () => { G1.za *= 1.5; drawTrace(); }; $('zAmpDn').onclick = () => { G1.za /= 1.5; drawTrace(); };
+  $('zFit').onclick = () => { G1.zt = null; G1.za = 1; drawTrace(); };
 }
 // --- right (nu): perfect-detector counts per direction
 const NUCOL = ['#1f4fe0', '#e08a00', '#8e3ccb'];
@@ -824,28 +884,38 @@ function g1Draw() {
 }
 function g1Tap(e, c) {
   const r = c.getBoundingClientRect(), A = g1Axes(c), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
-  if (c === cvs.OPT) { G1.drag = true; c.setPointerCapture(e.pointerId); g1Drag(e, c); return; }
+  if (c === cvs.OPT) { g1Push(); G1.drag = true; G1.last = null; c.setPointerCapture(e.pointerId); g1Drag(e, c); return; }
   if (st.eq === 'globe') { G1.sel = Math.max(2, Math.min(178, Math.round(((py - A.Tm) / (A.H - A.Tm - A.B) * 180) / 2) * 2)); g1Draw(); }
   else if (G1.nu) { G1.nuSel = Math.max(0, Math.min(G1.nu.nb - 1, Math.floor((px - A.L) / (A.W - A.L - A.Rm) * G1.nu.nb))); g1Draw(); }
 }
 function g1Drag(e, c) {
   const r = c.getBoundingClientRect(), A = g1Axes(c), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
   const depth = (py - A.Tm) / (A.H - A.Tm - A.B) * G1.E.R, val = (px - A.L) / (A.W - A.L - A.Rm) * g1Xmax();
-  if (depth < 0 || depth > G1.E.R) return;
-  E1D.edit(G1.E, G1.key, depth, val, G1.width); drawProfile();
+  if (depth < 0 || depth > G1.E.R) { G1.last = null; return; }
+  if (G1.last) E1D.stroke(G1.E, G1.key, G1.last[0], G1.last[1], depth, val, G1.width, G1.shape);   // fill the gap since the last event
+  else E1D.edit(G1.E, G1.key, depth, val, G1.width, G1.shape);
+  G1.last = [depth, val]; drawProfile();
 }
 const setKey = k => { G1.key = k; for (const [id, v] of [['gKvs', 'vs'], ['gKvp', 'vp'], ['gKrho', 'rho']]) $(id).setAttribute('aria-pressed', String(v === k)); drawProfile(); };
 $('gKvs').onclick = () => setKey('vs'); $('gKvp').onclick = () => setKey('vp'); $('gKrho').onclick = () => setKey('rho');
 const gR = (id, out, set, fmt = v => v) => { $(id).oninput = e => { set(+e.target.value); $(out).textContent = fmt(+e.target.value); }; $(out).textContent = fmt(+$(id).value); };
 gR('gW', 'ogW', v => { G1.width = v; });
+const g1Push = () => { (G1.undo ||= []).push(E1D.clone(G1.E)); if (G1.undo.length > 30) G1.undo.shift(); };
+$('gUndo').onclick = () => { if (G1.undo && G1.undo.length && G1.E) { G1.E = G1.undo.pop(); drawProfile(); g1Changed(); } };
+const setShape = k => { G1.shape = k; $('gBsm').setAttribute('aria-pressed', String(k === 'smooth')); $('gBsh').setAttribute('aria-pressed', String(k === 'sharp')); };
+$('gBsm').onclick = () => setShape('smooth'); $('gBsh').onclick = () => setShape('sharp');
+$('gRough').onclick = () => { g1Push(); E1D.roughen(G1.E, G1.key, +$('gRamp').value, Math.max(20, G1.width)); drawProfile(); g1Changed(); };
 gR('gP', 'ogP', v => { G1.ppw = v; }); $('gP').onchange = g1Compute;
 gR('gD', 'ogD', v => { G1.depth = v; }); $('gD').onchange = g1Compute;
 gR('gG', 'ogG', v => { G1.gain = v; g1Draw(); }, v => '×' + (10 ** v).toPrecision(2));
 $('gPlanet').onchange = () => g1Enter();
-$('gReset').onclick = () => { G1.E = E1D.clone(G1.E0); g1Compute(); };
+$('gReset').onclick = () => { g1Push(); G1.E = E1D.clone(G1.E0); g1Compute(); };
 $('gT').onchange = e => { G1.T = +e.target.value; g1Compute(); };
 $('gTw').onchange = e => { G1.Tw = +e.target.value; g1Compute(); };
 $('gOp').onchange = e => { G1.op = e.target.value; g1Compute(); };
+$('gKind').onchange = e => { G1.kind = e.target.value;            // no recompute: only iω factors on the stored spectra
+  for (const r of [G1.res, G1.resOther, G1.resRef]) if (r) r.traces = E1D.toTime(r, G1.kind);
+  g1Draw(); };
 $('gOther').onchange = e => { G1.other = e.target.checked; g1Compute(); };
 $('gRef').onchange = e => { G1.ref = e.target.checked; g1Compute(); };
 $('gTT').onchange = e => { G1.tt = e.target.checked; g1Draw(); };
@@ -931,6 +1001,7 @@ function applyLang(l) {
   const root = document.documentElement; root.lang = l; root.dir = T('_dir') === 'rtl' ? 'rtl' : 'ltr';
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = rich(T(el.dataset.i18n));
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', T(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = T(el.dataset.i18nTitle);
   document.title = T('title');
   $('home').href = 'https://seismobassoon.github.io/' + ({ en: '', ja: 'jp/', zh: 'cn/' }[l] ?? l + '/');
   for (const o of $('model').options) o.textContent = libLabel(o.value);

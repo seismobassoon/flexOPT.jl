@@ -39,6 +39,9 @@ rickerSpectrum(ω, fp) = (f = ω / 2π; 2 / sqrt(π) * f^2 / fp^3 * exp(-(f / fp
 
 freqResult = myProduceOrLoad(freqCacheParams, JAPANTRENCH_CACHE_DIR, freqPrefix) do cfg
     include(joinpath(JAPANTRENCH_STAGES, "f_ops.jl"))
+    # globals created by that include are newer than this closure (Julia ≥ 1.12 world age):
+    # read them in the latest world
+    freqOps, rho0F, timedFreqOps = Base.invokelatest(() -> (Main.freqOps, Main.rho0F, Main.timedFreqOps))
     K0, M, Mg, Rf = freqOps["K0"], freqOps["M"], freqOps["Mg"], freqOps["R"]
     K1 = freqUseQ ? freqOps["K1"] : nothing
     Np = NxE * NyE * NzE

@@ -21,15 +21,33 @@ const E1D = {};
     return (1 - w) * a[i] + w * a[i + 1];
   };
   // smooth edit: add delta (absolute) with a cosine taper of half-width `width` km around depth d
-  E1D.edit = function (E, key, depth, value, width) {
-    const rc = E.R - depth, a = E[key], cmb = E1D.cmb(E);
+  // brush: 'smooth' = cosine bump of half-width `width` pulled toward `value`; 'sharp' = every node within ±width/2 set to `value`
+  E1D.edit = function (E, key, depth, value, width, shape = 'smooth') {
+    const rc = E.R - depth, a = E[key], lo = key === 'rho' ? 0.5 : 0.3;
     for (let k = 0; k < a.length; k++) {
-      const d = Math.abs(E.r[k] - rc); if (d > width) continue;
+      const d = Math.abs(E.r[k] - rc);
       if (key === 'vs' && E.vs[k] <= 0.05) continue;                         // a liquid stays liquid
+      if (shape === 'sharp') { if (d <= Math.max(width / 2, E.dr / 2)) a[k] = Math.max(lo, value); continue; }
+      if (d > width) continue;
       const w = 0.5 * (1 + Math.cos(Math.PI * d / width));
-      a[k] = Math.max(key === 'rho' ? 0.5 : 0.3, a[k] + w * (value - a[k]));
+      a[k] = Math.max(lo, a[k] + w * (value - a[k]));
     }
-    if (key === 'vs') for (let k = 0; k < a.length; k++) if (E.vs[k] > 0) E.vp[k] = Math.max(E.vp[k], 1.42 * E.vs[k]);
+    E1D.fixVp(E, key);
+  };
+  E1D.fixVp = function (E, key) { if (key === 'vs') for (let k = 0; k < E.vs.length; k++) if (E.vs[k] > 0) E.vp[k] = Math.max(E.vp[k], 1.42 * E.vs[k]); };
+  // a drag segment from (d0, v0) to (d1, v1): brush every node depth in between, value interpolated -> fast strokes draw zigzags
+  E1D.stroke = function (E, key, d0, v0, d1, v1, width, shape) {
+    const n = Math.max(1, Math.ceil(Math.abs(d1 - d0) / E.dr));
+    for (let i = (n > 1 ? 1 : 0); i <= n; i++) { const f = i / n; E1D.edit(E, key, d0 + f * (d1 - d0), v0 + f * (v1 - v0), width, shape); }
+  };
+  // random zigzags: ± amp (fraction) layers of random thickness ~ width, between depths z0 and z1
+  E1D.roughen = function (E, key, amp, width, z0 = 0, z1 = E.R, seed = Date.now()) {
+    let st = seed % 2147483647 || 1; const rnd = () => (st = st * 16807 % 2147483647) / 2147483647;
+    const a = E[key]; let d = z0;
+    while (d < z1) { const th = width * (0.5 + rnd()), f = 1 + amp * (2 * rnd() - 1), rTop = E.R - d, rBot = E.R - Math.min(z1, d + th);
+      for (let k = 0; k < a.length; k++) if (E.r[k] <= rTop && E.r[k] > rBot && !(key === 'vs' && E.vs[k] <= 0.05)) a[k] = Math.max(key === 'rho' ? 0.5 : 0.3, a[k] * f);
+      d += th; }
+    E1D.fixVp(E, key);
   };
 
   // ------------------------------------------------------------------ SH seismograms
@@ -42,10 +60,13 @@ const E1D = {};
     let vsmin = Infinity; for (let k = 0; k < E.r.length; k++) if (E.r[k] >= rb && E.vs[k] > 0) vsmin = Math.min(vsmin, E.vs[k]);
     const hT = vsmin / fmax / o.ppw, ne = Math.max(8, Math.ceil((a - rb) / hT)), h = (a - rb) / ne, nn = ne + 1;
     const rs = Math.min(a, Math.max(rb, a - o.depth)), is = Math.round((rs - rb) / h), rsn = rb + is * h;
-    // element coefficients at midpoints
-    const P = new Float64Array(ne), M = new Float64Array(ne), Mu2 = new Float64Array(ne);
-    for (let e = 0; e < ne; e++) { const rm = rb + (e + 0.5) * h, mu = E1D.at(E, 'rho', rm) * E1D.at(E, 'vs', rm) ** 2;
-      P[e] = rm ** 4 * mu / h; M[e] = E1D.at(E, 'rho', rm) * rm ** 4 * h; Mu2[e] = mu * rm * rm * h; }
+    // element coefficients: averages over the element (sub-samples every model node), so layers thinner than an element still count:
+    // r⁴μ for the radial-derivative term by harmonic mean (layers in series), ρr⁴ and μr² by arithmetic mean (Backus-style)
+    const P = new Float64Array(ne), M = new Float64Array(ne), Mu2 = new Float64Array(ne), ns = Math.max(2, Math.ceil(h / E.dr));
+    for (let e = 0; e < ne; e++) { let hp = 0, mm = 0, mq = 0;
+      for (let q = 0; q < ns; q++) { const rm = rb + (e + (q + 0.5) / ns) * h, rho = E1D.at(E, 'rho', rm), mu = rho * E1D.at(E, 'vs', rm) ** 2;
+        hp += 1 / (rm ** 4 * mu); mm += rho * rm ** 4; mq += mu * rm * rm; }
+      P[e] = ns / hp / h; M[e] = mm / ns * h; Mu2[e] = mq / ns * h; }
     const [wd, wo] = o.scheme === 'OPT3' ? [5 / 12, 1 / 12] : [1 / 3, 1 / 6];
     // receivers: dP_l^1/dθ table
     const nr = o.dists.length, kmax = Math.floor(fmax / df);
@@ -95,13 +116,24 @@ const E1D = {};
         work += nn;
       }
     }
-    // to time: u(t) = Re Σ 2 U e^{iωt} · e^{−ωi t}
-    const traces = U.map(u => { const y = new Float64Array(Nt);
-      for (let n = 0; n < Nt; n++) { const t = n * dt; let s = 0;
-        for (let kf = 1; kf <= kmax; kf++) { const ph = 2 * Math.PI * kf * df * t; s += 2 * (u.re[kf] * Math.cos(ph) - u.im[kf] * Math.sin(ph)); }
-        y[n] = s * Math.exp(wi * t) * df; }
+    const res = { U, df, wi, dt, Nt, h, ne, lmax: lmaxAll, kmax, rs: rsn, rb, work };
+    res.traces = E1D.toTime(res, o.kind || 'disp');
+    return res;
+  };
+
+  // spectra -> time series: displacement, velocity (× iω) or acceleration (× (iω)²), with ω = ωr − iωi
+  // u(t) = Re Σ 2 U(ω) (iω)ⁿ e^{iωr t} · e^{ωi t} · e^{−ωi t}-correction  (the solver's complex frequency)
+  E1D.toTime = function (res, kind) {
+    const { U, df, wi, dt, Nt, kmax } = res, n = kind === 'acc' ? 2 : kind === 'vel' ? 1 : 0;
+    return U.map(u => { const y = new Float64Array(Nt), fr = new Float64Array(kmax + 1), fi = new Float64Array(kmax + 1);
+      for (let k = 1; k <= kmax; k++) {                                       // (iω)^n with iω = wi + i ωr
+        let ar = 1, ai = 0; const wr = 2 * Math.PI * k * df;
+        for (let m = 0; m < n; m++) { const t = ar * wi - ai * wr; ai = ar * wr + ai * wi; ar = t; }
+        fr[k] = u.re[k] * ar - u.im[k] * ai; fi[k] = u.re[k] * ai + u.im[k] * ar; }
+      for (let q = 0; q < Nt; q++) { const t = q * dt; let s = 0;
+        for (let k = 1; k <= kmax; k++) { const ph = 2 * Math.PI * k * df * t; s += 2 * (fr[k] * Math.cos(ph) - fi[k] * Math.sin(ph)); }
+        y[q] = s * Math.exp(wi * t) * df; }
       return y; });
-    return { traces, dt, Nt, h, ne, lmax: lmaxAll, kmax, rs: rsn, rb, work };
   };
 
   // ------------------------------------------------------------------ travel times (constant-velocity shells, exact)
