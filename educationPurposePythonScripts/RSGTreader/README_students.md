@@ -35,5 +35,17 @@ Options: `comps="ZNE"` (or any of Z N E R T), `quantity="displacement" | "veloci
 for an impact (e.g. `force=(-1e10, 0, 0)` with `evdp=0`). `moon.max_depth(mid)` gives the
 deepest allowed event depth (top of the fluid core) of a model.
 
-Limits: periods ≥ 20 s (0 – 0.05 Hz), elastic models (no attenuation), window 3276.8 s.
-Very shallow events (< 5 km) are reliable only beyond ≈ 2° from the station.
+## Accuracy and limits (please read)
+
+* Periods ≥ 20 s only (0–0.05 Hz), elastic models (no attenuation), time window 3276.8 s.
+* **Deep moonquakes are accurate**: for events below ≈ 50 km depth the catalogue reproduces the
+  exact solution of the same model to about the percent level or better.
+* **Shallow moonquakes (shallower than ≈ 20 km) are much less accurate**: the waveforms, especially
+  the surface waves, can differ noticeably from the exact solution, at any distance. Use them
+  qualitatively (arrival times, general shape), not for amplitude or waveform fitting. Impacts
+  (`evdp = 0`) have the same limitation and are only meaningful beyond ≈ 2° from the station.
+  This comes from how the catalogue represents the strain near the free surface; an improved
+  version is in preparation.
+* The files are stored with 12-bit mantissas (error ≲ 1e-3 on the traces), far below the
+  limitations above.
+
