@@ -113,7 +113,11 @@ recipeOnGPU = false
 SPONGE_CELLS = Dict("tiny" => 12, "coarse" => 12, "quick" => 16, "standard" => 24, "full" => 40)
 spongeCells = SPONGE_CELLS[japanTrenchCase]
 FREQ = (
-    window=256.0,         # s: Δf = 1/window
+    # s: Δf = 1/window = the period of the frequency-domain time series. Everything that has not
+    # left the box (or been absorbed) by t = window wraps around to t = 0, reduced only by
+    # dampingFactor: the window must cover the wanted traces + the decay of the late energy.
+    # ENV FLEXOPT_FREQ_WINDOW (e.g. 512) for the convergence test; ω_I follows (ω_I·window fixed).
+    window=parse(Float64, get(ENV, "FLEXOPT_FREQ_WINDOW", "256")),
     fmax=0.15,            # Hz: highest frequency (Ricker 20 s: 3 f_peak, ~3e-3 of the peak spectrum)
     dampingFactor=50.0,   # ω_I = ln(dampingFactor)/window: wrap-around reduced by this factor
     useQ=true,            # constant-Q complex moduli (planet1D Qμ, Qκ); `fcomp` always runs without

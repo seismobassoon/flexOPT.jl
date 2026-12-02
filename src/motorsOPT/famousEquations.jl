@@ -541,6 +541,53 @@ function famousEquation(::Val{:eq_2Dgoundwater})
            coordinates, ∂, ∂²
 end
 
+"""
+Linearised Rayleigh–Bénard convection in 2-D (added 2026-12-02).
+
+Infinite-Prandtl Boussinesq fluid (mantle-like), non-dimensionalised with the
+layer depth d and the thermal diffusion time d²/κ, perturbed around the
+conductive profile T₀ = 1 - z (heated from below):
+
+    ∂t θ + ∂x ψ - ∇²θ = fθ        (heat: advection of T₀ by w = -∂x ψ)
+    ∇²ψ + ω            = fψ        (ω = -∇²ψ, vorticity)
+    ∇²ω + Ra ∂x θ      = fω        (Stokes, curl of the momentum equation)
+
+with u = ∂z ψ, w = -∂x ψ.  Only θ is marched in time; ψ and ω are
+instantaneous (Stokes) constraints, so the time stepping must be implicit
+in those two fields.  This system is LINEAR in (θ, ψ, ω): the nonlinear term
+u·∇θ is dropped, which is exactly the linear-stability (onset) problem.
+
+Exact benchmark, free-slip & isothermal walls (θ = ψ = ω = 0 at z = 0, 1),
+periodic in x: θ ∝ cos(kx) sin(πz) e^{σt} with
+    σ(k, Ra) = Ra k² / (k² + π²)² - (k² + π²),
+so cells grow when Ra > (k² + π²)³ / k², minimum Ra_c = 27π⁴/4 ≈ 657.51
+at k = π/√2 (aspect ratio 2√2).  See helpers/rayleighBenardLinear.jl.
+"""
+function famousEquation(::Val{:eq_2DrayleighBenardLinear})
+    @variables θ(x,z,t) ψ(x,z,t) ω(x,z,t)
+    @variables f(x,z,t)[1:3]
+    @variables Ra
+
+    lap(u) = ∂x²(u) + ∂z²(u)
+
+    exprs = (
+        ∂t(θ) + ∂x(ψ) - lap(θ),
+        lap(ψ) + ω,
+        lap(ω) + Ra * ∂x(θ),
+    )
+    fields = (θ, ψ, ω)
+    vars = Ra
+
+    extexprs = (f[1], f[2], f[3])
+    extfields = extexprs
+    extvars = extexprs
+
+    coordinates = (x, z, t)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
 function famousEquation(::Val{:eq_highSchoolProblem})
     
     @variables (X(t))[1:2] g m vh

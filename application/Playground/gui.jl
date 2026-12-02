@@ -21,6 +21,9 @@ const EXAMPLES = ["Waves" => "u_tt = c^2*lap(u)", "Damped waves" => "u_tt = c^2*
     "Wind and heat" => "u_t = -2*u_x - u_z + 0.02*lap(u)", "Heat" => "u_t = 0.05*c*lap(u)",
     "Boom! (backwards heat)" => "u_t = -0.05*lap(u)"]
 const SOURCES = ["Elastic source: push down" => :force, "Elastic source: explosion" => :explosion]
+const SCHEMENAMES = ["OPT3", "CONV3", "OPT5", "CONV5"]
+const SCHEMEDESC = Dict(:OPT3 => "OPT3  (3-point, optimally accurate)", :CONV3 => "CONV3  (3-point, conventional, 2nd order)",
+                        :OPT5 => "OPT5  (5-point, optimally accurate)", :CONV5 => "CONV5  (5-point, conventional, 4th order)")
 const EDGES = ["Open: waves leave the box" => :open,
                "Walls: waves bounce back" => :walls,
                "Free surface on top, open elsewhere" => :freetop]
@@ -46,6 +49,7 @@ mutable struct State
     recKm::Vector{Tuple{Float64,Float64}}
     eqn::ParsedEquation
     srcType::Symbol
+    schemes::Dict{Symbol,Symbol}          # wave: left (:OPT) and right (:CONV) panel schemes
 end
 
 bumpMode(st) = st.equation == :diffusion || (st.equation == :custom && st.eqn.order == 1)
@@ -75,7 +79,7 @@ function newSim(st::State)
     vs = (st.equation == :elastic && m.vs !== nothing) ? resampleArray(m, m.vs, st.N)[1] : nothing
     vmaxS = useVp ? maximum(filter(isfinite, v)) : m.vrange[2]
     sim = buildSim(v, h, st.equation; ppw = st.ppw, open = edgeFlags(st.edges), vmaxStable = vmaxS,
-                   eqn = st.eqn, srcType = st.srcType, vs = vs)
+                   eqn = st.eqn, srcType = st.srcType, vs = vs, schemes = st.schemes)
     sim.src = km2idx(sim, st.srcKm) .+ PC.PAD
     for r in st.recKm
         addReceiver!(sim, km2idx(sim, r)...)
@@ -90,7 +94,7 @@ function launch(appDir::String; figsize = (1500, 980))
     m0 = library[1].second()
     st = State(appDir, library, Dict(library[1].first => m0), m0,
                buildSim(fill(1.0, 20, 20), 1.0, :wave), :wave, 200, 4.0, 8, m0.edges, true, 1e-12, 0.0,
-               m0.src, copy(m0.recs), parseEquation("u_tt = c^2*lap(u)"), :force)
+               m0.src, copy(m0.recs), parseEquation("u_tt = c^2*lap(u)"), :force, Dict(:OPT => :OPT3, :CONV => :CONV3))
     st.sim = newSim(st)
 
     fig = Figure(size = figsize, fontsize = 15)
@@ -154,6 +158,10 @@ function launch(appDir::String; figsize = (1500, 980))
     mEx = Menu(cp[r += 1, 1]; options = [k * ":  " * v for (k, v) in EXAMPLES], prompt = "Example equations…", default = nothing, width = 320)
     Label(cp[r += 1, 1], eqMsg; halign = :left, justification = :left, word_wrap = true, width = 320, fontsize = 12, color = :gray30)
     mSrc = Menu(cp[r += 1, 1]; options = first.(SOURCES), default = SOURCES[1].first, width = 320)
+    bs = GridLayout(cp[r += 1, 1])
+    Label(bs[1, 1], "Left"; halign = :left); Label(bs[1, 3], "Right"; halign = :left)
+    mSchL = Menu(bs[1, 2]; options = SCHEMENAMES, default = "OPT3", width = 110)
+    mSchR = Menu(bs[1, 4]; options = SCHEMENAMES, default = "CONV3", width = 110)
     Label(cp[r += 1, 1], "2. Where?"; halign = :left, font = :bold)
     mModel = Menu(cp[r += 1, 1]; options = first.(library), default = library[1].first, width = 320)
     Label(cp[r += 1, 1], "3. Edges of the box"; halign = :left, font = :bold)
@@ -210,8 +218,9 @@ function launch(appDir::String; figsize = (1500, 980))
                                  "Your equation (1st order in time): click to drop a bump.\n") * g :
             @sprintf("Heat diffusion: click to drop heat. Grid %d x %d.\n(points per wavelength is not used here)", s.nx, s.nz)
         styl = st.equation in (:custom, :elastic)
-        axes[:OPT].title = styl ? "OPT-style  (4th order, leading error cancelled)" : titles[:OPT]
-        axes[:CONV].title = styl ? "CONV  (conventional, 2nd order)" : titles[:CONV]
+        wave = st.equation == :wave
+        axes[:OPT].title = wave ? SCHEMEDESC[st.schemes[:OPT]] : styl ? "OPT-style  (4th order, leading error cancelled)" : titles[:OPT]
+        axes[:CONV].title = wave ? SCHEMEDESC[st.schemes[:CONV]] : styl ? "CONV  (conventional, 2nd order)" : titles[:CONV]
     end
     function refreshMarkers()
         srcObs[] = [Point2f(st.srcKm...)]
@@ -339,6 +348,13 @@ function launch(appDir::String; figsize = (1500, 980))
         txt = EXAMPLES[findfirst(e -> startswith(label, e.first * ":"), EXAMPLES)].second
         tbEq.displayed_string[] = txt
         tbEq.stored_string[] = txt
+    end
+    for (menu, panel) in ((mSchL, :OPT), (mSchR, :CONV))
+        on(menu.selection) do label
+            label === nothing && return
+            st.schemes[panel] = Symbol(label)
+            st.equation == :wave && rebuild!()
+        end
     end
     on(mSrc.selection) do label
         label === nothing && return

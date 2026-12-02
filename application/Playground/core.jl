@@ -72,6 +72,7 @@ mutable struct Sim
     mat::Dict{Symbol,Matrix{Float64}}       # elastic: :lam, :mu, :b (buoyancy)
     srcType::Symbol                         # elastic: :force or :explosion
     bumpSigma::Float64                      # custom 1st order: bump width (cells)
+    schemes::Dict{Symbol,Symbol}            # wave: panel (:OPT left, :CONV right) => :OPT3, :CONV3, :OPT5 or :CONV5
 end
 
 ricker(t, f0, t0) = (a = (π * f0 * (t - t0))^2; (1 - 2a) * exp(-a))
@@ -89,7 +90,7 @@ slowest velocity); it sets the Ricker frequency. `vmaxStable` ≥ maximum(model)
 function buildSim(model::AbstractMatrix{<:Real}, h::Real, equation::Symbol;
                   ppw::Real = 4.0, open = (true, true, true, true), vmaxStable::Real = NaN,
                   src = nothing, recs = Tuple{Int,Int}[], eqn = nothing, srcType = :force,
-                  vs = nothing)
+                  vs = nothing, schemes = Dict(:OPT => :OPT3, :CONV => :CONV3))
     nx, nz = size(model)
     NX, NZ = nx + 2PAD, nz + 2PAD
     prop = zeros(NX, NZ)
@@ -153,10 +154,11 @@ function buildSim(model::AbstractMatrix{<:Real}, h::Real, equation::Symbol;
     s = src === nothing ? (PAD + nx ÷ 2, PAD + nz ÷ 2) : (src[1] + PAD, src[2] + PAD)
     sim = Sim(equation, nx, nz, NX, NZ, Float64(h), dt, prop, inside, damp, vmaxS, f0, t0, s,
               Tuple{Int,Int}[], 0.0, 0, Dict(k => Field(NX, NZ) for k in SCHEMES),
-              eqnP, coef, mat, Symbol(srcType), bumpSigma)
+              eqnP, coef, mat, Symbol(srcType), bumpSigma, Dict{Symbol,Symbol}(schemes))
     for f in values(sim.fields)
         names = equation == :custom ? (eqnP.order == 2 ? (:v, :ku, :kv, :au, :av, :bu, :bv, :Lu) : (:ku, :au, :bu, :Lu)) :
-                equation == :elastic ? (:vx, :vz, :sxx, :szz, :sxz) : ()
+                equation == :elastic ? (:vx, :vz, :sxx, :szz, :sxz) :
+                equation == :wave ? (:b, :d, :g1, :g2, :gx, :gz) : ()
         for nm in names
             f.aux[nm] = zeros(NX, NZ)
         end
@@ -247,31 +249,77 @@ end
 @inline cross9(u, i, j) = (u[i+1, j+1] + u[i-1, j+1] + u[i+1, j-1] + u[i-1, j-1]
                            - 2 * (u[i+1, j] + u[i-1, j] + u[i, j+1] + u[i, j-1]) + 4u[i, j])
 
+# wave equation, four schemes (all leapfrog in time, CFL 0.5; von Neumann-checked, see README):
+#   CONV3 : 3-point Laplacian                 OPT3 : + Geller–Takeuchi predictor–corrector (3×3)
+#   CONV5 : 5-point (4th-order) Laplacian     OPT5 : + time and space error cancellation
+#     a = c²L4u + Δt²/12·c⁴L4²u + Δt⁴/360·c⁶L4³u + h⁴/90·c²(∂x⁶ + ∂z⁶)u      (6th-order dispersion)
+function lap4!(dst, sim::Sim, src, r0)
+    NX, NZ, inside = sim.NX, sim.NZ, sim.inside
+    ih = 1 / (12 * sim.h^2)
+    fill!(dst, 0.0)
+    @threads :static for j in r0+1:NZ-r0
+        @inbounds for i in r0+1:NX-r0
+            inside[i, j] || continue
+            dst[i, j] = (16 * (src[i+1, j] + src[i-1, j] + src[i, j+1] + src[i, j-1]) -
+                         (src[i+2, j] + src[i-2, j] + src[i, j+2] + src[i, j-2]) - 60 * src[i, j]) * ih
+        end
+    end
+    return dst
+end
+function d2!(dst, sim::Sim, src, dir::Int, r0)      # 3-point second difference, dir 1 = x, 2 = z
+    NX, NZ = sim.NX, sim.NZ; ih2 = 1 / sim.h^2
+    di, dj = dir == 1 ? (1, 0) : (0, 1)
+    fill!(dst, 0.0)
+    @threads :static for j in r0+1:NZ-r0
+        @inbounds for i in r0+1:NX-r0
+            dst[i, j] = (src[i+di, j+dj] - 2src[i, j] + src[i-di, j-dj]) * ih2
+        end
+    end
+    return dst
+end
+
 function stepWave!(sim::Sim, f::Field, scheme::Symbol)
     NX, NZ, h, dt = sim.NX, sim.NZ, sim.h, sim.dt
     u, uold, unew, acc, tmp = f.u, f.uold, f.unew, f.acc, f.tmp
     c, inside = sim.prop, sim.inside
     ih2 = 1 / h^2
-    @threads :static for j in 2:NZ-1
-        @inbounds for i in 2:NX-1
-            acc[i, j] = inside[i, j] ? c[i, j]^2 * lap5(u, i, j) * ih2 : 0.0
-        end
-    end
-    if scheme == :OPT
-        @threads :static for j in 3:NZ-2
-            @inbounds for i in 3:NX-2
-                if inside[i, j]
-                    c2 = c[i, j]^2
-                    tmp[i, j] = acc[i, j] + c2 / 6 * cross9(u, i, j) * ih2 -
-                                (h^2 - c2 * dt^2) / 12 * lap5(acc, i, j) * ih2
-                else
-                    tmp[i, j] = 0.0
-                end
+    if scheme in (:CONV3, :OPT3)
+        @threads :static for j in 2:NZ-1
+            @inbounds for i in 2:NX-1
+                acc[i, j] = inside[i, j] ? c[i, j]^2 * lap5(u, i, j) * ih2 : 0.0
             end
         end
-        a = tmp
+        if scheme == :OPT3
+            @threads :static for j in 3:NZ-2
+                @inbounds for i in 3:NX-2
+                    if inside[i, j]
+                        c2 = c[i, j]^2
+                        tmp[i, j] = acc[i, j] + c2 / 6 * cross9(u, i, j) * ih2 -
+                                    (h^2 - c2 * dt^2) / 12 * lap5(acc, i, j) * ih2
+                    else
+                        tmp[i, j] = 0.0
+                    end
+                end
+            end
+            a = tmp
+        else
+            a = acc
+        end
     else
-        a = acc
+        lap4!(acc, sim, u, 2); acc .*= c .^ 2                               # c² L4 u
+        if scheme == :OPT5
+            A = f.aux
+            b, d, g1, g2, gx, gz = A[:b], A[:d], A[:g1], A[:g2], A[:gx], A[:gz]
+            lap4!(b, sim, acc, 4); b .*= c .^ 2                             # c⁴ L4² u
+            lap4!(d, sim, b, 6); d .*= c .^ 2                               # c⁶ L4³ u
+            d2!(g1, sim, u, 1, 1); d2!(g2, sim, g1, 1, 2); d2!(gx, sim, g2, 1, 3)   # ∂x⁶ u
+            d2!(g1, sim, u, 2, 1); d2!(g2, sim, g1, 2, 2); d2!(gz, sim, g2, 2, 3)   # ∂z⁶ u
+            t2 = dt^2 / 12; t4 = dt^4 / 360; h4 = h^4 / 90
+            @. tmp = ifelse(inside, acc + t2 * b + t4 * d + h4 * c^2 * (gx + gz), 0.0)
+            a = tmp
+        else
+            a = acc
+        end
     end
     damp = sim.damp
     @threads :static for j in 2:NZ-1
@@ -328,7 +376,7 @@ function step!(sim::Sim, n::Int = 1)
             f = sim.fields[s]
             o = s == :OPT
             if sim.equation == :wave
-                stepWave!(sim, f, s)
+                stepWave!(sim, f, sim.schemes[s])
             elseif sim.equation == :diffusion
                 stepDiffusion!(sim, f, s)
             elseif sim.equation == :custom

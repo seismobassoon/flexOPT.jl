@@ -81,11 +81,11 @@ details p{margin:8px 0}
       <figure><figcaption><span id="capCn">CONV</span> <span id="capC"></span></figcaption><canvas class="scr" id="cCONV"></canvas></figure>
     </div>
     <div class="paper"><canvas id="seis"></canvas></div>
-    <div class="legend" id="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i><span id="legO">OPT</span></span><span><i style="background:#d4231a"></i>CONV</span><span id="legQ"></span></div>
+    <div class="legend" id="legend"><span class="time" id="time">t = 0 s</span><span><i style="background:#16181d"></i><span id="legO">OPT</span></span><span><i style="background:#d4231a"></i><span id="legC">CONV</span></span><span id="legQ"></span></div>
   </section>
   <aside>
     <label class="f"><span data-i18n="what">What happens?</span>
-      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option></select></label>
+      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="convect" data-i18n="eq_convect">Mantle convection: does it start?</option><option value="dynamo" data-i18n="eq_dynamo">A planet's magnetic field (dynamo)</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option></select></label>
     <div class="eqbox" id="custBox" hidden>
       <label class="f"><span data-i18n="your_eq">Your equation</span> <input id="eqText" type="text" value="u_tt = c^2*lap(u)" spellcheck="false" autocapitalize="off" autocomplete="off" dir="ltr"></label>
       <label class="f"><span data-i18n="pick_example">or pick an example</span>
@@ -95,12 +95,16 @@ details p{margin:8px 0}
     </div>
     <label class="f" id="srcBox" hidden><span data-i18n="src_kind">Kind of source</span>
       <select id="srcType"><option value="force" data-i18n="src_force">Push down (a hammer blow)</option><option value="explosion" data-i18n="src_explosion">Explosion</option></select></label>
-    <label class="f"><span data-i18n="where">Where?</span>
+    <label class="f nodeep"><span data-i18n="where">Where?</span>
       <select id="model"></select></label>
-    <label class="file" id="fileLbl"><span data-i18n="photo">Use a photo or a drawing</span><input type="file" id="file" accept="image/*"></label>
+    <label class="file nodeep" id="fileLbl"><span data-i18n="photo">Use a photo or a drawing</span><input type="file" id="file" accept="image/*"></label>
+    <div class="row" id="schBox"><label class="f"><span data-i18n="sch_left">Left screen</span>
+        <select id="schL"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option><option value="OPT5">OPT5</option><option value="CONV5">CONV5</option></select></label>
+      <label class="f"><span data-i18n="sch_right">Right screen</span>
+        <select id="schR"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option><option value="OPT5">OPT5</option><option value="CONV5">CONV5</option></select></label></div>
     <label class="f wave"><span data-i18n="edges">Edges of the box</span>
       <select id="edges"><option value="open" data-i18n="edge_open">Open: waves leave</option><option value="walls" data-i18n="edge_walls">Walls: waves bounce</option><option value="freetop" data-i18n="edge_freetop">Free surface on top</option></select></label>
-    <div><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="tap_puts">A tap on the screen puts a…</div>
+    <div class="nodeep"><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="tap_puts">A tap on the screen puts a…</div>
       <div class="seg" role="group" data-i18n-aria="tap_mode" aria-label="Tap mode"><button id="mSource" aria-pressed="true"></button><button id="mRec" aria-pressed="false" data-i18n="mode_receiver">Receiver</button><button id="mPaint" aria-pressed="false" data-i18n="mode_paint">Paint</button></div></div>
     <div class="eqbox" id="tomoBox" hidden>
       <label class="f"><span data-i18n="tomo_layout">Where are the shots and geophones?</span>
@@ -121,14 +125,22 @@ details p{margin:8px 0}
       </div>
       <p class="msg" id="tMsg"></p>
     </div>
+    <div class="eqbox" id="deepBox" hidden>
+      <div class="rng" id="raBox"><span data-i18n="dp_ra">Heating from below (Rayleigh number)</span><output id="oRa"></output><input type="range" id="dRa" min="2.5" max="3.6" step="0.001" value="2.8116"></div>
+      <div class="rng" id="dnBox"><span data-i18n="dp_dn">Spin and twist (dynamo number)</span><output id="oDn"></output><input type="range" id="dDn" min="1.6" max="3.3" step="0.01" value="2.3"></div>
+      <div class="rng"><span data-i18n="dp_n">Grid points across</span><output id="oDN"></output><input type="range" id="dN" min="3" max="24" step="1" value="4"></div>
+      <label class="f" id="qBox"><span data-i18n="dp_brake">Brake on the field</span><select id="dQ"><option value="0" data-i18n="dp_brake_off">Off: linear, grows forever</option><option value="1" data-i18n="dp_brake_on">On: α-quenching (nonlinear!)</option></select></label>
+      <div class="row"><button class="primary" id="dPlay"></button><button id="dRestart" data-i18n="restart">Restart</button></div>
+      <p class="msg" id="dMsg"></p>
+    </div>
     <div class="rng wave"><span data-i18n="ppw">Points per wavelength</span><output id="oPpw"></output><input type="range" id="ppw" min="2" max="12" step="0.5" value="4"></div>
     <div class="rng wave"><span data-i18n="grid">Grid points across</span><output id="oN"></output><input type="range" id="N" min="60" max="400" step="10" value="180"></div>
     <div class="rng wave"><span data-i18n="speed">Speed</span><output id="oSp"></output><input type="range" id="speed" min="1" max="40" step="1" value="6"></div>
-    <div class="rng"><span data-i18n="brush">Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
+    <div class="rng nodeep"><span data-i18n="brush">Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
     <div class="row wave"><button class="primary" id="play"></button><button id="restart" data-i18n="restart">Restart</button></div>
     <div class="row wave"><button id="listen" data-i18n="listen">Listen</button><button id="clear" data-i18n="clear">Clear receivers</button></div>
     <div class="oct wave" role="group" data-i18n-aria="octave_group" aria-label="Pitch of the sound"><button id="octDown" data-i18n="oct_down">Lower</button><output id="oOct">0</output><button id="octUp" data-i18n="oct_up">Higher</button></div>
-    <div><div class="bar"></div><div class="barl"><span id="vlo">slow</span><span data-i18n="rock_speed">rock speed (km/s)</span><span id="vhi">fast</span></div></div>
+    <div class="nodeep"><div class="bar"></div><div class="barl"><span id="vlo">slow</span><span data-i18n="rock_speed">rock speed (km/s)</span><span id="vhi">fast</span></div></div>
     <p class="info" id="info"></p>
   </aside>
 </main>
@@ -140,12 +152,14 @@ details p{margin:8px 0}
   <p data-i18n="about_4"></p>
   <p data-i18n="about_5"></p>
   <p data-i18n="about_6"></p>
+  <p data-i18n="about_7"></p>
   <p><span data-i18n="about_link">A toy version of flexOPT.jl (IPGP, Paris):</span> <a href="https://github.com/seismobassoon/flexOPT">github.com/seismobassoon/flexOPT</a></p>
 </details>
 <script>
 {
 /*ENGINE*/
 /*TOMO*/
+/*DEEP*/
 const PLANETS = /*PLANETS*/;   // DSM zones [rmin, rmax, Vp poly, Vs poly] in r/R: earth PREM, moon VPREMOON, mars TAYAK
 const I18N = /*I18N*/;
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -231,7 +245,7 @@ const cache = {};
 const libLabel = k => { const l = LIB[k][0]; return typeof l === 'string' ? T(l) : T(l.key, l.vars); };
 for (const k of Object.keys(LIB)) $('model').add(new Option(libLabel(k), k));
 
-const st = { eq: 'wave', key: 'box', model: null, N: innerWidth < 700 ? 120 : 180, ppw: 4, speed: innerWidth < 700 ? 4 : 6, edges: 'open', playing: true, mode: 'source', brush: 1, gain: 1e-12, src: [0, 0], recs: [], eqn: parseEquation('u_tt = c^2*lap(u)'), srcType: 'force', oct: 0 };
+const st = { eq: 'wave', key: 'box', model: null, N: innerWidth < 700 ? 120 : 180, ppw: 4, speed: innerWidth < 700 ? 4 : 6, edges: 'open', playing: true, mode: 'source', brush: 1, gain: 1e-12, src: [0, 0], recs: [], eqn: parseEquation('u_tt = c^2*lap(u)'), srcType: 'force', oct: 0, schemes: { OPT: 'OPT3', CONV: 'CONV3' } };
 const EXAMPLES = [
   ['ex_waves', 'u_tt = c^2*lap(u)'], ['ex_damped', 'u_tt = c^2*lap(u) - 1.5*u_t'], ['ex_stretched', 'u_tt = 2*c^2*u_xx + 0.5*c^2*u_zz'],
   ['ex_tilted', 'u_tt = c^2*lap(u) + 0.8*c^2*u_xz'], ['ex_mass', 'u_tt = c^2*lap(u) - 30*u'],
@@ -244,9 +258,10 @@ $('N').value = st.N; $('speed').value = st.speed;
 
 function seed() { if (st.eq === 'diffusion') addHeat(sim, ...st.src); else if (bumpMode()) dropBump(sim, ...st.src); }
 function rebuild() {
+  if (isDeep()) { deepReset(); return; }
   const m = st.model;
   if (st.eq === 'tomo') { labels(); $('vlo').textContent = m.vlo; $('vhi').textContent = m.vhi; tomoReset(); info(); sizeCanvases(); tomoDraw(); return; }
-  try { sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType }); }
+  try { sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType, schemes: st.schemes }); }
   catch (e) { $('eqMsg').textContent = errText(e); $('eqMsg').className = 'msg bad'; st.eqn = parseEquation('u_tt = c^2*lap(u)'); sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType }); }
   sim.src = km2idx(sim, ...st.src);
   st.recs.forEach(r => addReceiver(sim, ...r));
@@ -265,19 +280,26 @@ async function selectModel(key) {
 }
 function labels() {
   const styl = st.eq === 'custom' || st.eq === 'elastic';
-  $('capO').textContent = T(styl ? 'cap_opt_style' : 'cap_opt'); $('capC').textContent = T(styl ? 'cap_conv_2' : 'cap_conv');
-  $('legO').textContent = T(styl ? 'leg_opt_style' : 'leg_opt'); $('legQ').textContent = T(st.eq === 'elastic' ? 'leg_elastic' : 'leg_same');
+  const wave = st.eq === 'wave';
+  $('capO').textContent = wave ? T('sch_' + st.schemes.OPT) : T(styl ? 'cap_opt_style' : 'cap_opt'); $('capC').textContent = wave ? T('sch_' + st.schemes.CONV) : T(styl ? 'cap_conv_2' : 'cap_conv');
+  $('legO').textContent = wave ? st.schemes.OPT : T(styl ? 'leg_opt_style' : 'leg_opt'); $('legC').textContent = wave ? st.schemes.CONV : 'CONV';
+  $('schBox').hidden = !wave; $('legQ').textContent = T(st.eq === 'elastic' ? 'leg_elastic' : 'leg_same');
   $('mSource').textContent = T(st.eq === 'diffusion' ? 'mode_heat' : bumpMode() ? 'mode_bump' : 'mode_source');
   $('play').textContent = T(st.playing ? 'pause' : 'play'); $('oOct').textContent = (st.oct > 0 ? '+' : '') + st.oct;
   $('custBox').hidden = st.eq !== 'custom'; $('srcBox').hidden = st.eq !== 'elastic';
   const tomo = st.eq === 'tomo';
-  $('tomoBox').hidden = !tomo; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo; $('legend').hidden = tomo;
-  $('capOn').textContent = tomo ? T('cap_truth_n') : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : 'CONV';
+  $('tomoBox').hidden = !tomo; document.querySelector('.bar').style.background = tomo ? 'linear-gradient(90deg,' + TCOL.map(c => `rgb(${c})`).join(',') + ')' : ''; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo; $('legend').hidden = tomo;
+  $('capOn').textContent = tomo ? T('cap_truth_n') : wave ? st.schemes.OPT : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : wave ? st.schemes.CONV : 'CONV';
   if (tomo) { $('capO').textContent = T('cap_truth'); $('capC').textContent = T('cap_image'); $('mSource').textContent = T('mode_shot'); $('mRec').textContent = T('mode_geo');
     $('tReveal').textContent = T(TS.reveal ? 't_hide' : 't_reveal'); $('tRays').textContent = T(TS.rays ? 't_norays' : 't_rays'); }
   else $('mRec').textContent = T('mode_receiver');
+  const deep = isDeep(); $('deepBox').hidden = !deep; for (const el of document.querySelectorAll('.nodeep')) el.hidden = deep;
+  if (deep) { for (const el of document.querySelectorAll('.wave')) el.hidden = true; $('legend').hidden = true; $('schBox').hidden = true;
+    $('capOn').textContent = 'OPT'; $('capO').textContent = T('cap_opt_style'); $('capCn').textContent = 'CONV'; $('capC').textContent = T('cap_conv_2');
+    const cv = st.eq === 'convect'; $('raBox').hidden = !cv; $('dnBox').hidden = cv; $('qBox').hidden = cv; $('dPlay').textContent = T(st.playing ? 'pause' : 'play'); }
 }
 function info() {
+  if (isDeep()) { deepInfo(); return; }
   if (st.eq === 'tomo') { $('info').textContent = T('info_tomo'); return; }
   const s = sim, f = x => Number(x.toPrecision(3));
   const grid = T('info_grid', { nx: s.nx, nz: s.nz, h: f(s.h), dt: f(s.dt) }), v = { f0: f(s.f0), ppw: st.ppw, grid, nx: s.nx, nz: s.nz };
@@ -353,7 +375,8 @@ function seismo() {
 // ---------- loop
 let last = 0;
 function frame(ts) {
-  if (st.playing && sim && st.eq !== 'tomo') { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
+  if (isDeep()) { if (st.playing && DEEP.kind) { DEEP.step(1); if (ts - last > 30) { deepDraw(); last = ts; } } }
+  else if (st.playing && sim && st.eq !== 'tomo') { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
   requestAnimationFrame(frame);
 }
 
@@ -366,6 +389,7 @@ function keepPaint() { const s = sim, v = new Float64Array(s.nx * s.nz);
   st.model = Object.assign({}, st.model, { nx: s.nx, nz: s.nz, v }); cache[st.key] = st.model; }
 for (const c of Object.values(cvs)) {
   c.addEventListener('pointerdown', e => {
+    if (isDeep()) { const r = c.getBoundingClientRect(); DEEP.tap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); deepDraw(); e.preventDefault(); return; }
     const [x, z] = kmAt(e, c); const mode = e.shiftKey ? 'rec' : st.mode;
     if (st.eq === 'tomo') { tomoTap(mode, x, z, e, c); e.preventDefault(); return; }
     if (mode === 'rec') { st.recs.push([x, z]); addReceiver(sim, x, z); }
@@ -390,6 +414,9 @@ $('eqApply').onclick = applyEq;
 $('eqText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyEq(); } });
 $('eqEx').onchange = e => { $('eqText').value = e.target.value; applyEq(); };
 $('srcType').onchange = e => { st.srcType = e.target.value; rebuild(); };
+$('schL').onchange = e => { st.schemes.OPT = e.target.value; rebuild(); };
+$('schR').onchange = e => { st.schemes.CONV = e.target.value; rebuild(); };
+$('schR').value = 'CONV3';
 $('model').onchange = e => selectModel(e.target.value);
 $('edges').onchange = e => { st.edges = e.target.value; rebuild(); };
 $('ppw').oninput = e => { st.ppw = +e.target.value; rebuild(); };
@@ -418,8 +445,9 @@ function tomoReset() {
   TS.g = { nx: smp.nx, nz: smp.nz, h: smp.h, s, mask, W: m.W, D: m.D };
   tomoLayout(); tomoChanged(true);
 }
-const surfaceAt = x => { const g = TS.g, i = Math.min(g.nx - 1, Math.max(0, Math.floor(x / g.h)));
-  for (let j = 0; j < g.nz; j++) if (g.mask[i + j * g.nx]) return (j + 0.5) * g.h; return NaN; };
+const surfaceAt = x => { const g = TS.g, i = Math.min(g.nx - 1, Math.max(0, Math.floor(x / g.h)));   // ground or sea floor:
+  let first = NaN; for (let j = 0; j < g.nz; j++) { const k = i + j * g.nx; if (!g.mask[k]) continue;        // first cell faster than water
+    if (!Number.isFinite(first)) first = (j + 0.5) * g.h; if (TS.field || 1 / g.s[k] > 1.6) return (j + 0.5) * g.h; } return first; };
 function edgePoint(th) { // last point inside the medium going out from the centre
   const g = TS.g, cx = g.W / 2, cz = g.D / 2; let last = null;
   for (let r = 0; r < Math.hypot(g.W, g.D); r += g.h / 2) { const x = cx + r * Math.cos(th), z = cz + r * Math.sin(th);
@@ -550,9 +578,13 @@ function copyData() {
   catch (e) { $('tPasteBox').hidden = false; tMsg(T('t_copy_here')); }
 }
 // ---- drawing
+// tomography colours: blue = slow, red = fast (also water stays visible)
+const TCOL = [[44, 62, 158], [61, 143, 214], [127, 209, 165], [242, 209, 74], [217, 69, 43]];
+function tomoColor(t) { const x = t * (TCOL.length - 1), i = Math.min(TCOL.length - 2, Math.floor(x)), w = x - i;
+  return [0, 1, 2].map(c => TCOL[i][c] + w * (TCOL[i + 1][c] - TCOL[i][c])); }
 function tomoDraw() {
   const g = TS.g; if (!g || st.eq !== 'tomo') return;
-  const m = st.model, span = (m.vhi - m.vlo) || 1, gray = v => { const t = Math.min(1, Math.max(0, (v - m.vlo) / span)); return [247 - 162 * t, 247 - 162 * t, 242 - 148 * t]; };
+  const m = st.model, span = (m.vhi - m.vlo) || 1, gray = v => tomoColor(Math.min(1, Math.max(0, (v - m.vlo) / span)));
   const img = new ImageData(g.nx, g.nz), cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.nz;
   const put = (canvas, fill) => { for (let k = 0; k < g.nx * g.nz; k++) { const [r, gg, b] = fill(k); img.data.set([r, gg, b, 255], 4 * k); }
     cv.getContext('2d').putImageData(img, 0, 0); const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, canvas.width, canvas.height); x.drawImage(cv, 0, 0, canvas.width, canvas.height); return x; };
@@ -569,7 +601,9 @@ function tomoDraw() {
     Rx = put(cvs.CONV, k => { if (!g.mask[k]) return sky; const i = k % g.nx, j = k / g.nx | 0;
       const q = Math.min(c.nx - 1, Math.floor((i + 0.5) * g.h / c.h)) + Math.min(c.nz - 1, Math.floor((j + 0.5) * g.h / c.h)) * c.nx;
       const [r, gg, b] = gray(1 / sf[k]); return cover[q] > 0 ? [r, gg, b] : [r + (255 - r) * 0.65, gg + (255 - gg) * 0.65, b + (255 - b) * 0.65]; });
-  } else Rx = put(cvs.CONV, k => g.mask[k] ? [246, 246, 244] : sky);
+  } else { Rx = put(cvs.CONV, k => g.mask[k] ? [236, 237, 240] : sky);
+    Rx.fillStyle = 'rgba(22,24,29,.55)'; Rx.font = `600 ${Math.round(15 * (devicePixelRatio || 1))}px "Red Hat Text",sans-serif`; Rx.textAlign = 'center';
+    Rx.fillText(T(TS.data.length ? 't_hint_invert' : 't_hint_measure'), cvs.CONV.width / 2, cvs.CONV.height / 2); Rx.textAlign = 'start'; }
   const kx = cvs.OPT.width / g.W, dpr = devicePixelRatio || 1;
   const rays = (ctx, R, col) => { if (!R) return; ctx.strokeStyle = col; ctx.lineWidth = 0.8 * dpr; ctx.globalAlpha = 0.45;
     for (const pts of R) { ctx.beginPath(); pts.forEach(([x, z], i) => i ? ctx.lineTo(x * kx, z * kx) : ctx.moveTo(x * kx, z * kx)); ctx.stroke(); } ctx.globalAlpha = 1; };
@@ -653,6 +687,44 @@ $('listen').onclick = () => {
 const setOct = d => { st.oct = Math.max(-4, Math.min(4, st.oct + d)); $('oOct').textContent = (st.oct > 0 ? '+' : '') + st.oct; };
 $('octDown').onclick = () => setOct(-1); $('octUp').onclick = () => setOct(1);
 
+// ---------- inside a planet: convection and dynamo (deep.js)
+const isDeep = () => st.eq === 'convect' || st.eq === 'dynamo';
+const DS = { Ra: 648, NC: 4, Dn: 200, ND: 10, q: 0 };
+function deepReset() {
+  const cv = st.eq === 'convect';
+  $('dN').min = cv ? 3 : 4; $('dN').max = cv ? 24 : 48; $('dN').value = cv ? DS.NC : DS.ND;
+  DEEP.setup(st.eq, cv ? { N: DS.NC, Ra: DS.Ra } : { N: DS.ND, Dn: DS.Dn, quench: DS.q });
+  dvLast = 0; labels(); info(); deepSize(); deepDraw();
+}
+function deepSize() {
+  const dpr = devicePixelRatio || 1, a = DEEP.aspect();
+  for (const c of Object.values(cvs)) { const w = c.clientWidth || 300; c.style.height = (w * a) + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(w * a * dpr); }
+  const p = $('seis'); p.width = Math.round(p.clientWidth * dpr); p.height = Math.round(p.clientHeight * dpr);
+}
+let dvLast = 0;
+function deepDraw() {
+  DEEP.draw(cvs, $('seis'));
+  const now = performance.now(); if (now - dvLast < 400) return; dvLast = now;
+  if (st.eq === 'dynamo' && DS.q) { $('dMsg').textContent = T('dy_brake_msg'); $('dMsg').className = 'msg'; return; }
+  const s = DEEP.sigma('REF'), o = DEEP.sigma('OPT'), c = DEEP.sigma('CONV'), key = st.eq === 'convect' ? 'cv' : 'dy';
+  if (![s, o, c].every(Number.isFinite)) { $('dMsg').textContent = ''; return; }
+  let txt = T(key + (s > 0 ? '_grows' : '_dies'));
+  if (c > 0 !== s > 0) txt += ' ' + T(key + '_conv_wrong');
+  if (o > 0 !== s > 0) txt += ' ' + T(key + '_opt_wrong');
+  $('dMsg').textContent = txt; $('dMsg').className = c > 0 !== s > 0 ? 'msg bad' : 'msg';
+}
+function deepInfo() {
+  const cv = st.eq === 'convect';
+  $('info').textContent = cv ? T('info_convect', { ra: Math.round(DS.Ra), rac: Number(DEEP.RA_C.toPrecision(4)), n: DS.NC }) : T('info_dynamo', { d: Math.round(DS.Dn), n: DS.ND });
+  $('oRa').textContent = Math.round(DS.Ra); $('oDn').textContent = Math.round(DS.Dn); $('oDN').textContent = cv ? DS.NC : DS.ND;
+}
+$('dRa').oninput = e => { DS.Ra = 10 ** +e.target.value; deepReset(); };
+$('dDn').oninput = e => { DS.Dn = 10 ** +e.target.value; deepReset(); };
+$('dN').oninput = e => { if (st.eq === 'convect') DS.NC = +e.target.value; else DS.ND = +e.target.value; deepReset(); };
+$('dQ').onchange = e => { DS.q = +e.target.value; deepReset(); };
+$('dPlay').onclick = () => { $('play').click(); labels(); };
+$('dRestart').onclick = deepReset;
+
 // languages
 function applyLang(l) {
   LANG = l; try { localStorage.setItem('playground-lang', l); } catch (e) {}
@@ -664,14 +736,14 @@ function applyLang(l) {
   for (const o of $('model').options) o.textContent = libLabel(o.value);
   EXAMPLES.forEach(([lab, eq], i) => { $('eqEx').options[i].textContent = T(lab) + ':  ' + eq; });
   if (!$('eqMsg').classList.contains('bad')) $('eqMsg').textContent = T('eq_help');
-  if (st.eq === 'tomo' && TS.g) { labels(); info(); tomoDraw(); } else if (sim) { labels(); info(); draw(); }
+  if (isDeep() && DEEP.kind) { labels(); info(); deepDraw(); } else if (st.eq === 'tomo' && TS.g) { labels(); info(); tomoDraw(); } else if (sim) { labels(); info(); draw(); }
 }
 for (const [code, d] of Object.entries(I18N)) $('lang').add(new Option(d._name || code, code));
 $('lang').onchange = e => applyLang(e.target.value);
 LANG = pickLang(); $('lang').value = LANG; applyLang(LANG);
 
 addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
-new ResizeObserver(() => { if (st.eq === 'tomo' && TS.g) { sizeCanvases(); tomoDraw(); } else if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
+new ResizeObserver(() => { if (isDeep()) { if (DEEP.kind) { deepSize(); deepDraw(); } } else if (st.eq === 'tomo' && TS.g) { sizeCanvases(); tomoDraw(); } else if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
 
 selectModel('box').then(() => requestAnimationFrame(frame));
 }

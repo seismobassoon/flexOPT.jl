@@ -24,14 +24,24 @@ function compareFigure(along)
             lines!(ax, tdTimes, o .+ scale .* fd[k, :]; color=:red, linewidth=0.8, linestyle=:dash)
         end
         xlims!(ax, 0, last(tdTimes))
-        @printf("  %s line, %s: rel. L2 difference (frequency vs time) = %.3f\n",
-            along == :x ? "E-W" : "N-S", componentName[c], misfit)
+        @printf("  %s line, %s: rel. L2 difference (frequency vs time) = %.3f over 0-%.0f s\n",
+            along == :x ? "E-W" : "N-S", componentName[c], misfit, last(tdTimes))
+        # the same difference over growing windows [0, T]: early arrivals must agree,
+        # the boundary returns (Cerjan vs sponge + ω_I) and the wrap-around come later
+        for T in 50.0:25.0:last(tdTimes)
+            keep = tdTimes .<= T
+            @printf("      0-%3.0f s: %.3f\n", T,
+                norm((fd .- td)[:, keep]) / max(norm(td[:, keep]), eps()))
+        end
     end
     Label(fig[0, :], (along == :x ? "E-W line (y = 0)" : "N-S line (x = 0)") *
         @sprintf(": time domain (black, Cerjan, march %s) vs frequency domain (red, sponge + ω_I), Q off, common scale (max %.2e m)\n",
             optMarchTag, amax) * planeWaveLabel(PLANE_WAVE, sheet) * " — " * japanTrenchCase; fontsize=13)
     return fig
 end
-devSave(compareFigure(:x), "compare_time_freq_EW_$(optMarchTag)")
-devSave(compareFigure(:y), "compare_time_freq_NS_$(optMarchTag)")
+fcompTag = "$(optMarchTag)_T$(round(Int, FREQ.window))"
+@printf("time domain march %s, frequency window %.0f s (Δf = 1/%.0f s, ω_I = %.4f 1/s)\n",
+    optMarchTag, FREQ.window, FREQ.window, freqResult["omegaI"])
+devSave(compareFigure(:x), "compare_time_freq_EW_$(fcompTag)")
+devSave(compareFigure(:y), "compare_time_freq_NS_$(fcompTag)")
 nothing

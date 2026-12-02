@@ -97,3 +97,13 @@ meaningful; expected ≈ 15 s. Lr (two past levels, 18.5 M nnz) is now the large
 * `dev/greenland_nov2026`, `dev/japanTrench_nov2026`: march now starts from 2uⁿ − uⁿ⁻¹ with 3 corrections
   (was P⁻¹b + 8); `FLEXOPT_PREDICTOR_START=predictor FLEXOPT_CORRECTIONS=8` restores the old march (cache key
   `marching.predictorStart`). Time vs frequency benchmark: `run.jl fcomp tiny` (figures tagged with the march).
+
+### Validation results (runs of Dec. 1 evening, read Dec. 2)
+
+* **2-D** (`validateLumping2D.sh`, k = 2, all cases stable): raw rel. L2 vs SPECFEM2D equal to LU within
+  ±0.015, e.g. tilt0 deep OPT3 0.212 (LU 0.226), OPT5 0.078 (LU 0.080); hill shallow OPT5 0.048.
+  The lumped error is not added noise: it shifts the scheme slightly (OPT3 even a bit closer to SPECFEM).
+* **3-D standard** (k = 2, 1248 steps): vs BiCGStab 1e-10 ‖Δu‖/‖u‖ ≈ 1e-2 (flat3D 1.0e-2, oblique10 9.4e-3,
+  oblique20 9.5e-3), march 23–71 s vs 460–480 s (the BiCGStab references are the Nov. 27 csc runs).
+  1e-2 is small next to OPT3's 0.3–0.6 vs SPECFEM3D, but larger than the 8e-4 of the 2-s test: try k = 3.
+  `compare3D.jl` crashed on the 3-tuple variants (Vector{Tuple{String,String}}): fixed, rerun it.

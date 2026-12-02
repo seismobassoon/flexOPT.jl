@@ -26,6 +26,8 @@ freqCacheParams = Dict{String,Any}(
     "outputs" => (ic=ic, jc=jc),
 )
 freqPrefix = "fsol_$(japanTrenchCase)"
+FREQ.window < duration + 2PLANE_WAVE.period &&
+    @warn "frequency window $(FREQ.window) s is barely longer than the wanted traces ($(duration) s): expect wrap-around"
 devRedo!("fsol", freqCacheParams, JAPANTRENCH_CACHE_DIR, freqPrefix)
 freqCacheFile = devCacheFile(freqCacheParams, JAPANTRENCH_CACHE_DIR, freqPrefix)
 println("frequency cache: ", freqCacheFile, isfile(freqCacheFile) ? "  (hit)" : "  (miss -> computing)")

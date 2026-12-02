@@ -25,10 +25,27 @@ isapprox(dxKm, EXPECTED_SPACING_KM[rawilCase]; rtol=1e-6) ||
 dx = dxKm * 1e3                                       # m
 xBox, yBox, zBox = (xKm .- xKm[1]) .* 1e3, (yKm .- yKm[1]) .* 1e3, zKm .* 1e3   # m, box origin at the SW corner
 
+# The export stops at the region's top (4 km at dz = 2 km), where the highest peaks
+# can still be solid. The free surface needs air above every column: add air layers
+# (phase 0, vp = vs = 0, rho = 1, as the export's own air) until the top layer is all air.
+nAirAdded = 0
+while any(@view(phase[:, :, end]) .!= 0)
+    global phase = cat(phase, zeros(Int8, Nx, Ny, 1); dims=3)
+    global vpKm = cat(vpKm, zeros(Nx, Ny, 1); dims=3)
+    global vsKm = cat(vsKm, zeros(Nx, Ny, 1); dims=3)
+    global rhoSI = cat(rhoSI, ones(Nx, Ny, 1); dims=3)
+    global qpModel = cat(qpModel, zeros(Float32, Nx, Ny, 1); dims=3)
+    global qsModel = cat(qsModel, zeros(Float32, Nx, Ny, 1); dims=3)
+    global zKm = vcat(zKm, zKm[end] + dxKm)
+    global zBox = zKm .* 1e3
+    global Nz += 1
+    global nAirAdded += 1
+end
+nAirAdded > 0 && @printf("added %d air layer(s) on top (z up to %.2f km): the export's top layer had solid cells\n", nAirAdded, zKm[end])
 solidMask = phase .!= 0                               # phase 0 = air (vp = vs = 0, rho = 1)
 materialFS = solidMask
 @assert all(@view solidMask[:, :, 1]) "the bottom layer must be all solid"
-all(.!@view solidMask[:, :, end]) || error("the top layer of the export is not all air: the free surface needs ≥ 1 air layer above the highest topography")
+@assert all(.!@view solidMask[:, :, end])
 @assert all(vsKm[solidMask] .> 0) "solid cells with vs = 0"
 topRock = zeros(Int, Nx, Ny)
 for j in 1:Ny, i in 1:Nx

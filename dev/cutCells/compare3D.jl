@@ -30,7 +30,7 @@ isempty(cases) && (cases = ["flat3D", "oblique10", "oblique20"])
 size3D = SMALL ? (halfWidth=5e3, below=5e3, padding=6, duration=2.0) :
     get(ENV, "FLEXOPT_3D_BOX", "standard") == "large" ? (halfWidth=14e3, below=14e3, padding=20, duration=GC3.duration) :
     (halfWidth=GC3.halfWidth, below=GC3.below, padding=GC3.cerjanCells, duration=GC3.duration)
-variants = [("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
+variants = Any[("OPT3", "cut"), ("OPT3", "zigzag"), ("OPT5", "cut"), ("OPT5", "zigzag")]
 # perf step 3: cut-cell runs with the lumped explicit step (run3D.jl FLEXOPT_MARCH=lumped,
 # extrapolated start, k corrections), drawn when present. ENV FLEXOPT_COMPARE_LUMPED="2 3" (k list).
 lumpedKs = parse.(Int, split(get(ENV, "FLEXOPT_COMPARE_LUMPED", "2")))

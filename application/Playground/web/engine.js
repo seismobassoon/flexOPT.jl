@@ -43,7 +43,8 @@ function buildSim(m, N, eq, ppw, edges, opts = {}) {
   const dt = eq === 'wave' ? 0.5 * g.h / vmax : 0.15 * g.h * g.h / vmax;
   const f0 = eq === 'wave' ? g.vmin / (2.5 * ppw * g.h) : 0;
   const s = Object.assign(g, { eq, dt, f0, t0: f0 ? 1.2 / f0 : 0, vmax, src: [PAD + (g.nx >> 1), PAD + (g.nz >> 1)], recs: [], t: 0, it: 0, F: {} });
-  for (const k of SCH) { s.F[k] = newFields(g.n, ['u', 'uo', 'un', 'acc', 'tmp']); }
+  s.schemes = Object.assign({ OPT: 'OPT3', CONV: 'CONV3' }, opts.schemes || {});
+  for (const k of SCH) { s.F[k] = newFields(g.n, eq === 'wave' ? ['u', 'uo', 'un', 'acc', 'tmp', 'b', 'd', 'e', 'g1', 'g2', 'gx', 'gz'] : ['u', 'uo', 'un', 'acc', 'tmp']); }
   return s;
 }
 
@@ -65,22 +66,50 @@ function paint(s, x, z, val, rad) {
 }
 
 // ---------------------------------------------------------------- built-in wave / diffusion (true OPT)
-function stepWave(s, f, opt) {
-  const { NX, NZ, h, dt, prop: c, inside, damp } = s, ih2 = 1 / (h * h), { u, uo, un, acc, tmp } = f;
-  for (let j = 1; j < NZ - 1; j++) for (let i = 1, k = j * NX + 1; i < NX - 1; i++, k++)
-    acc[k] = inside[k] ? c[k] * c[k] * (u[k + 1] + u[k - 1] + u[k + NX] + u[k - NX] - 4 * u[k]) * ih2 : 0;
+// wave equation, four schemes (all leapfrog in time, CFL 0.5):
+//   CONV3 : 3-point Laplacian (2nd order)          OPT3 : + Geller–Takeuchi predictor–corrector (3×3)
+//   CONV5 : 5-point Laplacian (4th order in space) OPT5 : + time and space error cancellation:
+//     a = c²L4u + Δt²/12·c⁴L4²u + Δt⁴/360·c⁶L4³u + h⁴/90·c²(∂x⁶+∂z⁶)u   (6th-order dispersion)
+function lap4(s, src, dst, r0) {
+  const { NX, NZ, inside, h } = s, N2 = 2 * NX, ih = 1 / (12 * h * h);
+  dst.fill(0);
+  for (let j = r0; j < NZ - r0; j++) for (let i = r0, k = j * NX + r0; i < NX - r0; i++, k++)
+    if (inside[k]) dst[k] = (16 * (src[k + 1] + src[k - 1] + src[k + NX] + src[k - NX]) - (src[k + 2] + src[k - 2] + src[k + N2] + src[k - N2]) - 60 * src[k]) * ih;
+}
+function d2(s, src, dst, st, r0) {   // 3-point second difference along stride st (1 = x, NX = z)
+  const { NX, NZ, h } = s, ih2 = 1 / (h * h); dst.fill(0);
+  for (let j = r0; j < NZ - r0; j++) for (let i = r0, k = j * NX + r0; i < NX - r0; i++, k++) dst[k] = (src[k + st] - 2 * src[k] + src[k - st]) * ih2;
+}
+function stepWave(s, f, scheme) {
+  const { NX, NZ, h, dt, prop: c, inside, damp } = s, ih2 = 1 / (h * h), { u, uo, un, acc, tmp } = f, n = NX * NZ;
   let a = acc;
-  if (opt) {
-    for (let j = 2; j < NZ - 2; j++) for (let i = 2, k = j * NX + 2; i < NX - 2; i++, k++) {
-      if (!inside[k]) { tmp[k] = 0; continue; }
-      const c2 = c[k] * c[k];
-      const cr = u[k + NX + 1] + u[k + NX - 1] + u[k - NX + 1] + u[k - NX - 1] - 2 * (u[k + 1] + u[k - 1] + u[k + NX] + u[k - NX]) + 4 * u[k];
-      const la = acc[k + 1] + acc[k - 1] + acc[k + NX] + acc[k - NX] - 4 * acc[k];
-      tmp[k] = acc[k] + c2 / 6 * cr * ih2 - (h * h - c2 * dt * dt) / 12 * la * ih2;
+  if (scheme === 'CONV3' || scheme === 'OPT3') {
+    for (let j = 1; j < NZ - 1; j++) for (let i = 1, k = j * NX + 1; i < NX - 1; i++, k++)
+      acc[k] = inside[k] ? c[k] * c[k] * (u[k + 1] + u[k - 1] + u[k + NX] + u[k - NX] - 4 * u[k]) * ih2 : 0;
+    if (scheme === 'OPT3') {
+      for (let j = 2; j < NZ - 2; j++) for (let i = 2, k = j * NX + 2; i < NX - 2; i++, k++) {
+        if (!inside[k]) { tmp[k] = 0; continue; }
+        const c2 = c[k] * c[k];
+        const cr = u[k + NX + 1] + u[k + NX - 1] + u[k - NX + 1] + u[k - NX - 1] - 2 * (u[k + 1] + u[k - 1] + u[k + NX] + u[k - NX]) + 4 * u[k];
+        const la = acc[k + 1] + acc[k - 1] + acc[k + NX] + acc[k - NX] - 4 * acc[k];
+        tmp[k] = acc[k] + c2 / 6 * cr * ih2 - (h * h - c2 * dt * dt) / 12 * la * ih2;
+      }
+      a = tmp;
     }
-    a = tmp;
+  } else {
+    lap4(s, u, acc, 2); for (let k = 0; k < n; k++) acc[k] *= c[k] * c[k];                     // c² L4 u
+    if (scheme === 'OPT5') {
+      const { b, d, e, g1, g2, gx, gz } = f;
+      lap4(s, acc, b, 4); for (let k = 0; k < n; k++) b[k] *= c[k] * c[k];                     // c⁴ L4² u
+      lap4(s, b, d, 6); for (let k = 0; k < n; k++) d[k] *= c[k] * c[k];                       // c⁶ L4³ u
+      d2(s, u, g1, 1, 1); d2(s, g1, g2, 1, 2); d2(s, g2, gx, 1, 3);                            // ∂x⁶ u
+      d2(s, u, g1, NX, 1); d2(s, g1, g2, NX, 2); d2(s, g2, gz, NX, 3);                         // ∂z⁶ u
+      const h4 = h ** 4 / 90, t2 = dt * dt / 12, t4 = dt ** 4 / 360;
+      for (let k = 0; k < n; k++) tmp[k] = inside[k] ? acc[k] + t2 * b[k] + t4 * d[k] + h4 * c[k] * c[k] * (gx[k] + gz[k]) : 0;
+      a = tmp;
+    }
   }
-  for (let k = 0; k < NX * NZ; k++) {
+  for (let k = 0; k < n; k++) {
     if (inside[k]) { const g = damp[k]; un[k] = (2 * u[k] - uo[k] + dt * dt * a[k]) * g; u[k] *= g; } else un[k] = 0;
   }
   const q = s.src[0] + s.src[1] * NX;
@@ -307,7 +336,7 @@ function step(s, n) {
   for (let m = 0; m < n; m++) {
     for (const k of SCH) {
       const f = s.F[k], o = k === 'OPT';
-      if (s.eq === 'wave') stepWave(s, f, o); else if (s.eq === 'diffusion') stepDiff(s, f, o);
+      if (s.eq === 'wave') stepWave(s, f, s.schemes[k]); else if (s.eq === 'diffusion') stepDiff(s, f, o);
       else if (s.eq === 'custom') stepCustom(s, f, o ? 1 : 0); else stepElastic(s, f, o);
       if (s.it < MAXS) s.recs.forEach((r, i) => f.tr[i].push(f.u[r[0] + r[1] * s.NX]));
     }
