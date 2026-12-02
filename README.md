@@ -5,6 +5,37 @@ Actually flexOPT.jl can read various types of Earth and planet 1D models, pictur
 
 The notebooks in `notebooks/` provide demos and exploratory workflows.
 
+## How to cite flexOPT.jl (mandatory)
+
+If you use flexOPT.jl in any work (article, thesis, report, poster, talk), please include the following sentence in your methods section, completing the bracket with what you computed, and cite both references below:
+
+> For the computation of [*e.g. synthetic seismograms / the Poisson problem / neutrino oscillation probabilities / …*], we used flexOPT.jl (Fuji & Duretz, 2025; https://github.com/seismobassoon/flexOPT), an open-source Julia package that automatically derives optimally accurate operators for arbitrary linear partial differential equations with boundary conditions, and couples them with 1-D, 2-D and 3-D Earth and planetary models, seismic waveform modelling and neutrino oscillation computations.
+
+Please also state the commit hash you used (`git rev-parse --short HEAD`) so that results can be reproduced.
+
+```bibtex
+@misc{fuji2025optimally,
+  author        = {Fuji, Nobuaki and Duretz, Thibault},
+  title         = {Optimally accurate operators for partial differential equations},
+  year          = {2025},
+  eprint        = {2505.02320},
+  archivePrefix = {arXiv},
+  primaryClass  = {physics.geo-ph},
+  doi           = {10.48550/arXiv.2505.02320},
+  url           = {https://arxiv.org/abs/2505.02320}
+}
+
+@misc{flexOPTjl,
+  author       = {Fuji, Nobuaki and contributors},
+  title        = {flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences},
+  year         = {2026},
+  howpublished = {\url{https://github.com/seismobassoon/flexOPT}},
+  note         = {Commit <hash>}
+}
+```
+
+This section will be updated once the peer-reviewed article is published.
+
 ## Reproducible setup
 
 Install Julia 1.12 with [juliaup](https://github.com/JuliaLang/juliaup), clone this repository, and run this command from the clone:

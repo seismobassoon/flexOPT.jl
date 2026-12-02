@@ -51,6 +51,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within
 .eqbox input{font:500 16px ui-monospace,Menlo,Consolas,monospace;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 10px;width:100%}
 .msg{font-size:13px;margin:0;color:var(--mute)}.msg.bad{color:var(--red);font-weight:600}
 [hidden]{display:none!important}
+input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--red)}
 .home{display:inline-block;margin-bottom:4px;font-size:.9em;color:inherit;opacity:.75;text-decoration:none}.home:hover{opacity:1;text-decoration:underline}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .lang select{font:500 15px "Red Hat Text",sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
@@ -85,7 +86,7 @@ details p{margin:8px 0}
   </section>
   <aside>
     <label class="f"><span data-i18n="what">What happens?</span>
-      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="convect" data-i18n="eq_convect">Mantle convection: does it start?</option><option value="dynamo" data-i18n="eq_dynamo">A planet's magnetic field (dynamo)</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option></select></label>
+      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="convect" data-i18n="eq_convect">Mantle convection: does it start?</option><option value="dynamo" data-i18n="eq_dynamo">A planet's magnetic field (dynamo)</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option><option value="globe" data-i18n="eq_globe">Global seismograms (1-D Earth)</option><option value="nu" data-i18n="eq_nu">Neutrinos through the Earth</option></select></label>
     <div class="eqbox" id="custBox" hidden>
       <label class="f"><span data-i18n="your_eq">Your equation</span> <input id="eqText" type="text" value="u_tt = c^2*lap(u)" spellcheck="false" autocapitalize="off" autocomplete="off" dir="ltr"></label>
       <label class="f"><span data-i18n="pick_example">or pick an example</span>
@@ -95,16 +96,41 @@ details p{margin:8px 0}
     </div>
     <label class="f" id="srcBox" hidden><span data-i18n="src_kind">Kind of source</span>
       <select id="srcType"><option value="force" data-i18n="src_force">Push down (a hammer blow)</option><option value="explosion" data-i18n="src_explosion">Explosion</option></select></label>
-    <label class="f nodeep"><span data-i18n="where">Where?</span>
+    <div class="eqbox" id="earthBox" hidden>
+      <label class="f"><span data-i18n="g_planet">Planet</span>
+        <select id="gPlanet"><option value="earth" data-i18n="g_earth">Earth (PREM)</option><option value="moon" data-i18n="m_moon">Moon (VPREMOON model)</option><option value="mars" data-i18n="m_mars">Mars (TAYAK model)</option></select></label>
+      <div><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="g_edit">Drag on the left plot to change</div>
+        <div class="seg" role="group"><button id="gKvs" aria-pressed="true">Vs</button><button id="gKvp" aria-pressed="false">Vp</button><button id="gKrho" aria-pressed="false">ρ</button></div></div>
+      <div class="rng"><span data-i18n="g_width">Width of the change (km)</span><output id="ogW"></output><input type="range" id="gW" min="50" max="1500" step="50" value="300"></div>
+      <button id="gReset" data-i18n="g_reset">Back to the original model</button>
+    </div>
+    <div class="eqbox" id="globeBox" hidden>
+      <div class="row"><label class="f"><span data-i18n="g_period">Shortest period</span><select id="gT"><option value="50">50 s</option><option value="30">30 s</option></select></label>
+        <label class="f"><span data-i18n="g_window">Duration</span><select id="gTw"><option value="2400">40 min</option><option value="3600">60 min</option><option value="5400" selected>90 min</option></select></label></div>
+      <div class="row"><label class="f"><span data-i18n="g_operator">Operator</span><select id="gOp"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option></select></label>
+        <label class="f"><span data-i18n="g_comp">Component</span><select id="gComp"><option value="T">T (SH)</option><option value="Z" disabled>Z (soon)</option><option value="R" disabled>R (soon)</option></select></label></div>
+      <div class="rng"><span data-i18n="g_ppw">Radial points per wavelength</span><output id="ogP"></output><input type="range" id="gP" min="2" max="8" step="0.5" value="4"></div>
+      <div class="rng"><span data-i18n="g_depth">Source depth (km)</span><output id="ogD"></output><input type="range" id="gD" min="0" max="700" step="10" value="100"></div>
+      <div class="rng"><span data-i18n="g_gain">Amplitude</span><output id="ogG"></output><input type="range" id="gG" min="-2" max="3" step="0.25" value="0"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="gOther"> <span data-i18n="g_other">Also the other operator (red)</span></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="gRef" checked> <span data-i18n="g_ref">Original model (grey)</span></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="gTT" checked> <span data-i18n="g_tt">Travel-time curves</span></label>
+    </div>
+    <div class="eqbox" id="nuBox" hidden>
+      <label class="f"><span data-i18n="n_energy">Neutrino energies</span><select id="nE"><option value="1,10">1–10 GeV</option><option value="1,100" selected>1–100 GeV</option><option value="10,100">10–100 GeV</option></select></label>
+      <p class="msg" data-i18n="n_help"></p>
+    </div>
+    <p class="msg" id="gMsg" hidden></p>
+    <label class="f pane2d nodeep"><span data-i18n="where">Where?</span>
       <select id="model"></select></label>
-    <label class="file nodeep" id="fileLbl"><span data-i18n="photo">Use a photo or a drawing</span><input type="file" id="file" accept="image/*"></label>
+    <label class="file pane2d nodeep" id="fileLbl"><span data-i18n="photo">Use a photo or a drawing</span><input type="file" id="file" accept="image/*"></label>
     <div class="row" id="schBox"><label class="f"><span data-i18n="sch_left">Left screen</span>
         <select id="schL"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option><option value="OPT5">OPT5</option><option value="CONV5">CONV5</option></select></label>
       <label class="f"><span data-i18n="sch_right">Right screen</span>
         <select id="schR"><option value="OPT3">OPT3</option><option value="CONV3">CONV3</option><option value="OPT5">OPT5</option><option value="CONV5">CONV5</option></select></label></div>
     <label class="f wave"><span data-i18n="edges">Edges of the box</span>
       <select id="edges"><option value="open" data-i18n="edge_open">Open: waves leave</option><option value="walls" data-i18n="edge_walls">Walls: waves bounce</option><option value="freetop" data-i18n="edge_freetop">Free surface on top</option></select></label>
-    <div class="nodeep"><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="tap_puts">A tap on the screen puts a…</div>
+    <div class="pane2d nodeep"><div style="font-size:14px;font-weight:600;margin-bottom:4px" data-i18n="tap_puts">A tap on the screen puts a…</div>
       <div class="seg" role="group" data-i18n-aria="tap_mode" aria-label="Tap mode"><button id="mSource" aria-pressed="true"></button><button id="mRec" aria-pressed="false" data-i18n="mode_receiver">Receiver</button><button id="mPaint" aria-pressed="false" data-i18n="mode_paint">Paint</button></div></div>
     <div class="eqbox" id="tomoBox" hidden>
       <label class="f"><span data-i18n="tomo_layout">Where are the shots and geophones?</span>
@@ -136,7 +162,7 @@ details p{margin:8px 0}
     <div class="rng wave"><span data-i18n="ppw">Points per wavelength</span><output id="oPpw"></output><input type="range" id="ppw" min="2" max="12" step="0.5" value="4"></div>
     <div class="rng wave"><span data-i18n="grid">Grid points across</span><output id="oN"></output><input type="range" id="N" min="60" max="400" step="10" value="180"></div>
     <div class="rng wave"><span data-i18n="speed">Speed</span><output id="oSp"></output><input type="range" id="speed" min="1" max="40" step="1" value="6"></div>
-    <div class="rng nodeep"><span data-i18n="brush">Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
+    <div class="rng pane2d nodeep"><span data-i18n="brush">Paint: slow to fast rock</span><output id="oBr"></output><input type="range" id="brush" min="0" max="1" step="0.05" value="1"></div>
     <div class="row wave"><button class="primary" id="play"></button><button id="restart" data-i18n="restart">Restart</button></div>
     <div class="row wave"><button id="listen" data-i18n="listen">Listen</button><button id="clear" data-i18n="clear">Clear receivers</button></div>
     <div class="oct wave" role="group" data-i18n-aria="octave_group" aria-label="Pitch of the sound"><button id="octDown" data-i18n="oct_down">Lower</button><output id="oOct">0</output><button id="octUp" data-i18n="oct_up">Higher</button></div>
@@ -159,6 +185,7 @@ details p{margin:8px 0}
 {
 /*ENGINE*/
 /*TOMO*/
+/*EARTH1D*/
 /*DEEP*/
 const PLANETS = /*PLANETS*/;   // DSM zones [rmin, rmax, Vp poly, Vs poly] in r/R: earth PREM, moon VPREMOON, mars TAYAK
 const I18N = /*I18N*/;
@@ -260,6 +287,7 @@ function seed() { if (st.eq === 'diffusion') addHeat(sim, ...st.src); else if (b
 function rebuild() {
   if (isDeep()) { deepReset(); return; }
   const m = st.model;
+  if (st.eq === 'globe' || st.eq === 'nu') { labels(); info(); sizeCanvases(); g1Enter(); return; }
   if (st.eq === 'tomo') { labels(); $('vlo').textContent = m.vlo; $('vhi').textContent = m.vhi; tomoReset(); info(); sizeCanvases(); tomoDraw(); return; }
   try { sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType, schemes: st.schemes }); }
   catch (e) { $('eqMsg').textContent = errText(e); $('eqMsg').className = 'msg bad'; st.eqn = parseEquation('u_tt = c^2*lap(u)'); sim = buildSim(m, st.N, st.eq, st.ppw, st.edges, { eqn: st.eqn, srcType: st.srcType }); }
@@ -287,8 +315,10 @@ function labels() {
   $('mSource').textContent = T(st.eq === 'diffusion' ? 'mode_heat' : bumpMode() ? 'mode_bump' : 'mode_source');
   $('play').textContent = T(st.playing ? 'pause' : 'play'); $('oOct').textContent = (st.oct > 0 ? '+' : '') + st.oct;
   $('custBox').hidden = st.eq !== 'custom'; $('srcBox').hidden = st.eq !== 'elastic';
-  const tomo = st.eq === 'tomo';
-  $('tomoBox').hidden = !tomo; document.querySelector('.bar').style.background = tomo ? 'linear-gradient(90deg,' + TCOL.map(c => `rgb(${c})`).join(',') + ')' : ''; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo; $('legend').hidden = tomo;
+  const tomo = st.eq === 'tomo', g1 = st.eq === 'globe' || st.eq === 'nu';
+  $('tomoBox').hidden = !tomo; document.querySelector('.bar').style.background = tomo ? 'linear-gradient(90deg,' + TCOL.map(c => `rgb(${c})`).join(',') + ')' : ''; for (const el of document.querySelectorAll('.wave')) el.hidden = tomo || g1; $('legend').hidden = tomo || g1;
+  for (const el of document.querySelectorAll('.pane2d')) el.hidden = g1; $('earthBox').hidden = !g1; document.querySelector('.bar').parentElement.hidden = g1; $('globeBox').hidden = st.eq !== 'globe'; $('nuBox').hidden = st.eq !== 'nu'; $('gMsg').hidden = !g1;
+  if (g1) { $('schBox').hidden = true; $('deepBox').hidden = true; $('capOn').textContent = T('g_profile_n'); $('capO').textContent = T('g_profile'); $('capCn').textContent = T(st.eq === 'globe' ? 'g_section_n' : 'n_counts_n'); $('capC').textContent = T(st.eq === 'globe' ? 'g_section' : 'n_counts'); return; }
   $('capOn').textContent = tomo ? T('cap_truth_n') : wave ? st.schemes.OPT : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : wave ? st.schemes.CONV : 'CONV';
   if (tomo) { $('capO').textContent = T('cap_truth'); $('capC').textContent = T('cap_image'); $('mSource').textContent = T('mode_shot'); $('mRec').textContent = T('mode_geo');
     $('tReveal').textContent = T(TS.reveal ? 't_hide' : 't_reveal'); $('tRays').textContent = T(TS.rays ? 't_norays' : 't_rays'); }
@@ -301,6 +331,7 @@ function labels() {
 function info() {
   if (isDeep()) { deepInfo(); return; }
   if (st.eq === 'tomo') { $('info').textContent = T('info_tomo'); return; }
+  if (st.eq === 'globe' || st.eq === 'nu') { $('info').textContent = T(st.eq === 'globe' ? 'info_globe' : 'info_nu'); return; }
   const s = sim, f = x => Number(x.toPrecision(3));
   const grid = T('info_grid', { nx: s.nx, nz: s.nz, h: f(s.h), dt: f(s.dt) }), v = { f0: f(s.f0), ppw: st.ppw, grid, nx: s.nx, nz: s.nz };
   $('info').textContent = T(s.eq === 'wave' ? 'info_wave' : s.eq === 'elastic' ? 'info_elastic' : s.eq === 'custom' ? (s.eqn.order === 2 ? 'info_custom2' : 'info_custom1') : 'info_heat', v);
@@ -312,7 +343,8 @@ const cvs = { OPT: $('cOPT'), CONV: $('cCONV') };
 let off = null;
 function sizeCanvases() {
   const dpr = devicePixelRatio || 1;
-  for (const c of Object.values(cvs)) { const w = c.clientWidth || 300; c.style.height = (w * st.model.D / st.model.W) + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(w * st.model.D / st.model.W * dpr); }
+  const asp = (st.eq === 'globe' || st.eq === 'nu') ? 1.25 : st.model.D / st.model.W;
+  for (const c of Object.values(cvs)) { const w = c.clientWidth || 300; c.style.height = (w * asp) + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(w * asp * dpr); }
   const p = $('seis'); p.width = Math.round(p.clientWidth * dpr); p.height = Math.round(p.clientHeight * dpr);
 }
 function draw() {
@@ -376,7 +408,7 @@ function seismo() {
 let last = 0;
 function frame(ts) {
   if (isDeep()) { if (st.playing && DEEP.kind) { DEEP.step(1); if (ts - last > 30) { deepDraw(); last = ts; } } }
-  else if (st.playing && sim && st.eq !== 'tomo') { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
+  else if (st.playing && sim && st.eq !== 'tomo' && st.eq !== 'globe' && st.eq !== 'nu') { step(sim, st.speed); if (ts - last > 30) { draw(); last = ts; } }
   requestAnimationFrame(frame);
 }
 
@@ -391,6 +423,7 @@ for (const c of Object.values(cvs)) {
   c.addEventListener('pointerdown', e => {
     if (isDeep()) { const r = c.getBoundingClientRect(); DEEP.tap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); deepDraw(); e.preventDefault(); return; }
     const [x, z] = kmAt(e, c); const mode = e.shiftKey ? 'rec' : st.mode;
+    if (st.eq === 'globe' || st.eq === 'nu') { g1Tap(e, c); e.preventDefault(); return; }
     if (st.eq === 'tomo') { tomoTap(mode, x, z, e, c); e.preventDefault(); return; }
     if (mode === 'rec') { st.recs.push([x, z]); addReceiver(sim, x, z); }
     else if (mode === 'paint') { painting = true; c.setPointerCapture(e.pointerId); doPaint(x, z); }
@@ -399,12 +432,12 @@ for (const c of Object.values(cvs)) {
     else { st.src = [x, z]; sim.src = km2idx(sim, x, z); restart(sim); st.gain = 1e-12; st.peak = 0; }
     draw(); e.preventDefault();
   });
-  c.addEventListener('pointermove', e => { if (painting && st.eq === 'tomo') { tomoPaint(...kmAt(e, c)); return; } if (painting) { doPaint(...kmAt(e, c)); if (!st.playing) draw(); } });
-  c.addEventListener('pointerup', () => { if (painting) { painting = false; if (st.eq === 'tomo') { tomoChanged(); return; } keepPaint(); } });
+  c.addEventListener('pointermove', e => { if (G1.drag && c === cvs.OPT) { g1Drag(e, c); return; } if (painting && st.eq === 'tomo') { tomoPaint(...kmAt(e, c)); return; } if (painting) { doPaint(...kmAt(e, c)); if (!st.playing) draw(); } });
+  c.addEventListener('pointerup', () => { if (G1.drag) { G1.drag = false; g1Changed(); return; } if (painting) { painting = false; if (st.eq === 'tomo') { tomoChanged(); return; } keepPaint(); } });
 }
 const setMode = m => { st.mode = m; for (const [id, v] of [['mSource', 'source'], ['mRec', 'rec'], ['mPaint', 'paint']]) $(id).setAttribute('aria-pressed', String(v === m)); };
 $('mSource').onclick = () => setMode('source'); $('mRec').onclick = () => setMode('rec'); $('mPaint').onclick = () => setMode('paint');
-$('eq').onchange = e => { st.eq = e.target.value; if (st.eq !== 'tomo' && TS.field) { TS.field = false; selectModel(st.key); return; } rebuild(); };
+$('eq').onchange = e => { st.eq = e.target.value; if (st.eq === 'globe' || st.eq === 'nu') { rebuild(); return; } if (st.eq !== 'tomo' && TS.field) { TS.field = false; selectModel(st.key); return; } rebuild(); };
 function applyEq() {
   try { st.eqn = parseEquation($('eqText').value); $('eqMsg').className = 'msg'; $('eqMsg').textContent = T(st.eqn.order === 2 ? 'eq_ok2' : 'eq_ok1');
     if (!st.playing) $('play').click(); rebuild(); }
@@ -651,6 +684,173 @@ $('tRays').onclick = () => { TS.rays = !TS.rays; labels(); tomoDraw(); };
 $('tPasteBtn').onclick = () => { $('tPasteBox').hidden = !$('tPasteBox').hidden; };
 $('tUse').onclick = useField; $('tCopy').onclick = copyData;
 
+// ---------- 1-D Earth: global SH seismograms and neutrinos
+const G1 = { planet: null, E: null, E0: null, key: 'vs', width: 300, T: 50, Tw: 5400, op: 'OPT3', ppw: 4, depth: 100, gain: 0, other: false, ref: true, tt: true,
+  res: null, resOther: null, resRef: null, refKey: '', TT: null, sel: 60, nu: null, nuRef: null, nuRefKey: '', nuSel: 0, Er: [1, 100], drag: false, busy: false, timer: 0 };
+const DISTS = Array.from({ length: 89 }, (_, i) => 2 + 2 * i);
+const g1Msg = x => { $('gMsg').textContent = x; };
+function g1Enter() {
+  const pl = $('gPlanet').value;
+  if (G1.planet !== pl || !G1.E) { G1.planet = pl; G1.E0 = E1D.fromZones(PLANETS[pl], pl); G1.E = E1D.clone(G1.E0); G1.res = G1.resRef = G1.nu = G1.nuRef = null; G1.refKey = G1.nuRefKey = ''; }
+  g1Compute();
+}
+function g1Compute() {
+  clearTimeout(G1.timer); g1Msg(T('g_computing')); g1Draw();
+  G1.timer = setTimeout(() => {
+    const t0 = performance.now();
+    if (st.eq === 'globe') {
+      const o = { tmin: G1.T, Tw: G1.Tw, Nt: 900, ppw: G1.ppw, depth: G1.depth, dists: DISTS };
+      G1.res = E1D.sh(G1.E, Object.assign({ scheme: G1.op }, o));
+      G1.resOther = G1.other ? E1D.sh(G1.E, Object.assign({ scheme: G1.op === 'OPT3' ? 'CONV3' : 'OPT3' }, o)) : null;
+      const rk = [G1.planet, G1.T, G1.Tw, G1.ppw, G1.depth, G1.op].join();
+      if (G1.ref && G1.refKey !== rk) { G1.resRef = E1D.sh(G1.E0, Object.assign({ scheme: G1.op }, o)); G1.refKey = rk; }
+      G1.TT = E1D.travelTimes(G1.E, G1.depth);
+      g1Msg(T('g_done', { n: DISTS.length, s: ((performance.now() - t0) / 1000).toFixed(1) }));
+    } else {
+      G1.nu = E1D.nuCounts(G1.E, { Emin: G1.Er[0], Emax: G1.Er[1] });
+      const rk = [G1.planet, G1.Er].join();
+      if (G1.nuRefKey !== rk) { G1.nuRef = E1D.nuCounts(G1.E0, { Emin: G1.Er[0], Emax: G1.Er[1] }); G1.nuRefKey = rk; }
+      g1Msg(T('n_done', { s: ((performance.now() - t0) / 1000).toFixed(1) }));
+    }
+    g1Draw();
+  }, 30);
+}
+function g1Changed() { g1Compute(); }
+// --- left: the profile
+const PCOL = { vp: '#1f4fe0', vs: '#d4231a', rho: '#0a8f5a' };
+function g1Axes(c) { const dpr = devicePixelRatio || 1; return { dpr, L: 44 * dpr, Rm: 10 * dpr, Tm: 26 * dpr, B: 26 * dpr, W: c.width, H: c.height }; }
+function g1Xmax() { let m = 0; for (const k of ['vp', 'rho']) for (const v of G1.E0[k]) m = Math.max(m, v); return Math.ceil(m * 1.1); }
+function drawProfile() {
+  const c = cvs.OPT, g = c.getContext('2d'), A = g1Axes(c), E = G1.E, E0 = G1.E0, xmax = g1Xmax();
+  const X = v => A.L + v / xmax * (A.W - A.L - A.Rm), Y = d => A.Tm + d / E.R * (A.H - A.Tm - A.B);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, A.W, A.H); g.font = `${11 * A.dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b'; g.strokeStyle = '#e3e5e9'; g.lineWidth = 1;
+  const step = E.R > 4000 ? 1000 : 500;
+  for (let d = 0; d <= E.R; d += step) { g.beginPath(); g.moveTo(A.L, Y(d)); g.lineTo(A.W - A.Rm, Y(d)); g.stroke(); g.textAlign = 'right'; g.fillText(d, A.L - 4 * A.dpr, Y(d) + 4 * A.dpr); }
+  for (let v = 0; v <= xmax; v += 2) { g.textAlign = 'center'; g.fillText(v, X(v), A.H - 8 * A.dpr); }
+  g.save(); g.translate(11 * A.dpr, (A.Tm + A.H - A.B) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(T('g_depth_axis'), 0, 0); g.restore();
+  const cmb = E1D.cmb(E); if (cmb > 0) { g.setLineDash([4 * A.dpr, 4 * A.dpr]); g.strokeStyle = '#8a8f98'; g.beginPath(); g.moveTo(A.L, Y(E.R - cmb)); g.lineTo(A.W - A.Rm, Y(E.R - cmb)); g.stroke(); g.setLineDash([]); }
+  for (const k of ['vp', 'vs', 'rho']) {
+    for (const [P, dash, lw] of [[E0, [3, 3], 1], [E, [], k === G1.key ? 3 : 1.6]]) {
+      g.strokeStyle = PCOL[k]; g.lineWidth = lw * A.dpr; g.setLineDash(dash.map(x => x * A.dpr)); g.globalAlpha = P === E0 ? 0.45 : 1; g.beginPath();
+      for (let i = P.r.length - 1, f = true; i >= 0; i -= 2) { const x = X(P[k][i]), y = Y(P.R - P.r[i]); f ? g.moveTo(x, y) : g.lineTo(x, y); f = false; }
+      g.stroke();
+    }
+  }
+  g.setLineDash([]); g.globalAlpha = 1; g.font = `600 ${12 * A.dpr}px "Red Hat Text",sans-serif`; g.textAlign = 'start';
+  [['vp', 'Vp (km/s)'], ['vs', 'Vs (km/s)'], ['rho', 'ρ (g/cm³)']].forEach(([k, lab], i) => { g.fillStyle = PCOL[k]; g.fillText(lab, A.L + i * 90 * A.dpr, 16 * A.dpr); });
+}
+// --- right (globe): record section
+// one scale per distance (from the original model when shown, so edits and the other operator are compared raw)
+function g1Scale(j) { const R = (G1.ref && G1.resRef) || G1.res; let m = 0; for (const v of R.traces[j]) m = Math.max(m, Math.abs(v)); return m || 1; }
+function drawSection() {
+  const c = cvs.CONV, g = c.getContext('2d'), A = g1Axes(c);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, A.W, A.H);
+  if (!G1.res) return;
+  const r = G1.res, Tmax = G1.Tw, X = t => A.L + t / Tmax * (A.W - A.L - A.Rm), Y = d => A.Tm + d / 180 * (A.H - A.Tm - A.B);
+  g.font = `${11 * A.dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b';
+  for (let d = 0; d <= 180; d += 30) { g.textAlign = 'right'; g.fillText(d + '°', A.L - 4 * A.dpr, Y(d) + 4 * A.dpr); }
+  for (let m = 0; m <= Tmax / 60; m += 10) { g.textAlign = 'center'; g.fillText(m, X(m * 60), A.H - 8 * A.dpr); }
+  g.textAlign = 'start'; g.fillText(T('g_time_axis'), A.L, A.Tm - 8 * A.dpr);
+  const sp = Y(2) - Y(0);
+  const plot = (R, col, lw) => { g.strokeStyle = col; g.lineWidth = lw * A.dpr; R.traces.forEach((y, j) => { const y0 = Y(DISTS[j]), amp = 1.4 * 10 ** G1.gain / g1Scale(j); g.beginPath();
+    for (let n = 0; n < y.length; n++) { const xx = X(n * R.dt), yy = y0 - Math.max(-4, Math.min(4, y[n] * amp)) * sp; n ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); }); };
+  if (G1.ref && G1.resRef) plot(G1.resRef, '#b9bdc4', 1);
+  if (G1.resOther) plot(G1.resOther, '#d4231a', 0.9);
+  plot(r, '#16181d', 0.9);
+  if (G1.tt && G1.TT) {
+    const cols = { S: '#e08a00', ScS: '#8e3ccb', SS: '#0a8f5a', SSS: '#00838f', sS: '#c2185b', ScS2: '#6d4c41', Love: '#1f4fe0' };
+    for (const ph of G1.TT) { g.strokeStyle = cols[ph.name] || '#888'; g.lineWidth = 1.6 * A.dpr; g.globalAlpha = 0.85; g.beginPath(); let f = true, last = null;
+      for (const [d, tt] of ph.pts) { if (tt > Tmax) { f = true; continue; } const x = X(tt), y = Y(d); f ? g.moveTo(x, y) : g.lineTo(x, y); f = false; last = [x, y]; }
+      g.stroke(); g.globalAlpha = 1; if (last) { g.fillStyle = cols[ph.name] || '#888'; g.font = `600 ${11 * A.dpr}px "Red Hat Text",sans-serif`; g.fillText(ph.name, last[0] + 3 * A.dpr, last[1]); } }
+  }
+  g.strokeStyle = '#1f4fe0'; g.lineWidth = 1.5 * A.dpr; g.strokeRect(A.L - 2, Y(G1.sel) - 4 * A.dpr, A.W - A.L - A.Rm + 4, 8 * A.dpr);
+}
+function drawTrace() {   // paper: the selected distance
+  const c = $('seis'), g = c.getContext('2d'), W = c.width, H = c.height, dpr = devicePixelRatio || 1; g.clearRect(0, 0, W, H);
+  if (!G1.res) return;
+  const j = Math.max(0, Math.min(DISTS.length - 1, Math.round((G1.sel - 2) / 2))), d = DISTS[j], L = 40 * dpr, B = 22 * dpr, Tmax = G1.Tw, X = t => L + t / Tmax * (W - L - 10 * dpr);
+  const sc = 0.42 * (H - B) / g1Scale(j) * 10 ** G1.gain, y0 = (H - B) / 2;
+  g.font = `${12 * dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b'; g.fillText(T('g_paper', { d }), L, 14 * dpr);
+  for (let m = 0; m <= Tmax / 60; m += 10) { g.textAlign = 'center'; g.fillText(m + ' min', X(m * 60), H - 6 * dpr); } g.textAlign = 'start';
+  if (G1.tt && G1.TT) for (const ph of G1.TT) { let best = null; for (let i = 1; i < ph.pts.length; i++) { const [d0, t0] = ph.pts[i - 1], [d1, t1] = ph.pts[i]; if ((d0 - d) * (d1 - d) <= 0 && d0 !== d1) { const tt = t0 + (t1 - t0) * (d - d0) / (d1 - d0); if (best === null || tt < best) best = tt; } }
+    if (best !== null && best < Tmax) { g.strokeStyle = '#c9ccd2'; g.beginPath(); g.moveTo(X(best), 18 * dpr); g.lineTo(X(best), H - B); g.stroke(); g.fillText(ph.name, X(best) + 2 * dpr, 28 * dpr); } }
+  const plot = (R, col) => { if (!R) return; const y = R.traces[j]; g.strokeStyle = col; g.lineWidth = 1.3 * dpr; g.beginPath();
+    for (let n = 0; n < y.length; n++) { const xx = X(n * R.dt), yy = y0 - y[n] * sc; n ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); };
+  if (G1.ref) plot(G1.resRef, '#b9bdc4'); if (G1.resOther) plot(G1.resOther, '#d4231a'); plot(G1.res, '#16181d');
+}
+// --- right (nu): perfect-detector counts per direction
+const NUCOL = ['#1f4fe0', '#e08a00', '#8e3ccb'];
+function drawNu() {
+  const c = cvs.CONV, g = c.getContext('2d'), A = g1Axes(c); g.fillStyle = '#fff'; g.fillRect(0, 0, A.W, A.H);
+  if (!G1.nu) return;
+  const { counts, ref, nb } = G1.nu, base = G1.nuRef, ymax = Math.max(...ref[1]) * 1.15;
+  const X = cz => A.L + (cz + 1) / 2 * (A.W - A.L - A.Rm), Y = v => A.H - A.B - v / ymax * (A.H - A.B - A.Tm);
+  const rc = E1D.cmb(G1.E), czCore = rc > 0 ? -Math.sqrt(1 - (rc / G1.E.R) ** 2) : -1;
+  g.fillStyle = 'rgba(224,138,0,.10)'; g.fillRect(X(-1), A.Tm, X(czCore) - X(-1), A.H - A.B - A.Tm);
+  g.font = `${11 * A.dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#8a6a00'; g.fillText(T('n_core'), X(-1) + 4 * A.dpr, A.Tm + 12 * A.dpr);
+  const bw = (X(1) - X(-1)) / nb;
+  for (let b = 0; b < nb; b++) for (let f = 0; f < 3; f++) {
+    const x0 = X(-1) + b * bw + bw * (0.12 + 0.26 * f), w = bw * 0.24;
+    g.fillStyle = NUCOL[f]; g.globalAlpha = b === G1.nuSel ? 1 : 0.8; g.fillRect(x0, Y(counts[f][b]), w, Y(0) - Y(counts[f][b])); g.globalAlpha = 1;
+    g.strokeStyle = '#16181d'; g.setLineDash([3 * A.dpr, 2 * A.dpr]); g.lineWidth = 1; g.strokeRect(x0, Y(ref[f][b]), w, Y(0) - Y(ref[f][b])); g.setLineDash([]);
+    if (base) { g.strokeStyle = '#16181d'; g.lineWidth = 2 * A.dpr; g.beginPath(); g.moveTo(x0, Y(base.counts[f][b])); g.lineTo(x0 + w, Y(base.counts[f][b])); g.stroke(); }
+  }
+  g.strokeStyle = '#16181d'; g.lineWidth = 1.5 * A.dpr; g.strokeRect(X(-1) + G1.nuSel * bw, A.Tm, bw, A.H - A.B - A.Tm);
+  g.fillStyle = '#5b616b'; g.font = `${11 * A.dpr}px "Red Hat Text",sans-serif`; g.textAlign = 'center';
+  for (const cz of [-1, -0.5, 0, 0.5, 1]) g.fillText(cz, X(cz), A.H - 8 * A.dpr);
+  g.textAlign = 'start'; [['ν_e', 0], ['ν_μ', 1], ['ν_τ', 2]].forEach(([l, f], i) => { g.fillStyle = NUCOL[f]; g.fillRect(A.L + i * 60 * A.dpr, 6 * A.dpr, 10 * A.dpr, 10 * A.dpr); g.fillStyle = '#16181d'; g.fillText(l, A.L + i * 60 * A.dpr + 14 * A.dpr, 15 * A.dpr); });
+  g.fillStyle = '#5b616b'; g.fillText(T('n_legend'), A.L + 190 * A.dpr, 15 * A.dpr);
+}
+function drawNuPaper() {  // probabilities vs energy for the selected direction
+  const c = $('seis'), g = c.getContext('2d'), W = c.width, H = c.height, dpr = devicePixelRatio || 1; g.clearRect(0, 0, W, H);
+  if (!G1.nu) return;
+  const nb = G1.nu.nb, cz = -1 + (G1.nuSel + 0.5) * 2 / nb, L = 40 * dpr, B = 22 * dpr, [E0, E1] = G1.Er;
+  const X = E => L + Math.log(E / E0) / Math.log(E1 / E0) * (W - L - 10 * dpr), Y = p => H - B - p * (H - B - 20 * dpr);
+  g.font = `${12 * dpr}px "Red Hat Text",sans-serif`; g.fillStyle = '#5b616b'; g.fillText(T('n_paper', { c: cz.toFixed(2) }), L, 14 * dpr);
+  for (const p of [0, 0.5, 1]) { g.textAlign = 'right'; g.fillText(p, L - 4 * dpr, Y(p) + 4 * dpr); }
+  g.textAlign = 'center'; for (const E of [1, 2, 5, 10, 20, 50, 100]) if (E >= E0 && E <= E1) g.fillText(E + ' GeV', X(E), H - 6 * dpr); g.textAlign = 'start';
+  const N = 300, Es = Array.from({ length: N }, (_, i) => E0 * (E1 / E0) ** (i / (N - 1)));
+  for (const [Ea, dash] of [[G1.E0, [4, 3]], [G1.E, []]]) {
+    const P = Es.map(E => E1D.nuProb(Ea, E, cz, E1D.hvac(E)));
+    for (let f = 0; f < 3; f++) { g.strokeStyle = NUCOL[f]; g.lineWidth = (dash.length ? 1 : 2) * dpr; g.setLineDash(dash.map(x => x * dpr)); g.beginPath();
+      P.forEach((p, i) => { const x = X(Es[i]), y = Y(p[1][f]); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  }
+  g.setLineDash([]);
+}
+function g1Draw() {
+  if (!(st.eq === 'globe' || st.eq === 'nu') || !G1.E) return;
+  drawProfile();
+  if (st.eq === 'globe') { drawSection(); drawTrace(); } else { drawNu(); drawNuPaper(); }
+}
+function g1Tap(e, c) {
+  const r = c.getBoundingClientRect(), A = g1Axes(c), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
+  if (c === cvs.OPT) { G1.drag = true; c.setPointerCapture(e.pointerId); g1Drag(e, c); return; }
+  if (st.eq === 'globe') { G1.sel = Math.max(2, Math.min(178, Math.round(((py - A.Tm) / (A.H - A.Tm - A.B) * 180) / 2) * 2)); g1Draw(); }
+  else if (G1.nu) { G1.nuSel = Math.max(0, Math.min(G1.nu.nb - 1, Math.floor((px - A.L) / (A.W - A.L - A.Rm) * G1.nu.nb))); g1Draw(); }
+}
+function g1Drag(e, c) {
+  const r = c.getBoundingClientRect(), A = g1Axes(c), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
+  const depth = (py - A.Tm) / (A.H - A.Tm - A.B) * G1.E.R, val = (px - A.L) / (A.W - A.L - A.Rm) * g1Xmax();
+  if (depth < 0 || depth > G1.E.R) return;
+  E1D.edit(G1.E, G1.key, depth, val, G1.width); drawProfile();
+}
+const setKey = k => { G1.key = k; for (const [id, v] of [['gKvs', 'vs'], ['gKvp', 'vp'], ['gKrho', 'rho']]) $(id).setAttribute('aria-pressed', String(v === k)); drawProfile(); };
+$('gKvs').onclick = () => setKey('vs'); $('gKvp').onclick = () => setKey('vp'); $('gKrho').onclick = () => setKey('rho');
+const gR = (id, out, set, fmt = v => v) => { $(id).oninput = e => { set(+e.target.value); $(out).textContent = fmt(+e.target.value); }; $(out).textContent = fmt(+$(id).value); };
+gR('gW', 'ogW', v => { G1.width = v; });
+gR('gP', 'ogP', v => { G1.ppw = v; }); $('gP').onchange = g1Compute;
+gR('gD', 'ogD', v => { G1.depth = v; }); $('gD').onchange = g1Compute;
+gR('gG', 'ogG', v => { G1.gain = v; g1Draw(); }, v => '×' + (10 ** v).toPrecision(2));
+$('gPlanet').onchange = () => g1Enter();
+$('gReset').onclick = () => { G1.E = E1D.clone(G1.E0); g1Compute(); };
+$('gT').onchange = e => { G1.T = +e.target.value; g1Compute(); };
+$('gTw').onchange = e => { G1.Tw = +e.target.value; g1Compute(); };
+$('gOp').onchange = e => { G1.op = e.target.value; g1Compute(); };
+$('gOther').onchange = e => { G1.other = e.target.checked; g1Compute(); };
+$('gRef').onchange = e => { G1.ref = e.target.checked; g1Compute(); };
+$('gTT').onchange = e => { G1.tt = e.target.checked; g1Draw(); };
+$('nE').onchange = e => { G1.Er = e.target.value.split(',').map(Number); g1Compute(); };
+
 // sound: wave-like traces are played as sound waves (playback speed sets the pitch, ×2 per octave);
 // slow ones (heat, bumps) as a melody whose pitch follows the value (two octaves of range)
 let actx = null;
@@ -736,14 +936,14 @@ function applyLang(l) {
   for (const o of $('model').options) o.textContent = libLabel(o.value);
   EXAMPLES.forEach(([lab, eq], i) => { $('eqEx').options[i].textContent = T(lab) + ':  ' + eq; });
   if (!$('eqMsg').classList.contains('bad')) $('eqMsg').textContent = T('eq_help');
-  if (isDeep() && DEEP.kind) { labels(); info(); deepDraw(); } else if (st.eq === 'tomo' && TS.g) { labels(); info(); tomoDraw(); } else if (sim) { labels(); info(); draw(); }
+  if (st.eq === 'globe' || st.eq === 'nu') { labels(); info(); g1Draw(); } else if (isDeep() && DEEP.kind) { labels(); info(); deepDraw(); } else if (st.eq === 'tomo' && TS.g) { labels(); info(); tomoDraw(); } else if (sim) { labels(); info(); draw(); }
 }
 for (const [code, d] of Object.entries(I18N)) $('lang').add(new Option(d._name || code, code));
 $('lang').onchange = e => applyLang(e.target.value);
 LANG = pickLang(); $('lang').value = LANG; applyLang(LANG);
 
 addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
-new ResizeObserver(() => { if (isDeep()) { if (DEEP.kind) { deepSize(); deepDraw(); } } else if (st.eq === 'tomo' && TS.g) { sizeCanvases(); tomoDraw(); } else if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
+new ResizeObserver(() => { if (st.eq === 'globe' || st.eq === 'nu') { sizeCanvases(); g1Draw(); } else if (isDeep()) { if (DEEP.kind) { deepSize(); deepDraw(); } } else if (st.eq === 'tomo' && TS.g) { sizeCanvases(); tomoDraw(); } else if (sim) { sizeCanvases(); draw(); } }).observe(document.querySelector('.screens'));
 
 selectModel('box').then(() => requestAnimationFrame(frame));
 }

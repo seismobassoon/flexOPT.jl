@@ -21,7 +21,7 @@ function _linear_indices_from_operator(op)
 end
 
 function _split_operator_columns(op, NField, NpointsSpace, activeTimePoints, spaceShape, target)
-    nEq = op.size[1]
+    nEq = _operator_size(op)[1]
     if target == :unknown
         nCol = NpointsSpace * NField
     elseif target == :knownfield
@@ -228,7 +228,7 @@ function _elastic_free_surface_rows_2d(left, NField, NpointsSpace,
         throw(DimensionMismatch("the 2D elastic boundary needs two fields"))
     length(geometry.Models) >= 3 ||
         throw(ArgumentError("the elastic model must contain ρ, λ and μ"))
-    left.size[1] == NField * NpointsSpace ||
+    _operator_size(left)[1] == NField * NpointsSpace ||
         throw(ArgumentError(
             "free-surface row replacement currently requires one OPT test block",
         ))
@@ -393,8 +393,8 @@ function prepareNumericalLinearSystem(numOperators; T=Float64,
     right === nothing && error("numOperators.numericalOperators.right is missing")
 
     NpointsSpace, activeTimePoints, spaceShape = _linear_indices_from_operator(left)
-    NField = div(left.size[2], NpointsSpace * activeTimePoints)
-    NForceField = div(right.size[2], NpointsSpace * activeTimePoints)
+    NField = div(_operator_size(left)[2], NpointsSpace * activeTimePoints)
+    NForceField = div(_operator_size(right)[2], NpointsSpace * activeTimePoints)
     timePointsUsedForOneStep = activeTimePoints
     NknownTime = max(timePointsUsedForOneStep - 1, 0)
     NforcePoints = NpointsSpace
@@ -444,7 +444,7 @@ function prepareNumericalLinearSystem(numOperators; T=Float64,
         end
     end
 
-    b_template = zeros(promote_type(T, eltype(left.table.vals), eltype(right.table.vals)), left.size[1])
+    b_template = zeros(promote_type(T, eltype(left.table.vals), eltype(right.table.vals)), _operator_size(left)[1])
     known_lhs_template = zeros(eltype(b_template), NpointsSpace, NField, NknownTime)
     known_rhs_template = zeros(eltype(b_template), NforcePoints, NForceField, timePointsUsedForOneStep)
 

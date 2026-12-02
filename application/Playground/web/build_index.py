@@ -33,7 +33,7 @@ def read_dsm(path):
     avg = lambda a, b: [round((x + y) / 2, 5) for x, y in zip(a[:4], b[:4])]
     for k in range(0, len(nums) - 5, 6):
         h = nums[k]
-        zones.append([h[0], h[1], avg(nums[k + 1], nums[k + 2]), avg(nums[k + 3], nums[k + 4])])
+        zones.append([h[0], h[1], avg(nums[k + 1], nums[k + 2]), avg(nums[k + 3], nums[k + 4]), [round(x, 5) for x in h[2:6]]])   # + density
     return zones
 
 
@@ -76,6 +76,7 @@ b64 = lambda p: base64.b64encode(open(p, "rb").read()).decode()
 t = open(os.path.join(here, "template.html"), encoding="utf-8").read()
 t = t.replace("/*ENGINE*/", open(os.path.join(here, "engine.js"), encoding="utf-8").read())
 t = t.replace("/*TOMO*/", open(os.path.join(here, "tomo.js"), encoding="utf-8").read())
+t = t.replace("/*EARTH1D*/", open(os.path.join(here, "earth1d.js"), encoding="utf-8").read())
 t = t.replace("/*DEEP*/", open(os.path.join(here, "deep.js"), encoding="utf-8").read())
 t = t.replace("/*PLANETS*/", json.dumps(planets, separators=(",", ":")))
 t = t.replace("/*MARM*/", b64(os.path.join(app, "models", "marmousi_vp_1.5-5.5kms.png")))

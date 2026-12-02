@@ -82,7 +82,10 @@ function freqOperator(models, label)
             "optRec" => freqRecipe, "modelFam" => modelFam,
             "absorbingBoundaries" => nothing,
             "maskedRegionInSpace" => nothing,
-        ))["numOperators"])          # default representation, as the space-only Poisson app
+            # the default (sparse) representation fails in prepareNumericalLinearSystem
+            # (SparseNumericalOperator has no `size` field); matrixfree as every other dev/ stage
+            "representation" => "matrixfree",
+        ))["numOperators"])
     end
     @printf("  operator %-2s: %s in %.0f s  %s\n", label, info.loaded ? "loaded" : "built", info.seconds, info.file)
     @assert Tuple(vol.spaceShape) == (NxE, NyE, NzE) "unexpected operator grid $(vol.spaceShape)"
