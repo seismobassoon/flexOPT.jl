@@ -1,4 +1,4 @@
-using SparseArrays,Symbolics #SparseDiffTools
+using SparseArrays,Symbolics  # sparse Jacobian: see sparseJacobian.jl (SparseDiffTools removed Dec 2026)
 
 #include("../src/batchUseful.jl")
 #include("../src/batchEnzyme.jl")
@@ -103,9 +103,9 @@ function sparseColouring(f,unknownField,knownField,knownForce)
     Res_closed_look! = (F,U) -> Residual!(F,f,U,knownInputs)
     #Res_closed_look! = temporaryConstantResidualFunction(f,U,knownInputs)
     sparsity    = Symbolics.jacobian_sparsity(Res_closed_look!,F,U)
-    J           = Float64.(sparse(sparsity))
+    J           = sparseJacobianMatrix(sparsity)
     V=rand(nU)
-    cache=ForwardColorJacCache(Res_closed_look!, V)
+    cache       = SparseJacobianCache(sparsity)
     #J = (sparse(sparsity))
     #colors      = matrix_colors(J)
     #coloring_cache = ForwardColorJacCache(Res_closed_look!, J, U; sparsity = J)
@@ -151,7 +151,7 @@ function timeStepOptimisation!(f,unknownField,knownField,knownForce,J,cache,Npoi
       
         # Jacobian assembly
     
-        @time forwarddiff_color_jacobian!(J, f_specific!, U, cache)
+        @time sparseJacobian!(J, f_specific!, F, U, cache)
         #@time handMadeJacobianComputation!(J, f_specific!, F, U, rows, cols)
 
         # Solve

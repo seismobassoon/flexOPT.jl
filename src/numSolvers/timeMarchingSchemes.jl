@@ -1,5 +1,5 @@
 
-using JLD2,DrWatson,SparseArrays,SparseDiffTools,LinearAlgebra
+using JLD2,DrWatson,SparseArrays,LinearAlgebra
 function prepareNumericalOperators(numOperators; T=Float32)
     @unpack costfunctions, fieldLHS, fieldRHS, champsLimité = numOperators
 
@@ -140,8 +140,8 @@ function prepareSparseJacobian(prepared)
     sparsity = Symbolics.jacobian_sparsity(wrapped!, Fsym, Usym)
     S = sparse(map(!iszero, sparsity))
 
-    J = spzeros(Float64, size(S)...)
-    cache = ForwardColorJacCache(wrapped!, U0; sparsity=S)
+    J = sparseJacobianMatrix(S)
+    cache = SparseJacobianCache(S)
 
     return J, cache
 end
@@ -310,7 +310,7 @@ function timeStepOptimisationPrepared!(
             break
         end
 
-        forwarddiff_color_jacobian!(J, wrapped!, U, cache)
+        sparseJacobian!(J, wrapped!, F, U, cache)
         δU = -(J \ F)
         U .+= δU
     end

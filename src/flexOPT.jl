@@ -79,6 +79,7 @@ module flexOPT
     export numericalOperatorConstruction,getModelPoints
 
     include("../src/numSolvers/linearSolution.jl")
+    include("../src/numSolvers/sparseJacobian.jl")   # replaces SparseDiffTools (Dec 2026)
     include("../src/numSolvers/timeMarchingSchemes.jl")
     include("../src/numSolvers/diffTools.jl")
     # cache of prepared volume operators on disk (Claude-authored, Nov 2026)
