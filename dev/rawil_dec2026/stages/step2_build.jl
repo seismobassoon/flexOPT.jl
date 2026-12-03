@@ -58,16 +58,22 @@ pointsOPT = getModelPoints(modelsOPT[1], 3,
     optRecipe["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching)
 familyOPT = (models=modelsOPT, modelPoints=pointsOPT, Δ=(1.0, 1.0, 1.0, 1.0),
     modelName="rawil_$(rawilCase)_$(modelHash)")
-timedAssembly = @timed numericalOperatorConstruction(Dict{String,Any}(
-    "optRec" => optRecipe, "modelFam" => familyOPT,
-    "absorbingBoundaries" => nothing,
-    "maskedRegionInSpace" => nothing,
-    "boundaryConditions" => BoundaryConditionSet(free_surface=nothing, cerjan=cerjanSpec,
-        material_mask=nothing),
-    "representation" => "matrixfree",
-))["numOperators"]
-timedPreparation = @timed prepareLinearSystem(timedAssembly.value)
-preparedVolume = timedPreparation.value
+# assembly + preparation cached on disk by src/numSolvers/operatorCache.jl (data/operators/),
+# so reruns with other marching settings skip the (long) assembly
+volumeKey = flexOPT.volumeOperatorKey(recipeCacheParameters, modelsOPT;
+    shape=(Nx, Ny, Nz), Δ=(1.0, 1.0, 1.0, 1.0), cerjan=cerjanSpec, case="rawil_$(rawilCase)")
+preparedVolume, volumeInfo = flexOPT.cachedVolumeOperator(volumeKey; label="rawil_$(rawilCase)") do
+    assembled = numericalOperatorConstruction(Dict{String,Any}(
+        "optRec" => optRecipe, "modelFam" => familyOPT,
+        "absorbingBoundaries" => nothing,
+        "maskedRegionInSpace" => nothing,
+        "boundaryConditions" => BoundaryConditionSet(free_surface=nothing, cerjan=cerjanSpec,
+            material_mask=nothing),
+        "representation" => "matrixfree",
+    ))["numOperators"]
+    prepareLinearSystem(assembled)
+end
+println("volume operator: ", volumeInfo.loaded ? "loaded" : "built", " in ", round(volumeInfo.seconds; digits=1), " s  ", volumeInfo.file)
 optPadding = cerjan_padding(cerjanSpec)                    # [lower; upper] × (x, y, z)
 @assert preparedVolume.spaceShape == (Nx, Ny, Nz) .+ Tuple(optPadding[1, :]) .+ Tuple(optPadding[2, :])
 @assert preparedVolume.NField == 3 && preparedVolume.NForceField == 3
@@ -77,9 +83,9 @@ optPadding = cerjan_padding(cerjanSpec)                    # [lower; upper] × (
 timedClosure = @timed apply_free_surface_3d(preparedVolume, materialFS;
     prepared_with_matrices=flexOPT._prepared_with_matrices)
 preparedOPT = timedClosure.value
-operatorTimings = (recipe=timedRecipe.time, assembly=timedAssembly.time,
-    preparation=timedPreparation.time, freeSurface=timedClosure.time)
-preparedVolume = nothing; timedAssembly = nothing; timedPreparation = nothing; timedClosure = nothing
+operatorTimings = (recipe=timedRecipe.time, assemblyAndPreparation=volumeInfo.seconds,
+    operatorFromCache=volumeInfo.loaded, freeSurface=timedClosure.time)
+preparedVolume = nothing; timedClosure = nothing
 GC.gc()
 @show operatorTimings
 @printf("OPT3 3-D: whole grid %s, %d unknowns, nnz(A) = %.1f M, nnz(L) = %.1f M, nnz(R) = %.1f M\n",

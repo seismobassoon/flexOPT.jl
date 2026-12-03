@@ -45,7 +45,7 @@ duration = 40.0           # s, as the references
 courant = 0.25            # dt = courant * dx / (sqrt(3) * Vp_max)
 optTimeMarchingScheme = :predictor_corrector
 optPredictorMode = :lumped_future
-optCorrectorIterations = 8
+optCorrectorIterations = parse(Int, get(ENV, "RAWIL_PC_ITER", "8"))   # RAWIL_PC_ITER=30 to test convergence
 optCorrectorTolerance = 1e-6
 optCorrectorRelaxation = 1.0
 blowupLimit = 10.0        # m (the largest station displacement should be ~ cm)
