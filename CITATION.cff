@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: >-
+  If you use flexOPT.jl, or the optimally accurate operators (OPT) it implements,
+  please cite both the software and the Fuji & Duretz paper below.
+type: software
+title: "flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences"
+abstract: >-
+  flexOPT.jl reads 1-D, 2-D and 3-D Earth and planetary models and images,
+  automatically derives optimally accurate operators (Fuji & Duretz) for
+  arbitrary linear partial differential equations with boundary conditions,
+  and couples them with seismic waveform modelling and neutrino oscillation
+  computations.
+authors:
+  - family-names: Fuji
+    given-names: Nobuaki
+    orcid: "https://orcid.org/0000-0002-0886-0510"
+    affiliation: "Institut de physique du globe de Paris (IPGP), Université Paris Cité"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/seismobassoon/flexOPT"
+url: "https://github.com/seismobassoon/flexOPT"
+keywords:
+  - optimally accurate operators
+  - partial differential equations
+  - seismic wave propagation
+  - neutrino oscillation
+  - Julia
+date-released: "2026-12-02"
+preferred-citation:
+  type: article
+  title: "Optimally accurate operators for partial differential equations"
+  authors:
+    - family-names: Fuji
+      given-names: Nobuaki
+      orcid: "https://orcid.org/0000-0002-0886-0510"
+    - family-names: Duretz
+      given-names: Thibault
+  year: 2025
+  doi: "10.48550/arXiv.2505.02320"
+  url: "https://arxiv.org/abs/2505.02320"
+  identifiers:
+    - type: other
+      value: "arXiv:2505.02320"

@@ -90,7 +90,7 @@ details p{margin:8px 0}
   </section>
   <aside>
     <label class="f"><span data-i18n="what">What happens?</span>
-      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="convect" data-i18n="eq_convect">Mantle convection: does it start?</option><option value="dynamo" data-i18n="eq_dynamo">A planet's magnetic field (dynamo)</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option><option value="globe" data-i18n="eq_globe">Global seismograms (1-D Earth)</option><option value="nu" data-i18n="eq_nu">Neutrinos through the Earth</option></select></label>
+      <select id="eq"><option value="wave" data-i18n="eq_wave">Waves (sound, earthquakes)</option><option value="elastic" data-i18n="eq_elastic">Rock waves: P and S (elastic)</option><option value="diffusion" data-i18n="eq_heat">Heat spreading (diffusion)</option><option value="custom" data-i18n="eq_custom">Write your own equation…</option><option value="convect" data-i18n="eq_convect">Mantle convection: does it start?</option><option value="dynamo" data-i18n="eq_dynamo">A planet's magnetic field (dynamo)</option><option value="tomo" data-i18n="eq_tomo">Find what is hidden (tomography game)</option><option value="fwi" data-i18n="eq_fwi">Find the hidden object (waveform inversion)</option><option value="globe" data-i18n="eq_globe">Global seismograms (1-D Earth)</option><option value="nu" data-i18n="eq_nu">Neutrinos through the Earth</option></select></label>
     <div class="eqbox" id="custBox" hidden>
       <label class="f"><span data-i18n="your_eq">Your equation</span> <input id="eqText" type="text" value="u_tt = c^2*lap(u)" spellcheck="false" autocapitalize="off" autocomplete="off" dir="ltr"></label>
       <label class="f"><span data-i18n="pick_example">or pick an example</span>
@@ -145,14 +145,21 @@ details p{margin:8px 0}
     <div class="eqbox" id="tomoBox" hidden>
       <label class="f"><span data-i18n="tomo_layout">Where are the shots and geophones?</span>
         <select id="tLayout"><option value="line" data-i18n="tl_line">On the surface (field trip line)</option><option value="through" data-i18n="tl_through">Through the box (like a hospital scanner)</option><option value="around" data-i18n="tl_around">All around</option><option value="own" data-i18n="tl_own">My own (tap to place)</option></select></label>
+      <label class="f"><span data-i18n="o_obj">Hidden object</span><select id="tObj"><option value="none" data-i18n="o_none">None</option><option value="emoji" data-i18n="o_emoji">A random emoji</option><option value="letter" data-i18n="o_letter">A random letter</option><option value="random" data-i18n="o_random">Emoji or letter (surprise!)</option></select></label>
+      <div class="rng"><span data-i18n="o_amp">Strength of the object (%)</span><output id="oOA"></output><input type="range" id="tOA" min="2" max="30" step="1" value="15"></div>
       <div class="rng"><span data-i18n="t_shots">Shots</span><output id="otS"></output><input type="range" id="tS" min="2" max="15" step="1" value="6"></div>
       <div class="rng"><span data-i18n="t_geos">Geophones</span><output id="otG"></output><input type="range" id="tG" min="4" max="48" step="1" value="24"></div>
-      <div class="rng"><span data-i18n="t_noise">Picking error (%)</span><output id="otN"></output><input type="range" id="tN" min="0" max="5" step="0.5" value="1"></div>
-      <div class="rng"><span data-i18n="t_smooth">Smoothness of the image</span><output id="otSm"></output><input type="range" id="tSm" min="0" max="8" step="1" value="4"></div>
-      <div class="rng"><span data-i18n="t_cells">Image cells across</span><output id="otC"></output><input type="range" id="tC" min="8" max="40" step="1" value="20"></div>
-      <div class="row"><button class="primary" id="tMeasure" data-i18n="t_measure">Measure travel times</button><button class="primary" id="tInvert" data-i18n="t_invert">Make the image</button></div>
+      <div class="rng ttonly"><span data-i18n="t_noise">Picking error (%)</span><output id="otN"></output><input type="range" id="tN" min="0" max="5" step="0.5" value="1"></div>
+      <div class="rng ttonly"><span data-i18n="t_smooth">Smoothness of the image</span><output id="otSm"></output><input type="range" id="tSm" min="0" max="8" step="1" value="4"></div>
+      <div class="rng ttonly"><span data-i18n="t_cells">Image cells across</span><output id="otC"></output><input type="range" id="tC" min="8" max="40" step="1" value="20"></div>
+      <div class="row ttonly"><button class="primary" id="tMeasure" data-i18n="t_measure">Measure travel times</button><button class="primary" id="tInvert" data-i18n="t_invert">Make the image</button></div>
+      <div id="fwBox" hidden>
+        <div class="row"><button class="primary" id="fMeasure" data-i18n="f_measure">Make the seismograms</button><button class="primary" id="fGrad">Show the gradient</button></div>
+        <div class="row" style="margin-top:8px"><button class="primary" id="fStep" data-i18n="f_step">One step</button><button class="primary" id="fStep10" data-i18n="f_step10">10 steps</button></div>
+        <div class="row" style="margin-top:8px"><button id="fNew" data-i18n="f_new">New hidden object</button></div>
+      </div>
       <div class="row"><button id="tReveal"></button><button id="tRays"></button></div>
-      <div class="row"><button id="tCopy" data-i18n="t_copy">Copy the data</button><button id="tPasteBtn" data-i18n="t_paste">Paste field data</button></div>
+      <div class="row ttonly"><button id="tCopy" data-i18n="t_copy">Copy the data</button><button id="tPasteBtn" data-i18n="t_paste">Paste field data</button></div>
       <div id="tPasteBox" hidden style="display:grid;gap:8px">
         <p class="msg" data-i18n="t_paste_help"></p>
         <textarea id="tPaste" rows="6" spellcheck="false" dir="ltr" style="font:14px ui-monospace,Menlo,monospace;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px;width:100%"></textarea>
@@ -189,12 +196,14 @@ details p{margin:8px 0}
   <p data-i18n="about_5"></p>
   <p data-i18n="about_6"></p>
   <p data-i18n="about_7"></p>
+  <p data-i18n="about_8"></p>
   <p><span data-i18n="about_link">A toy version of flexOPT.jl (IPGP, Paris):</span> <a href="https://github.com/seismobassoon/flexOPT">github.com/seismobassoon/flexOPT</a></p>
 </details>
 <script>
 {
 /*ENGINE*/
 /*TOMO*/
+/*FWI*/
 /*EARTH1D*/
 /*DEEP*/
 const PLANETS = /*PLANETS*/;   // DSM zones [rmin, rmax, Vp poly, Vs poly] in r/R: earth PREM, moon VPREMOON, mars TAYAK
@@ -331,7 +340,9 @@ function labels() {
   if (g1) { $('schBox').hidden = true; $('deepBox').hidden = true; $('capOn').textContent = T('g_profile_n'); $('capO').textContent = T('g_profile'); $('capCn').textContent = T(st.eq === 'globe' ? 'g_section_n' : 'n_counts_n'); $('capC').textContent = T(st.eq === 'globe' ? 'g_section' : 'n_counts'); return; }
   $('capOn').textContent = tomo ? T('cap_truth_n') : wave ? st.schemes.OPT : 'OPT'; $('capCn').textContent = tomo ? T('cap_image_n') : wave ? st.schemes.CONV : 'CONV';
   if (tomo) { $('capO').textContent = T('cap_truth'); $('capC').textContent = T('cap_image'); $('mSource').textContent = T('mode_shot'); $('mRec').textContent = T('mode_geo');
-    $('tReveal').textContent = T(TS.reveal ? 't_hide' : 't_reveal'); $('tRays').textContent = T(TS.rays ? 't_norays' : 't_rays'); }
+    $('tReveal').textContent = T(TS.reveal ? 't_hide' : 't_reveal'); $('tRays').textContent = T(TS.rays ? 't_norays' : 't_rays'); 
+    const fw = TS.kind === 'fwi'; for (const el of document.querySelectorAll('.ttonly')) el.hidden = fw; $('fwBox').hidden = !fw; $('tRays').hidden = fw; if (fw) $('tPasteBox').hidden = true;
+    if (fw) { const gv = FW.view === 'grad' && FW.dir; $('capCn').textContent = T(gv ? 'f_cap_grad_n' : 'f_cap_model_n'); $('capC').textContent = gv ? T('f_cap_grad') : T('f_cap_model', { k: FW.st ? FW.st.k : 0 }); $('fGrad').textContent = T(FW.view === 'grad' ? 'f_model' : 'f_grad'); } }
   else $('mRec').textContent = T('mode_receiver');
   const deep = isDeep(); $('deepBox').hidden = !deep; for (const el of document.querySelectorAll('.nodeep')) el.hidden = deep;
   if (deep) { for (const el of document.querySelectorAll('.wave')) el.hidden = true; $('legend').hidden = true; $('schBox').hidden = true;
@@ -340,7 +351,7 @@ function labels() {
 }
 function info() {
   if (isDeep()) { deepInfo(); return; }
-  if (st.eq === 'tomo') { $('info').textContent = T('info_tomo'); return; }
+  if (st.eq === 'tomo') { $('info').textContent = T(TS.kind === 'fwi' ? 'info_fwi' : 'info_tomo'); return; }
   if (st.eq === 'globe' || st.eq === 'nu') { $('info').textContent = T(st.eq === 'globe' ? 'info_globe' : 'info_nu'); return; }
   const s = sim, f = x => Number(x.toPrecision(3));
   const grid = T('info_grid', { nx: s.nx, nz: s.nz, h: f(s.h), dt: f(s.dt) }), v = { f0: f(s.f0), ppw: st.ppw, grid, nx: s.nx, nz: s.nz };
@@ -359,7 +370,8 @@ function sizeCanvases() {
 }
 function draw() {
   const s = sim, m = st.model, nx = s.nx, nz = s.nz;
-  if (!off) { off = { OPT: new ImageData(nx, nz), CONV: new ImageData(nx, nz), cv: document.createElement('canvas') }; off.cv.width = nx; off.cv.height = nz; }
+  // one offscreen canvas per panel: Safari (iOS) may copy a canvas lazily, so a shared one could show CONV on the OPT screen
+  if (!off) { off = { OPT: new ImageData(nx, nz), CONV: new ImageData(nx, nz), cv: { OPT: document.createElement('canvas'), CONV: document.createElement('canvas') } }; for (const q of ['OPT', 'CONV']) { off.cv[q].width = nx; off.cv[q].height = nz; } }
   let mx = 1e-30;
   for (const k of ['OPT', 'CONV']) { const u = s.F[k].u; for (let j = 0; j < nz; j++) { const b = (j + PAD) * s.NX + PAD; for (let i = 0; i < nx; i++) { const a = Math.abs(u[b + i]); if (a > mx) mx = a; } } }
   if (!Number.isFinite(mx) || mx > 1e30) { st.playing = false; $('play').textContent = T('play'); restart(sim); seed(); st.gain = 1e-12; st.peak = 0;
@@ -379,8 +391,8 @@ function draw() {
         d[p] = R + (r2 - R) * al; d[p + 1] = Gc + (g2 - Gc) * al; d[p + 2] = B + (b2 - B) * al; d[p + 3] = 255;
       } }
     const c = cvs[k], g = c.getContext('2d');
-    off.cv.getContext('2d').putImageData(off[k], 0, 0);
-    g.imageSmoothingEnabled = false; g.drawImage(off.cv, 0, 0, c.width, c.height);
+    off.cv[k].getContext('2d').putImageData(off[k], 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(off.cv[k], 0, 0, c.width, c.height);
     marks(g, c.width / m.W);
   }
   $('time').textContent = `t = ${Number(s.t.toPrecision(3))} s`;
@@ -447,7 +459,8 @@ for (const c of Object.values(cvs)) {
 }
 const setMode = m => { st.mode = m; for (const [id, v] of [['mSource', 'source'], ['mRec', 'rec'], ['mPaint', 'paint']]) $(id).setAttribute('aria-pressed', String(v === m)); };
 $('mSource').onclick = () => setMode('source'); $('mRec').onclick = () => setMode('rec'); $('mPaint').onclick = () => setMode('paint');
-$('eq').onchange = e => { st.eq = e.target.value; if (st.eq === 'globe' || st.eq === 'nu') { rebuild(); return; } if (st.eq !== 'tomo' && TS.field) { TS.field = false; selectModel(st.key); return; } rebuild(); };
+$('eq').onchange = e => { fwCancel(); const val = e.target.value; TS.kind = val === 'fwi' ? 'fwi' : 'tt'; st.eq = val === 'fwi' ? 'tomo' : val; if (st.eq === 'tomo') syncObj();
+  if (TS.kind === 'fwi' && TS.field) { TS.field = false; selectModel(st.key); return; } if (st.eq === 'globe' || st.eq === 'nu') { rebuild(); return; } if (st.eq !== 'tomo' && TS.field) { TS.field = false; selectModel(st.key); return; } rebuild(); };
 function applyEq() {
   try { st.eqn = parseEquation($('eqText').value); $('eqMsg').className = 'msg'; $('eqMsg').textContent = T(st.eqn.order === 2 ? 'eq_ok2' : 'eq_ok1');
     if (!st.playing) $('play').click(); rebuild(); }
@@ -477,7 +490,7 @@ $('file').onchange = async e => {
   catch (err) { $('info').textContent = T('err_photo'); }
 };
 // ---------- v2: tomography game and field data
-const TS = { g: null, layout: 'line', nS: 6, nG: 24, noise: 1, smoothIdx: 4, cells: 20, shots: [], geos: [], data: [], trueRays: null, res: null, reveal: false, rays: false, running: false, field: false, units: 'm_ms', score: null };
+const TS = { g: null, layout: 'line', nS: 6, nG: 24, noise: 1, smoothIdx: 4, cells: 20, shots: [], geos: [], data: [], trueRays: null, res: null, reveal: false, rays: false, running: false, field: false, units: 'm_ms', score: null, kind: 'tt', objTT: 'none', objFWI: 'random', objAmp: 15, objName: '', base: null };
 const SMOOTH = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
 const SHOTCOL = ['#d4231a', '#1f4fe0', '#e08a00', '#0a8f5a', '#8e3ccb', '#c2185b', '#00838f', '#6d4c41'];
 function tomoReset() {
@@ -486,6 +499,8 @@ function tomoReset() {
   const s = new Float64Array(n), mask = new Uint8Array(n);
   for (let k = 0; k < n; k++) { const v = smp.v[k]; const ok = Number.isFinite(v) && v > 0; mask[k] = ok ? 1 : 0; s[k] = ok ? 1 / v : 1e30; }
   TS.g = { nx: smp.nx, nz: smp.nz, h: smp.h, s, mask, W: m.W, D: m.D };
+  TS.base = s.slice(); TS.objName = ''; { const o = TS.kind === 'fwi' ? TS.objFWI : TS.objTT; if (o !== 'none') addObject(o); }
+  TS.reveal = false; $('tReveal').textContent = T('t_reveal');   // a new hidden model starts hidden
   tomoLayout(); tomoChanged(true);
 }
 const surfaceAt = x => { const g = TS.g, i = Math.min(g.nx - 1, Math.max(0, Math.floor(x / g.h)));   // ground or sea floor:
@@ -514,6 +529,7 @@ function tomoLayout() {
   }
 }
 function tomoChanged(quiet) {
+  fwReset();
   TS.data = []; TS.trueRays = null; TS.res = null; TS.score = null;
   if (!quiet) { $('tMsg').className = 'msg'; $('tMsg').textContent = ''; }
   tomoDraw();
@@ -627,9 +643,12 @@ function tomoColor(t) { const x = t * (TCOL.length - 1), i = Math.min(TCOL.lengt
   return [0, 1, 2].map(c => TCOL[i][c] + w * (TCOL[i + 1][c] - TCOL[i][c])); }
 function tomoDraw() {
   const g = TS.g; if (!g || st.eq !== 'tomo') return;
-  const m = st.model, span = (m.vhi - m.vlo) || 1, gray = v => tomoColor(Math.min(1, Math.max(0, (v - m.vlo) / span)));
-  const img = new ImageData(g.nx, g.nz), cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.nz;
-  const put = (canvas, fill) => { for (let k = 0; k < g.nx * g.nz; k++) { const [r, gg, b] = fill(k); img.data.set([r, gg, b, 255], 4 * k); }
+  const m = st.model, oa = TS.objName ? TS.objAmp / 100 : 0, lo = m.vlo * (1 - oa), hi = m.vhi * (1 + oa),   // room for the hidden object
+    span = (hi - lo) || 1, gray = v => tomoColor(Math.min(1, Math.max(0, (v - lo) / span)) || 0);
+  // one ImageData + offscreen canvas per panel: Safari (iOS) may copy a canvas lazily, so a shared buffer
+  // reused for the second panel could show up in the first one too (truth looking like the image)
+  const put = (canvas, fill) => { const img = new ImageData(g.nx, g.nz), cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.nz;
+    for (let k = 0; k < g.nx * g.nz; k++) { const [r, gg, b] = fill(k); img.data.set([r, gg, b, 255], 4 * k); }
     cv.getContext('2d').putImageData(img, 0, 0); const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, canvas.width, canvas.height); x.drawImage(cv, 0, 0, canvas.width, canvas.height); return x; };
   const sky = [221, 232, 255];
   // left: truth (or a curtain), right: image
@@ -639,7 +658,8 @@ function tomoDraw() {
   else { L = put(cvs.OPT, k => g.mask[k] ? ((((k % g.nx) >> 2) + ((k / g.nx | 0) >> 2)) % 2 ? [200, 200, 204] : [186, 186, 192]) : sky);
     L.fillStyle = 'rgba(22,24,29,.55)'; L.font = `800 ${Math.round(cvs.OPT.height / 4)}px "Red Hat Display",sans-serif`; L.textAlign = 'center'; L.textBaseline = 'middle'; L.fillText('?', cvs.OPT.width / 2, cvs.OPT.height / 2); }
   let Rx;
-  if (TS.res) {
+  if (TS.kind === 'fwi') Rx = fwiRight(put, gray, sky);
+  else if (TS.res) {
     const { c, vel, cover } = TS.res, sf = TOMO.fineSlowness(g, c, vel, g.mask);
     Rx = put(cvs.CONV, k => { if (!g.mask[k]) return sky; const i = k % g.nx, j = k / g.nx | 0;
       const q = Math.min(c.nx - 1, Math.floor((i + 0.5) * g.h / c.h)) + Math.min(c.nz - 1, Math.floor((j + 0.5) * g.h / c.h)) * c.nx;
@@ -653,7 +673,7 @@ function tomoDraw() {
   if (TS.rays || TS.field) { rays(L, TS.res ? TS.res.rays : TS.trueRays, '#1f4fe0'); }
   if (TS.rays && TS.res) rays(Rx, TS.res.rays, '#1f4fe0');
   for (const ctx of [L, Rx]) tomoMarks(ctx, kx);
-  tomoPlot();
+  if (TS.kind === 'fwi') fwiPlot(); else tomoPlot();
 }
 function tomoMarks(g, k) {
   const dpr = devicePixelRatio || 1, sz = 7 * dpr; g.lineWidth = 1.2 * dpr; g.strokeStyle = '#111';
@@ -689,10 +709,11 @@ tRange('tN', 'otN', v => { TS.noise = v; });
 $('tSm').oninput = e => { TS.smoothIdx = +e.target.value; $('otSm').textContent = SMOOTH[TS.smoothIdx]; }; $('otSm').textContent = SMOOTH[TS.smoothIdx];
 tRange('tC', 'otC', v => { TS.cells = v; });
 $('tMeasure').onclick = tomoMeasure; $('tInvert').onclick = tomoInvert;
-$('tReveal').onclick = () => { TS.reveal = !TS.reveal; labels(); tomoDraw(); };
+$('tReveal').onclick = () => { TS.reveal = !TS.reveal; labels(); tomoDraw(); if (TS.reveal && TS.objName) tMsg(T('f_was', { o: TS.objName })); };
 $('tRays').onclick = () => { TS.rays = !TS.rays; labels(); tomoDraw(); };
 $('tPasteBtn').onclick = () => { $('tPasteBox').hidden = !$('tPasteBox').hidden; };
 $('tUse').onclick = useField; $('tCopy').onclick = copyData;
+/*FWIUI*/
 
 // ---------- 1-D Earth: global SH seismograms and neutrinos
 const G1 = { planet: null, E: null, E0: null, key: 'vs', width: 300, T: 50, Tw: 5400, op: 'OPT3', ppw: 4, depth: 100, gain: 0, kind: 'disp', shape: 'smooth', last: null, zt: null, za: 1, zsel: null, other: false, ref: true, tt: true,
