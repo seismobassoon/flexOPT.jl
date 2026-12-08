@@ -4,7 +4,7 @@
 # the GPU/KernelAbstractions plumbing and helpers/cutCellElastic3D.jl (the 3-D free surface
 # of dev/cutCells/run3D.jl, validated against SPECFEM3D).
 rawilLoadEnv = !@isdefined(RAWIL_ENV)
-rawilNeedOPT = any(in(("step2", "step3")), DEV.steps)
+rawilNeedOPT = any(in(("step2",)), DEV.steps)   # step3 reads the cache (flexOPT only on a miss)
 rawilLoadEnv && !@isdefined(commonBatchs) && include(joinpath(flexopt_root, "src", "commonBatchs.jl"))
 using .commonBatchs
 using CairoMakie, Statistics, LinearAlgebra, Printf, DelimitedFiles

@@ -9,7 +9,8 @@
 #   julia --project=. -t auto dev/rawil_dec2026/run.jl step1 tiny     # model, stations, source; figures; memory
 #   julia --project=. -t auto dev/rawil_dec2026/run.jl step2 tiny     # OPT3 recipe, operators, propagation (cached)
 #   julia --project=. -t auto dev/rawil_dec2026/run.jl step3 tiny     # velocities, traces for compare.jl, wiggles vs A/B
-#   julia --project=. -t auto dev/rawil_dec2026/run.jl all coarse --redo=opt
+#   julia --project=. dev/rawil_dec2026/run.jl specfem tiny    # SPECFEM3D on the same medium (MPI, see stages/specfem3d.jl)
+#   julia --project=. dev/rawil_dec2026/run.jl compare tiny    # cut / zigzag / SPECFEM3D / A / B: table + wiggles
 # From a REPL (fastest):
 #   include("dev/rawil_dec2026/run.jl")      # default: step1 tiny
 #   rawil("step2", "tiny")
@@ -28,7 +29,7 @@ rawilArgs = let a = collect(String, @isdefined(DEV_ARGS) ? DEV_ARGS : ARGS)
     isnothing(k) ? a : a[1:k-1]
 end
 DEV = parseDevArgs(rawilArgs;
-    steps=["step1", "step2", "step3"], defaultStep="step1",
+    steps=["step1", "step2", "step3", "specfem", "compare"], defaultStep="step1",
     cases=["tiny", "coarse"], defaultCases=["tiny"])
 length(DEV.cases) == 1 || error("give one grid case at a time (tiny | coarse)")
 DEV_OUTPUT_DIR[] = joinpath(@__DIR__, "outputs")
@@ -54,5 +55,11 @@ for step in DEV.steps
         rawilOptLoaded || include(joinpath(RAWIL_STAGES, "step2_opt.jl"))   # cache hit
         global rawilOptLoaded = true
         include(joinpath(RAWIL_STAGES, "step3_traces.jl"))
+    elseif step == "specfem"       # SPECFEM3D_Cartesian on the same medium (MPI, ~1 h at 2 km elements)
+        DEV_STEP[] = "specfem_" * rawilCase
+        include(joinpath(RAWIL_STAGES, "specfem3d.jl"))
+    elseif step == "compare"       # flexOPT cut / zigzag vs SPECFEM3D vs SeismicWavePC A, B
+        DEV_STEP[] = "compare_" * rawilCase
+        include(joinpath(RAWIL_STAGES, "compare_all.jl"))
     end
 end
