@@ -14,6 +14,16 @@ for j in 1:3
     firstMoment = sum(offsets[q][j] * Dg[q, j] for q in 1:nSrc) * ΔV
     Dg[:, j] .*= -1 / firstMoment
 end
+# Exact discrete moments (8 Dec 2026): project each ∂_j g onto Σ_q D ΔV = 0 (no net force) and
+# Σ_q (x_k - x_sk) D ΔV = -δ_jk (exact moment, no cross terms). On the 2 km grid the 15-node
+# Gaussian (σ = 1 km, source off the nodes) left a net force of 4e-5 M0/m along x: at 15-20 km
+# its near field is ~0.7× the moment's (wrong v_x), and with Mt(t) → 1 it stays on as a constant
+# load (long-period drift and ringing at 20-40 s). Found against SPECFEM3D on the same medium.
+momentConstraints = vcat(ones(1, nSrc), [offsets[q][k] for k in 1:3, q in 1:nSrc]) .* ΔV   # 4 × nSrc
+for j in 1:3
+    target = [0.0, (k == j ? -1.0 : 0.0 for k in 1:3)...]
+    Dg[:, j] .+= momentConstraints' * ((momentConstraints * momentConstraints') \ (target .- momentConstraints * Dg[:, j]))
+end
 firstMoments = [sum(offsets[q][k] * Dg[q, j] for q in 1:nSrc) * ΔV for j in 1:3, k in 1:3]   # ≈ -I
 momentError = maximum(abs, -Mten * firstMoments .- Mten)
 netForce = maximum(abs, [sum(-sum(Mten[c, j] * Dg[q, j] for j in 1:3) for q in 1:nSrc) * ΔV for c in 1:3])

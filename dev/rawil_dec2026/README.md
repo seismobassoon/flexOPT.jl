@@ -62,8 +62,10 @@ estimate: at the limit of a 64 GB laptop; compared at 0.2 Hz). step1 prints the 
 * **Materials**: export values; above the export's top solid node every column keeps that node's
   values (the void is decided by φ, not by the export's phases). ≥ 3 void layers above the highest peak.
 * **Source**: point moment tensor as the body force f_i = −M0 M_ij ∂_j g Mt(t), g a Gaussian of
-  half-width 0.5 dx, each ∂_j g rescaled so that the discrete first moments are exact (step2 prints
-  the moment error and the net force). Mt(t) = ∫ stf, the exported (1 Hz low-passed) moment rate.
+  half-width 0.5 dx, then projected so that the discrete moments are exact: no net force and first
+  moments exactly M0 M (step2 prints both). Before 8 Dec 2026 only the diagonal first moments were
+  fixed: a net force of 4e-5 M0/m along x gave wrong v_x and a late long-period drift (diagnosed
+  against SPECFEM3D on the same medium, `run.jl specfem` + `compare`). Mt(t) = ∫ stf, the exported (1 Hz low-passed) moment rate.
 * **Stations** on the true surface h(E, N): trilinear on the full field (material + extended
   nodes), moved down by dx/8 steps only if a pinned void node would be used (step2 prints it).
   Velocity by centred differences, resampled every 0.02 s.

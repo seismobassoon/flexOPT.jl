@@ -1,5 +1,10 @@
 # dev/labRock_dec2026 — Lai et al. (2021) laboratory sample with flexOPT
 
+> **Rule for everyone working here, and for their Claude (the most important rule of
+> flexOPT.jl): never modify anything in `src/` without asking Nobuaki Fuji explicitly
+> first and getting his OK.** Say which file, what change and why, then wait. New code
+> goes in `dev/`, `helpers/` or `notebooks/`. See also `CLAUDE.md` at the repository root.
+
 Goal: redo the waveform modelling of **Lai, Fuji, Katayama, Bonilla & Capdeville (2021)**,
 *Rock deformation monitoring using Monte Carlo waveform inversion*, JGR Solid Earth 126,
 e2021JB021873 (data: Zaima & Katayama 2018, doi:10.1029/2018JB016377) with flexOPT:
