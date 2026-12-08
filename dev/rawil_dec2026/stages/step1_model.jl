@@ -13,6 +13,22 @@ qpModel = readRaw("qp.f32", Float32, Nx, Ny, Nz)
 qsModel = readRaw("qs.f32", Float32, Nx, Ny, Nz)
 phase = readRaw("phase.i8", Int8, Nx, Ny, Nz)
 
+# optional sub-box (ENV RAWIL_SUBBOX = "E0,E1,N0,N1,zbottom", km): a cut-out of the export for the
+# costlier variants (OPT5, frequency domain); stations outside it are dropped. SPECFEM3D and
+# every flexOPT variant of the same tag (rawilTag) see the same cut-out.
+if !isempty(RAWIL_SUBBOX)
+    sb = parse.(Float64, split(RAWIL_SUBBOX, ","))
+    iK = findall(v -> sb[1] - 1e-6 <= v <= sb[2] + 1e-6, xKm)
+    jK = findall(v -> sb[3] - 1e-6 <= v <= sb[4] + 1e-6, yKm)
+    kK = findall(v -> v >= sb[5] - 1e-6, zKm)
+    global xKm = xKm[iK]; global yKm = yKm[jK]; global zKm = zKm[kK]
+    global vpKm = vpKm[iK, jK, kK]; global vsKm = vsKm[iK, jK, kK]; global rhoSI = rhoSI[iK, jK, kK]
+    global qpModel = qpModel[iK, jK, kK]; global qsModel = qsModel[iK, jK, kK]; global phase = phase[iK, jK, kK]
+    global Nx = length(iK); global Ny = length(jK); global Nz = length(kK)
+    @printf("sub-box %s: E %.1f-%.1f, N %.1f-%.1f, z ≥ %.1f km -> %d × %d × %d points\n", rawilTag,
+        xKm[1], xKm[end], yKm[1], yKm[end], zKm[1], Nx, Ny, Nz)
+end
+
 spacing(v) = (s = diff(v); (minimum(s), maximum(s)))
 dxKm = spacing(xKm)[1]
 for (name, v) in (("x", xKm), ("y", yKm), ("z", zKm))
@@ -129,6 +145,10 @@ end
 staRaw = readdlm(joinpath(rawDir, "stations.csv"), ','; header=true)[1]
 stationNames = String.(strip.(string.(staRaw[:, 1])))
 stationE, stationN = Float64.(staRaw[:, 2]), Float64.(staRaw[:, 3])
+let keep = [xKm[1] <= stationE[s] <= xKm[end] && yKm[1] <= stationN[s] <= yKm[end] for s in eachindex(stationE)]
+    count(.!keep) > 0 && println("stations outside the box, dropped: ", join(stationNames[.!keep], ", "))
+    global stationNames = stationNames[keep]; global stationE = stationE[keep]; global stationN = stationN[keep]
+end
 nStations = length(stationNames)
 "Bilinear weights of (E, N) on the column grid: 4 (i, j, w)."
 function columnWeights(E, N)

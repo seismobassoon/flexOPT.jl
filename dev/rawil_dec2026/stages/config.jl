@@ -18,6 +18,8 @@ RAW_DIRS = Dict(
 )
 EXPECTED_SPACING_KM = Dict("tiny" => 2.0, "coarse" => 1.0)
 rawDir = RAW_DIRS[rawilCase]
+RAWIL_SUBBOX = get(ENV, "RAWIL_SUBBOX", "")       # "E0,E1,N0,N1,zbottom" in km, e.g. "2572,2632,1106,1166,-30"
+rawilTag = rawilCase * (isempty(RAWIL_SUBBOX) ? "" : "_sub" * string(hash(RAWIL_SUBBOX); base=16)[1:6])
 isdir(rawDir) || error("""no raw input for case '$rawilCase' at $rawDir
     Make it in ValaisRawilWaves (see dev/rawil_dec2026/README.md):
       RAWIL_CONFIG=gh200_1hz_full_v2 julia +1.13 --project=. -t auto benchmark/export_benchmark.jl $(EXPECTED_SPACING_KM[rawilCase]) $(EXPECTED_SPACING_KM[rawilCase]) output/export_<name>
@@ -54,6 +56,12 @@ solverTolerance = 1e-10   # BiCGStab, as dev/cutCells
 solverMaxIterations = 60
 surfaceSampling = 0.5     # s, rock-top wavefield (3 components) for later maps / movies
 # Elastic: Qp, Qs of the export are NOT used yet.
+
+# ---------------------------------------------------------------- frequency domain (step freq)
+# window: Δf = 1/window; ω_I = ln(dampingFactor)/window (wrap-around damped by that factor);
+# spectra to fmax, cosine taper from fTaper (compare at FC_COMPARE ≤ fTaper); sponge outside the box.
+FREQ_RAWIL = (window=64.0, fmax=0.25, fTaper=0.15, dampingFactor=50.0,
+    spongeCells=parse(Int, get(ENV, "RAWIL_SPONGE_CELLS", "12")), spongeR=1e-3)
 
 # ---------------------------------------------------------------- traces and comparison
 OUTPUT_DT = 0.02          # s, sampling of the traces handed back (as the references)

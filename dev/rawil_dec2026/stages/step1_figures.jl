@@ -28,4 +28,4 @@ axN = Axis(fig[3, 1:3]; xlabel="N (km)", ylabel="z (km)", title=@sprintf("Vs (km
 heatmap!(axN, yKm, zKm, vsPlot[isrc, :, :]; colormap=:viridis, colorrange=vsRange, nan_color=:white)
 scatter!(axN, [srcN], [srcZ]; color=:red, marker=:star5, markersize=16)
 Colorbar(fig[2:3, 4], hE; label="Vs (km/s)")
-devSave(fig, "model_overview_$(rawilCase)")
+devSave(fig, "model_overview_$(rawilTag)")

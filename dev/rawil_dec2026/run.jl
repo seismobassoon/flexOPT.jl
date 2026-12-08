@@ -29,7 +29,7 @@ rawilArgs = let a = collect(String, @isdefined(DEV_ARGS) ? DEV_ARGS : ARGS)
     isnothing(k) ? a : a[1:k-1]
 end
 DEV = parseDevArgs(rawilArgs;
-    steps=["step1", "step2", "step3", "specfem", "compare"], defaultStep="step1",
+    steps=["step1", "step2", "step3", "freq", "specfem", "compare"], defaultStep="step1",
     cases=["tiny", "coarse"], defaultCases=["tiny"])
 length(DEV.cases) == 1 || error("give one grid case at a time (tiny | coarse)")
 DEV_OUTPUT_DIR[] = joinpath(@__DIR__, "outputs")
@@ -39,12 +39,12 @@ include(joinpath(RAWIL_STAGES, "env.jl"))
 include(joinpath(@__DIR__, "codeVersions.jl"))
 rawilCase = only(DEV.cases)
 include(joinpath(RAWIL_STAGES, "config.jl"))
-rawilLabel = "$(rawilCase)_$(GEOMETRY)"          # outputs and cache: one per grid case and geometry
+rawilLabel = "$(rawilTag)_$(OPT_SCHEME)_$(GEOMETRY)"   # outputs and cache: grid case (+ sub-box), scheme, geometry
 @time "step1 model" include(joinpath(RAWIL_STAGES, "step1_model.jl"))
 
 rawilOptLoaded = false
 for step in DEV.steps
-    DEV_STEP[] = step * "_" * (step == "step1" ? rawilCase : rawilLabel)
+    DEV_STEP[] = step * "_" * (step == "step1" ? rawilTag : rawilLabel)
     println("\n================ Rawil ", step, " -- ", rawilLabel, " ================")
     if step == "step1"
         include(joinpath(RAWIL_STAGES, "step1_figures.jl"))
@@ -55,11 +55,14 @@ for step in DEV.steps
         rawilOptLoaded || include(joinpath(RAWIL_STAGES, "step2_opt.jl"))   # cache hit
         global rawilOptLoaded = true
         include(joinpath(RAWIL_STAGES, "step3_traces.jl"))
+    elseif step == "freq"          # frequency domain, cut / zigzag rows of the dummy-time frequency equation
+        DEV_STEP[] = "freq_" * rawilLabel
+        include(joinpath(RAWIL_STAGES, "freq.jl"))
     elseif step == "specfem"       # SPECFEM3D_Cartesian on the same medium (MPI, ~1 h at 2 km elements)
-        DEV_STEP[] = "specfem_" * rawilCase
+        DEV_STEP[] = "specfem_" * rawilTag
         include(joinpath(RAWIL_STAGES, "specfem3d.jl"))
     elseif step == "compare"       # flexOPT cut / zigzag vs SPECFEM3D vs SeismicWavePC A, B
-        DEV_STEP[] = "compare_" * rawilCase
+        DEV_STEP[] = "compare_" * rawilTag
         include(joinpath(RAWIL_STAGES, "compare_all.jl"))
     end
 end

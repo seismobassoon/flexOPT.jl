@@ -26,7 +26,7 @@ sfElement = parse(Float64, get(ENV, "RAWIL_SF_ELEMENT", "2")) * 1e3
 sfMargin = parse(Float64, get(ENV, "RAWIL_SF_MARGIN", "20")) * 1e3
 sfNproc = Tuple(parse.(Int, split(get(ENV, "RAWIL_SF_NPROC", "4,2"), ",")))
 sfDt = parse(Float64, get(ENV, "RAWIL_SF_DT", "0.01"))
-sfLabel = @sprintf("%s_el%.1fkm_m%.0fkm", rawilCase, sfElement / 1e3, sfMargin / 1e3)
+sfLabel = @sprintf("%s_el%.1fkm_m%.0fkm", rawilTag, sfElement / 1e3, sfMargin / 1e3)
 sfDir = joinpath(flexopt_root, "data", "specfem3d_benchmarks", "rawil_$(sfLabel)")
 sfNet = "CH"
 

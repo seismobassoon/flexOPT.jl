@@ -35,15 +35,18 @@ end for τ in t]
 runs = Dict{String,Any}()
 runs["A rectilinear (SeismicWavePC, fine model)"] = references[REFERENCE_RUNS[1]]
 runs["B curvilinear (SeismicWavePC, fine model)"] = references[REFERENCE_RUNS[2]]
-for g in ("cut", "zigzag")
-    d = joinpath(DEV_OUTPUT_DIR[], "step3_$(rawilCase)_$(g)", "traces")
-    isdir(d) ? (runs["flexOPT OPT3 $(g)"] = readTracesDir(d)) : @warn "no flexOPT $g traces ($d): run step2/step3 with RAWIL_GEOMETRY=$g"
+# every flexOPT variant of this box: step3_<tag>_<scheme>_<geometry> (time), freq_<tag>_<scheme>_<geometry>
+variantPattern = Regex("^(step3|freq)_" * rawilTag * "_(OPT[35])_(cut|zigzag)\$")
+for d in readdir(DEV_OUTPUT_DIR[])
+    m = match(variantPattern, d)
+    (m === nothing || !isdir(joinpath(DEV_OUTPUT_DIR[], d, "traces"))) && continue
+    runs["flexOPT $(m[2]) $(m[3]) $(m[1] == "step3" ? "time" : "freq")"] = readTracesDir(joinpath(DEV_OUTPUT_DIR[], d, "traces"))
 end
-sfDirs = filter(d -> startswith(d, "specfem3d_$(rawilCase)_"), readdir(DEV_OUTPUT_DIR[]))
-isempty(sfDirs) && error("no SPECFEM3D traces in $(DEV_OUTPUT_DIR[]): run the step specfem first")
+sfDirs = filter(d -> occursin(Regex("^specfem3d_" * rawilTag * "_el"), d), readdir(DEV_OUTPUT_DIR[]))
+isempty(sfDirs) && error("no SPECFEM3D traces for $rawilTag in $(DEV_OUTPUT_DIR[]): run the step specfem first (same RAWIL_SUBBOX)")
 sfName = last(sort(sfDirs))
 runs["SPECFEM3D (same medium as flexOPT)"] = readTracesDir(joinpath(DEV_OUTPUT_DIR[], sfName, "traces"))
-println("SPECFEM3D run: ", sfName)
+println("SPECFEM3D run: ", sfName, "; flexOPT variants: ", join(sort(filter(startswith("flexOPT"), collect(keys(runs)))), ", "))
 
 tC = collect(0:0.02:duration)
 filtered = Dict(name => [lowpassC(interpC(r.t, r.v[:, c, findfirst(==(stationNames[s]), r.names)], tC), 0.02)
@@ -58,10 +61,10 @@ function stats(name, refName)
     end
     rows
 end
-order3 = ["SPECFEM3D (same medium as flexOPT)", "flexOPT OPT3 cut", "flexOPT OPT3 zigzag",
-          "A rectilinear (SeismicWavePC, fine model)", "B curvilinear (SeismicWavePC, fine model)"]
+order3 = vcat(["SPECFEM3D (same medium as flexOPT)"], sort(filter(startswith("flexOPT"), collect(keys(runs)))),
+    ["A rectilinear (SeismicWavePC, fine model)", "B curvilinear (SeismicWavePC, fine model)"])
 order3 = filter(in(keys(runs)), order3)
-tableFile = joinpath(DEV_OUTPUT_DIR[], "compare_$(rawilCase)_fc$(fc).txt")
+tableFile = joinpath(DEV_OUTPUT_DIR[], "compare_$(rawilTag)_fc$(fc).txt")
 open(tableFile, "w") do io
     for refName in ("SPECFEM3D (same medium as flexOPT)", "A rectilinear (SeismicWavePC, fine model)")
         for out in (stdout, io)
@@ -84,10 +87,12 @@ end
 println("table -> ", tableFile)
 
 # ---- wiggles: A black, SPECFEM3D green, flexOPT cut red, zigzag orange dashed; one scale per component
-style = Dict("A rectilinear (SeismicWavePC, fine model)" => (color=:black, linestyle=:solid, linewidth=1.3),
-    "SPECFEM3D (same medium as flexOPT)" => (color=:green3, linestyle=:solid, linewidth=1.3),
-    "flexOPT OPT3 cut" => (color=:red, linestyle=:solid, linewidth=1.0),
-    "flexOPT OPT3 zigzag" => (color=:darkorange, linestyle=:dash, linewidth=1.0))
+palette = [:red, :darkorange, :purple, :magenta, :royalblue, :brown, :olive, :teal]
+style = Dict{String,Any}("A rectilinear (SeismicWavePC, fine model)" => (color=:black, linestyle=:solid, linewidth=1.3),
+    "SPECFEM3D (same medium as flexOPT)" => (color=:green3, linestyle=:solid, linewidth=1.3))
+for (k, name) in enumerate(sort(filter(startswith("flexOPT"), collect(keys(runs)))))
+    style[name] = (color=palette[mod1(k, length(palette))], linestyle=(occursin("freq", name) ? :dash : :solid), linewidth=1.0)
+end
 dist = hypot.(stationE .- srcE, stationN .- srcN)
 order = sortperm(dist)
 fig = Figure(size=(1800, 1600))
@@ -104,4 +109,4 @@ for c in 1:3
     xlims!(ax, 0, duration); ylims!(ax, 0, nStations + 1)
     c == 3 && axislegend(ax; position=:rb, framevisible=true, labelsize=10)
 end
-devSave(fig, "compare_$(rawilCase)_fc$(fc)")
+devSave(fig, "compare_$(rawilTag)_fc$(fc)")

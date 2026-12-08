@@ -81,3 +81,45 @@ estimate: at the limit of a 64 GB laptop; compared at 0.2 Hz). step1 prints the 
   says: the rock stations are the meaningful ones.
 * At dx = 2 km the export has lost the sediments (Vs ≥ 2.7 km/s): the 1 Hz references are not
   the exact answer for this model (README of the benchmark, §4.3).
+
+## Status and plan (8 Dec 2026)
+
+* **SPECFEM3D_Cartesian on flexOPT's own medium** (`run.jl specfem`, stages/specfem3d.jl: tomography
+  file = flexOPT's nodal model, true topography, same moment tensor and Mt(t), 2 km elements NGLL 5,
+  20 km margin + Stacey, 8 MPI ranks, 12 min) agrees with SeismicWavePC A at 0.1 Hz (median misfit
+  0.086 horizontal, 0.053 vertical): the 2 km medium is fine at 0.1 Hz, and SPECFEM3D is the reference
+  for the numerics. flexOPT v2 (cut and zigzag alike) was off (0.84 / 0.45): a **net force of
+  4e-5 M0/m along x** in the source (15-node Gaussian off the nodes) → wrong early v_x and a late
+  long-period drift. **v3 fixes it** (exact discrete moments, no net force); not rerun yet.
+* Labels are now `<case>[_sub<hash>]_<scheme>_<geometry>`: outputs `step3_<label>/`, `freq_<label>/`,
+  `specfem3d_<case>[_sub…]_el…/`; `compare` collects every variant of the same box.
+* **Sub-box** `RAWIL_SUBBOX="E0,E1,N0,N1,zbottom"` (km), e.g. `2572,2632,1106,1166,-30` (60 × 60 km,
+  ~28 stations): for OPT5 (≈ 4.6 × the non-zeros of OPT3: > 100 GB at 2 km on the whole box) and the
+  frequency domain (one sparse LU per frequency). SPECFEM3D is rerun on the same sub-box.
+* **Frequency domain** (`run.jl freq`, helpers/cutCellElasticFreq3D.jl, NOT validated yet): src/cutCells
+  takes the last coordinate as time, so the frequency equation is defined (in helpers, as a method of
+  flexOPT.famousEquation, src/ untouched) with a dummy t: `3DsismoFreqIsoHeteroT`, m u − ∇·C∇u = F,
+  pointsInTime = 1. K, M, Mg (sponge) each get the cut / zigzag rows, condensed as in run3D.jl;
+  A(ω̃) = K − ω̃² M + iω̃ Mg, ω̃ = ω − iω_I; window 64 s, f ≤ 0.25 Hz (taper from 0.15), one LU per
+  frequency; Mt(t) spectrum at complex ω̃. `RAWIL_FREQ_CHECK=1` runs the recipe + self-checks only.
+* **OPT5**: `FLEXOPT_CUT_SCHEME=OPT5` (helpers/cutCellElastic3D.jl, as dev/cutCells/env.jl); the 3-D
+  OPT5 recipes (time and frequency) have never been built: their symbolic generation may take long.
+* Open: Q (attenuation) in both domains; `coarse` (1 km) for the whole box needs more memory than the Mac.
+
+Order of runs (whole box first, then the sub-box matrix):
+
+```sh
+L=dev/rawil_dec2026/outputs; R="julia --project=. -t auto dev/rawil_dec2026/run.jl"
+export FLEXOPT_CPU_RECIPE=1
+# 1. whole box, OPT3 time, source fixed (v3)
+$R step2 tiny; RAWIL_GEOMETRY=zigzag $R step2 tiny; $R step3 tiny; RAWIL_GEOMETRY=zigzag $R step3 tiny; $R compare tiny
+# 2. sub-box: SPECFEM3D, then OPT3/OPT5 × time/frequency × cut/zigzag
+export RAWIL_SUBBOX=2572,2632,1106,1166,-30
+$R specfem tiny
+RAWIL_FREQ_CHECK=1 $R freq tiny                       # minutes: frequency recipe + self-checks
+for S in OPT3 OPT5; do for G in cut zigzag; do
+  FLEXOPT_CUT_SCHEME=$S RAWIL_GEOMETRY=$G $R step2 tiny && FLEXOPT_CUT_SCHEME=$S RAWIL_GEOMETRY=$G $R step3 tiny
+  FLEXOPT_CUT_SCHEME=$S RAWIL_GEOMETRY=$G $R freq tiny
+done; done
+$R compare tiny
+```
