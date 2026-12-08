@@ -25,13 +25,15 @@ flexOPT has no netCDF reader, so `bridge/` holds two small scripts that run in t
 cd ~/Documents/Github/ValaisRawilWaves
 RAWIL_CONFIG=gh200_1hz_full_v2 julia +1.13 --project=. -t auto benchmark/export_benchmark.jl 2.0 2.0 output/export_2km
 julia +1.13 --project=. ../flexOPT/dev/rawil_dec2026/bridge/toFlexOPT.jl output/export_2km output/flexopt_raw_2km
+RAWIL_CONFIG=gh200_1hz_full_v2 julia +1.13 --project=. ../flexOPT/dev/rawil_dec2026/bridge/topography.jl output/flexopt_raw_2km   # true surface (0.25 km)
 #    (case coarse: 1.0 1.0 output/export_1kmiso -> output/flexopt_raw_1km)
 
 # 2. flexOPT
 cd ~/Documents/Github/flexOPT
 julia --project=. -t auto dev/rawil_dec2026/run.jl step1 tiny   # model / source / stations check, memory estimate
-julia --project=. -t auto dev/rawil_dec2026/run.jl step2 tiny   # OPT3 run (cached)
-julia --project=. -t auto dev/rawil_dec2026/run.jl step3 tiny   # traces + wiggles vs A and B (prints the next commands)
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/rawil_dec2026/run.jl step2 tiny                       # cut cells (cached)
+FLEXOPT_CPU_RECIPE=1 RAWIL_GEOMETRY=zigzag julia --project=. -t auto dev/rawil_dec2026/run.jl step2 tiny # zigzag (same volume operator)
+julia --project=. -t auto dev/rawil_dec2026/run.jl step3 tiny          # traces + wiggles vs A and B (RAWIL_GEOMETRY as in step2)
 
 # 3. ValaisRawilWaves: official comparison
 julia +1.13 --project=. ../flexOPT/dev/rawil_dec2026/bridge/toNetCDF.jl ../flexOPT/dev/rawil_dec2026/outputs/step3_tiny/traces output/flexopt_tiny.nc
@@ -44,26 +46,29 @@ estimate: at the limit of a 64 GB laptop; compared at 0.2 Hz). step1 prints the 
 
 ## Numerics
 
-* Recipe, operators, free surface and time marching: exactly the Japan Trench /
-  Greenland chain (`famousEquations("3DsismoTimeIsoHeteroForce")`, OPT3,
-  scaled Δ = 1, `numericalOperatorConstruction` + `prepareLinearSystem`,
-  `apply_free_surface_3d` from `helpers/greenlandIceWater.jl`, lumped-future
-  predictor–corrector). Same recipe cache (`data/semiSymbolic`).
-* **Absorbing layers outside the box**, as the benchmark asks: Cerjan padding on
-  the four sides and the bottom; the operator construction extends the edge
-  columns, so the physical domain is the exported one.
-* **Free surface**: staircase on the top solid node of each column (air = phase 0).
-* **Source**: point moment tensor as the body force f_i = −M0 M_ij ∂_j g Mt(t), g a
-  Gaussian of half-width 0.5 dx on the nodes, each ∂_j g rescaled so that the discrete
-  force system carries exactly M0 M (step2 prints the check). Mt(t) = ∫ stf, the
-  exported (1 Hz low-passed) moment rate, used as it is.
-* **Stations**: bilinear combination of the four surrounding columns' top solid
-  nodes; displacement stored every step, velocity by centred differences,
-  resampled every 0.02 s (the references' sampling).
-* Outputs: `outputs/step1_<case>/model_overview_*.png`, `outputs/step3_<case>/traces/`
-  (raw traces + `run_info.txt`: grid, dt, timings, peak memory) and
-  `record_section_*.png` (A black, B blue dashed, flexOPT red; same zero-phase
-  Butterworth as `compare.jl`; one scale per component, raw amplitudes).
+* **Free surface: the 3-D chain of `dev/cutCells/run3D.jl`**, validated against SPECFEM3D
+  (dev/cutCells README, `outputs/compare3D/errors.csv`: flat3D 3–4 %, oblique10/20 4–5 % with cut
+  cells; zigzag identical on flat3D, 5–19 % on the oblique planes), packaged in
+  `helpers/cutCellElastic3D.jl`: weak-form OPT3 recipe (`:weak_operator_optimized`, recipe cache
+  version 9), level set φ = z − h(E, N) of the true topography (`bridge/topography.jl`) on the whole
+  grid, `cutCellRows` (cut) or the stair-step level set (zigzag), void nodes extended
+  (`sliverAggregation`) or pinned, condensed system, BiCGStab with the lumped blocks (1e-10).
+  `RAWIL_GEOMETRY=cut | zigzag`. **No Dietrich mirror** (`apply_free_surface_3d` of
+  `helpers/greenlandIceWater.jl` is a strong-form FD closure; the first run of 2 Dec 2026 used it
+  and gave horizontals ×0.34).
+* Volume operator cached in `data/operators/rawil_OPT3_<case>_*.jld2` (shared by cut and zigzag).
+* **Absorbing layers outside the box**: Cerjan padding on the four sides and the bottom (edge
+  values), the Cerjan weight re-applied on the cut rows (as run3D.jl).
+* **Materials**: export values; above the export's top solid node every column keeps that node's
+  values (the void is decided by φ, not by the export's phases). ≥ 3 void layers above the highest peak.
+* **Source**: point moment tensor as the body force f_i = −M0 M_ij ∂_j g Mt(t), g a Gaussian of
+  half-width 0.5 dx, each ∂_j g rescaled so that the discrete first moments are exact (step2 prints
+  the moment error and the net force). Mt(t) = ∫ stf, the exported (1 Hz low-passed) moment rate.
+* **Stations** on the true surface h(E, N): trilinear on the full field (material + extended
+  nodes), moved down by dx/8 steps only if a pinned void node would be used (step2 prints it).
+  Velocity by centred differences, resampled every 0.02 s.
+* Outputs: `outputs/step3_<case>_<geometry>/traces/` and `record_section_*.png` (A black, B blue
+  dashed, flexOPT red; zero-phase Butterworth of `compare.jl`; raw amplitudes).
 
 ## Limits (read before comparing)
 
@@ -72,5 +77,5 @@ estimate: at the limit of a 64 GB laptop; compared at 0.2 Hz). step1 prints the 
   frequency-domain constant-Q route (`f_solve.jl`) is the natural next step.
 * On a 1–2 km grid most of the Quaternary fill is gone (`min_fill = 0.5`), as the README
   says: the rock stations are the meaningful ones.
-* The 3-D free-surface closure is a staircase that is not yet benchmarked in 3-D;
-  this benchmark is a test of it.
+* At dx = 2 km the export has lost the sediments (Vs ≥ 2.7 km/s): the 1 Hz references are not
+  the exact answer for this model (README of the benchmark, §4.3).

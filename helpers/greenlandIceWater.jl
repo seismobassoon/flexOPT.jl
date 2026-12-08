@@ -360,11 +360,20 @@ Same closure as prepareLinearSystem applies in 2-D with
 * every air point gets the identity row (u = 0) and empty L/R rows
   (`_pinned_void_rows_2d`).
 
+`mode=:pinned_void` skips the mirror and only pins the air points: this is the
+closure prepareLinearSystem uses for the OPT (weak-form) operators of the 2-D runs
+validated against SPECFEM2D (Kirishima, freeSurfacePointSource); the Dietrich mirror
+(`:zero_traction_flux`, the default here for Greenland / Japan Trench) is used in
+2-D only with the strong-form conventional FD scheme.
+
 Row index = field + NField*(point-1); column = point + Npoints*(field-1)
 (+ time-slot offsets in L), the layout of src/numSolvers/linearSolution.jl.
 `prepared_with_matrices` is `flexOPT._prepared_with_matrices`.
 """
-function apply_free_surface_3d(prepared, materialMask::AbstractArray{Bool,3}; prepared_with_matrices)
+function apply_free_surface_3d(prepared, materialMask::AbstractArray{Bool,3}; prepared_with_matrices,
+                               mode::Symbol=:zero_traction_flux)
+    mode in (:zero_traction_flux, :pinned_void) ||
+        throw(ArgumentError("mode must be :zero_traction_flux (Dietrich mirror) or :pinned_void"))
     NField = prepared.NField
     NField == 3 || throw(DimensionMismatch("3-D closure needs three displacement fields"))
     whole = whole_material_mask(prepared, materialMask)
@@ -381,6 +390,7 @@ function apply_free_surface_3d(prepared, materialMask::AbstractArray{Bool,3}; pr
     surfaceRows = Int[]
     nMoves = 0
     for point in CartesianIndices(whole)
+        mode === :pinned_void && break          # weak-form OPT: no mirror, air pinned only
         whole[point] || continue
         p = LI[point]
         touched = false

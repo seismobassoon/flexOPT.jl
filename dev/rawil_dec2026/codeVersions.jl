@@ -3,5 +3,6 @@
 # Changing a parameter already gives a new cache file; changing the CODE of a
 # stage (or src/ behind it) is not seen -> bump the string, or --redo=<stage>.
 CODE_VERSION = Dict(
-    "opt" => "v1-2026-12-01",   # OPT3 3-D elastic, Cerjan outside the box, 3-D free surface, moment-tensor source
+    "opt" => "v2-2026-12-04",   # dev/cutCells chain (helpers/cutCellElastic3D.jl): cut | zigzag, true topography, BiCGStab;
+                                # v1 (1 Dec): Dietrich mirror of greenlandIceWater.jl + 8-iteration P-C (wrong horizontals)
 )

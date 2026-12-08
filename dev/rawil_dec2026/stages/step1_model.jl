@@ -25,11 +25,29 @@ isapprox(dxKm, EXPECTED_SPACING_KM[rawilCase]; rtol=1e-6) ||
 dx = dxKm * 1e3                                       # m
 xBox, yBox, zBox = (xKm .- xKm[1]) .* 1e3, (yKm .- yKm[1]) .* 1e3, zKm .* 1e3   # m, box origin at the SW corner
 
+# ---------------------------------------------------------------- true topography (bridge/topography.jl)
+isfile(joinpath(rawDir, "topo.f64")) || error("""no topography in $rawDir: run, in ValaisRawilWaves,
+  RAWIL_CONFIG=gh200_1hz_full_v2 julia +1.13 --project=. ../flexOPT/dev/rawil_dec2026/bridge/topography.jl $rawDir""")
+ntx, nty = parse.(Int, split(readline(joinpath(rawDir, "topo_shape.txt"))))
+topoX = read!(joinpath(rawDir, "topo_x.f64"), zeros(ntx))
+topoY = read!(joinpath(rawDir, "topo_y.f64"), zeros(nty))
+topoKm = read!(joinpath(rawDir, "topo.f64"), zeros(ntx, nty))
+"Surface elevation (km) at (E, N) in km: bilinear, held at the edges of the topography grid."
+function surfaceAt(E, N)
+    fx = clamp((E - topoX[1]) / (topoX[2] - topoX[1]) + 1, 1, ntx - 1e-9)
+    fy = clamp((N - topoY[1]) / (topoY[2] - topoY[1]) + 1, 1, nty - 1e-9)
+    i, j = floor(Int, fx), floor(Int, fy)
+    a, b = fx - i, fy - j
+    (1 - a) * (1 - b) * topoKm[i, j] + a * (1 - b) * topoKm[i+1, j] + (1 - a) * b * topoKm[i, j+1] + a * b * topoKm[i+1, j+1]
+end
+maxTopoKm = maximum(topoKm)
+@printf("topography: %d × %d, dx = %.3f km, elevation %.3f-%.3f km\n", ntx, nty, topoX[2] - topoX[1], extrema(topoKm)...)
+
 # The export stops at the region's top (4 km at dz = 2 km), where the highest peaks
 # can still be solid. The free surface needs air above every column: add air layers
 # (phase 0, vp = vs = 0, rho = 1, as the export's own air) until the top layer is all air.
 nAirAdded = 0
-while any(@view(phase[:, :, end]) .!= 0)
+while any(@view(phase[:, :, end]) .!= 0) || zKm[end] < maxTopoKm + VOID_CAP_CELLS * dxKm
     global phase = cat(phase, zeros(Int8, Nx, Ny, 1); dims=3)
     global vpKm = cat(vpKm, zeros(Nx, Ny, 1); dims=3)
     global vsKm = cat(vsKm, zeros(Nx, Ny, 1); dims=3)
@@ -41,7 +59,7 @@ while any(@view(phase[:, :, end]) .!= 0)
     global Nz += 1
     global nAirAdded += 1
 end
-nAirAdded > 0 && @printf("added %d air layer(s) on top (z up to %.2f km): the export's top layer had solid cells\n", nAirAdded, zKm[end])
+nAirAdded > 0 && @printf("added %d air layer(s) on top (z up to %.2f km): the cut-cell surface needs %d void layers above the highest topography\n", nAirAdded, zKm[end], VOID_CAP_CELLS)
 solidMask = phase .!= 0                               # phase 0 = air (vp = vs = 0, rho = 1)
 materialFS = solidMask
 @assert all(@view solidMask[:, :, 1]) "the bottom layer must be all solid"
@@ -53,7 +71,21 @@ for j in 1:Ny, i in 1:Nx
     topRock[i, j] = k
     all(@view solidMask[i, j, 1:k]) || @warn "column ($i, $j) is not solid then air from the bottom up" maxlog = 5
 end
-surfaceElevationKm = [zKm[topRock[i, j]] for i in 1:Nx, j in 1:Ny]
+surfaceElevationKm = [zKm[topRock[i, j]] for i in 1:Nx, j in 1:Ny]      # export staircase (figure only)
+
+# Material for the operators: the free surface is the level set of the true topography, not
+# the export's phases, so every node gets solid properties; nodes above the export's top solid
+# node take the values of that node (column extended upwards). The void is decided by φ.
+vpOp, vsOp, rhoOp = copy(vpKm), copy(vsKm), copy(rhoSI)
+for j in 1:Ny, i in 1:Nx
+    k = topRock[i, j]
+    vpOp[i, j, k+1:end] .= vpKm[i, j, k]
+    vsOp[i, j, k+1:end] .= vsKm[i, j, k]
+    rhoOp[i, j, k+1:end] .= rhoSI[i, j, k]
+end
+surfaceTrueKm = [surfaceAt(xKm[i], yKm[j]) for i in 1:Nx, j in 1:Ny]
+@printf("true surface on the grid columns: %.2f-%.2f km (export staircase %.2f-%.2f km)\n",
+    extrema(surfaceTrueKm)..., extrema(surfaceElevationKm)...)
 vpMaximum = maximum(vpKm[solidMask])                  # km/s
 @assert minimum(vpKm[solidMask] .^ 2 .- (4 / 3) .* vsKm[solidMask] .^ 2) > 0 "negative bulk modulus"
 modelHash = string(hash((xKm, yKm, zKm, vpKm, vsKm, rhoSI, phase)); base=16)
@@ -106,10 +138,10 @@ function columnWeights(E, N)
     return [(i, j, (1 - a) * (1 - b)), (i + 1, j, a * (1 - b)), (i, j + 1, (1 - a) * b), (i + 1, j + 1, a * b)]
 end
 stationColumns = [columnWeights(stationE[s], stationN[s]) for s in 1:nStations]
-stationElevationKm = [sum(w * surfaceElevationKm[i, j] for (i, j, w) in c) for c in stationColumns]
+stationElevationKm = [surfaceAt(stationE[s], stationN[s]) for s in 1:nStations]
 inside = [xKm[1] <= stationE[s] <= xKm[end] && yKm[1] <= stationN[s] <= yKm[end] for s in 1:nStations]
 all(inside) || @warn "stations outside the box: $(stationNames[.!inside])"
-@printf("stations: %d, rock-top elevation %.2f-%.2f km at the stations\n", nStations, extrema(stationElevationKm)...)
+@printf("stations: %d, surface elevation %.2f-%.2f km at the stations\n", nStations, extrema(stationElevationKm)...)
 
 # ---------------------------------------------------------------- reference traces (A, B)
 function readTraces(dir)
@@ -129,7 +161,7 @@ end
 dtOPT = courant * dx / (sqrt(3) * vpMaximum * 1e3)
 optSteps = ceil(Int, duration / dtOPT)
 nWholePoints = (Nx + 2cerjanCells) * (Ny + 2cerjanCells) * (Nz + cerjanCells)
-memoryGB = 2 * 3nWholePoints * 81 * 6 * 12 / 1e9      # = estimate_operator_memory_gb (helpers/greenlandIceWater.jl)
-@printf("OPT3: dt = %.4f s, %d steps for %.0f s; whole grid %.2f M points (%d Cerjan cells outside), operators ≈ %.1f GB (machine %.0f GB)\n",
+memoryGB = nWholePoints * 40e3 / 1e9      # dev/cutCells: ~15 kB/node for A, L, R + copies while rows are installed
+@printf("OPT3: dt = %.4f s, %d steps for %.0f s; whole grid %.2f M points (%d Cerjan cells outside), peak memory ≈ %.0f GB (rough; machine %.0f GB)\n",
     dtOPT, optSteps, duration, nWholePoints / 1e6, cerjanCells, memoryGB, Sys.total_memory() / 2^30)
 memoryGB > 0.8 * Sys.total_memory() / 1e9 && @warn "the operators may not fit in memory on this machine"

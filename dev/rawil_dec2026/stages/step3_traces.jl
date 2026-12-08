@@ -38,17 +38,17 @@ write(joinpath(tracesDir, "velocity.f64"), velOut)
 open(io -> foreach(n -> println(io, n), stationNames), joinpath(tracesDir, "names.txt"), "w")
 open(io -> println(io, join(size(velOut), " ")), joinpath(tracesDir, "shape.txt"), "w")
 open(joinpath(tracesDir, "run_info.txt"), "w") do io
-    println(io, "case $rawilCase, dx = dy = dz = $dxKm km, dt = $dtOPT s, $(length(stationTimes)-1) steps, Cerjan $cerjanCells cells outside")
+    println(io, "case $rawilCase, free surface $(optResult["geometry"]) ($(optResult["scheme"]), chain of dev/cutCells/run3D.jl), dx = dy = dz = $dxKm km, dt = $dtOPT s, $(length(stationTimes)-1) steps, Cerjan $cerjanCells cells outside")
     println(io, "timings (s): ", optResult["timings"])
     haskey(optResult, "peakRSS_GB") && println(io, "peak memory (maxrss of the step2 process): ", round(optResult["peakRSS_GB"]; digits=1), " GB")
 end
 println("traces -> ", tracesDir)
-ncName = "flexopt_$(rawilCase).nc"
+ncName = "flexopt_$(rawilLabel).nc"
 println("""
 next, in ValaisRawilWaves:
   julia +1.13 --project=. $(joinpath(@__DIR__, "..", "bridge", "toNetCDF.jl")) $tracesDir output/$ncName
-  julia +1.13 --project=. benchmark/compare.jl benchmark/reference/gh200_1hz_full_v2.nc output/$ncName $fc output/compare_flexopt_$(rawilCase)_A.csv
-  julia +1.13 --project=. benchmark/compare.jl benchmark/reference/cv_gh200_1hz_full.nc output/$ncName $fc output/compare_flexopt_$(rawilCase)_B.csv""")
+  julia +1.13 --project=. benchmark/compare.jl benchmark/reference/gh200_1hz_full_v2.nc output/$ncName $fc output/compare_flexopt_$(rawilLabel)_A.csv
+  julia +1.13 --project=. benchmark/compare.jl benchmark/reference/cv_gh200_1hz_full.nc output/$ncName $fc output/compare_flexopt_$(rawilLabel)_B.csv""")
 
 # ---- the same filter as compare.jl: 4th-order Butterworth, forward and backward
 function butter4!(v, fc, dt)
@@ -119,10 +119,10 @@ for c in 1:3
         haskey(tracesB, s) && lines!(ax, refB.t, row .+ gain .* tracesB[s]; color=:dodgerblue, linewidth=1.0, linestyle=:dash,
             label=(row == 1 ? "B curvilinear (SeismicWavePC)" : nothing))
         lines!(ax, outTimes, row .+ gain .* tracesO[s]; color=:red, linewidth=1.0,
-            label=(row == 1 ? @sprintf("flexOPT OPT3, dx = %.1f km", dxKm) : nothing))
+            label=(row == 1 ? @sprintf("flexOPT %s %s, dx = %.1f km", optResult["scheme"], optResult["geometry"], dxKm) : nothing))
     end
     xlims!(ax, 0, tMaxPlot); ylims!(ax, 0, nStations + 1)
     c == 3 && axislegend(ax; position=:rb, framevisible=true)
     @printf("component %s: scale 0.9 trace spacing = %.3e m/s\n", ("x", "y", "z")[c], peak)
 end
-devSave(fig, "record_section_$(rawilCase)_fc$(fc)")
+devSave(fig, "record_section_$(rawilLabel)_fc$(fc)")

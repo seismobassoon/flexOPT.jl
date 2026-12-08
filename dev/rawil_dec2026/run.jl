@@ -14,6 +14,8 @@
 #   include("dev/rawil_dec2026/run.jl")      # default: step1 tiny
 #   rawil("step2", "tiny")
 # Grid cases: tiny = export at dx = dz = 2 km, coarse = 1 km (see config.jl).
+# Free surface: RAWIL_GEOMETRY=cut (default) | zigzag -- the chain of dev/cutCells/run3D.jl.
+# Recommended: FLEXOPT_CPU_RECIPE=1 (Float64 recipe, as the dev/cutCells validation).
 # Cached stage (--redo=opt): data/dev/rawil_dec2026/opt_<case>_<hash>.jld2
 
 include(joinpath(@__DIR__, "..", "common", "devBootstrap.jl"))
@@ -36,12 +38,13 @@ include(joinpath(RAWIL_STAGES, "env.jl"))
 include(joinpath(@__DIR__, "codeVersions.jl"))
 rawilCase = only(DEV.cases)
 include(joinpath(RAWIL_STAGES, "config.jl"))
+rawilLabel = "$(rawilCase)_$(GEOMETRY)"          # outputs and cache: one per grid case and geometry
 @time "step1 model" include(joinpath(RAWIL_STAGES, "step1_model.jl"))
 
 rawilOptLoaded = false
 for step in DEV.steps
-    DEV_STEP[] = step * "_" * rawilCase
-    println("\n================ Rawil ", step, " -- ", rawilCase, " ================")
+    DEV_STEP[] = step * "_" * (step == "step1" ? rawilCase : rawilLabel)
+    println("\n================ Rawil ", step, " -- ", rawilLabel, " ================")
     if step == "step1"
         include(joinpath(RAWIL_STAGES, "step1_figures.jl"))
     elseif step == "step2"

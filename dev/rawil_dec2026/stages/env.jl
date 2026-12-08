@@ -1,8 +1,8 @@
 # dev/rawil_dec2026/stages/env.jl
 # Load src/ modules once per Julia session (after editing src/: restart Julia).
 # step1 needs commonBatchs only; step2 (and step3 on a cache miss) also flexOPT,
-# the GPU/KernelAbstractions plumbing and helpers/greenlandIceWater.jl (3-D free
-# surface closure, memory estimate), exactly as dev/japanTrench_nov2026.
+# the GPU/KernelAbstractions plumbing and helpers/cutCellElastic3D.jl (the 3-D free surface
+# of dev/cutCells/run3D.jl, validated against SPECFEM3D).
 rawilLoadEnv = !@isdefined(RAWIL_ENV)
 rawilNeedOPT = any(in(("step2", "step3")), DEV.steps)
 rawilLoadEnv && !@isdefined(commonBatchs) && include(joinpath(flexopt_root, "src", "commonBatchs.jl"))
@@ -17,8 +17,9 @@ if rawilNeedOPT && !@isdefined(RAWIL_OPT_ENV)
     !@isdefined(backend) && include(joinpath(flexopt_root, "src", "batchFiles", "batchGPU.jl"))
     !@isdefined(flexOPT) && include(joinpath(flexopt_root, "src", "flexOPT.jl"))
     @eval using .flexOPT
-    !@isdefined(GreenlandIceWater) && include(joinpath(flexopt_root, "helpers", "greenlandIceWater.jl"))
-    @eval using .GreenlandIceWater
+    @eval using .flexOPT: CerjanBoundarySpec, BoundaryConditionSet, getModelPoints,
+        numericalOperatorConstruction, prepareLinearSystem
+    include(joinpath(flexopt_root, "helpers", "cutCellElastic3D.jl"))   # validated 3-D free surface (dev/cutCells)
     @eval using SparseArrays, StaticArrays
     RAWIL_OPT_ENV = true
     @show backend

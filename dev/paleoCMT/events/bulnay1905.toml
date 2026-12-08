@@ -1,0 +1,146 @@
+# 1905-07-23 Bulnay (Mongolia) — paleo-CMT with RSGT Green's functions
+# Data folder (scans, tracks, extractions): override with ENV PALEO_DIR.
+
+[paths]
+data_dir = "~/IPGP Dropbox/nobuaki fuji/Demandes de fichiers/paleoseismograms/digitisation"
+# RSGT catalogue: {model} is replaced by the --model option (PREM, iasp)
+rsgt = "~/IPGP Dropbox/nobuaki fuji/Demandes de fichiers/paleoseismograms/digitisation/rsgt/rsgt_{model}.jld2"
+out_dir = "~/IPGP Dropbox/nobuaki fuji/Demandes de fichiers/paleoseismograms/digitisation/paleoCMT_out"
+
+[event]
+name = "Bulnay 1905-07-23"
+origin_utc = "1905-07-23T02:46:24"      # ISC-GEM; the scans carry no absolute time anyway
+catalogue_lat = 49.292
+catalogue_lon = 96.843
+
+[grid]                                    # the map of the 1905 ruptures (Bulnay_tsetserleg_1905.pdf)
+lons = [94.0, 94.75, 95.5, 96.25, 97.0, 97.75, 98.5]
+lats = [48.6, 48.9, 49.2, 49.5, 49.8]
+depths = [1.0, 5.0, 9.0, 15.0, 20.0]      # must be depths of the RSGT catalogue
+
+[source]
+half_durations = [0.0, 30.0, 60.0]        # s, triangle (Bulnay: ~400 km rupture -> long source)
+deviatoric = true
+
+[mechanisms]
+dstrike = 20
+ddip = 15
+drake = 30
+dipmin = 30
+
+[filter]
+fmin = 0.01                               # Hz (100 s)
+fmax = 0.0667                             # Hz (15 s); catalogue fmax = 0.1 Hz
+tmax = 2400.0                             # s after origin kept for the synthetics
+
+[station.HONGO]
+lat = 35.7126
+lon = 139.7621
+[station.GTT]
+lat = 51.5464
+lon = 9.9642
+[station.JENA]
+lat = 50.9353
+lon = 11.5833
+[station.UPP]
+lat = 59.8583
+lon = 17.6267
+
+# ---------------------------------------------------------------- Tokyo (Hongo), Omori vertical, TIFF 129 line 1
+[[trace]]
+name = "HONGO_UD_129"
+station = "HONGO"
+comp = "Z"
+file = "traces/trace_129_line1_redo_1px.csv"
+format = "x_y_base"
+x_range = [1500.0, 2450.0]                # body waves only (P..S+60 s): RSGT surface waves still under check
+x0 = 1600.0                               # t = 0 here (P onset region, as in v1)
+px_per_min = 113.0
+units = "rel"                             # microfilm scale unknown: shape only
+phase = "P"
+phase_offset = 100.0                      # P assumed ~100 s after x = 1600 (wide lag below)
+lag = 200.0
+polarity_free = true                      # paper polarity unknown
+weight = 7.0                              # = sum of the 7 European weights (single azimuth cluster, near-duplicates)
+instrument = { T0 = 20.0, h = 0.2, V = 10.0 }   # Omori vertical: T0, damping to be confirmed
+
+# ---------------------------------------------------------------- Wiechert (Schlupp & Cisternas 2007, mm on the paper)
+[[trace]]
+name = "GTT_EW_S"
+station = "GTT"
+comp = "E"
+file = "schlupp2007/bolnay_GTT_EW_fig5.csv"
+units = "mm"
+phase = "S"
+phase_offset = 40.0
+lag = 150.0
+instrument = { T0 = 14.4, epsilon = 4.8, V = 179.0 }
+
+[[trace]]
+name = "JENA_EW_S"
+station = "JENA"
+comp = "E"
+file = "schlupp2007/bolnay_JENA_EW_fig5.csv"
+units = "mm"
+phase = "S"
+phase_offset = 40.0
+lag = 150.0
+instrument = { T0 = 11.6, epsilon = 4.9, V = 171.0 }
+
+[[trace]]
+name = "UPP_EW_S"
+station = "UPP"
+comp = "E"
+file = "schlupp2007/bolnay_UPP_EW_fig5.csv"
+units = "mm"
+phase = "S"
+phase_offset = 40.0
+lag = 150.0
+instrument = { T0 = 10.8, epsilon = 4.4, V = 185.0 }
+
+[[trace]]
+name = "GTT_NS_S"                         # Fig. 4: component not stated, probably NS
+station = "GTT"
+comp = "N"
+file = "schlupp2007/bolnay_GTT_S_fig4.csv"
+units = "mm"
+phase = "S"
+phase_offset = 40.0
+lag = 150.0
+instrument = { T0 = 14.0, epsilon = 4.9, V = 164.0 }
+
+[[trace]]
+name = "JENA_NS_S"
+station = "JENA"
+comp = "N"
+file = "schlupp2007/bolnay_JENA_S_fig4.csv"
+units = "mm"
+phase = "S"
+phase_offset = 40.0
+lag = 150.0
+instrument = { T0 = 11.2, epsilon = 4.9, V = 183.0 }
+
+[[trace]]
+name = "JENA_NS_P"
+station = "JENA"
+comp = "N"
+file = "schlupp2007/bolnay_JENA_NS_P_fig6.csv"
+units = "mm"
+phase = "P"
+phase_offset = 20.0
+lag = 100.0
+instrument = { T0 = 11.2, epsilon = 4.9, V = 183.0 }
+
+[[trace]]
+name = "JENA_EW_P"
+station = "JENA"
+comp = "E"
+file = "schlupp2007/bolnay_JENA_EW_P_fig6.csv"
+units = "mm"
+phase = "P"
+phase_offset = 20.0
+lag = 100.0
+instrument = { T0 = 11.6, epsilon = 4.9, V = 171.0 }
+
+# 044 (微動計, WE-NS interleaved) and the Schlupp relative-amplitude traces (Fig. 8/9) can be
+# added the same way (units = "rel") once their components / instrument constants are fixed.

@@ -35,23 +35,25 @@ SOURCE_SIGMA_CELLS = 0.5
 SOURCE_RADIUS_SIGMAS = 3.0        # nodes within max(3σ, 1.5 dx) of the source carry force
 
 # ---------------------------------------------------------------- OPT3 propagation
-# Cerjan layers OUTSIDE the exported box (edge columns extended by the operator
-# construction) on the four sides and the bottom; free surface on the rock top
-# (apply_free_surface_3d, staircase). Elastic: Qp, Qs of the export are NOT used yet.
+# The 3-D chain of dev/cutCells/run3D.jl, validated against SPECFEM3D (flat3D, oblique10/20),
+# through helpers/cutCellElastic3D.jl: weak-form OPT3 recipe, level set of the true topography
+# (bridge/topography.jl), cut cells or zigzag (stair-step), void nodes extended / pinned,
+# condensed system, BiCGStab with the lumped blocks (tolerance 1e-10).
+# ENV RAWIL_GEOMETRY = cut (default) | zigzag. No Dietrich mirror anywhere.
+GEOMETRY = Symbol(get(ENV, "RAWIL_GEOMETRY", "cut"))
+GEOMETRY in (:cut, :zigzag) || error("RAWIL_GEOMETRY must be cut or zigzag")
+OPT_SCHEME = get(ENV, "FLEXOPT_CUT_SCHEME", "OPT3")
+VOID_CAP_CELLS = 3        # void layers kept above the highest topography (extension reach + margin)
+# Cerjan layers OUTSIDE the exported box (edge columns extended) on the four sides and the bottom.
 CERJAN_CELLS = Dict("tiny" => 10, "coarse" => 12)
 cerjanCells = CERJAN_CELLS[rawilCase]
-cerjanDamping = 3.0 / cerjanCells^2   # edge factor exp(-3), Kirishima/Greenland/Japan Trench value
+cerjanDamping = 3.0 / cerjanCells^2   # edge factor exp(-3), as dev/cutCells
 duration = 40.0           # s, as the references
-courant = 0.25            # dt = courant * dx / (sqrt(3) * Vp_max)
-optTimeMarchingScheme = :predictor_corrector
-optPredictorMode = :lumped_future
-optCorrectorIterations = parse(Int, get(ENV, "RAWIL_PC_ITER", "8"))   # RAWIL_PC_ITER=30 to test convergence
-optCorrectorTolerance = 1e-6
-optCorrectorRelaxation = 1.0
-blowupLimit = 10.0        # m (the largest station displacement should be ~ cm)
+courant = 0.20            # dt = courant * dx / (sqrt(3) * Vp_max), as dev/cutCells (0.20 dx / (√3 · 2 vp) there)
+solverTolerance = 1e-10   # BiCGStab, as dev/cutCells
+solverMaxIterations = 60
 surfaceSampling = 0.5     # s, rock-top wavefield (3 components) for later maps / movies
-optSupplementaryOrder = 2 # OPT3, same recipe cache as Kirishima / Greenland / Japan Trench
-recipeOnGPU = false
+# Elastic: Qp, Qs of the export are NOT used yet.
 
 # ---------------------------------------------------------------- traces and comparison
 OUTPUT_DT = 0.02          # s, sampling of the traces handed back (as the references)
