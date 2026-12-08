@@ -12,6 +12,7 @@ run() { local log="$1"; shift; echo "== $(date +%H:%M) $* -> $L/$log"; julia --p
 SUB=2572,2632,1106,1166,-30
 case "${1:-part1}" in
 part1)
+  unset RAWIL_SUBBOX   # whole box, even if the shell still exports a sub-box
   RAWIL_GEOMETRY=cut    run step2_tiny_OPT3_cut.log    step2 tiny
   RAWIL_GEOMETRY=zigzag run step2_tiny_OPT3_zigzag.log step2 tiny
   RAWIL_GEOMETRY=cut    run step3_tiny_OPT3_cut.log    step3 tiny
@@ -29,5 +30,8 @@ part3)
     FLEXOPT_CUT_SCHEME=$S RAWIL_GEOMETRY=$G run freq_sub_${S}_${G}.log  freq tiny
   done; done
   run compare_sub.log compare tiny ;;
-*) echo "usage: bash dev/rawil_dec2026/runAll.sh part1|part2|part3"; exit 1 ;;
+compare_sub)
+  export RAWIL_SUBBOX=$SUB
+  run compare_sub.log compare tiny ;;
+*) echo "usage: bash dev/rawil_dec2026/runAll.sh part1|part2|part3|compare_sub"; exit 1 ;;
 esac
