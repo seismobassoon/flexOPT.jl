@@ -30,8 +30,14 @@ part3)
     FLEXOPT_CUT_SCHEME=$S RAWIL_GEOMETRY=$G run freq_sub_${S}_${G}.log  freq tiny
   done; done
   run compare_sub.log compare tiny ;;
+test_sub)
+  export RAWIL_SUBBOX=$SUB
+  RAWIL_GEOMETRY=cut run step2_sub_OPT3_cut.log step2 tiny
+  RAWIL_GEOMETRY=cut run step3_sub_OPT3_cut.log step3 tiny
+  run compare_sub.log compare tiny
+  RAWIL_FREQ_CHECK=1 run freqcheck_sub_OPT3.log freq tiny ;;
 compare_sub)
   export RAWIL_SUBBOX=$SUB
   run compare_sub.log compare tiny ;;
-*) echo "usage: bash dev/rawil_dec2026/runAll.sh part1|part2|part3|compare_sub"; exit 1 ;;
+*) echo "usage: bash dev/rawil_dec2026/runAll.sh part1|part2|part3|test_sub|compare_sub"; exit 1 ;;
 esac

@@ -33,6 +33,15 @@ REFERENCE_RUNS = ("gh200_1hz_full_v2", "cv_gh200_1hz_full")   # A and B at 1 Hz 
 # i.e. the discrete force system carries exactly the moment M0 M.
 # Spatial low-pass of the Gaussian: exp(-(kσ)²/2), 0.98 for S at 0.2 Hz, σ = 0.5 km.
 # Mt(t) = ∫ stf (stf.csv, moment rate, integral 1): displacement source.
+# ENV RAWIL_SOURCE_KIND = rate (default, 8 Dec) | moment. With `moment` the source is Mt(t) (a step): the
+# static displacement it leaves reaches the Cerjan padding, which multiplies past displacements by
+# exp(-d·dist²) and so keeps pulling that static field to zero: a coherent long-period oscillation of the
+# whole box (period ≈ 15 s, 80 % common to all stations, as large as the direct wave after 20 s, with
+# 10 or 20 Cerjan cells alike). With `rate` the time function is stf = dMt/dt: by linearity the marched
+# field is then the ground VELOCITY of the moment source, transient only (no static field), and step3
+# writes it directly instead of differencing the displacement.
+SOURCE_KIND = get(ENV, "RAWIL_SOURCE_KIND", "rate")
+SOURCE_KIND in ("rate", "moment") || error("RAWIL_SOURCE_KIND must be rate or moment")
 SOURCE_SIGMA_CELLS = 0.5
 SOURCE_RADIUS_SIGMAS = 3.0        # nodes within max(3σ, 1.5 dx) of the source carry force
 
@@ -47,9 +56,14 @@ GEOMETRY in (:cut, :zigzag) || error("RAWIL_GEOMETRY must be cut or zigzag")
 OPT_SCHEME = get(ENV, "FLEXOPT_CUT_SCHEME", "OPT3")
 VOID_CAP_CELLS = 3        # void layers kept above the highest topography (extension reach + margin)
 # Cerjan layers OUTSIDE the exported box (edge columns extended) on the four sides and the bottom.
-CERJAN_CELLS = Dict("tiny" => 10, "coarse" => 12)
-cerjanCells = CERJAN_CELLS[rawilCase]
-cerjanDamping = 3.0 / cerjanCells^2   # edge factor exp(-3), as dev/cutCells
+# Dec 8: the former 10 cells with edge factor exp(-3) per step (3/P², as dev/cutCells) acted as a wall at
+# 0.1 Hz (λs ≈ 35 km = 17 cells): on the sub-box, flexOPT kept the direct-wave amplitude after 15 s while
+# SPECFEM3D decayed 30×. Now a gentle ramp over about one wavelength: with ~17 steps per cell, the one-way
+# cumulated attenuation is ≈ 17·d·P³/3 ≈ 14 for P = 20, d = 3e-4 (edge factor exp(-0.12) per step).
+# ENV RAWIL_CERJAN_CELLS, RAWIL_CERJAN_DAMPING override (cached operators and traces follow the values).
+CERJAN_CELLS = Dict("tiny" => 20, "coarse" => 24)
+cerjanCells = parse(Int, get(ENV, "RAWIL_CERJAN_CELLS", string(CERJAN_CELLS[rawilCase])))
+cerjanDamping = parse(Float64, get(ENV, "RAWIL_CERJAN_DAMPING", string(0.12 / cerjanCells^2)))
 duration = 40.0           # s, as the references
 courant = 0.20            # dt = courant * dx / (sqrt(3) * Vp_max), as dev/cutCells (0.20 dx / (√3 · 2 vp) there)
 solverTolerance = 1e-10   # BiCGStab, as dev/cutCells

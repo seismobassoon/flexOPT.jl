@@ -72,6 +72,14 @@ function cutCellFreq3DSetup(; scheme::AbstractString="OPT3")
         selfCheckTolerance=float64 ? 1e-8 : 2e-5)
 end
 
+# The symbolic integrals of a recipe with pointsInTime = 1 have a single node along t: the report plot of
+# src/compactSymbolicFunctions (always on) then has an empty grid and Makie throws. Skip that plot only;
+# every other case falls back to the src method unchanged (no edit in src/).
+function flexOPT.plotCompactSymbolicFunctions(csf::flexOPT.CompactSymbolicFunctions{2}, slots::Tuple{Int,Int}; kw...)
+    length(csf.nodes) < 2 && return flexOPT.Figure()
+    invoke(flexOPT.plotCompactSymbolicFunctions, Tuple{flexOPT.CompactSymbolicFunctions,NTuple}, csf, slots; kw...)
+end
+
 """
     cutCellFreq3DSelfCheck(scheme, prepared, models, node)
 

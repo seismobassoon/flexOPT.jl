@@ -34,7 +34,7 @@ srcPattern = [-M0 * sum(Mten[c, j] * Dg[q, j] for j in 1:3) * dtOPT^2 / rho0 for
 srcVal = [srcPattern[srcNode[m], srcComp[m]] for m in eachindex(srcCols)]
 function rawilForce!(fvals, n)
     @inbounds for m in eachindex(fvals)       # f at t = (n-2)Δt, (n-1)Δt, nΔt for the solve of u(nΔt)
-        fvals[m] = srcVal[m] * momentAt((n - 3 + srcSlot[m]) * dtOPT)
+        fvals[m] = srcVal[m] * sourceTimeAt((n - 3 + srcSlot[m]) * dtOPT)
     end
     fvals
 end

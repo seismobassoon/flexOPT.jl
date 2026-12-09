@@ -8,14 +8,16 @@ fc = FC_COMPARE[rawilCase]
 dtS = stationTimes[2] - stationTimes[1]
 nS = length(stationTimes)
 vel = similar(stationU)
-for s in 1:nStations, c in 1:3
+if SOURCE_KIND == "rate"                           # source stf = dMt/dt: the marched field is already the velocity
+    vel .= stationU
+else for s in 1:nStations, c in 1:3
     u_ = @view stationU[:, c, s]
     vel[1, c, s] = (u_[2] - u_[1]) / dtS
     vel[nS, c, s] = (u_[nS] - u_[nS-1]) / dtS
     for n in 2:nS-1
         vel[n, c, s] = (u_[n+1] - u_[n-1]) / (2dtS)
     end
-end
+end end
 "Linear interpolation of samples y(ts) onto t (held at the ends)."
 function interpTrace(ts, y, t)
     map(t) do τ

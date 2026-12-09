@@ -123,3 +123,26 @@ for S in OPT3 OPT5; do for G in cut zigzag; do
 done; done
 $R compare tiny
 ```
+
+### 8 Dec 2026, afternoon — first sub-box results (OPT3 time, source v3)
+
+* Source v3 confirmed: moment error 2.8e-17, net force 6.3e-20 M0/m in the step2 log.
+* Sub-box vs SPECFEM3D at 0.1 Hz, direct wave (0–6 s), medians x/y/z: cut 0.15 / 0.07 / 0.20 (peaks 0.99 / 1.04 / 0.98);
+  zigzag 0.12 / 0.20 / 0.23 (peaks 1.03 / 1.16 / 0.80). The early x error of v2 is gone.
+* After ~8 s the misfit explodes (1.3–1.6 over 40 s): flexOPT keeps the direct-wave amplitude to 35 s
+  (rms 1e-3) while SPECFEM3D decays to 1.5e-5. The whole-box v2 runs had the same plateau (3.5e-4 vs 5e-5).
+  Diagnosis: the Cerjan layer (10 cells, edge factor exp(-3) per step) is a wall at 0.1 Hz (λs ≈ 17 cells),
+  not the net force. Now 20 cells, damping 0.12/P² (config.jl, ENV RAWIL_CERJAN_CELLS / RAWIL_CERJAN_DAMPING).
+  Not yet tested: `bash dev/rawil_dec2026/runAll.sh test_sub`.
+* freq: the WYYKK report plot crashed on the single time node (pointsInTime = 1); skipped by a narrower
+  method in helpers/cutCellElasticFreq3D.jl, src/ untouched.
+
+### 8 Dec 2026, evening — Cerjan 20 cells: direct wave better, late energy still there
+
+* OPT3 cut, sub-box, vs SPECFEM3D at 0.1 Hz, 0–6 s: 0.13 / 0.05 / 0.07 (x / y / z), peaks 0.91 / 1.03 / 0.99.
+* 25–40 s: still ~1e-3 (SPECFEM3D 1.5e-5). The late signal is 80 % common to all 28 stations, period ≈ 15 s:
+  a motion of the whole box, not reflections (which would differ from station to station), and it did not
+  change with 10 → 20 Cerjan cells. Diagnosis: the Mt(t) step leaves a static displacement that the Cerjan
+  weights (on displacements) keep pulling to zero in the padding.
+* Change: RAWIL_SOURCE_KIND = rate (default): time function stf = dMt/dt, marched field = velocity,
+  no static field. `moment` keeps the previous behaviour. Not yet run.

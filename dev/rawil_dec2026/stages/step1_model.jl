@@ -138,6 +138,14 @@ function momentAt(t)
     w = (t - stfT[k]) / (stfT[k+1] - stfT[k])
     return (1 - w) * momentFraction[k] + w * momentFraction[k+1]
 end
+"Moment rate stf(t) (0 outside the stf samples)."
+function rateAt(t)
+    (t <= stfT[1] || t >= stfT[end]) && return 0.0
+    k = searchsortedlast(stfT, t)
+    w = (t - stfT[k]) / (stfT[k+1] - stfT[k])
+    return (1 - w) * stfV[k] + w * stfV[k+1]
+end
+sourceTimeAt(t) = SOURCE_KIND == "rate" ? rateAt(t) : momentAt(t)
 @printf("source: E %.3f N %.3f z %.3f km, M0 = %.3e N m, ∫stf = %.6f, %d stf samples\n",
     srcE, srcN, srcZ, M0, momentFraction[end], length(stfT))
 
