@@ -487,6 +487,10 @@ function prepareNumericalLinearSystem(numOperators; T=Float64,
         timePointsUsedForOneStep = timePointsUsedForOneStep,
         free_surface_rows = free_surface_rows,
         void_rows = void_rows,
+        # velocity sponge of the Cerjan padding (applied by the time marchers), nothing otherwise
+        sponge = (!isnothing(boundary_conditions) && hasproperty(boundary_conditions, :cerjan) &&
+                  !isnothing(boundary_conditions.cerjan)) ?
+            velocitySponge(boundary_conditions.cerjan, Tuple(spaceShape)) : nothing,
     )
 end
 
@@ -826,6 +830,16 @@ function applyLumpedFuturePredictor!(solution, predictor, rhs)
     solution
 end
 
+# velocity sponge carried by a prepared system (`nothing`: none, or Cerjan weights inside the operator)
+_prepared_sponge(prepared) = hasproperty(prepared, :sponge) ? prepared.sponge : nothing
+
+# u ← u_prev + G (u − u_prev) on the padding nodes, u_prev = the latest known field
+function _apply_prepared_sponge!(unknownField, knownField, sponge, NpointsSpace, NField)
+    (sponge === nothing || size(knownField, 3) == 0) && return unknownField
+    applyVelocitySponge!(vec(unknownField), vec(@view(knownField[:, :, end])), sponge, NpointsSpace, NField)
+    unknownField
+end
+
 """
     propagateLinearSystem(prepared, Nt, dt; sourceFull, output_stride=1,
         scheme=:direct, predictor_mode=:prepared, predictor_prepared=nothing,
@@ -884,6 +898,7 @@ function propagateLinearSystem(
     corrector_relaxation::Real=1.0,
     predictor_start::Symbol=:predictor,
     residual_stride::Integer=1,
+    sponge=_prepared_sponge(prepared),
 )
     Nt > 0 || throw(ArgumentError("Nt must be positive"))
     output_stride > 0 || throw(ArgumentError("output_stride must be positive"))
@@ -1028,6 +1043,8 @@ function propagateLinearSystem(
                 push!(corrector_iterations_per_step, iterations_used)
                 push!(corrector_relative_residuals, relative_residual)
             end
+            _apply_prepared_sponge!(unknownField, knownField, sponge,
+                prepared.NpointsSpace, prepared.NField)
             amplitude = maximum(abs, unknownField)
             if !isfinite(amplitude) || amplitude > blowup_limit
                 @warn "stopping propagation" solver_name step amplitude blowup_limit
@@ -1090,6 +1107,7 @@ function timeMarchingSchemeLinear(
     sparse_output=true,
     boundaryConditionForced=false,
     assume_constant_matrix=true,
+    sponge=_prepared_sponge(preparedLin),
 )
     mkpath(datadir("fieldResults"))
 
@@ -1185,6 +1203,7 @@ function timeMarchingSchemeLinear(
 
             u = factor \ b
             unknownField .= reshape(u, NpointsSpace, NField)
+            _apply_prepared_sponge!(unknownField, knownField, sponge, NpointsSpace, NField)
 
             if NknownTime > 0
                 if NknownTime > 1

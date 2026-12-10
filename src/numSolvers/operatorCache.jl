@@ -66,7 +66,8 @@ function volumeOperatorKey(recipeParameters, models; shape, Δ, cerjan=nothing, 
     key["operator_Δ"] = Tuple(Δ)
     key["operator_models"] = modelsHash(models)
     key["operator_cerjan"] = cerjan === nothing ? "none" :
-        string((cerjan.lower, cerjan.upper, cerjan.damping))
+        (cerjan.kind === :displacement ? string((cerjan.lower, cerjan.upper, cerjan.damping)) :
+            string((cerjan.lower, cerjan.upper, cerjan.damping, cerjan.kind)))   # old keys kept for :displacement
     key["operator_src"] = operatorSourceHash()
     key["operator_cache_version"] = OPERATOR_CACHE_VERSION
     key["julia"] = string(VERSION)
@@ -86,6 +87,7 @@ function packVolume(v)
         "free_surface_rows" => collect(v.free_surface_rows), "void_rows" => collect(v.void_rows),
         "b_size" => size(v.b_template), "b_eltype" => string(eltype(v.b_template)),
         "known_lhs_size" => size(v.known_lhs_template), "known_rhs_size" => size(v.known_rhs_template),
+        "sponge" => (hasproperty(v, :sponge) ? v.sponge : nothing),
     )
 end
 
@@ -101,6 +103,7 @@ function unpackVolume(d)
         NField=d["NField"], NForceField=d["NForceField"],
         timePointsUsedForOneStep=d["timePointsUsedForOneStep"],
         free_surface_rows=d["free_surface_rows"], void_rows=d["void_rows"],
+        sponge=get(d, "sponge", nothing),
     )
     _prepared_with_matrices(base, d["A"], d["L"], d["R"])
 end

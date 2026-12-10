@@ -201,18 +201,23 @@ function cutCell3DSystem(setup, volume, ls, modelsWhole; geometry::Symbol=:cut,
     @printf("  sparse products: %s, %d threads; max RSS %.1f GB\n", spmv, Threads.nthreads(), Sys.maxrss() / 2^30)
     return (Ar=ArOp, Lr=LrOp, Rsrc=Rsrc, E=E, predictor=predictor, solid=solid, extended=extended,
         solidPts=solidPts, Ns=Ns, NP=NP, NF=NF, Nwhole=Nwhole, geometry=geometry,
+        sponge=(hasproperty(volume, :sponge) ? volume.sponge : nothing),   # velocity sponge of the operator's CerjanBoundarySpec
         stats=(nCut=length(cut), nMerged=nMerged, nExtended=length(aggregation) - nMerged,
                nPinned=length(farVoid), selfCheck=worstSelf, rowsTime=tRows, spmv=spmv))
 end
 
 """
-    cutCell3DMarch(sys, steps, dt; forceValues!, onStep!, tol=1e-10, maxit=60, blowup=1e8)
+    cutCell3DMarch(sys, steps, dt; forceValues!, onStep!, tol=1e-10, maxit=60, blowup=1e8, sponge=:auto)
 
 March of run3D.jl. `forceValues!(fvals, n)` fills the source values (columns of sys.Rsrc) for
 the solve of u(n dt); `onStep!(u, n)` receives the full field u (point + NP (field-1)).
+`sponge = :auto` uses the velocity sponge of the volume operator (CerjanBoundarySpec kind
+:velocity, the default since 9 Dec 2026); `nothing` = none; or an explicit (idx, G).
+With the velocity sponge, give `cutCell3DSystem` cerjanDamping = operator_cerjan_damping(spec) = 0.
 """
 function cutCell3DMarch(sys, steps::Int, dt::Real; forceValues!::Function, onStep!::Function,
-        tol=1e-10, maxit=60, blowup=1e8, sponge=nothing)
+        tol=1e-10, maxit=60, blowup=1e8, sponge=:auto)
+    sponge === :auto && (sponge = hasproperty(sys, :sponge) ? sys.sponge : nothing)
     NP, NF, Ns = sys.NP, sys.NF, sys.Ns
     known = zeros(NP, NF, 2)
     nr = Ns * NF

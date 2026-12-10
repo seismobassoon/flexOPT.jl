@@ -227,6 +227,7 @@ function timeMarchingSchemePrepared(
             end
 
             timeStepOptimisationPrepared!(residual!, unknownField, knownField, knownForce, J, cache, F; boundaryConditionForced=boundaryConditionForced)
+            _apply_prepared_sponge!(unknownField, knownField, _prepared_sponge(prepared), NpointsSpace, NField)
 
             if NknownTime > 0
                 if NknownTime > 1
