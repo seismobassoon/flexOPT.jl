@@ -21,7 +21,8 @@ lambdaOPT = (rhoOp .* ((vpOp .* 1e3) .^ 2 .- 2 .* (vsOp .* 1e3) .^ 2) ./ rho0) .
 modelsOPT = [rhoOPT, lambdaOPT, muOPT]
 operatorDamping = SPONGE_KIND == "cerjan" ? cerjanDamping : 0.0   # velocity sponge: no weight in the operator
 cerjanSpec = CerjanBoundarySpec((cerjanCells, cerjanCells, cerjanCells),
-    (cerjanCells, cerjanCells, 0); damping=operatorDamping)
+    (cerjanCells, cerjanCells, 0); damping=operatorDamping,
+    kind=(SPONGE_KIND == "cerjan" ? :displacement : :velocity))   # src default is :velocity since 10 Dec 2026
 P = cerjanCells
 padLower = CartesianIndex(P, P, P)
 Nwhole = (Nx + 2P, Ny + 2P, Nz + P)

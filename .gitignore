@@ -40,3 +40,6 @@ tmp/*
 .DS_Store
 Thumbs.db
 .CondaPkg/
+
+# famous operators are committed on purpose (helpers/famousOperators.jl)
+!helpers/famousOperators/*.jld2
