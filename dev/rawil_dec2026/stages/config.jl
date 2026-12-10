@@ -63,6 +63,14 @@ VOID_CAP_CELLS = 3        # void layers kept above the highest topography (exten
 # ENV RAWIL_CERJAN_CELLS, RAWIL_CERJAN_DAMPING override (cached operators and traces follow the values).
 CERJAN_CELLS = Dict("tiny" => 20, "coarse" => 24)
 cerjanCells = parse(Int, get(ENV, "RAWIL_CERJAN_CELLS", string(CERJAN_CELLS[rawilCase])))
+# ENV RAWIL_SPONGE = velocity (default, 9 Dec) | cerjan. `cerjan` multiplies past DISPLACEMENTS in the
+# padding by exp(-d·dist²): it also pulls the static displacement of the source to zero there, i.e. it
+# acts as a spring under the padding, and the box rings at ~15 s (coherent over all stations, weaker on
+# the whole box whose padding is farther from the source). `velocity`: operator built without Cerjan
+# weights, and after each step u ← u_prev + G (u - u_prev) on the padding nodes, G = exp(-d·dist²):
+# only the increment is damped, a static field is left untouched (as Stacey in SPECFEM3D).
+SPONGE_KIND = get(ENV, "RAWIL_SPONGE", "velocity")
+SPONGE_KIND in ("velocity", "cerjan") || error("RAWIL_SPONGE must be velocity or cerjan")
 cerjanDamping = parse(Float64, get(ENV, "RAWIL_CERJAN_DAMPING", string(0.12 / cerjanCells^2)))
 duration = 40.0           # s, as the references
 courant = 0.20            # dt = courant * dx / (sqrt(3) * Vp_max), as dev/cutCells (0.20 dx / (√3 · 2 vp) there)

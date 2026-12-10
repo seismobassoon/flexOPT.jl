@@ -146,3 +146,23 @@ $R compare tiny
   weights (on displacements) keep pulling to zero in the padding.
 * Change: RAWIL_SOURCE_KIND = rate (default): time function stf = dMt/dt, marched field = velocity,
   no static field. `moment` keeps the previous behaviour. Not yet run.
+
+### 9 Dec 2026 — rate source changes nothing (as it must), velocity sponge
+
+* The run with RAWIL_SOURCE_KIND = rate gives the same traces as the moment source to 3 digits: the
+  system is linear and time-invariant, so the response to dMt/dt IS the time derivative of the response
+  to Mt. The rate source is kept (no differencing) but it is not a fix.
+* What the data say: no drift (station-mean displacement stays at the SPECFEM3D static offset, a few mm),
+  but a ~15 s oscillation around it, 70–80 % common to all stations, 2–3× weaker on the whole box (padding
+  farther from the source). Remaining hypothesis: the Cerjan weights act on displacements, so on the
+  static field they are a spring in the padding.
+* Test: RAWIL_SPONGE = velocity (default): operator without Cerjan weights, u ← u_prev + G (u − u_prev)
+  on the padding nodes after each step. `cerjan` keeps the old behaviour. Volume operator rebuilt.
+
+### 10 Dec 2026 — velocity sponge validated on the sub-box (OPT3 cut, time)
+
+* vs SPECFEM3D, 0.1 Hz, 40 s, medians over 28 stations: horizontal peak 0.96, misfit 0.156; vertical 0.97,
+  0.138 (A vs SPECFEM3D: 0.105 / 0.112). 0–15 s: 0.13 / 0.06 / 0.07. Late rms 25–40 s ≈ 7e-5 (SPECFEM3D 4e-5).
+  The ~15 s ringing came from the Cerjan weights on displacements; RAWIL_SPONGE = velocity is the default.
+* zigzag sub-box and the whole box still have the old Cerjan traces: to rerun.
+* freq self-check: crashed again in the WYYKK report (empty figure without Axis); fixed in the helper.

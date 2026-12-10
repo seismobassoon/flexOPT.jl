@@ -212,7 +212,7 @@ March of run3D.jl. `forceValues!(fvals, n)` fills the source values (columns of 
 the solve of u(n dt); `onStep!(u, n)` receives the full field u (point + NP (field-1)).
 """
 function cutCell3DMarch(sys, steps::Int, dt::Real; forceValues!::Function, onStep!::Function,
-        tol=1e-10, maxit=60, blowup=1e8)
+        tol=1e-10, maxit=60, blowup=1e8, sponge=nothing)
     NP, NF, Ns = sys.NP, sys.NF, sys.Ns
     known = zeros(NP, NF, 2)
     nr = Ns * NF
@@ -228,6 +228,12 @@ function cutCell3DMarch(sys, steps::Int, dt::Real; forceValues!::Function, onSte
         used, rel = cutCell3DBiCGStab!(ur, sys.Ar, rhs, sys.predictor, work; tol=tol, maxit=maxit)
         iters[n] = used; resid[n] = rel
         mul!(u, sys.E, ur)
+        if sponge !== nothing                     # damp only the increment on the padding nodes
+            @inbounds for c in 1:NF, (k, i) in enumerate(sponge.idx)
+                j = i + (c - 1) * NP
+                u[j] = known[i, c, 2] + sponge.G[k] * (u[j] - known[i, c, 2])
+            end
+        end
         amp = maximum(abs, u)
         if !isfinite(amp) || amp > blowup
             @warn "stopping: blow-up" n amp

@@ -76,7 +76,9 @@ end
 # src/compactSymbolicFunctions (always on) then has an empty grid and Makie throws. Skip that plot only;
 # every other case falls back to the src method unchanged (no edit in src/).
 function flexOPT.plotCompactSymbolicFunctions(csf::flexOPT.CompactSymbolicFunctions{2}, slots::Tuple{Int,Int}; kw...)
-    length(csf.nodes) < 2 && return flexOPT.Figure()
+    if length(csf.nodes) < 2                 # empty plot with the one Axis that save_report_plot expects
+        fig = flexOPT.Figure(); flexOPT.Axis(fig[1, 1]); return fig
+    end
     invoke(flexOPT.plotCompactSymbolicFunctions, Tuple{flexOPT.CompactSymbolicFunctions,NTuple}, csf, slots; kw...)
 end
 

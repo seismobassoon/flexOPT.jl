@@ -16,7 +16,7 @@ optCacheParams = Dict{String,Any}(
     "voidCap" => VOID_CAP_CELLS,
     "dt" => dtOPT, "duration" => duration,
     "cerjan" => (cells=cerjanCells, damping=cerjanDamping),
-    "sourceKind" => SOURCE_KIND,
+    "sourceKind" => SOURCE_KIND, "sponge" => SPONGE_KIND,
     "source" => (E=srcE, N=srcN, z=srcZ, M0=M0, M=Tuple(mt), sigmaCells=SOURCE_SIGMA_CELLS,
                  radiusSigmas=SOURCE_RADIUS_SIGMAS, stfHash=string(hash(stfV); base=16)),
     "stations" => string(hash((stationNames, stationE, stationN)); base=16),

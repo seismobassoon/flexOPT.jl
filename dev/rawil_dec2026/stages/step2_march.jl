@@ -92,8 +92,20 @@ function rawilRecord!(u, n)
     end
     nothing
 end
+# velocity sponge (RAWIL_SPONGE = velocity): padding nodes and their per-step factor G = exp(-d·dist²)
+sponge = nothing
+if SPONGE_KIND == "velocity"
+    spIdx = Int[]; spG = Float64[]
+    for I in CartesianIndices(Nwhole)
+        Im = I - padLower
+        d2 = sum(max(0, 1 - Im[d], Im[d] - (Nx, Ny, Nz)[d])^2 for d in 1:3)
+        d2 > 0 && (push!(spIdx, LIw[I]); push!(spG, exp(-cerjanDamping * d2)))
+    end
+    sponge = (idx=spIdx, G=spG)
+    @printf("velocity sponge: %d padding nodes, G from %.4f to %.4f per step\n", length(spIdx), maximum(spG), minimum(spG))
+end
 march = cutCell3DMarch(sys, optSteps_, dtOPT; forceValues! = rawilForce!, onStep! = rawilRecord!,
-    tol=solverTolerance, maxit=solverMaxIterations)
+    tol=solverTolerance, maxit=solverMaxIterations, sponge=sponge)
 lastStep = march.lastStep
 
 Dict{String,Any}(

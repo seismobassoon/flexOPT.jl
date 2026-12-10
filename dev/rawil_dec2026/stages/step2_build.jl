@@ -19,8 +19,9 @@ lambdaOPT = (rhoOp .* ((vpOp .* 1e3) .^ 2 .- 2 .* (vsOp .* 1e3) .^ 2) ./ rho0) .
 @assert all(isfinite, lambdaOPT) && all(isfinite, muOPT) && minimum(rhoOPT) > 0
 @assert minimum(lambdaOPT .+ (2 / 3) .* muOPT) > 0 "negative bulk modulus"
 modelsOPT = [rhoOPT, lambdaOPT, muOPT]
+operatorDamping = SPONGE_KIND == "cerjan" ? cerjanDamping : 0.0   # velocity sponge: no weight in the operator
 cerjanSpec = CerjanBoundarySpec((cerjanCells, cerjanCells, cerjanCells),
-    (cerjanCells, cerjanCells, 0); damping=cerjanDamping)
+    (cerjanCells, cerjanCells, 0); damping=operatorDamping)
 P = cerjanCells
 padLower = CartesianIndex(P, P, P)
 Nwhole = (Nx + 2P, Ny + 2P, Nz + P)
@@ -70,7 +71,7 @@ selfCheckNode = srcIdx[argmin([(xw[I[1]] - xs)^2 + (yw[I[2]] - ys)^2 + (zw[I[3]]
 
 println("  building the $(GEOMETRY) free surface ..."); flush(stdout)
 sys = cutCell3DSystem(cutSetup, volume, levelSet, modelsWhole; geometry=GEOMETRY, padLower=padLower,
-    Nmodel=(Nx, Ny, Nz), cerjanDamping=cerjanDamping, selfCheckNode=selfCheckNode, sourceColumns=srcCols)
+    Nmodel=(Nx, Ny, Nz), cerjanDamping=operatorDamping, selfCheckNode=selfCheckNode, sourceColumns=srcCols)
 volume = nothing; modelsWhole = nothing; φWhole = nothing
 GC.gc()
 operatorTimings = (volume=opInfo.seconds, volumeFromCache=opInfo.loaded, rows=sys.stats.rowsTime)
