@@ -275,7 +275,7 @@ function numericalOperatorConstruction(params::Dict)
                     "absorbingBoundaries, not both",
                 ))
             absorbingBoundaries = cerjan_padding(boundaryConditions.cerjan)
-            cerjanDamping = boundaryConditions.cerjan.damping
+            cerjanDamping = operator_cerjan_damping(boundaryConditions.cerjan)   # 0 for the velocity sponge
         end
     end
     costLHS=numericalOperatorConstruction(optRec,modelFam,"left";absorbingBoundaries=absorbingBoundaries,maskedRegionInSpace=maskedRegionInSpace,freeSurfaceBoundary=freeSurfaceBoundary,cerjanDamping=cerjanDamping,backend=backend,representation=representation,coefficient_type=coefficient_type,compatibility_outputs=compatibility_outputs)

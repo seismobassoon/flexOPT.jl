@@ -5,6 +5,7 @@ using LinearAlgebra
 export FreeSurfacePointSet, CerjanBoundarySpec, BoundaryConditionSet
 export famousBoundaryConditions, free_surface_points
 export cerjan_padding, boundary_geometry
+export velocitySponge, applyVelocitySponge!, operator_cerjan_damping
 
 """
     FreeSurfacePointSet(points, normals)
@@ -27,26 +28,92 @@ struct FreeSurfacePointSet{N,T<:Real}
 end
 
 """
-    CerjanBoundarySpec(lower, upper; damping=0.0053)
+    CerjanBoundarySpec(lower, upper; damping=0.0053, kind=:velocity)
 
 Number of grid points appended on the lower and upper side of every spatial
 axis. For example, a 2D x-z model with no absorbing layer above the physical
 free surface can use `lower=(12, 12), upper=(12, 0)`.
+
+`kind` says what the absorbing layer damps, with the per-step factor
+G = exp(-damping * dist²) (dist = distance in cells to the physical box):
+
+* `:velocity` (default since 9 Dec 2026): the operator is built WITHOUT weights,
+  and the time marcher damps only the increment on the padding nodes after every
+  step, u ← u_prev + G (u − u_prev) (`velocitySponge`, `applyVelocitySponge!`).
+  A static field is left untouched (as Stacey in SPECFEM3D).
+* `:displacement` (the previous behaviour): the weights multiply the past
+  displacements inside the operator. At long periods (wavelength longer than the
+  layer) this pulls the field back to zero like a spring and the box rings after
+  the direct wave (dev/rawil_dec2026 and dev/asama_dec2026, 9 Dec 2026).
 """
 struct CerjanBoundarySpec{N,T<:Real}
     lower::NTuple{N,Int}
     upper::NTuple{N,Int}
     damping::T
+    kind::Symbol
     function CerjanBoundarySpec(
         lower::NTuple{N,Int},
         upper::NTuple{N,Int};
         damping::T=0.0053,
+        kind::Symbol=:velocity,
     ) where {N,T<:Real}
         all(>=(0), lower) && all(>=(0), upper) ||
             throw(ArgumentError("Cerjan widths must be non-negative"))
         damping >= 0 || throw(ArgumentError("Cerjan damping must be non-negative"))
-        new{N,T}(lower, upper, damping)
+        kind in (:velocity, :displacement) ||
+            throw(ArgumentError("Cerjan kind must be :velocity or :displacement"))
+        new{N,T}(lower, upper, damping, kind)
     end
+end
+
+"damping put inside the operator: 0 for the velocity sponge (it acts in the time marcher)"
+operator_cerjan_damping(spec::CerjanBoundarySpec) =
+    spec.kind === :displacement ? spec.damping : zero(spec.damping)
+
+"""
+    velocitySponge(spec, wholeShape) -> (idx, G) or nothing
+
+Padding nodes of the whole grid (linear indices, physical box + `spec` padding)
+and their per-step factor G = exp(-damping * dist²). `nothing` for
+`kind = :displacement` (the weights are then inside the operator).
+"""
+function velocitySponge(spec::CerjanBoundarySpec{N}, wholeShape::NTuple{N,Int}) where {N}
+    spec.kind === :velocity || return nothing
+    inner = ntuple(d -> wholeShape[d] - spec.lower[d] - spec.upper[d], N)
+    all(>(0), inner) || throw(DimensionMismatch("grid $wholeShape is smaller than the Cerjan padding"))
+    LI = LinearIndices(wholeShape)
+    idx = Int[]
+    G = Float64[]
+    for I in CartesianIndices(wholeShape)
+        d2 = 0
+        for d in 1:N
+            p = I[d] - spec.lower[d]                       # 1..inner[d] inside the box
+            d2 += max(0, 1 - p, p - inner[d])^2
+        end
+        d2 > 0 || continue
+        push!(idx, LI[I])
+        push!(G, exp(-Float64(spec.damping) * d2))
+    end
+    (idx=idx, G=G)
+end
+
+"""
+    applyVelocitySponge!(u, uPrevious, sponge, NpointsSpace, NField)
+
+u ← u_prev + G (u − u_prev) on the padding nodes; `u` and `uPrevious` are laid
+out field by field (point + NpointsSpace (field − 1)). No-op for `nothing`.
+"""
+function applyVelocitySponge!(u::AbstractVector, uPrevious::AbstractVector, sponge,
+                              NpointsSpace::Integer, NField::Integer)
+    sponge === nothing && return u
+    @inbounds for c in 1:NField
+        offset = (c - 1) * NpointsSpace
+        for (k, i) in enumerate(sponge.idx)
+            j = i + offset
+            u[j] = uPrevious[j] + sponge.G[k] * (u[j] - uPrevious[j])
+        end
+    end
+    u
 end
 
 Base.@kwdef struct BoundaryConditionSet{F,C,M}

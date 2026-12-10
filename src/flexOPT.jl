@@ -63,6 +63,7 @@ module flexOPT
     include("../src/motorsOPT/famousBoundaryConditions.jl")
     export CerjanBoundarySpec, BoundaryConditionSet, boundary_geometry
     export cerjan_padding, famousBoundaryConditions
+    export velocitySponge, applyVelocitySponge!, operator_cerjan_damping
     # moment theory of the test function W (Claude-authored, Nov 2026)
     include("../src/motorsOPT/testFunctionMoments.jl")
     using .TestFunctionMoments
