@@ -1,4 +1,4 @@
-# dev/asama_dec2026/stages/freq.jl -- STEP 7: frequency domain, visco-elastic (constant Q), toward FWI
+# dev/asama_dec2026/stages/freq.jl -- STEP 7: frequency domain, visco-elastic, toward FWI
 #
 # Visco-elastic time marching is still in progress in flexOPT. For a SMALL box the frequency
 # domain gives it directly: one sparse LU per frequency, then every source and the adjoint
@@ -10,8 +10,8 @@
 #             dx = FREQ.dx, model C (vpW, vsW, rhoW of model.jl) trilinearly resampled,
 #             FREQ.sponge cells of mass damping on all six faces (as dev/japanTrench f_grid.jl)
 #   operator  OPT3 of famousEquation "3DsismoFreqIsoHetero" (the recipe of dev/japanTrench):
-#             A(ω) = K0 + c(ω) K1 − ω² M + iω Mg,   c(ω) = (2/π) ln(ω/ω_ref) + i  (constant Q,
-#             Kjartansson-like dispersion to first order); K0, K1 linear in (λ, μ), so a model
+#             A(ω) = K0 + c(ω) K1 − ω² M + iω Mg,   c(ω) = (2/π) ln(ω/ω_ref) + i  (here: nearly
+#             constant Q, Kjartansson-like to first order; any other c(ω) / law is possible); K0, K1 linear in (λ, μ), so a model
 #             change is another assembly, never a new recipe
 #   "true"    background + FREQ.anomalies (dlnVs, Vp and ρ kept), data d = P u_true
 #   FWI       χ = ½ Σ_ω Σ_s |P u − d|²;  adjoint A^H λ = P^T (P u − d) with the SAME LU;

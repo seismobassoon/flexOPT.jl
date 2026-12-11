@@ -1,0 +1,465 @@
+% dev/asama_dec2026/guide/asama_flexOPT_guide.tex -- the student's guide to the Asama example
+% Build: cd dev/asama_dec2026/guide && xelatex asama_flexOPT_guide.tex (twice). Figures are read from ../outputs/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Helvetica Neue}
+\setmonofont[Scale=0.86]{Menlo}
+\usepackage{graphicx,booktabs,xcolor,fancyvrb,enumitem,hyperref,amsmath}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+\definecolor{codebg}{gray}{0.95}
+\fvset{fontsize=\footnotesize,frame=single,framesep=2mm,rulecolor=\color{gray!50}}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\newcommand{\fig}[2]{\IfFileExists{../outputs/#1}{\begin{center}\includegraphics[width=#2\linewidth]{../outputs/#1}\end{center}}{\begin{center}\fbox{\small figure \texttt{outputs/#1}: run the step first}\end{center}}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{flexOPT in 3-D, step by step}\\[2pt]\large The Asama example (\texttt{dev/asama\_dec2026})}
+\author{Handoff guide, 11 December 2026}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+\begin{center}\begin{minipage}{0.9\linewidth}\small
+This guide walks through one complete 3-D application of flexOPT: from public data (iasp91, CRUST1.0,
+NIED, the GMT relief, the Hi-net station list) to an elastic wave simulation with the true topography as
+a free surface, a benchmark against SPECFEM3D, a frequency-domain waveform-inversion step, and a test of
+predicting the incoming teleseismic wavefield from the first wavelets at four Hi-net stations.
+Every command below is taken from the code in \code{dev/asama\_dec2026/}; the full story of each
+decision is in its \code{README.md}.
+\end{minipage}\end{center}
+
+\section*{Foreword: where your work fits}
+\addcontentsline{toc}{section}{Foreword: where your work fits}
+
+This example does not start from scratch. It builds directly on what you have shown over the past six
+months with the classical OPT3 code in Fortran (2-D P-SV), and two of your results shape the plan described here.
+
+\textbf{Cycle skipping.} Your inversions showed that large anomalies are imaged badly when the waveforms
+are fitted at the dominant frequency. That is cycle skipping: at $\sim$1 Hz a wrong starting model can be off
+by more than half a period, and the inversion locks onto the wrong cycle. The observed records contain lower
+frequencies than the dominant 1 Hz. To compare synthetics with data accurately, we need to start from those
+low frequencies and go up step by step. The frequency domain is the natural tool for that: you choose exactly
+which frequencies you fit, attenuation enters directly through $Q$, and many sources cost little once the
+matrix is factorised. The time domain stays necessary: for large boxes, and for separating the first arrivals from
+the coda in time windows. This is why the guide presents \emph{both} solvers (\S8, \S10). They complement each
+other; neither replaces the other.
+
+\textbf{Injection by the representation theorem.} Your global 2-D simulations, whose wavefield you injected
+into a local domain, showed how the representation theorem carries a teleseismic wave into a box. The
+injection test of \S9 and the plan of \S10 are the 3-D flexOPT version of the same idea, extended so that the
+injected field is \emph{estimated} from the first arrivals at a few stations rather than computed from a known source.
+
+So the 3-D work in this guide continues your 2-D work rather than replacing it. Your 2-D code and your experience
+with it are the reference against which these 3-D runs should be checked, and the natural place to test the
+low-to-high frequency strategy before it is used in 3-D.
+
+\textbf{First, your paper.} The priority is to finish your 2-D experiments and publish them as a paper of
+their own: the cycle-skipping results and the injection by the representation theorem stand on their own and
+come first. flexOPT does not redo that work and is not meant to. This guide is there so that you know the 3-D
+tools when you are ready to use them, after or alongside the 2-D paper, not instead of it.
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Before you start}
+
+\subsection*{Rules of the repository}
+\begin{itemize}
+\item \textbf{Never modify \code{src/} without asking Nobuaki Fuji first.} Your code goes in
+  \code{dev/<your\_project>/} (scripts), \code{helpers/} (reusable functions) or \code{notebooks/}.
+\item Default scheme: \textbf{OPT3}. Compare waveforms as raw traces (no normalisation), plotted as wiggles.
+\item Every \code{dev/<project>/README.md} holds the plan, the status and the open questions: read it first,
+  write your decisions there.
+\end{itemize}
+
+\subsection*{Running the example}
+From the repository root. \code{FLEXOPT\_CPU\_RECIPE=1} builds the OPT recipes in Float64 on the CPU
+(do \emph{not} load Metal for these runs: the recipes would be Float32).
+\begin{Verbatim}
+julia --project=. -t auto dev/asama_dec2026/run.jl model tiny
+julia --project=. -t auto dev/asama_dec2026/run.jl stations tiny
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/asama_dec2026/run.jl cutcells tiny
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/asama_dec2026/run.jl wave tiny
+julia --project=. -t auto dev/asama_dec2026/run.jl specfem tiny
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/asama_dec2026/run.jl compare tiny
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t 2    dev/asama_dec2026/run.jl freq tiny
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t 8    dev/asama_dec2026/run.jl injection tiny
+\end{Verbatim}
+Or in one REPL (fastest when you iterate):
+\begin{Verbatim}
+include("dev/asama_dec2026/run.jl"); asama("stations", "tiny"); asama("cutcells", "tiny")
+\end{Verbatim}
+
+\textbf{Caching.} Every expensive result is stored with \code{myProduceOrLoad(params, dir, prefix)}: the
+file name is a hash of \code{params}, so changing a parameter gives a new file and an unchanged one is
+loaded in seconds. Caches: \code{data/dev/asama\_dec2026/} (stages), \code{data/operators/} (volume
+operators), \code{data/semiSymbolic/} (recipes). Add \code{--redo=<stage>} to recompute one stage.
+Changing the \emph{code} of a stage is not seen by the hash: bump its string in \code{codeVersions.jl}.
+Figures go to \code{dev/asama\_dec2026/outputs/<step>\_<case>/} (not in git).
+
+\textbf{Cases.} \code{tiny}: box $\pm 25$ km, $dx = 1$ km, 15 km below sea level, Ricker 6 s, 4 Hi-net
+stations (the one that has been run). \code{fine}: $\pm 12$ km, $dx = 500$ m, Ricker 3 s (configured, not run).
+All choices are in \code{stages/config.jl}.
+
+%=====================================================================
+\section{A local Cartesian box from a point $p_0$}
+
+\code{GeoPoints.constructLocalBox} builds a \emph{true} Cartesian frame tangent to the Earth at $p_0$:
+$x$ along \code{axis\_angle\_deg} (90 = east), $y$ north, $z$ the geocentric radial direction at $p_0$, origin
+at sea level under $p_0$. Every node carries its \code{GeoPoint} (latitude, longitude, altitude above
+WGS84) and its effective radius (to read a 1-D model by radius).
+\begin{Verbatim}
+p0  = GeoPoint(36.4063, 138.5231)                 # Asama summit (lat, lon), sea level
+box = constructLocalBox(p0, dx, dx, dx,            # dx, dy, dz (m)
+        -25e3, 25e3, -25e3, 25e3, altMin, altMax;  # x, y, z ranges (m)
+        axis_angle_deg = 90.0)                     # x = east
+geoBox = box.allGridsInGeoPoints                   # Nx × Ny × Nz GeoPoints
+xBox = [p.xyz[1] for p in box.allGridsInCartesian[:, 1, 1]]
+boxR, boxOrigin = box.rotationMatrix, box.pOriginECEF   # columns of boxR = x, y, z in ECEF
+toBox(ecef)    = boxR' * (ecef - boxOrigin)             # ECEF -> box (m)
+toGeo(x, y, z) = GeoPoint(boxOrigin + boxR * SVector(x, y, z))
+\end{Verbatim}
+Far from $p_0$, sea level drops below the tangent plane ($d^2/2R$: 50 m at 25 km): \code{box.jl} lowers the
+bottom by that much so that every column reaches the requested depth.
+
+\textbf{The true surface in the box frame} (\code{surface.jl}). The cut cells need $h(x,y)$, the height of
+the surface \emph{in the box frame} (not the elevation): for each $(x,y)$, take \code{toGeo(x, y, 0)}, read the
+DEM (GMT \code{@earth\_relief\_03s}, cached in \code{data/topoViaGMT}), and correct by the altitude of the
+tangent plane. \code{surfaceAt(x, y)} interpolates it. The same $h$ is used by the cut cells, the station
+normals and SPECFEM3D's top interface.
+
+%=====================================================================
+\section{A 3-D model: iasp91, CRUST1.0, NIED}
+
+Three models on the same grid, each adding information (\code{model.jl}):
+\begin{Verbatim}
+@eval planet1D my1DDSMmodel = getSet1Dmodel!(:iasp)     # iasp91 instead of PREM (env.jl)
+a = getParamsAndTopo(geoBox, copy(box.effectiveRadii), precisionKm;
+        VpAir = 0.314, ρAir = 0.001, velocity_model = :planet1D)   # A: ρ, Vpv, Vsv, Qμ, Qκ + air
+pr = crust1Profile(lat, lon); s = crust1Sample(pr, altKm)       # B: CRUST1.0 (stages/crust1.jl)
+GeoPoints.apply_nied_velocity_model!(C, geoPoints;              # C: NIED Vp, Vs
+        source = niedVelocitySource, confidence_max = 0.8,
+        outside = :planet1D, low_confidence = :planet1D)
+\end{Verbatim}
+\begin{itemize}
+\item \textbf{A} iasp91 at every node's effective radius; nodes above the DEM are air.
+\item \textbf{B} = A + CRUST1.0 (downloaded once into \code{data/crust1.0}, bilinear between 1° cells).
+  The layers are \emph{hung from the true surface}: CRUST1.0's own top is a 1° average (0.9 km at Asama,
+  the summit is at 2.5 km), so all its boundaries are shifted by $h_\text{true} - \text{top}_\text{CRUST}$.
+\item \textbf{C} = B + NIED 3-D $V_p, V_s$ where its confidence $\le 0.8$ ($\rho$, $Q$ stay from B).
+\item For the waves (model C): $V_s \ge 1.5$ km/s, $V_p \ge 1.6\,V_s$, and every column extended upwards
+  from its top solid node (with cut cells, the free surface is the level set, not the air cells).
+\end{itemize}
+\fig{model_tiny/model_sections.png}{0.95}
+
+%=====================================================================
+\section{Hi-net stations: normals and ZNE components}
+
+\begin{Verbatim}
+hinet = fetch_nied_stations(; network = :HiNet, active_only = true)   # 757 stations, public list
+E, N, U = GeoPoints.enuBasis(GeoPoint(lat, lon))     # U = ellipsoid normal = a seismometer's vertical
+RZNE = vcat(U', N', E') * boxR                       # u_ZNE = RZNE * u_xyz (box components)
+\end{Verbatim}
+\begin{itemize}
+\item \textbf{Normal of the topography} at every station from the DEM gradient,
+  $n = (-\partial_E e, -\partial_N e, 1)/|\cdot|$ (\code{demNormal} in \code{stations.jl});
+  all of Japan with the 15 s DEM in \code{hinet\_normals\_all.csv} (in \code{outputs/stations\_tiny/}).
+  It depends strongly on the baseline: SMNH is tilted 21° at 90 m, 2.4° at 1 km.
+\item \textbf{The topographic normal is not the Z of ZNE.} A borehole seismometer is levelled to gravity:
+  its Z is the \emph{ellipsoid normal} $U$ at the station (geodetic latitude, \code{enuBasis}), which is the
+  plumb line to within arcseconds and differs from the geocentric radius by up to 0.19° at 36°N. The
+  topographic normal (the map below) is only what the free surface sees (traction-free along $n$) and what the
+  cut-cell geometry uses.
+\item \textbf{The box $z$ is not the local vertical} away from $p_0$ (Earth curvature, meridian convergence):
+  0.1–0.3° here, hence the rotation \code{RZNE} per station. Sensors are placed at their borehole depth.
+\end{itemize}
+\fig{stations_tiny/stations_normals.png}{0.95}
+
+%=====================================================================
+\section{Cut cells: OPT3 and OPT5 on the true surface}
+
+\begin{Verbatim}
+ls    = flexOPT.levelSetFromHeight((x, y) -> surfaceAt(x, y), (xBox, yBox, zBox))  # φ = z − h
+geom  = flexOPT.CutCellGeometry(ls; maxDegree = 9)          # OPT3: 9, OPT5: 13 (scheme.maxDegree)
+cut   = flexOPT.cutNodes(geom)                               # rows to recompute with the moments
+agg   = flexOPT.sliverAggregation(geom; extension = :linear, reach = 1)   # OPT5: :cubic, reach 2
+solid = flexOPT.sideMask(ls)
+\end{Verbatim}
+\begin{itemize}
+\item \code{CutCellGeometry}: per cell the solid fraction and, for cut cells, the exact moments
+  $\int x^a y^b z^c$ over the solid part up to the degree the test functions need. \code{zigzag = true} gives
+  the staircase on the same grid, for comparison.
+\item Void nodes read by a cut row are \textbf{extended} from the solid (Lagrange extrapolation along the
+  inward normal); void nodes whose support only grazes the solid (slivers) are \textbf{merged}.
+\item Tiny box: 2987 cut cells; OPT3 3075 merged + 2961 extended void nodes; OPT5 3075 + 5871.
+  The OPT5 moments take $\sim$40 min (cached).
+\end{itemize}
+\fig{cutcells_tiny/cutcells_section.png}{0.95}
+
+%=====================================================================
+\section{Operators and the time march}
+
+The 3-D chain validated against SPECFEM3D in \code{dev/cutCells} is packaged in
+\code{helpers/cutCellElastic3D.jl}:
+\begin{Verbatim}
+setup = cutCell3DSetup(; scheme = "OPT3")       # weak-form recipe, cached in data/semiSymbolic
+# models scaled by ρ0 and (dt/dx)²: [ρ/ρ0, λ/ρ0 (dt/dx)², μ/ρ0 (dt/dx)²]
+cerjan = CerjanBoundarySpec((P, P, P), (P, P, 0); damping = 0.12 / P^2)   # 4 sides + bottom
+family = (models = modelsOPT, modelPoints = getModelPoints(modelsOPT[1], 3, timeMarching),
+          Δ = (1.0, 1.0, 1.0, 1.0), modelName = "asama_...")
+key = volumeOperatorKey(setup.parameters, modelsOPT; shape = Nwhole, Δ = family.Δ,
+          cerjan = cerjan, modelName = family.modelName, representation = "matrixfree")
+volume, info = cachedVolumeOperator(key; label = "asama_OPT3_tiny") do
+    prepareLinearSystem(numericalOperatorConstruction(Dict{String,Any}(
+        "optRec" => setup.recipe, "modelFam" => family,
+        "absorbingBoundaries" => nothing, "maskedRegionInSpace" => nothing,
+        "boundaryConditions" => BoundaryConditionSet(cerjan = cerjan),
+        "representation" => "matrixfree"))["numOperators"])
+end
+sys = cutCell3DSystem(setup, volume, levelSet, modelsWhole; geometry = :cut,
+          padLower, Nmodel, cerjanDamping = flexOPT.operator_cerjan_damping(cerjan),
+          selfCheckNode, sourceColumns)            # cut rows on the true surface (~20 min)
+march = cutCell3DMarch(sys, steps, dt; forceValues! = force!, onStep! = record!)
+\end{Verbatim}
+\begin{itemize}
+\item \code{prepareLinearSystem} splits the operator into $A$ (unknown $u^{n+1}$), $L$ (known past fields)
+  and $R$ (forces). The cut-cell system condenses it on the material nodes and marches
+  $A_r u_r = -L_r u_\text{known} + R_r f$ with BiCGStab (tolerance $10^{-10}$, 6–11 iterations per step).
+\item \textbf{Absorbing layer (changed on 10 Dec 2026).} \code{CerjanBoundarySpec} now has
+  \code{kind = :velocity} by default: no weights in the operator, and after every step
+  $u \leftarrow u_\text{prev} + G\,(u - u_\text{prev})$ on the padding nodes, $G = e^{-d\,\text{dist}^2}$.
+  The old \code{kind = :displacement} (weights on past displacements) makes the box ring at long periods.
+  The sponge is carried by the prepared system and applied automatically by the src time marchers and by
+  \code{cutCell3DMarch}.
+\item \textbf{Plane waves from below} (\code{planewave\_sheet.jl}): a sheet of body forces at 11 km depth,
+  moment density $m = M\,w(x,y)\,G(z)\,r(t - t_0 - \tau(x,y))$; P: $f = -\nabla m$; SV: $f = \nabla m \times a$.
+\item Tiny box: whole grid $81\times81\times38$, 1774 steps of 0.017 s, peak 32 GB. Operator build
+  40–90 min (cached), cut rows $\sim$20 min, march 7–10 min per wave.
+\end{itemize}
+\fig{wave_tiny/wave_P_section.png}{0.85}
+
+%=====================================================================
+\section{Benchmarks}
+
+\subsection{The absorbing layer (\code{sponge\_check.jl})}
+An 8 km OPT3 box, point force, 8-cell layer on all faces, marched with the src
+\code{propagateLinearSystem}. Same direct wave; after it the velocity sponge leaves $\sim$1.5\,\% of the
+peak, the old displacement Cerjan $\sim$45\,\% (worse than no absorber, $\sim$25\,\%).
+\fig{sponge_check.png}{0.7}
+
+\subsection{flexOPT vs SPECFEM3D on Asama (\code{specfem}, \code{compare})}
+Same nodal model (tomography file), same $h(x,y)$ as SPECFEM3D's top interface, same sheet forces (one
+\code{FORCESOLUTION} per node and term), same receivers, Stacey outside a 10 km margin.
+Raw displacement, one scale, no normalisation. Whole-trace relative misfit (median):
+P 0.38–0.45, S 0.24–0.26 (it was 1.3–2.1 with the old Cerjan layer).
+\fig{compare_tiny/compare_P_lines.png}{0.95}
+
+\subsection*{Validation status (say it honestly)}
+\begin{itemize}
+\item OPT3 cut cells: validated vs SPECFEM2D/3D on tilted planes (\code{dev/cutCells}, 3–5\,\%).
+\item Real topography: Asama P 0.4, S 0.25 (above); \code{dev/rawil\_dec2026} is the other real case.
+\item OPT5 3-D cut cells: geometry done, propagation not run yet (recipe build too slow on the Mac).
+\end{itemize}
+
+%=====================================================================
+\section{Visco-elasticity in the frequency domain and one FWI step (\code{freq})}
+
+Visco-elastic time marching is still in progress in flexOPT; for a small box the frequency domain
+gives it directly. In this example the operator is
+\[ A(\omega) = K_0 + c(\omega) K_1 - \omega^2 M + i\omega M_g,\qquad c(\omega) = \tfrac{2}{\pi}\ln(\omega/\omega_\text{ref}) + i, \]
+where $K_1$ carries the anelastic part of the moduli. In the frequency domain $Q$ is applied simply by
+modifying $\mu$ and $\lambda$: they become complex and frequency dependent,
+\[ \mu(\omega) = \mu + c(\omega)\,\frac{\mu}{Q_\mu},\qquad
+   \lambda(\omega) = \lambda + c(\omega)\Big(\frac{\kappa}{Q_\kappa} - \frac{2}{3}\frac{\mu}{Q_\mu}\Big),\qquad \kappa = \lambda + \tfrac{2}{3}\mu, \]
+and since the operator is linear in $(\lambda, \mu)$, $K_0$ is assembled with $(\lambda, \mu)$ and $K_1$ with
+the anelastic parts (\code{qParts} in \code{freq.jl}). This is one choice of the frequency dependence, not a
+restriction: any $c(\omega)$, or any other anelastic law, only changes how the assembled matrices are combined
+at each frequency, never the recipe.
+
+The frequency domain is also an interesting way to handle the \textbf{low-frequency waves}. At low frequency
+the incoming wavefronts are very simple for many phases (nearly plane, smooth delays), so the injection of
+\S9--10 needs few parameters there, and the waveforms are far from cycle skipping. Starting from the lowest
+frequencies and moving up is the natural path for both the injection and the structure.
+A buried cube $\pm3.5$ km around 8 km depth (model C, $dx$ 500 m), two anomalies ($-15\,\%$ and
+$+8\,\%$ $V_s$), 9 sources, 128 receivers, 0.5–1 Hz. One LU per frequency reused for all sources and for
+the adjoint ($A^H\lambda = $ residual); gradient from the strains of $u$ and $\lambda$; line search.
+\begin{Verbatim}
+# recipe: famousEquationType "3DsismoFreqIsoHetero" (OPT3, 1 time point), cached in data/semiSymbolic
+assemble(models, label) = cachedVolumeOperator(volumeOperatorKey(recipeParameters, models;
+        shape = size(models[1]), Δ = (1.0, 1.0, 1.0), domain = "frequency"); label) do
+    prepareLinearSystem(numericalOperatorConstruction(Dict{String,Any}("optRec" => recipe,
+        "modelFam" => (models = models, modelPoints = size(models[1]), Δ = (1.0, 1.0, 1.0), modelName = label),
+        "absorbingBoundaries" => nothing, "maskedRegionInSpace" => nothing,
+        "representation" => "matrixfree"))["numOperators"])
+end[1].A_unknown
+M  = assemble([ρ/ρ0, 0, 0], "M");   Mg = assemble([ρ/ρ0 .* γ, 0, 0], "Mg")   # γ: sponge damping
+K0 = assemble([0, λ, μ] .* scale, "K0"); K1 = assemble([0, λQ, μQ] .* scale, "K1")  # Q parts
+A(ω) = K0 + ((2/π) * log(ω / ωref) + im) * K1 - ω^2 * M + im * ω * Mg
+F = lu(A(ω));  U = F \ B          # all sources at once (B = R * forces)
+Λ = F' \ residual                  # adjoint with the SAME factorisation
+\end{Verbatim}
+Misfit $100\,\% \to 16\,\%$ in one step; the low-$V_s$ body is recovered with the right sign and place.
+\textbf{The LU must be improved}: 59\,k unknowns already give 168\,M fill entries (16 GB); 0.21\,M
+unknowns did not finish one factorisation in 30 min. Next: nested dissection / block low-rank
+(MUMPS, STRUMPACK) or an iterative solver with a good preconditioner.
+\fig{freq_tiny/freq_fwi.png}{0.95}
+
+%=====================================================================
+\section{Predicting the incoming wave from the first wavelets (\code{injection})}
+\label{sec:injection}
+
+\textbf{Idea.} For teleseismic P, S, ScS we do not need the CMT or the source time function: the box only
+needs the wavefield on its faces. The Pacific slab bends the wavefronts, so they are not plane waves.
+We describe the incoming wave by a few numbers and estimate them from the first wavelets at the few
+Hi-net stations in the box, in the current (smooth) model, and re-estimate them at every iteration.
+
+\textbf{Parametrisation} (\code{stages/injection.jl}): the sheet of \S6 with a delay surface
+\[ \tau(x,y) = t_s + p_x x + p_y y + a\,(x/H)^2 + b\,(y/H)^2 \]
+and an amplitude $A$; the force pattern follows the local slowness $\nabla\tau$.
+\textbf{Test.} Data: model C (with NIED), true $\theta = (A, t_s, p_x, p_y, a, b) = (1.4,\,0.6\text{ s},\,
+0.035,\,-0.040\text{ s/km},\,0.45,\,-0.25\text{ s})$, recorded at the 4 Hi-net sensors (3 components).
+Fit: in model B (no NIED, the ``smooth starting model''), only $t \le T_w$ (first wavelets), Gauss–Newton
+with $A$ in closed form and finite-difference marches for the delays. Two descriptions:
+a \emph{plane wave} ($t_s, p_x, p_y$) and a \emph{bent wavefront} (all five).
+\textbf{Check:} the 40 receivers on the E-W and N-S lines, \emph{not used} in the fit.
+\begin{Verbatim}
+FLEXOPT_CPU_RECIPE=1 julia --project=. -t 8 dev/asama_dec2026/run.jl injection tiny
+ASAMA_INJ_DRY=1 ... run.jl injection tiny     # seconds: analytic traces, checks the fit and the figures
+\end{Verbatim}
+\input{injection_results.tex}
+
+%=====================================================================
+\section{The plan: many teleseismic phases, no CMT}
+
+The injection test of \S9 is the first brick of a larger idea: use as many teleseismic waves as possible
+without knowing their CMTs or source time functions.
+\begin{enumerate}
+\item For each event and each phase (P, S, ScS, \dots), describe the incoming wave on the box faces by a few
+  numbers (delay surface, slowness, wavelet), and estimate them from the \emph{first arrivals} at the
+  Hi-net stations, in the current model.
+\item Use the \emph{later coda} (scattered and converted waves generated inside the box) for the local
+  waveform inversion: misfit, adjoint, gradient, model update.
+\item Re-estimate the injection in the updated model, and iterate.
+\end{enumerate}
+Different phases and back-azimuths illuminate the box differently: the more of them, the better the image,
+and the less a wrong injection can masquerade as structure (the box structure is shared by all of them, the
+injection errors are not). With few stations, an approximate Gauss--Newton Hessian is affordable: the
+number of injection parameters is small and the sensitivities are a few marches (time domain) or a few
+substitutions with an existing LU (frequency domain).
+
+\subsection*{Two solvers}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.36\linewidth}p{0.36\linewidth}@{}}
+\toprule
+ & \textbf{time domain} (\code{wave}, \code{injection}) & \textbf{frequency domain} (\code{freq}) \\
+\midrule
+physics & elastic, true topography (cut cells) & visco-elastic (any frequency-dependent law), buried box for now \\
+cost & one march per source (minutes); memory $\propto$ grid & one LU per frequency, then every source and adjoint is cheap; LU memory grows fast \\
+good for & large boxes, many time samples, first arrivals and coda windows & low frequencies first (against cycle skipping), small boxes, many sources, adjoints, Hessian-vector products \\
+next step & visco-elastic marching (in progress) & better LU (MUMPS/STRUMPACK) or iterative solver; free surface \\
+\bottomrule
+\end{tabular}
+
+%=====================================================================
+\section{Why it is legitimate to estimate the injection and invert the coda}
+
+The question to defend: \emph{is it acceptable to predict the injection from the first arrivals in the
+initial model, to invert the coda just after as local heterogeneity, and then to re-estimate the injection
+in the updated model and invert again?} For one event and one phase it is weak. With many events and phases
+it is a standard argument.
+
+\paragraph{1. One joint inversion, not a trick.} The unknowns are the structure $m$, shared by all data, and a
+few injection numbers $s_k$ per event and phase:
+\[ \chi(m, s_1, \dots, s_K) = \sum_k \big\| d_k - u_k(m, s_k) \big\|^2 . \]
+``Re-estimate the injection, then update the structure'' is an alternating minimisation of this \emph{single}
+misfit: variable projection (Golub \& Pereyra 1973). For fixed $m$ the few $s_k$ are eliminated,
+$\hat s_k(m) = \arg\min_{s_k}\chi$, and since $\partial\chi/\partial s_k = 0$ there, the gradient of the reduced
+misfit is the ordinary gradient at $\hat s_k$ (envelope theorem). The only condition: the injection step must
+decrease the same total misfit. Fitting only the first arrivals is a starting point, not the final rule.
+
+\paragraph{2. Why many events make it work.} The same logic is accepted in teleseismic tomography since Aki,
+Christoffersson \& Husebye (1977): one static term per event, estimated jointly with the structure. Our
+$s_k$ generalise that term to a smooth delay surface and amplitude per event and phase. An $s_k$ can only
+explain its own event, while a true heterogeneity must explain \emph{all} of them at once, with delays and
+conversions that change with incidence angle and back-azimuth. Every independent illumination shrinks the
+space of trade-offs between injection and structure.
+
+\paragraph{3. The honest limit.} What looks exactly like an injection term for every event cannot be resolved
+from inside the box: a uniform shift, a large-scale gradient across the box (mostly structure below or around
+the box). That part is lost, as in ACH; the local heterogeneity is kept.
+
+\paragraph{4. Coda = local only in a window and a band.} At low frequency the incoming wave is simple and the
+coda just after the first arrival is mostly local (scattering, Moho and topography conversions,
+reverberations). At high frequency the incoming wave already carries path scattering (the slab, for
+example), and a single ``wavefront'' may no longer exist. So: start from low frequencies, and use a window
+after the first arrival scaled to the box size.
+
+\paragraph{5. How to show it quantitatively.} With the cross terms of the Hessian, the reduced Hessian of the
+structure is
+\[ H_\text{red} = H_{mm} - H_{ms} H_{ss}^{-1} H_{sm}, \]
+which says exactly how much the uncertainty of the injection costs the structure. With few $s_k$ per event
+it is cheap, and it fits the approximate-Hessian approach. A synthetic test that closes the argument: generate
+the data with a slab outside the box (and different events), estimate the injections, invert, and look at
+what leaks into the box.
+
+%=====================================================================
+\section{Easy next experiments (by hand or by asking a coding agent)}
+
+Each item below is a small, local change in \code{dev/asama\_dec2026/stages/} (never in \code{src/} without
+Nobu's OK). You can do it yourself, or ask a coding agent (Claude Code, for example) in plain words; the
+agent reads the README and this guide, makes the change, and runs the step.
+\begin{itemize}
+\item \textbf{Moment tensor instead of single force.} The sheet sources of \S6 and \S9 are forces. To check the
+  representation theorem again for a far-away source, replace them by a moment tensor (a force couple on
+  neighbouring nodes, as in \code{src/specfemBenchmark.jl} and \code{dev/paleoCMT/}), or inject on the faces the
+  traction and displacement of a global simulation. \emph{Ask:} ``replace the single-force sheet by a
+  moment-tensor source $M_{ij}$ at depth, and compare with SPECFEM''.
+\item \textbf{Parallelise over sources, phases and frequencies.} Every injection march, every event and
+  every frequency is independent: one SLURM array job per case (next section), or \code{Threads.@threads} / \code{Distributed}
+  inside one job. \emph{Ask:} ``make the injection fits a SLURM job array on stella, one task per variant''.
+\item \textbf{Other incidences.} S and ScS-like waves, other back-azimuths, a second event: edit \code{INJ} in
+  \code{stages/injection.jl}.
+\item \textbf{Low-to-high frequency.} Run \code{freq} from 0.2 Hz upward and use each result as the next
+  starting model (the cycle-skipping remedy of the foreword).
+\item \textbf{More stations.} Enlarge the box, or add Hi-net stations just outside it: the injection gets
+  better constrained (\S9).
+\end{itemize}
+Whatever the agent writes, check it like your own code: raw-trace wiggles against a reference (SPECFEM,
+your 2-D code), never only a misfit number.
+
+%=====================================================================
+\section{Running on stella}
+
+Never run on the login nodes. From the repository root on stella:
+\begin{Verbatim}
+mkdir -p dev/asama_dec2026/outputs/slurm                    # once: SLURM opens the log first
+sbatch dev/asama_dec2026/slurm_asama.sh cutcells tiny          # ncpushort, 32 cores, 64 GB, 2 h
+sbatch -p ncpu --time=1-00:00:00 dev/asama_dec2026/slurm_asama.sh injection tiny
+sbatch --mem=120G dev/asama_dec2026/slurm_asama.sh freq tiny   # the LU needs memory
+squeue -u $USER;  seff <jobid>
+\end{Verbatim}
+\code{model} and \code{stations} need the internet (GMT relief, CRUST1.0, NIED, the Hi-net list): run them
+where it is available, or copy \code{data/dev/asama\_dec2026/}, \code{data/crust1.0/} and
+\code{data/topoViaGMT/} to stella first. The caches of \code{data/operators/} can be copied too (same Julia
+version and same \code{src/}, otherwise they are rebuilt).
+
+%=====================================================================
+\section{Where things are}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\code{dev/asama\_dec2026/run.jl} & the driver: steps and cases \\
+\code{dev/asama\_dec2026/stages/config.jl} & every choice (box, periods, sheet, solver, sponge) \\
+\code{dev/asama\_dec2026/README.md} & plan, results, decisions, open questions \\
+\code{dev/asama\_dec2026/HANDOFF.md} & what to do first, what is open \\
+\code{dev/asama\_dec2026/slurm\_asama.sh} & one step on a stella compute node \\
+\code{helpers/cutCellElastic3D.jl} & 3-D cut-cell system and march \\
+\code{src/GeoPoints.jl} & \code{GeoPoint}, \code{constructLocalBox}, \code{enuBasis}, NIED, GMT \\
+\code{src/motorsOPT/famousBoundaryConditions.jl} & \code{CerjanBoundarySpec}, velocity sponge \\
+\code{src/numSolvers/operatorCache.jl} & \code{volumeOperatorKey}, \code{cachedVolumeOperator} \\
+\code{data/operators/}, \code{data/dev/asama\_dec2026/} & caches (not in git) \\
+\bottomrule
+\end{tabular}
+
+\end{document}
