@@ -43,3 +43,6 @@ Thumbs.db
 
 # famous operators are committed on purpose (helpers/famousOperators.jl)
 !helpers/famousOperators/*.jld2
+
+# InverseLab Pluto: local interface environment (PlutoUI, Plots)
+application/InverseLab/pluto/plotenv/

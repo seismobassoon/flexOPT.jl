@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flexOPT Lab</title>
+<meta name="claude:search" content="flexOPT Lab is a browser lab for a master's course on inverse problems: students pick a partial differential equation (waves, radar, diffusion, advection–diffusion, elastic, Helmholtz, elastostatics), run simulations, test reciprocity, compare Born and adjoint sensitivity kernels and solve small inverse problems (waveform inversion, ground-penetrating radar, SAR imaging, InSAR Mogi source, methane source inversion). It looks like an instrument panel with a large field view, wiggle traces and download buttons for data, figures and videos. Bilingual French and English.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a teaching instrument, precise and calm
+   IDEA a lab bench panel: the field monitor is the instrument, controls are its knobs
+   PICTURE the live field / model / kernel map on the grid, with source, receivers and traces beneath
+   COLOUR deep sea #0a2540 band, white panels, sky #8fd3ff, signal pink #ff5c8a for sources and alerts
+   TYPE Hanken Grotesk 300 large title + Hanken Grotesk text
+   LAYOUT laptop: controls 330px left, monitor right; phone: title, monitor, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#0e1726,#e6edf6);--mute:light-dark(#5a6678,#93a1b5);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--panel:light-dark(#f3f6fa,#121c2e);--line:light-dark(#d5dde8,#26344d);--en:light-dark(#2b5c9e,#8fd3ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sea);color:#fff;padding:18px max(4vw,16px) 0}
+.top h1{font-weight:300;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.top .sub{color:var(--sky);margin:4px 0 12px;max-width:70ch}
+.top .row{display:flex;flex-wrap:wrap;gap:6px;align-items:end;justify-content:space-between}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button{background:transparent;border:0;border-bottom:3px solid transparent;color:#cfe6ff;padding:10px 12px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{color:#fff;border-color:var(--pink);font-weight:600}
+.lang{display:flex;gap:4px;margin-bottom:8px}
+.lang button{background:#163a63;border:1px solid #2c5b8f;color:#fff;border-radius:6px;padding:6px 10px;min-height:36px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--sky);color:var(--sea);border-color:var(--sky)}
+</style>
+<header class="top">
+  <div class="row">
+    <div>
+      <h1>flexOPT Lab</h1>
+      <p class="sub" data-fr="Problème inverse, M2 — EDP au choix, réciprocité, noyaux de Fréchet, problèmes inverses de télédétection et de sismologie." data-en="Inverse problems, M2 — your choice of PDE, reciprocity, Fréchet kernels, remote-sensing and seismic inverse problems."></p>
+    </div>
+    <div class="lang" role="group" aria-label="langue / language">
+      <button id="lfr" aria-pressed="true">FR</button><button id="len" aria-pressed="false">EN</button><button id="lbi" aria-pressed="false">FR+EN</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:0;align-items:start}
+.ctl{background:var(--panel);border-right:1px solid var(--line);padding:14px 16px 24px;display:grid;gap:12px}
+.ctl h2{font-size:18px;margin:4px 0 0;font-weight:600}
+.ctl p.hint{margin:0;color:var(--mute);font-size:14px}
+.f{display:grid;gap:4px}
+.f label{font-size:14px;color:var(--mute)}
+.f select,.f input[type=number]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 8px;font-size:16px}
+.f input[type=range]{width:100%;accent-color:var(--pink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{min-height:44px;border-radius:8px;border:1px solid var(--sea);background:var(--sea);color:#fff;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line);font-weight:400}
+.btn:disabled{opacity:.5;cursor:progress}
+.btn:focus-visible,.tabs button:focus-visible,.lang button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.row2{display:flex;flex-wrap:wrap;gap:8px}
+.mode{display:flex;flex-wrap:wrap;gap:4px}
+.mode button{min-height:38px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 10px;cursor:pointer}
+.ck{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.ck input{margin-top:3px;width:18px;height:18px}
+.mode button[aria-pressed=true]{background:var(--sky);color:var(--sea);border-color:var(--sky);font-weight:600}
+.mon{padding:14px max(2vw,16px) 24px;display:grid;gap:10px}
+.mon .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.mon h2{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+.status{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.view{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.view.pair{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.cv{position:relative;background:#000;border-radius:8px;overflow:hidden}
+.cv canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
+.cv canvas.ov{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:auto;pointer-events:none}
+.cv .tag{pointer-events:none;position:absolute;left:8px;top:6px;color:#fff;font-size:13px;background:rgba(10,37,64,.7);padding:2px 8px;border-radius:4px}
+.plot{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.plot canvas{display:block;width:100%;height:auto}
+.out{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:15px}
+.out table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.out td,.out th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right}
+.out td:first-child,.out th:first-child{text-align:left}
+.good{color:#1a8f5a;font-weight:600}.bad{color:var(--pink);font-weight:600}
+.dl{display:flex;flex-wrap:wrap;gap:6px}
+.player{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}.player input[type=range]{flex:1;min-width:160px}
+.guide{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 16px 10px;font-size:15px;line-height:1.5}
+.guide summary{cursor:pointer;font-weight:600;font-size:17px;padding:8px 0;min-height:28px}
+.guide h3{font-size:15px;margin:14px 0 4px;color:var(--sea);text-transform:uppercase;letter-spacing:.04em}
+.guide p{margin:6px 0;max-width:78ch}.guide ol,.guide ul{margin:4px 0;padding-left:22px;max-width:78ch}.guide li{margin:3px 0}
+.guide .eq{margin:8px 0;padding:6px 12px;background:var(--bg);border-radius:6px;font-family:"STIX Two Math","Cambria Math",Cambria,serif;font-size:16px;overflow-x:auto;white-space:nowrap}
+.en{color:var(--en);display:block;font-size:.88em}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+@media(max-width:820px){main{grid-template-columns:1fr}.ctl{order:2;border-right:0;border-top:1px solid var(--line)}.mon{order:1}}
+</style>
+<main>
+  <section class="ctl" id="ctl" aria-label="réglages / settings"></section>
+  <section class="mon" aria-live="polite">
+    <div class="bar"><h2 id="vtitle"></h2><span class="status" id="status"></span></div>
+    <div class="view" id="view"></div>
+    <p class="status" id="hover" aria-live="off"></p>
+    <div class="out" id="out" hidden></div>
+    <details class="guide" id="guide" open><summary id="gsum"></summary><div id="gbody"></div></details>
+    <div class="dl" id="dl"></div>
+    <p class="status" data-fr="Solveur du navigateur (ré-implémentation légère, pas flexOPT.jl lui-même) : chaque scénario exporte aussi le script flexOPT.jl équivalent. Unités de grille (Δx = 1)." data-en="Browser solver (a light re-implementation, not flexOPT.jl itself): every scenario also exports the equivalent flexOPT.jl script. Grid units (Δx = 1)."></p>
+  </section>
+</main>
+<script src="lab-engine.js"></script>
+<script src="lab-guide.js"></script>
+<script src="lab-ui.js"></script>
+</body>
+</html>
