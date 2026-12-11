@@ -1,0 +1,69 @@
+# helpers/famousOperators/manifest.toml -- written by helpers/famousOperators.jl, do not edit by hand
+[lab2D_helmholtz_div_OPT3]
+buildSeconds = 19.5
+built = "2026-12-10T17:21:22.732"
+bytes = 157350
+engineHash = "b9fd01746953c52a"
+gitCommit = "365e5ed"
+julia = "1.12.6"
+lastVerified = "2026-12-10T17:21:23.215"
+valueHash = "fa606e7b0dbba62d"
+
+    [lab2D_helmholtz_div_OPT3.params]
+    famousEquationType = "\"lab2D_helmholtz_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
+
+[lab2D_helmholtz_expanded_OPT3]
+buildSeconds = 1.6
+built = "2026-12-10T17:21:24.938"
+bytes = 157610
+engineHash = "b9fd01746953c52a"
+gitCommit = "365e5ed"
+julia = "1.12.6"
+lastVerified = "2026-12-10T17:21:24.952"
+valueHash = "fa606e7b0dbba62d"
+
+    [lab2D_helmholtz_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_helmholtz_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
+
+[lab2D_helmholtz_frozen_OPT3]
+buildSeconds = 0.7
+built = "2026-12-10T17:21:25.654"
+bytes = 153362
+engineHash = "b9fd01746953c52a"
+gitCommit = "365e5ed"
+julia = "1.12.6"
+lastVerified = "2026-12-10T17:21:25.669"
+valueHash = "3498571612d2941b"
+
+    [lab2D_helmholtz_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_helmholtz_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
