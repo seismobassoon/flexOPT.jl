@@ -1,4 +1,349 @@
 # helpers/famousOperators/manifest.toml -- written by helpers/famousOperators.jl, do not edit by hand
+[lab2D_GPR_div_OPT3]
+buildSeconds = 22.8
+built = "2026-12-13T00:35:13.627"
+bytes = 350949
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:14.153"
+valueHash = "f0cad581cc92156d"
+
+    [lab2D_GPR_div_OPT3.params]
+    famousEquationType = "\"lab2D_GPR_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_GPR_expanded_OPT3]
+buildSeconds = 2.5
+built = "2026-12-13T00:35:16.801"
+bytes = 355655
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:16.822"
+valueHash = "f0cad581cc92156d"
+
+    [lab2D_GPR_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_GPR_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_GPR_frozen_OPT3]
+buildSeconds = 1.1
+built = "2026-12-13T00:35:18.008"
+bytes = 351255
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:18.027"
+valueHash = "b34c8692f7b933b6"
+
+    [lab2D_GPR_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_GPR_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_SH_div_OPT3]
+buildSeconds = 2.4
+built = "2026-12-13T00:35:20.487"
+bytes = 296149
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:20.509"
+valueHash = "e33b122ec3d3b8ae"
+
+    [lab2D_SH_div_OPT3.params]
+    famousEquationType = "\"lab2D_SH_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_SH_expanded_OPT3]
+buildSeconds = 1.2
+built = "2026-12-13T00:35:21.732"
+bytes = 300854
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:21.750"
+valueHash = "e33b122ec3d3b8ae"
+
+    [lab2D_SH_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_SH_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_SH_frozen_OPT3]
+buildSeconds = 1.0
+built = "2026-12-13T00:35:22.824"
+bytes = 296455
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:22.841"
+valueHash = "d3c1eb20d15595c2"
+
+    [lab2D_SH_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_SH_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_advdiff_div_OPT3]
+buildSeconds = 1.6
+built = "2026-12-13T00:35:24.453"
+bytes = 350533
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:24.480"
+valueHash = "55c8cc35f6e37131"
+
+    [lab2D_advdiff_div_OPT3.params]
+    famousEquationType = "\"lab2D_advdiff_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_advdiff_expanded_OPT3]
+buildSeconds = 1.8
+built = "2026-12-13T00:35:26.338"
+bytes = 355234
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:26.358"
+valueHash = "55c8cc35f6e37131"
+
+    [lab2D_advdiff_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_advdiff_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_advdiff_frozen_OPT3]
+buildSeconds = 1.6
+built = "2026-12-13T00:35:27.949"
+bytes = 350834
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:27.970"
+valueHash = "a33293fb97a82686"
+
+    [lab2D_advdiff_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_advdiff_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_diffusion_div_OPT3]
+buildSeconds = 1.1
+built = "2026-12-13T00:35:29.146"
+bytes = 295413
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:29.162"
+valueHash = "92d33899cd533f33"
+
+    [lab2D_diffusion_div_OPT3.params]
+    famousEquationType = "\"lab2D_diffusion_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_diffusion_expanded_OPT3]
+buildSeconds = 1.1
+built = "2026-12-13T00:35:30.274"
+bytes = 300114
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:30.292"
+valueHash = "92d33899cd533f33"
+
+    [lab2D_diffusion_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_diffusion_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_diffusion_frozen_OPT3]
+buildSeconds = 0.9
+built = "2026-12-13T00:35:31.203"
+bytes = 295706
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:31.220"
+valueHash = "88bd675579f41bf8"
+
+    [lab2D_diffusion_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_diffusion_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_elastic_div_OPT3]
+buildSeconds = 6.1
+built = "2026-12-13T00:35:39.044"
+bytes = 757249
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:39.082"
+valueHash = "0c07e03611c5eb83"
+
+    [lab2D_elastic_div_OPT3.params]
+    famousEquationType = "\"lab2D_elastic_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_elastic_expanded_OPT3]
+buildSeconds = 4.3
+built = "2026-12-13T00:35:43.580"
+bytes = 781110
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:43.617"
+valueHash = "0c07e03611c5eb83"
+
+    [lab2D_elastic_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_elastic_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
+[lab2D_elastic_frozen_OPT3]
+buildSeconds = 2.6
+built = "2026-12-13T00:35:46.291"
+bytes = 645665
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:46.327"
+valueHash = "9c27501ff15743c6"
+
+    [lab2D_elastic_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_elastic_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "3"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0, 0.5)"
+
 [lab2D_helmholtz_div_OPT3]
 buildSeconds = 19.5
 built = "2026-12-10T17:21:22.732"
@@ -57,6 +402,75 @@ valueHash = "3498571612d2941b"
 
     [lab2D_helmholtz_frozen_OPT3.params]
     famousEquationType = "\"lab2D_helmholtz_frozen\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
+
+[lab2D_static_div_OPT3]
+buildSeconds = 5.1
+built = "2026-12-13T00:35:53.381"
+bytes = 277825
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:53.400"
+valueHash = "bc2a03ef0916cdd9"
+
+    [lab2D_static_div_OPT3.params]
+    famousEquationType = "\"lab2D_static_div\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
+
+[lab2D_static_expanded_OPT3]
+buildSeconds = 1.3
+built = "2026-12-13T00:35:54.709"
+bytes = 301744
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:54.728"
+valueHash = "bc2a03ef0916cdd9"
+
+    [lab2D_static_expanded_OPT3.params]
+    famousEquationType = "\"lab2D_static_expanded\""
+    fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
+    orderBspace = "1"
+    orderBtime = "1"
+    pointsInSpace = "3"
+    pointsInTime = "1"
+    supplementaryOrder = "2"
+    taylor_inverse_mode = ":weak_operator_optimized"
+    variationalForm = ":weak"
+    "Δ" = "(1.0, 1.0)"
+
+[lab2D_static_frozen_OPT3]
+buildSeconds = 0.7
+built = "2026-12-13T00:35:55.445"
+bytes = 240505
+engineHash = "b9fd01746953c52a"
+gitCommit = "c277eca"
+julia = "1.12.6"
+lastVerified = "2026-12-13T00:35:55.463"
+valueHash = "659ccdc33a7c0776"
+
+    [lab2D_static_frozen_OPT3.params]
+    famousEquationType = "\"lab2D_static_frozen\""
     fieldItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
     materItpl = "(ptsSpace = 1, ptsTime = 1, offsetSpace = 1.0, offsetTime = 1, YorderBspace = -1, YorderBtime = -1)"
     orderBspace = "1"
