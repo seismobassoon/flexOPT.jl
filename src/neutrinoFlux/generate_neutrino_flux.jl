@@ -1,162 +1,520 @@
+# ============================================================================
+# Main function
+# ============================================================================
 
 """
-    read_neutrino_flux_table(path; nEbins, nθbins, has_header=false,
-        cosθgrid=range(-1, 1, length=nθbins), energies_in_log=true)
+    produce_neutrino_flux(bin_centers_arrays::Tuple)
+    produce_neutrino_flux(user_params::AbstractDict{String})
 
-Read a legacy five-column CSV table and return a compact `NamedTuple` with
-`native` and energy-bin-centred `interpolated` tables. Flux matrices always use
-the flexOPT convention `(energy, cosθ)`.
-
-`path` may be an explicit CSV path, a filename relative to
-`dataInput/neutrinoFluxData`, or a basename without `.csv`.
-"""
-function read_neutrino_flux_table(
-    path::AbstractString;
-    nEbins::Integer,
-    nθbins::Integer,
-    has_header::Bool=false,
-    cosθgrid=range(-1.0, 1.0, length=nθbins),
-    energies_in_log::Bool=true,
-)
-    csv_path = _resolve_neutrino_flux_csv(path)
-    raw_df = CSV.read(csv_path, DataFrame; header=has_header)
-    expected_rows = nEbins * nθbins
-    nrow(raw_df) == expected_rows ||
-        throw(DimensionMismatch(
-            "CSV has $(nrow(raw_df)) rows; expected $nEbins × $nθbins = $expected_rows",
-        ))
-    ncol(raw_df) == 5 ||
-        throw(DimensionMismatch(
-            "legacy neutrino-flux CSV must contain five columns; got $(ncol(raw_df))",
-        ))
-
-    flux_3d = reshape(Float64.(Matrix(raw_df)), nEbins, nθbins, 5)
-    energies = collect(flux_3d[:, 1, 1])
-    cosines = Float64.(collect(cosθgrid))
-    length(cosines) == nθbins ||
-        throw(DimensionMismatch("cosθgrid must contain $nθbins values"))
-
-    native = (
-        energies=energies,
-        cosθgrid=cosines,
-        νe=collect(flux_3d[:, :, 4]),
-        νμ=collect(flux_3d[:, :, 2]),
-        antiνe=collect(flux_3d[:, :, 5]),
-        antiνμ=collect(flux_3d[:, :, 3]),
-    )
-    interpolated_fluxes = map((native.νe, native.νμ, native.antiνe, native.antiνμ)) do flux
-        _, values = interpolate_flux_at_bin_centers(
-            energies,
-            flux,
-            energies_in_log,
-        )
-        values
-    end
-    bin_centers, _ = interpolate_flux_at_bin_centers(
-        energies,
-        native.νe,
-        energies_in_log,
-    )
-    interpolated = (
-        energies=bin_centers,
-        cosθgrid=cosines,
-        νe=interpolated_fluxes[1],
-        νμ=interpolated_fluxes[2],
-        antiνe=interpolated_fluxes[3],
-        antiνμ=interpolated_fluxes[4],
-    )
-    return (; native, interpolated)
-end
-
-function _resolve_neutrino_flux_csv(path::AbstractString)
-    candidates = String[path]
-    endswith(lowercase(path), ".csv") || push!(candidates, path * ".csv")
-    data_dir = normpath(joinpath(@__DIR__, "..", "..", "dataInput", "neutrinoFluxData"))
-    append!(candidates, joinpath.(Ref(data_dir), basename.(copy(candidates))))
-    match = findfirst(isfile, candidates)
-    isnothing(match) &&
-        throw(ArgumentError(
-            "neutrino-flux CSV not found; tried $(join(candidates, ", "))",
-        ))
-    return abspath(candidates[match])
-end
-
-# Positional compatibility without the former ten-element return value.
-function read_neutrino_flux_table(
-    path::AbstractString,
-    nEbins::Integer,
-    nθbins::Integer,
-    has_header::Bool,
-)
-    return read_neutrino_flux_table(
-        path;
-        nEbins=nEbins,
-        nθbins=nθbins,
-        has_header=has_header,
-    )
-end
-
-"""
-    interpolate_flux_at_bin_centers(energies::Vector{Float64}, flux::Matrix{Float64}, energies_in_log::Bool)
-
-Calculates energy bin centers, interpolates the log(flux) at log(energies).
+Produce the atmospheric neutrino flux on a given binning, using either the
+default neutrino flux model and parameters or substituting with `user_params`.
 
 # Arguments
-- `energies`: The bin edges for the energy axis.
-- `flux`: The flux data matrix.
-- `energies_in_log`: If `true`, it assumes the input `energies` are evenly spaced in log-scale 
-  andit calculates geometric centers. Otherwise, it calculates arithmetic centers.
+- `bin_centers_arrays::Tuple`: binning `(energies, cosθgrid)`. The flux is
+  computed with the current default model and parameters. The bin centers for 
+  cosθ have to be given in increasing order.
+- `user_params::AbstractDict{String}`: dictionary with the following keys:
+  - `bin_centers_arrays` (required): binning `(energies, cosθgrid)`.
+  - `model` (optional): replaces the default model.
+  - any other key (optional): a parameter of the chosen model that
+    replaces its default value.
 
-# Returns
-A tuple containing:
-1. `bin_centers`: The calculated centers of the energy bins.
-2. `interpolated_flux`: The flux evaluated at the bin centers.
+# Returns 
+a 6-tuple (or 10-tuple, if `return_uncertainties::Bool` is true) with the following matrices in the shape (nθ, nE):
+- `NuMu_flux` 
+- `Nue_flux`
+- `AntiNuMu_flux` 
+- `AntiNue_flux`
+- `Energies`
+- `cosθgrid`
+(followed by the corresponding uncertainties if `return_uncertainties::Bool` is true, in the same order).
 """
-function interpolate_flux_at_bin_centers(
-    energies::AbstractVector{<:Real},
-    flux::AbstractMatrix{<:Real},
-    energies_in_log::Bool,
-)
-    
-    # calculate the bin centers    
-    if energies_in_log == true
-        bin_centers = sqrt.(energies[1:end-1] .* energies[2:end]) 
+produce_neutrino_flux(bin_centers_arrays::NamedTuple{names, <:NTuple{2, AbstractVector{<:Real}}}) where {names} =
+    produce_neutrino_flux(Dict{String, Any}("bin_centers_arrays" => bin_centers_arrays))
+
+function produce_neutrino_flux(user_params::Dict{String, Any})
+
+    # Make sure that user_params contains the bin centers.
+    haskey(user_params, "bin_centers_arrays") ||
+        throw(ArgumentError("The key \"bin_centers_arrays\" is required: (energies, cosθgrid)."))
+
+    # Pick the model and parameter set.
+    if haskey(user_params, "model")
+        model  = _validate_neutrino_flux_model(Symbol(uppercasefirst(lowercase(string(user_params["model"])))))
+        params = MODEL_2_PARAMSTYPE[model]() 
     else
-        bin_centers = 0.5 .* (energies[1:end-1] .+ energies[2:end])
+        model  = DEFAULT_NUFLUX_MODEL[]
+        params = DEFAULT_NUFLUX_PARAMS[]          
     end
 
-    # we interpolate log(flux) vs log(energies)
-    interpolators = [interpolate(log.(energies), log.(col), FritschCarlsonMonotonicInterpolation()) for col in eachcol(flux)]
-    # evaluate the interpolators at the log of the bin centers, then exponentiate back
-    interpolated_flux = exp.(hcat([interp.(log.(bin_centers)) for interp in interpolators]...))   
-    return bin_centers, interpolated_flux
+    # Update parameters. Any problem will be raised by _update_parameters.
+    updates = Dict{Symbol, Any}(
+        Symbol(k) => v for (k, v) in user_params if k ∉ ("model", "bin_centers_arrays")
+    )  
+    params_validated = _validate_parameters(_update_parameters(params; updates...))
+    
+    # Dictionary expected by the _produce_*_neutrino_flux functions.
+    backend_params = Dict{String, Any}(
+        String(f) => getfield(params_validated, f) for f in fieldnames(typeof(params_validated))
+    )
+    backend_params["model"]              = model
+    backend_params["bin_centers_arrays"] = _validate_flux_binning(user_params["bin_centers_arrays"], model)
+
+    return_uncertainties                = backend_params["return_uncertainties"]
+    angles_separation                   = backend_params["angles_separation"]
+
+    for (key, value) in backend_params
+        println(key, " => ", value)
+    end
+
+    # Produce and return atmospheric neutrino flux.
+    if model === :Honda
+        nuflux = _produce_honda_neutrino_flux(backend_params)
+    elseif model === :Daemonflux
+        nuflux = _produce_daemonflux_neutrino_flux(backend_params)
+    else  # :Cheng
+        nuflux = _produce_cheng_neutrino_flux(backend_params)
+    end
+
+    # Interpolate if the models are Honda or Cheng.
+    if model in (:Honda, :Cheng)  
+        E_orig    = nuflux["Energies"]
+        cosθ_orig = nuflux["cosθgrid"]
+        bins_new  = user_params["bin_centers_arrays"]
+        if angles_separation === :averaged_ϕ
+            nuflux_new = Dict{String, Any}( 
+                key => _get_interpolated_flux(nuflux[key], E_orig, cosθ_orig, model, bins_new)
+                for key in FLUX_KEYS
+            )
+        end
+        if angles_separation === :variable_ϕ
+            ϕ_orig = nuflux["ϕgrid"]
+            nuflux_new = Dict{String, Any}( 
+                key => _get_interpolated_flux(nuflux[key], E_orig, cosθ_orig, ϕ_orig, model, bins_new)
+                for key in FLUX_KEYS
+            )
+            nuflux_new["ϕgrid"]    = collect(bins_new[3])
+        end
+        nuflux_new["Energies"] = collect(bins_new[1])
+        nuflux_new["cosθgrid"] = collect(bins_new[2])
+
+        # Now that interpolation has been done, uncertainties can be included.
+        return_uncertainties && _add_flux_uncertainties!(nuflux_new, model)
+
+        nuflux = nuflux_new
+    end
+
+    return _flux_table_from_raw(nuflux, model)
+end
+
+"""
+    _flux_table_from_raw(table::AbstractDict, model::Symbol)
+
+Convert the dictionary into a named tuple.
+"""
+function _flux_table_from_raw(table::AbstractDict, model::Symbol)
+
+    # Binning and fluxes must all be present, otherwise the backend failed.
+    required = ("NuMu_flux", "Nue_flux", "AntiNuMu_flux", "AntiNue_flux",
+                "Energies", "cosθgrid")
+    all(name -> haskey(table, name), required) ||
+        throw(ArgumentError("flux table is incomplete: expected keys $required"))
+
+    # Uncertainties are optional: only build them if all four are there.
+    uncertainty_names = ("NuMu_flux_err", "Nue_flux_err",
+                         "AntiNuMu_flux_err", "AntiNue_flux_err")
+    uncertainties = if all(name -> haskey(table, name), uncertainty_names)
+        (νμ     = table["NuMu_flux_err"],
+         νe     = table["Nue_flux_err"],
+         antiνμ = table["AntiNuMu_flux_err"],
+         antiνe = table["AntiNue_flux_err"])
+    else
+        nothing
+    end
+
+    # Azimuth grid only exists for :variable_ϕ tables.
+    azimuth = haskey(table, "ϕgrid") ? (ϕgrid = table["ϕgrid"],) : (;)
+
+    return merge(
+        (
+            model         = model,
+            energies      = table["Energies"],
+            cosθgrid      = table["cosθgrid"],
+            νμ            = table["NuMu_flux"],
+            νe            = table["Nue_flux"],
+            antiνμ        = table["AntiNuMu_flux"],
+            antiνe        = table["AntiNue_flux"],
+            uncertainties = uncertainties,
+        ),
+        azimuth,
+    )
+end
+
+"""
+    produce_or_load_neutrino_flux(bin_centers_arrays;
+        directory="neutrinoFlux", prefix="flux")
+
+Load a previously generated flux table, or generate it and cache it with
+`myProduceOrLoad`.
+
+# Arguments
+- `bin_centers_arrays::NamedTuple`: two real-valued vectors named `energies`
+  and `cosθgrid`.
+
+# Keyword arguments
+- `directory::AbstractString`: folder holding the cache files.
+- `prefix::AbstractString`: prefix of the cache file names.
+
+The default model and its parameters are used. The cache key contains the complete binning, the
+model and the typed parameter set, so changing any of them triggers a new
+computation. The returned value is the same `NeutrinoFluxTable` named tuple
+as [`produce_neutrino_flux`](@ref).
+"""
+function produce_or_load_neutrino_flux(
+    bin_centers_arrays::NamedTuple{names, <:NTuple{2, AbstractVector{<:Real}}};
+    directory::String="neutrinoFlux",
+    prefix::String="flux",
+) where {names}
+
+    # Read the globally selected model and its matching parameter type.
+    model       = DEFAULT_NUFLUX_MODEL[]
+    params_type = MODEL_2_PARAMSTYPE[model] 
+    params      = params_type()   
+    # Validate the grids.
+    validated_binning = _validate_flux_binning(bin_centers_arrays, model)
+
+    # Everything that determines the flux goes into the cache key.
+    config_dict = Dict{String, Any}(
+        "model"    => model,
+        "params"   => params,
+        "energies" => validated_binning.energies,
+        "cosθgrid" => validated_binning.cosθgrid,
+    )
+ 
+    # Load from disk if an entry with this config_dict exists; 
+    # otherwise compute it with `_cached_neutrino_flux` and store it.
+    cached = myProduceOrLoad(
+        _cached_neutrino_flux,
+        config_dict,
+        directory,
+        prefix,
+    )
+
+    # Guard against stale or corrupted cache files.
+    haskey(cached, "table") ||
+        error("invalid neutrino-flux cache entry: missing \"table\"")
+    return _flux_table_from_raw(cached["table"], model)
+end
+
+"""
+    _cached_neutrino_flux(config::AbstractDict) 
+
+Compute a neutrino flux table from a cache-key dictionary. This is the function
+that `myProduceOrLoad` calls on a cache miss, so its input is exactly the cache
+key built in [`produce_or_load_neutrino_flux`](@ref).
+
+# Arguments
+- `config::AbstractDict`: must contain the keys
+  - `"energies"`: energy bin centers,
+  - `"cosθgrid"`: cosθ bin centers,
+  - `"model"`: flux model (e.g. `:Honda`),
+  - `"params"`: parameter set of that model.
+
+# Returns
+A `Dict{String, Any}` with a single entry `"table"` holding the
+`NeutrinoFluxTable` named tuple from [`produce_neutrino_flux`](@ref).
+"""
+function _cached_neutrino_flux(config_dict::AbstractDict)
+
+    # Rebuild the binning named tuple from the cache key.
+    binning = (
+        energies = config_dict["energies"],
+        cosθgrid = config_dict["cosθgrid"],
+    )
+
+    # Generate the flux table with the model and parameters stored in the key,
+    # not with the current global defaults, so the result always matches the key.
+    table = produce_neutrino_flux(binning)
+    
+    # DrWatson's metadata/tagging layer requires an AbstractDict. Keep that
+    # implementation detail inside the cache and expose only the named tuple.
+    return Dict{String, Any}("table" => table)
+end
+
+# ============================================================================
+# Validation methods
+# ============================================================================
+
+"""
+    _validate_flux_binning(bin_centers_arrays, model)
+
+Validate the binning of a neutrino flux table and return clean grids.
+
+# Arguments
+- `bin_centers_arrays::NamedTuple`: must contain exactly two real-valued vectors,
+  named `energies` and `cosθgrid`.
+"""
+function _validate_flux_binning(
+    bin_centers_arrays::NamedTuple{names, <:NTuple{2, AbstractVector{<:Real}}},
+    model::Symbol) where {names}
+
+    # Check the names.
+    hasproperty(bin_centers_arrays, :energies) ||
+        throw(ArgumentError("`bin_centers_arrays` must contain `energies`."))
+    hasproperty(bin_centers_arrays, :cosθgrid) ||
+        throw(ArgumentError("`bin_centers_arrays` must contain `cosθgrid`."))
+
+    # Check that the arrays are not empty.
+    energies = Float64.(collect(bin_centers_arrays.energies))
+    cosθgrid = Float64.(collect(bin_centers_arrays.cosθgrid))
+    isempty(energies) && throw(ArgumentError("`energies` cannot be empty."))
+    isempty(cosθgrid) && throw(ArgumentError("`cosθgrid` cannot be empty."))
+    
+    # Check that energies and cosθgrid are strictly increasing.
+    all(diff(energies) .> 0) || throw(ArgumentError("`energies` must be strictly increasing."))
+    all(diff(cosθgrid) .> 0) || throw(ArgumentError("`cosθgrid` must be strictly increasing."))
+
+    # Check if the new bin centers are within the allowed range.
+    E_range, cosθ_range = MODEL_2_RANGETYPE[model]
+    _check_bins_in_range(energies, cosθgrid, E_range, cosθ_range)
+    
+    return (; energies, cosθgrid)
+end
+
+function _validate_flux_binning(
+    bin_centers_arrays::NamedTuple{names, <:NTuple{3, AbstractVector{<:Real}}},
+    model::Symbol) where {names}
+
+    # Check the name.
+    hasproperty(bin_centers_arrays, :ϕgrid) ||
+        throw(ArgumentError("`bin_centers_arrays` must contain `ϕgrid`."))
+       
+    # Energies and cosθ: reuse the 2-grid method from above.
+    validated_binning = _validate_flux_binning(
+        (energies = bin_centers_arrays.energies, cosθgrid = bin_centers_arrays.cosθgrid),
+        model,
+    )
+
+    # Azimuth only.
+    ϕgrid = Float64.(collect(bin_centers_arrays.ϕgrid))
+    isempty(ϕgrid) && throw(ArgumentError("`ϕgrid` cannot be empty."))
+    all(diff(ϕgrid) .> 0) || throw(ArgumentError("`ϕgrid` must be strictly increasing."))
+    (first(ϕgrid) >= 0 && last(ϕgrid) <= 360) ||
+        throw(ArgumentError("`ϕgrid` must lie within [0, 360] degrees."))
+
+    return (; validated_binning.energies, validated_binning.cosθgrid, ϕgrid)
+end
+
+"""
+    _check_bins_in_range(E_new, cosθ_new, E_range, cosθ_range; rtol=1e-8)
+
+Check that a requested binning lies inside the allowed range, 
+so that interpolation never needs to extrapolate.
+
+# Arguments
+- `E_new`: requested energies, in GeV.
+- `cosθ_new`: requested cosines of the zenith angle.
+- `E_range`: allowed energy range.
+- `cosθ_range`: allowed angular range.
+
+# Keywords
+- `rtol::Real = 1e-8`: tolerance.
+"""
+function _check_bins_in_range(E_new, cosθ_new, E_range, cosθ_range; rtol=1e-8)
+
+    # Accepted energy and angular ranges.
+    E_lo,  E_hi  = E_range
+    ct_lo, ct_hi = cosθ_range
+
+    # Proposed energy and angular ranges.
+    Emin,  Emax  = extrema(E_new)
+    ctmin, ctmax = extrema(cosθ_new)
+
+    # Check, with some tolerance, if the proposed ranges are within the accepted ones.
+    (Emin >= E_lo * (1 - rtol) && Emax <= E_hi * (1 + rtol)) ||
+        throw(ArgumentError("Energies [$Emin, $Emax] GeV are outside the allowed range [$E_lo, $E_hi] GeV."))
+    (ctmin >= ct_lo - rtol && ctmax <= ct_hi + rtol) ||
+        throw(ArgumentError("cosθ values [$ctmin, $ctmax] are outside the allowed range [$ct_lo, $ct_hi]."))
+    return nothing
+end
+
+# ============================================================================
+# Individual functions for each neutrino flux model
+# ============================================================================
+
+# ============================================================================
+# Honda model
+# ============================================================================
+
+"""
+    _produce_honda_neutrino_flux(nuflux_params::Dict{String, Any})
+
+Produce the atmospheric neutrino flux for all relevant neutrino types using the Honda model.
+"""
+function _produce_honda_neutrino_flux(nuflux_params::Dict{String, Any})
+
+    # Read parameters and build url from where to fetch the data.
+    url_honda  = _build_flux_url(nuflux_params)
+    angles_sep = nuflux_params["angles_separation"]
+    return_uncertainties = nuflux_params["return_uncertainties"]
+    
+    # Download.
+    decompressed_stream = download_nuflux(url_honda)
+    
+    # Read the text grid into a matrix, omitting any lines with text.
+    lines = readlines(decompressed_stream)
+    close(decompressed_stream)
+    numeric_lines = filter(line -> occursin(r"^\s*[0-9.-]", line), lines)
+    clean_text_block = join(numeric_lines, "\n")
+    matrix_2d = readdlm(IOBuffer(clean_text_block), Float64)
+    
+    # Reshape, based on angular separation mode.
+
+    # :averaged_ϕ-grid layout: 5 columns x 101 energies x 20 cosθ steps
+    if angles_sep === :averaged_ϕ
+
+        n_E    = 101
+        n_cosθ = 20
+        flux_reshaped = reshape(matrix_2d, n_E, n_cosθ, 5)
+
+        # Extract matrices.
+        results = Dict{String, Any}(
+            "NuMu_flux"     => collect(flux_reshaped[:, :, 2]),
+            "Nue_flux"      => collect(flux_reshaped[:, :, 4]),
+            "AntiNuMu_flux" => collect(flux_reshaped[:, :, 3]),
+            "AntiNue_flux"  => collect(flux_reshaped[:, :, 5]),
+            "Energies"      => flux_reshaped[:, 1, 1],
+            "cosθgrid"         => range(-1.0, .9, length=n_cosθ).+0.05
+        )
+
+    elseif angles_sep === :variable_ϕ
+        # TODO: Implement the reshaping logic for the azimuth-dependent grid
+        error("angles_separation_hf mode :variable_ϕ is not yet implemented.")
+
+    elseif angles_sep === :averaged_ϕθ
+        # TODO: Implement the reshaping logic for the fully integrated/averaged grid
+        error("angles_separation_hf mode :averaged_ϕθ is not yet implemented.")
+
+    else
+        error("Invalid angles_separation_hf option: $angles_sep. Use :variable_ϕ, :averaged_ϕ, or :averaged_ϕθ.")
+    end
+
+    return results
+end
+
+# ============================================================================
+# Daemonflux model
+# ============================================================================
+
+"""
+    _produce_daemonflux_neutrino_flux(nuflux_params::Dict{String, Any})
+
+Produce the atmospheric neutrino flux for all relevant neutrino types using the Daemonflux model.
+"""
+function _produce_daemonflux_neutrino_flux(nuflux_params::Dict{String, Any})
+    pythoncall = _require_pythoncall()
+    return Base.invokelatest(
+        _produce_daemonflux_neutrino_flux,
+        nuflux_params,
+        pythoncall
+    )
+end
+
+function _produce_daemonflux_neutrino_flux(nuflux_params::Dict{String, Any}, pythoncall::Module)
+
+    # Read some inputs.
+    E_new, cosθ_new      = nuflux_params["bin_centers_arrays"]
+    flux_mode            = nuflux_params["flux_mode"]
+    return_uncertainties = nuflux_params["return_uncertainties"]
+
+    # Import and instantiate Python daemonflux class.
+    nuflux = _get_daemonflux_instance(pythoncall)
+
+    # Convert to degrees, as needed by daemonflux.
+    θ_new = string.(rad2deg.(acos.(cosθ_new)))
+
+    # Pre-allocate output arrays.
+    nE = length(E_new)
+    nθ = length(θ_new)
+    NuMu_flux     = zeros(Float64, nθ, nE)
+    Nue_flux      = zeros(Float64, nθ, nE)
+    AntiNuMu_flux = zeros(Float64, nθ, nE)
+    AntiNue_flux  = zeros(Float64, nθ, nE)
+    if return_uncertainties
+        NuMu_flux_err     = zeros(Float64, nθ, nE)
+        Nue_flux_err      = zeros(Float64, nθ, nE)
+        AntiNuMu_flux_err = zeros(Float64, nθ, nE)
+        AntiNue_flux_err  = zeros(Float64, nθ, nE)
+    end
+
+    # Define key names depending on the chosen flux_mode. 
+    prefix = flux_mode === :total ? "total_" : ""
+    keys = (
+        numu    = prefix * "numu",
+        nue     = prefix * "nue",
+        anumu   = prefix * "antinumu",
+        anue    = prefix * "antinue" 
+    )
+
+    # Set daemonflux parameters.
+    raw_params_df = get(nuflux_params, "params_df", nothing)
+    params = (isnothing(raw_params_df) || isempty(raw_params_df)) ? 
+             _set_dflux_params(nuflux) : 
+             _set_dflux_params(nuflux, raw_params_df)
+
+    # Energy scaling.
+    E_scaling = 1.0e4 ./ (E_new .^ 3)
+
+    # Fetch raw daemonflux values.
+    to_vec(x) = pythoncall.pyconvert(Vector{Float64}, x)
+    @views for (i, θ) in enumerate(θ_new)
+        # flux values
+        NuMu_flux[i, :]     .= to_vec(nuflux.flux(E_new, θ, keys.numu,  params=params)) .* E_scaling
+        Nue_flux[i, :]      .= to_vec(nuflux.flux(E_new, θ, keys.nue,   params=params)) .* E_scaling
+        AntiNuMu_flux[i, :] .= to_vec(nuflux.flux(E_new, θ, keys.anumu, params=params)) .* E_scaling
+        AntiNue_flux[i, :]  .= to_vec(nuflux.flux(E_new, θ, keys.anue,  params=params)) .* E_scaling
+        # flux uncertainties
+        # E_scaling relevant here too? TODO: check
+        if return_uncertainties
+            NuMu_flux_err[i, :]     .= to_vec(nuflux.error(E_new, θ, keys.numu))  .* E_scaling
+            Nue_flux_err[i, :]      .= to_vec(nuflux.error(E_new, θ, keys.nue))   .* E_scaling
+            AntiNuMu_flux_err[i, :] .= to_vec(nuflux.error(E_new, θ, keys.anumu)) .* E_scaling
+            AntiNue_flux_err[i, :]  .= to_vec(nuflux.error(E_new, θ, keys.anue))  .* E_scaling
+        end
+    end
+
+    # Prepare dictionary for output.
+    results = Dict{String, Any}(
+        "NuMu_flux"     => collect(NuMu_flux'),
+        "Nue_flux"      => collect(Nue_flux'),
+        "AntiNuMu_flux" => collect(AntiNuMu_flux'),
+        "AntiNue_flux"  => collect(AntiNue_flux')
+    )
+    if return_uncertainties
+        results["NuMu_flux_err"]     = collect(NuMu_flux_err')
+        results["Nue_flux_err"]      = collect(Nue_flux_err')
+        results["AntiNuMu_flux_err"] = collect(AntiNuMu_flux_err')
+        results["AntiNue_flux_err"]  = collect(AntiNue_flux_err')
+    end
+
+    results["Energies"] = E_new
+    results["cosθgrid"] = cosθ_new
+
+    return results
 
 end
 
 """
-    set_dflux_params(flux_obj)
+    _get_daemonflux_instance(pythoncall::Module; retries=3, retry_delay=2)
 
-Initialize a dictionary of Daemonflux parameters set to their default values.
-
-# Arguments
-- `flux_obj`: A Python object representing a Daemonflux instance.
-
-# Returns
-- `Dict{String, Float64}`: A dictionary mapping parameter names to `0.0`.
+Create and return the Python `daemonflux.Flux` object for IceCube, using the `pythoncall` module. 
 """
-const _PYTHONCALL_PKGID = Base.PkgId(
-    Base.UUID("6099a3de-0909-46bc-b1f4-468b9a2dfc0d"),
-    "PythonCall",
-)
-
-_require_pythoncall() = Base.require(_PYTHONCALL_PKGID)
-
-function _daemonflux_instance(
+function _get_daemonflux_instance(
     pythoncall::Module;
     retries::Integer=3,
     retry_delay::Real=2,
 )
-    retries >= 1 || throw(ArgumentError("retries must be at least 1"))
+    retries >= 1 || throw(ArgumentError("`retries` must be at least 1."))
     daemonflux = pythoncall.pyimport("daemonflux")
     for attempt in 1:retries
         try
@@ -165,80 +523,46 @@ function _daemonflux_instance(
                 use_calibration=true,
                 debug=1,
             )
-        catch error
+        catch error_pc
             if attempt == retries
-                message = sprint(showerror, error)
+                message = sprint(showerror, error_pc)
                 throw(ErrorException(
-                    "Daemonflux could not initialize its IceCube data after " *
-                    "$retries attempts. Its official GitHub release assets may " *
-                    "be temporarily unreachable. Check access to github.com and " *
-                    "release-assets.githubusercontent.com, then call " *
-                    "`prefetch_daemonflux_data!()` or retry the computation.\n" *
+                    "Daemonflux could not initialize after $retries attempts. " *
+                    "Its official GitHub release may be temporarily unreachable. " *
+                    "Check access to github repository, " *
+                    "and retry the computation.\n" *
                     "Last Python error:\n$message",
                 ))
             end
             sleep(retry_delay * 2.0^(attempt - 1))
         end
     end
-    error("unreachable")
+    error("Daemonflux unreachable.")
 end
 
 """
-    prefetch_daemonflux_data!(; retries=3, retry_delay=2)
+    _set_dflux_params(flux_obj)
 
-Download, cache and validate the official Daemonflux IceCube spline and
-calibration assets before a long computation. Existing cached files are reused.
-This is optional because Daemonflux also initializes lazily on first use.
+Initialize a dictionary of Daemonflux parameters set to their default values.
+
+# Arguments
+- `flux_obj`: A Python object representing a Daemonflux instance.
 """
-function prefetch_daemonflux_data!(;
-    retries::Integer=3,
-    retry_delay::Real=2,
-)
+function _set_dflux_params(flux_obj)
     pythoncall = _require_pythoncall()
-    return Base.invokelatest(
-        _prefetch_daemonflux_data!,
-        pythoncall;
-        retries=retries,
-        retry_delay=retry_delay,
-    )
+    return Base.invokelatest(_set_dflux_params, flux_obj, pythoncall)
 end
 
-function _prefetch_daemonflux_data!(
-    pythoncall::Module;
-    retries::Integer=3,
-    retry_delay::Real=2,
-)
-    flux = _daemonflux_instance(
-        pythoncall;
-        retries=retries,
-        retry_delay=retry_delay,
-    )
-    parameter_count = length(
-        pythoncall.pyconvert(Vector{String}, flux.params.known_parameters),
-    )
-    return (
-        model=:Daemonflux,
-        location=:IceCube,
-        ready=true,
-        parameter_count=parameter_count,
-    )
-end
+function _set_dflux_params(flux_obj, pythoncall::Module)
 
-function set_dflux_params(flux_obj)
-    pythoncall = _require_pythoncall()
-    return Base.invokelatest(_set_dflux_params, pythoncall, flux_obj)
-end
-
-function _set_dflux_params(pythoncall::Module, flux_obj)
-
-    # Fetch all the Daemonflux parameter names 
+    # Fetch all the Daemonflux parameter names. 
     params = pythoncall.pyconvert(
         Vector{String},
         flux_obj.params.known_parameters,
     )
 
-    # Set all parameters to 0 (meaning that their difference with respect to the
-    # default parameters is zero)
+    # Set all parameters to 0 
+    # (meaning that their difference with respect to the default parameters is zero).
     params_dict = Dict(p => 0.0 for p in params) 
     
     return params_dict
@@ -246,7 +570,7 @@ function _set_dflux_params(pythoncall::Module, flux_obj)
 end
 
 """
-    set_dflux_params(flux_obj, params_dict)
+    _set_dflux_params(flux_obj, params_dict)
 
 Initialize a dictionary of Daemonflux parameters to those values given in `params_dict`.
 Those parameters not mentioned there are set to default values.
@@ -261,34 +585,27 @@ The get_dflux_param_value function helps find specific values.
 # Returns
 - `Dict{String, Float64}` 
 """
-function set_dflux_params(
-    flux_obj,
-    params_dict::Union{Nothing,Dict{String,Any}},
-)
+function _set_dflux_params(flux_obj, params_dict::Union{Nothing, Dict{String, Any}})
     pythoncall = _require_pythoncall()
     return Base.invokelatest(
         _set_dflux_params,
-        pythoncall,
         flux_obj,
         params_dict,
+        pythoncall
     )
 end
 
-function _set_dflux_params(
-    pythoncall::Module,
-    flux_obj,
-    params_dict::Union{Nothing,Dict{String,Any}},
-)
+function _set_dflux_params(flux_obj, params_dict::Union{Nothing, Dict{String, Any}}, pythoncall::Module)
 
-    # Set default Daemonflux parameters
-    full_params = _set_dflux_params(pythoncall, flux_obj)
+    # Set default Daemonflux parameters.
+    full_params = _set_dflux_params(flux_obj, pythoncall)
 
-    # If params_dict is nothing, just return the defaults without trying to merge
+    # If params_dict is nothing, just return the defaults without trying to merge.
     if isnothing(params_dict)
         return full_params
     end
 
-    # Otherwise, update with pairs from params_dict
+    # Otherwise, update with pairs from params_dict.
     merge!(full_params, params_dict)
 
     return full_params
@@ -296,70 +613,70 @@ function _set_dflux_params(
 end
 
 """
-    get_dflux_param_value(flux_obj, param_name, signed_sigma; max_iterations=10000, max_param=10., tol=0.01)
+    get_dflux_param_value(flux_obj, param_name, signed_sigma; max_iterations=10000, max_param=10.0, tol=0.01)
 
 Find the value of the parameter `param_name` which is `signed_sigma` away from the default value.
 
 # Arguments
 - `flux_obj`: A Python object representing a Daemonflux instance.
-- `param_name`: The name of the parameter (see the set_dflux_params function for possible parameter names).
-- `signed_sigma`
-- `max_iterations`: The maximum number of iterations in the Bisection method.
+- `param_name`: The name of the parameter.
+- `signed_sigma`: Amount of sigmas you want to be away from the default value, up or down.
+- `max_iterations`: The maximum number of iterations in the bisection method.
 - `max_param`: The maximum search limit for the absolute value of the parameter value.
 - `tol`: The relative tolerance on the target distance from the default value.
 """
 function get_dflux_param_value(
     flux_obj,
-    param_name,
-    signed_sigma;
-    max_iterations=10000,
-    max_param=10.0,
-    tol=0.01,
+    param_name::String,
+    signed_sigma::Real;
+    max_iterations::Int=10000,
+    max_param::Real=10.0,
+    tol::Real=0.01,
 )
     pythoncall = _require_pythoncall()
     return Base.invokelatest(
         _get_dflux_param_value,
-        pythoncall,
         flux_obj,
         param_name,
         signed_sigma;
         max_iterations=max_iterations,
         max_param=max_param,
         tol=tol,
+        pythoncall
     )
 end
 
-function _get_dflux_param_value(
-    pythoncall::Module,
+function get_dflux_param_value(
     flux_obj,
-    param_name,
-    signed_sigma;
-    max_iterations=10000,
-    max_param=10.0,
-    tol=0.01,
+    param_name::String,
+    signed_sigma::Real;
+    max_iterations::Int=10000,
+    max_param::Real=10.0,
+    tol::Real=0.01,
+    pythoncall::Module
 )
-    
-    # Determine the sign of the parameter based on if it should be above or below the default value
+
+    # Determine the sign of the parameter based on if it should be above or below the default value.
     p_sign = sign(signed_sigma)
-    # flux_obj.chi2 is symmetric and positive, the search is performed on the positive axis
+    # flux_obj.chi2 is symmetric and positive, the search is performed on the positive axis.
     sigma = abs(signed_sigma)
 
-    # Define the starting search bounds
+    # Define the starting search bounds.
     p_low  = 0.
     p_high = max_param
 
-    # Evaluate the function at the upper boundary to ensure a root exists
+    # Evaluate the function at the upper boundary to ensure a root exists.
     chi2_high = pythoncall.pyconvert(
         Float64,
         flux_obj.chi2(params=Dict(param_name => p_high)),
     )
     diff_high = sqrt(chi2_high) - sigma
-    # If the target is out of bounds, fail immediately 
+    # If the target is out of bounds, fail immediately.
     if diff_high < 0.0
-        error("Target sigma ($signed_sigma) is outside the search bounds. At p = $max_param, chi2 is only $chi2_high. Increase max_p.")
+        error("Target sigma ($signed_sigma) is outside the search bounds. At p = $max_param, chi2 is only $chi2_high. Increase `max_param`.")
     end
 
-    # Run Bisection search
+    # Run bisection search.
     for i in 1:max_iterations
 
         p_mid = (p_low + p_high) / 2
@@ -383,548 +700,73 @@ function _get_dflux_param_value(
 
     end
 
-    error("Bisection failed to converge within $max_iterations iterations. Check your parameters.")
+    error("Bisection method failed to converge within $max_iterations iterations. Check your parameters.")
 
 end
 
-function set_hflux_params(nuflux_params::Dict{String, Any})
-
-    loc        = Symbol(nuflux_params["location_hf"])
-    season     = Symbol(nuflux_params["season_hf"])
-    angles_sep = Symbol(nuflux_params["angles_separation_hf"])
-    mountain   = Symbol(nuflux_params["mountain_overburden_hf"])
-    solar      = Symbol(nuflux_params["solar_activity_hf"])
-
-    loc_str    = LOCATION_MAPPING[loc]        
-    season_str = SEASON_MAPPING[season]
-    angles_str = ANGLES_MAPPING[angles_sep]
-    mtn_str    = MOUNTAIN_MAPPING[mountain]
-    solar_str  = SOLAR_MAPPING[solar]
-
-    filename = "http://www-rccn.icrr.u-tokyo.ac.jp/mhonda/public/nflx2014/$(loc_str)-$(season_str)-$(angles_str)$(mtn_str)-$(solar_str).d.gz"
-    return filename
-    
-end
+# ============================================================================
+# Cheng model
+# ============================================================================
 
 """
-    NeutrinoFluxTable
+    _produce_cheng_neutrino_flux(nuflux_params::Dict{String, Any})
 
-Named-tuple flux table evaluated on the exact flexOPT binning. Every matrix has
-shape `(length(energies), length(cosθgrid))`, matching the first two dimensions
-of the oscillation-probability arrays.
+Produce the atmospheric neutrino flux for all relevant neutrino types using the Cheng model.
 """
-const NeutrinoFluxTable = NamedTuple{
-    (:model, :energies, :cosθgrid, :νμ, :νe, :antiνμ, :antiνe, :uncertainties),
-}
+function _produce_cheng_neutrino_flux(nuflux_params::Dict{String, Any})
 
-function _validate_flux_binning(binning::NamedTuple)
-    hasproperty(binning, :energies) ||
-        throw(ArgumentError("binning must contain energies"))
-    hasproperty(binning, :cosθgrid) ||
-        throw(ArgumentError("binning must contain cosθgrid"))
-    energies = Float64.(collect(binning.energies))
-    cosθgrid = Float64.(collect(binning.cosθgrid))
-    isempty(energies) && throw(ArgumentError("energies cannot be empty"))
-    isempty(cosθgrid) && throw(ArgumentError("cosθgrid cannot be empty"))
-    all(>(0), energies) || throw(ArgumentError("energies must be positive"))
-    all(diff(energies) .> 0) ||
-        throw(ArgumentError("energies must be strictly increasing"))
-    all(-1 .<= cosθgrid .<= 1) ||
-        throw(ArgumentError("cosθgrid values must lie in [-1, 1]"))
-    all(diff(cosθgrid) .> 0) ||
-        throw(ArgumentError("cosθgrid must be strictly increasing"))
-    return (; energies, cosθgrid)
-end
+    # Read parameters and build url from where to fetch the data.
+    url_cheng  = _build_flux_url(nuflux_params)
+    angles_sep = nuflux_params["angles_separation"]
 
-function _resample_honda_flux(
-    raw_flux,
-    native_energies,
-    native_cosθ,
-    target_energies,
-    target_cosθ,
-)
-    flux = Float64.(raw_flux)
-    energies = Float64.(collect(native_energies))
-    cosines = Float64.(collect(native_cosθ))
-    size(flux) == (length(cosines), length(energies)) ||
-        throw(DimensionMismatch(
-            "Honda flux size must be (cosθ, energy); got $(size(flux))",
-        ))
-    all(>(0), energies) ||
-        throw(ArgumentError("Honda energy coordinates must be positive"))
+    # Download.
+    decompressed_stream = download_nuflux(url_cheng)
 
-    # Interpolate log(flux) over (log(E), cosθ) to preserve positivity and the
-    # many-decade energy dependence.
-    log_flux = log.(max.(permutedims(flux), floatmin(Float64)))
-    interpolator = LinearInterpolation(
-        (log.(energies), cosines),
-        log_flux;
-        extrapolation_bc=Flat(),
-    )
-    return [
-        exp(interpolator(log(energy), cosine))
-        for energy in target_energies, cosine in target_cosθ
-    ]
-end
-
-function _flux_table_from_raw(
-    raw::AbstractDict,
-    binning::NamedTuple,
-    model::Symbol,
-)
-    (; energies, cosθgrid) = _validate_flux_binning(binning)
-    flux_names = ("NuMu_flux", "Nue_flux", "AntiNuMu_flux", "AntiNue_flux")
-    all(name -> haskey(raw, name), flux_names) ||
-        throw(ArgumentError("flux backend returned an incomplete flux table"))
-
-    matrices = if model === :Honda
-        native_energies = raw["Energies"]
-        native_cosθ = raw["cosθs"]
-        map(flux_names) do name
-            _resample_honda_flux(
-                raw[name],
-                native_energies,
-                native_cosθ,
-                energies,
-                cosθgrid,
-            )
-        end
-    else
-        expected_size = (length(cosθgrid), length(energies))
-        map(flux_names) do name
-            matrix = Float64.(raw[name])
-            size(matrix) == expected_size ||
-                throw(DimensionMismatch(
-                    "$name has size $(size(matrix)); expected $expected_size",
-                ))
-            permutedims(matrix)
-        end
-    end
-
-    uncertainty_names = (
-        "NuMu_flux_err",
-        "Nue_flux_err",
-        "AntiNuMu_flux_err",
-        "AntiNue_flux_err",
-    )
-    uncertainties = if all(name -> haskey(raw, name), uncertainty_names)
-        converted = map(uncertainty_names) do name
-            matrix = Float64.(raw[name])
-            size(matrix) == (length(cosθgrid), length(energies)) ||
-                throw(DimensionMismatch("invalid uncertainty size for $name"))
-            permutedims(matrix)
-        end
-        (νμ=converted[1], νe=converted[2],
-         antiνμ=converted[3], antiνe=converted[4])
-    else
-        nothing
-    end
-
-    return (
-        model=model,
-        energies=energies,
-        cosθgrid=cosθgrid,
-        νμ=matrices[1],
-        νe=matrices[2],
-        antiνμ=matrices[3],
-        antiνe=matrices[4],
-        uncertainties=uncertainties,
-    )
-end
-
-"""
-    produce_neutrino_flux(binning;
-        model=DEFAULT_NUFLUX_MODEL[], params=DEFAULT_NUFLUX_PARAMS[])
-
-Produce the selected default flux directly on a flexOPT binning NamedTuple:
-
-    (energies=..., cosθgrid=...)
-
-Unlike the legacy dictionary method, this returns a `NeutrinoFluxTable` whose
-matrices use `(energy, cosθ)` ordering.
-"""
-function produce_neutrino_flux(
-    binning::NamedTuple;
-    model::Symbol=DEFAULT_NUFLUX_MODEL[],
-    params::NeutrinoFluxParameters=DEFAULT_NUFLUX_PARAMS[],
-)
-    selected_model = _validate_neutrino_flux_model(model)
-    selected_params = _validate_neutrino_flux_parameters(params)
-    validated_binning = _validate_flux_binning(binning)
-    backend_params = _parameters_dict(
-        selected_params;
-        model=selected_model,
-        bin_centers_arrays=(
-            validated_binning.energies,
-            validated_binning.cosθgrid,
-        ),
-    )
-    raw = produce_neutrino_flux(backend_params)
-    return _flux_table_from_raw(raw, validated_binning, selected_model)
-end
-
-function _cached_neutrino_flux(config::AbstractDict)
-    binning = (
-        energies=config["energies"],
-        cosθgrid=config["cosθgrid"],
-    )
-    table = produce_neutrino_flux(
-        binning;
-        model=config["model"],
-        params=config["params"],
-    )
-    # DrWatson's metadata/tagging layer requires an AbstractDict. Keep that
-    # implementation detail inside the cache and expose only the named tuple.
-    return Dict{String,Any}("table" => table)
-end
-
-"""
-    produce_or_load_neutrino_flux(binning;
-        model=DEFAULT_NUFLUX_MODEL[], params=DEFAULT_NUFLUX_PARAMS[],
-        directory="neutrinoFlux", prefix="flux")
-
-Load a previously generated flux table or generate and cache it with
-`commonBatchs.myProduceOrLoad`. The cache key contains the complete binning,
-backend and typed parameter set. The returned value is the same
-`NeutrinoFluxTable` named tuple as [`produce_neutrino_flux`](@ref).
-"""
-function produce_or_load_neutrino_flux(
-    binning::NamedTuple;
-    model::Symbol=DEFAULT_NUFLUX_MODEL[],
-    params::NeutrinoFluxParameters=DEFAULT_NUFLUX_PARAMS[],
-    directory::AbstractString="neutrinoFlux",
-    prefix::AbstractString="flux",
-)
-    validated_binning = _validate_flux_binning(binning)
-    selected_model = _validate_neutrino_flux_model(model)
-    selected_params = _validate_neutrino_flux_parameters(params)
-    config = Dict{String,Any}(
-        "model" => selected_model,
-        "params" => selected_params,
-        "energies" => validated_binning.energies,
-        "cosθgrid" => validated_binning.cosθgrid,
-    )
-    cached = myProduceOrLoad(
-        _cached_neutrino_flux,
-        config,
-        String(directory),
-        String(prefix),
-    )
-    haskey(cached, "table") ||
-        error("invalid neutrino-flux cache entry: missing \"table\"")
-    return cached["table"]
-end
-
-function _flux_component(table::NeutrinoFluxTable, flavor::Symbol)
-    aliases = (
-        νe=:νe,
-        nue=:νe,
-        νμ=:νμ,
-        numu=:νμ,
-        antiνe=:antiνe,
-        antinue=:antiνe,
-        antiνμ=:antiνμ,
-        antinumu=:antiνμ,
-    )
-    hasproperty(aliases, flavor) ||
-        throw(ArgumentError(
-            "unknown flavor $flavor; use :νe, :νμ, :antiνe or :antiνμ",
-        ))
-    canonical = getproperty(aliases, flavor)
-    return getproperty(table, canonical)
-end
-
-"""
-    plot_neutrino_flux_spectra(table; energy_power=3, angular=:mean)
-
-Create a Makie figure of the four atmospheric-flux spectra. `angular` may be
-`:mean` or `:sum`; the former is independent of the number of angular bins.
-"""
-function plot_neutrino_flux_spectra(
-    table::NeutrinoFluxTable;
-    energy_power::Real=3,
-    angular::Symbol=:mean,
-)
-    angular in (:mean, :sum) ||
-        throw(ArgumentError("angular must be :mean or :sum"))
-    reduce_angles = angular === :mean ?
-                    matrix -> vec(sum(matrix; dims=2)) ./ size(matrix, 2) :
-                    matrix -> vec(sum(matrix; dims=2))
-    figure = Figure()
-    axis = Axis(
-        figure[1, 1];
-        xscale=log10,
-        yscale=log10,
-        xlabel="E / GeV",
-        ylabel="ϕ E^$(energy_power)",
-    )
-    scale = table.energies .^ energy_power
-    for (field, label) in (
-        (:νe, "νₑ"),
-        (:νμ, "νμ"),
-        (:antiνe, "ν̄ₑ"),
-        (:antiνμ, "ν̄μ"),
-    )
-        lines!(
-            axis,
-            table.energies,
-            scale .* reduce_angles(getproperty(table, field));
-            label=label,
-        )
-    end
-    axislegend(axis; position=:lb)
-    return (; figure, axis)
-end
-
-"""
-    plot_neutrino_flux_heatmap(table; flavor=:νμ, logscale=true)
-
-Create a Makie `(energy, cosθ)` heatmap for one flavor. The returned named
-tuple contains `figure`, `axis`, `plot` and `colorbar`.
-"""
-function plot_neutrino_flux_heatmap(
-    table::NeutrinoFluxTable;
-    flavor::Symbol=:νμ,
-    logscale::Bool=true,
-)
-    values = _flux_component(table, flavor)
-    plotted = logscale ? log10.(max.(values, floatmin(Float64))) : values
-    figure = Figure()
-    axis = Axis(
-        figure[1, 1];
-        xlabel="log₁₀(E / GeV)",
-        ylabel="cosθ",
-        title=string(flavor),
-    )
-    heatmap_plot = heatmap!(
-        axis,
-        log10.(table.energies),
-        table.cosθgrid,
-        plotted,
-    )
-    colorbar = Colorbar(
-        figure[1, 2],
-        heatmap_plot;
-        label=logscale ? "log₁₀(ϕ)" : "ϕ",
-    )
-    return (; figure, axis, plot=heatmap_plot, colorbar)
-end
-
-"""
-    produce_neutrino_flux(bin_centers_arrays; model, flux_mode)
-
-Produce the atmospheric neutrino flux for all relevant neutrino types following a given `model`.
-
-If the `model` `Daemonflux` is chosen, compute the atmospheric neutrino fluxes at `IceCube` 
-using the Daemonflux model (arXiv:2303.00022).
-`Icecube` is, for the moment, the only location for which upgoing neutrinos are computed (July 2026).
-`use_calibration` is set to true so that the Daemonflux calibration is used.
-If the `model` `Honda` is chosen, fetch the atmospheric neutrino fluxes from 
-<http://www-rccn.icrr.u-tokyo.ac.jp/mhonda/public/nflx2014/index.html> (arXiv:1502.03916).
-Neither model provides tau-neutrino or -antineutrino fluxes since they are negligible.
-
-# Arguments
-- `model::String`: `Daemonflux` (default) or `Honda`.
-- `bin_centers_arrays::Tuple{AbstractArray, AbstractArray}`: a 2-tuple containing the bin centers 
-for energy and cosθ. The bin centers for cosθ have to be given in increasing order.
-- `params_df::Union{Nothing, Dict{String, Any}}`: Daemonflux parameters. By default all Daemonflux parameters
-are set to their default values. Only those provided in the `params_df` dictionary are updated to the desired values.
-- `flux_mode::String`: `conventional` or `total` (default). `total` means conventional + prompt (only the 
-conventional componennt is calibrated).
-- `return_uncertainties::Bool`: if true, return neutrino flux uncertainties. Default is false. 
-- `location_hf::String`: location for honda flux, options are `kamioka`, `gran_sasso`, `sudbury`, `frejus`, `ino`, 
-`south_pole`, `pythasalmi`, `homestake`, `juno`
-- `season_hf::String`: season for honda flux, options are `all_year`, `march_may`, `june_aug`, `sept_nov`, `dec_feb`
-- `angles_separation_hf::String`: the way the angles are organized in the honda flux, options are 
-`variable_ϕ`, `averaged_ϕ`, `averaged_ϕθ`
-- `mountain_overburden_hf::String`: `with` or `without`
-- `solar_activity_hf::String`: `minimum` or `maximum`
-
-# Returns 
-a 4-tuple (or 8-tuple, if `return_uncertainties::Bool` is true) with the following matrices 
-in the shape (nθ, nE):
-- `NuMu_flux` 
-- `Nue_flux`
-- `AntiNuMu_flux` 
-- `AntiNue_flux`
-(followed by the corresponding uncertanties if `return_uncertainties::Bool` is true, in the same order).
-"""
-function produce_neutrino_flux(nuflux_params::Dict{String, Any})
-  
-    model = Symbol(nuflux_params["model"])
-
-    if (model === :Daemonflux)
-        results = produce_daemonflux_neutrino_flux(nuflux_params)
-    elseif (model === :Honda)
-        results = produce_honda_neutrino_flux(nuflux_params)
-    else 
-        error("model $model is not supported. Use :Daemonflux or :Honda.")
-    end
-
-    return results
-
-end
-
-"""
-    produce_daemonflux_neutrino_flux(nuflux_params::Dict{String, Any})
-
-Produce the atmospheric neutrino flux for all relevant neutrino types using the Daemonflux model.
-
-See produce_neutrino_flux for more information.
-"""
-function produce_daemonflux_neutrino_flux(nuflux_params::Dict{String, Any})
-    pythoncall = _require_pythoncall()
-    return Base.invokelatest(
-        _produce_daemonflux_neutrino_flux,
-        pythoncall,
-        nuflux_params,
-    )
-end
-
-function _produce_daemonflux_neutrino_flux(
-    pythoncall::Module,
-    nuflux_params::Dict{String,Any},
-)
-    
-    # Read some inputs
-    Ebin_centers, cosθbin_centers = nuflux_params["bin_centers_arrays"]
-    flux_mode            = Symbol(nuflux_params["flux_mode"])
-    return_uncertainties = Bool(nuflux_params["return_uncertainties"])
-
-    # Instantiate Daemonflux and retry transient GitHub release-asset failures.
-    # Once downloaded, Daemonflux reuses its package-local spline cache.
-    flux = _daemonflux_instance(pythoncall)
-
-    # Convert to degrees, as needed by daemonflux
-    θbin_centers = string.(rad2deg.(acos.(cosθbin_centers)))
-
-    # Pre-allocate output arrays
-    nE = length(Ebin_centers)
-    nθ = length(θbin_centers)
-    NuMu_flux     = zeros(Float64, nθ, nE)
-    Nue_flux      = zeros(Float64, nθ, nE)
-    AntiNuMu_flux = zeros(Float64, nθ, nE)
-    AntiNue_flux  = zeros(Float64, nθ, nE)
-    if return_uncertainties
-        NuMu_flux_err     = zeros(Float64, nθ, nE)
-        Nue_flux_err      = zeros(Float64, nθ, nE)
-        AntiNuMu_flux_err = zeros(Float64, nθ, nE)
-        AntiNue_flux_err  = zeros(Float64, nθ, nE)
-    end
-
-    # Check mode and define key names depending on the chosen flux_mode 
-    if flux_mode !== :total && flux_mode !== :conventional
-        error("flux_mode $flux_mode is not a valid option. Use :total or :conventional.")
-    end
-    prefix = flux_mode === :total ? "total_" : ""
-    keys = (
-        numu    = prefix * "numu",
-        nue     = prefix * "nue",
-        anumu   = prefix * "antinumu",
-        anue    = prefix * "antinue" 
-    )
-
-    # Set daemonflux parameters
-    raw_params_df = get(nuflux_params, "params_df", nothing)
-    params = (isnothing(raw_params_df) || isempty(raw_params_df)) ? 
-             _set_dflux_params(pythoncall, flux, Dict{String, Any}()) :
-             _set_dflux_params(pythoncall, flux, raw_params_df)
-            
-    # Energy scaling
-    E_scaling = 1.e4 ./ (Ebin_centers .^ 3)
-    # Fetch raw daemonflux values
-    @views for (i, θ) in enumerate(θbin_centers)
-        # flux values
-        NuMu_flux[i, :]     .= pythoncall.pyconvert(Vector{Float64}, flux.flux(Ebin_centers, θ, keys.numu,  params=params)) .* E_scaling
-        Nue_flux[i, :]      .= pythoncall.pyconvert(Vector{Float64}, flux.flux(Ebin_centers, θ, keys.nue,   params=params)) .* E_scaling
-        AntiNuMu_flux[i, :] .= pythoncall.pyconvert(Vector{Float64}, flux.flux(Ebin_centers, θ, keys.anumu, params=params)) .* E_scaling
-        AntiNue_flux[i, :]  .= pythoncall.pyconvert(Vector{Float64}, flux.flux(Ebin_centers, θ, keys.anue,  params=params)) .* E_scaling
-        if return_uncertainties
-            # flux uncertainties
-            NuMu_flux_err[i, :]     .= pythoncall.pyconvert(Vector{Float64}, flux.error(Ebin_centers, θ, keys.numu))
-            Nue_flux_err[i, :]      .= pythoncall.pyconvert(Vector{Float64}, flux.error(Ebin_centers, θ, keys.nue))
-            AntiNuMu_flux_err[i, :] .= pythoncall.pyconvert(Vector{Float64}, flux.error(Ebin_centers, θ, keys.anumu))
-            AntiNue_flux_err[i, :]  .= pythoncall.pyconvert(Vector{Float64}, flux.error(Ebin_centers, θ, keys.anue))
-        end
-    end
-
-    # Prepare dictionary for output
-    results = Dict{String, Matrix{Float64}}(
-        "NuMu_flux"     => NuMu_flux,
-        "Nue_flux"      => Nue_flux,
-        "AntiNuMu_flux" => AntiNuMu_flux,
-        "AntiNue_flux"  => AntiNue_flux
-    )
-    if return_uncertainties
-        results["NuMu_flux_err"]     = NuMu_flux_err
-        results["Nue_flux_err"]      = Nue_flux_err
-        results["AntiNuMu_flux_err"] = AntiNuMu_flux_err
-        results["AntiNue_flux_err"]  = AntiNue_flux_err
-    end
-
-    return results
-
-end
-
-"""
-    produce_honda_neutrino_flux(nuflux_params::Dict{String, Any})
-
-Produce the atmospheric neutrino flux for all relevant neutrino types using the honda model.
-
-See produce_neutrino_flux for more information.
-"""
-function produce_honda_neutrino_flux(nuflux_params::Dict{String, Any})
-
-    # Read parameters and define url from where to fetch the data
-    url_honda  = set_hflux_params(nuflux_params)
-    angles_sep = Symbol(nuflux_params["angles_separation_hf"])
-    
-    # Download and decompression
-    io_buffer = IOBuffer()
-    try
-        Downloads.download(url_honda, io_buffer)
-    catch e 
-        if e isa Downloads.RequestError
-            error("Failed to download Honda flux. The URL does not exist or the server is down.\nURL attempted: $url_honda\nDetails: $(e.message)")
-        else
-            rethrow(e) 
-        end
-    end
-    seekstart(io_buffer)
-    
-    # Decompress
-    decompressed_stream = GzipDecompressorStream(io_buffer)
-    
-    # Read the text grid into a Matrix{Float64}, omit any lines with text 
+    # Read the text grid into a matrix, omitting any lines with text.
     lines = readlines(decompressed_stream)
     close(decompressed_stream)
     numeric_lines = filter(line -> occursin(r"^\s*[0-9.-]", line), lines)
     clean_text_block = join(numeric_lines, "\n")
     matrix_2d = readdlm(IOBuffer(clean_text_block), Float64)
-    
-    # Reshaping based on angular separation mode
+
+    # Reshape, based on angular separation mode.
+
+    # :averaged_ϕ-grid layout: 5 columns x 101 energies x 20 cosθ steps
     if angles_sep === :averaged_ϕ
 
-        # Grid layout: 5 columns x 101 energies x 20 cosθ steps
-        n_E    = 101
+        n_E    = 121
         n_cosθ = 20
-        flux_reshaped = reshape(matrix_2d', 5, n_E, n_cosθ)
+        flux_reshaped = reshape(matrix_2d, n_E, n_cosθ, 5)
 
-        # Extract matrices and transpose using optimization views ('.') 
-        # to match your required shape without unnecessary memory allocation.
+        # Extract matrices.
         results = Dict{String, Any}(
-            "NuMu_flux"     => collect(flux_reshaped[2, :, :]'),
-            "Nue_flux"      => collect(flux_reshaped[4, :, :]'),
-            "AntiNuMu_flux" => collect(flux_reshaped[3, :, :]'),
-            "AntiNue_flux"  => collect(flux_reshaped[5, :, :]'),
-            "Energies"      => flux_reshaped[1, :, 1],
-            "cosθs"         => range(-1.0, 1.0, length=20)
+            "NuMu_flux"     => collect(flux_reshaped[:, :, 2]),
+            "Nue_flux"      => collect(flux_reshaped[:, :, 4]),
+            "AntiNuMu_flux" => collect(flux_reshaped[:, :, 3]),
+            "AntiNue_flux"  => collect(flux_reshaped[:, :, 5]),
+            "Energies"      => flux_reshaped[:, 1, 1],
+            "cosθgrid"         => range(-1.0, .9, length=n_cosθ).+0.05
         )
-        return results
 
     elseif angles_sep === :variable_ϕ
-        # TODO: Implement the reshaping logic for the azimuth-dependent grid
-        error("angles_separation_hf mode :variable_ϕ is not yet implemented.")
+
+        n_E    = 121
+        n_cosθ = 20
+        n_ϕ    = 12
+
+        A = reshape(matrix_2d, n_E, n_ϕ, n_cosθ, 5)   
+        A = A[:, :, end:-1:1, :]                     
+        A = permutedims(A, (1, 3, 2, 4))              
+
+        results = Dict{String, Any}(
+            "NuMu_flux"     => collect(A[:, :, :, 2]),
+            "Nue_flux"      => collect(A[:, :, :, 4]),
+            "AntiNuMu_flux" => collect(A[:, :, :, 3]),
+            "AntiNue_flux"  => collect(A[:, :, :, 5]),
+            "Energies"      => A[:, 1, 1, 1],
+            "cosθgrid"         => range(-1.0, .9, length=n_cosθ) .+0.05,
+            "ϕgrid"            => range(0, 330.0, length=n_ϕ) .+15.
+        )
 
     elseif angles_sep === :averaged_ϕθ
         # TODO: Implement the reshaping logic for the fully integrated/averaged grid
@@ -934,4 +776,259 @@ function produce_honda_neutrino_flux(nuflux_params::Dict{String, Any})
         error("Invalid angles_separation_hf option: $angles_sep. Use :variable_ϕ, :averaged_ϕ, or :averaged_ϕθ.")
     end
 
+    return results
 end
+
+# ============================================================================
+# Function that builds the urls of the different neutrino flux models
+# ============================================================================
+
+"""
+    _params_from_dict(nuflux_params::Dict{String, Any})
+
+Rebuild the parameter struct from the dictionary `nuflux_params`.
+"""
+function _params_from_dict(nuflux_params::Dict{String, Any})
+    ParamsType = MODEL_2_PARAMSTYPE[nuflux_params["model"]]
+    fields = (Symbol(k) => v for (k, v) in nuflux_params
+              if k ∉ ("model", "bin_centers_arrays"))
+    return ParamsType(; fields...)
+end
+
+_build_flux_url(nuflux_params::Dict{String, Any}) =
+    _build_flux_url(_params_from_dict(nuflux_params))
+
+function _build_flux_url(p::HondaParameters)
+
+    loc   = LOCATION_MAPPING_H[p.location]
+    seas  = SEASON_MAPPING[p.season]
+    ang   = ANGLES_MAPPING[p.angles_separation]
+    sol   = SOLAR_MAPPING[p.solar_activity].honda 
+    mtn   = MOUNTAIN_MAPPING[p.mountain_overburden]
+
+    return "$HONDA_BASE_URL/$loc-$seas-$ang$mtn-$sol.d.gz"
+end
+
+function _build_flux_url(p::ChengParameters)
+
+    loc1  = LOCATION_MAPPING_C[p.location][1]
+    loc2  = LOCATION_MAPPING_C[p.location][2]
+    seas  = SEASON_MAPPING[p.season]
+    ang   = ANGLES_MAPPING[p.angles_separation]
+    sol1  = SOLAR_MAPPING[p.solar_activity].cheng 
+    sol2  = SOLAR_MAPPING[p.solar_activity].honda 
+    mu    = MUON_PROPA_MAPPING[p.muon_propa_earth]
+
+    return "$CHENG_BASE_URL/$loc1/$(sol1)_$mu/$loc2-$seas-$ang-$sol2.d"
+end
+
+"""
+    download_nuflux(url::String)
+
+Download a neutrino flux and return a stream of its decompressed contents.
+"""
+function download_nuflux(url::String)
+    
+    # Download into an in-memory buffer and get the raw bytes.
+    io_buffer = IOBuffer()
+    try
+        Downloads.download(url, io_buffer; timeout = 60)
+    catch e 
+        if e isa Downloads.RequestError
+            error("Failed to download the flux table. The URL does not exist or the server is down.\n" *
+                  "URL attempted: $url\nDetails: $(sprint(showerror, e))")        
+        else
+            rethrow(e) 
+        end
+    end
+    data = take!(io_buffer)
+    
+    # Gzip files start with the bytes 0x1f 0x8b.
+    is_gzip = length(data) >= 2 && data[1] == 0x1f && data[2] == 0x8b
+
+    # Decompress, if possible.
+    decompressed_stream = is_gzip ? GzipDecompressorStream(IOBuffer(data)) : IOBuffer(data)
+
+    return decompressed_stream
+end
+
+# ============================================================================
+# Functions to interpolate neutrino fluxes using the provided bins
+# ============================================================================
+
+"""
+    _get_interpolated_flux(F_orig, E_orig, cosθ_orig, model, bin_centers_arrays)
+
+Interpolate a flux table onto a new binning.
+
+`F_orig` is a matrix defined on the original grid `(E_orig, cosθ_orig)`.
+It is interpolated onto the grid `(E_new, cosθ_new)` given by `bin_centers_arrays`.
+
+The interpolation is linear in `log(E)` and `log(Phi)` and linear in `cosθ`.
+
+# Arguments
+- `F_orig::AbstractMatrix{<:Real}`: flux table.
+- `E_orig::AbstractVector{<:Real}`: energies of the original table, in GeV.
+- `cosθ_orig::AbstractVector{<:Real}`: cosθ values of the original table
+  (ascending or descending, in the same order as the columns of `F_orig`).
+- `model::Symbol`: atmospheric neutrino flux model used.
+- `bin_centers_arrays::NTuple{2, AbstractVector{<:Real}}`: new binning `(E_new, cosθ_new)`.
+
+# Returns
+A matrix of size `length(E_new) × length(cosθ_new)`.
+"""
+function _get_interpolated_flux(
+    F_orig::AbstractMatrix{<:Real}, 
+    E_orig::AbstractVector{<:Real}, 
+    cosθ_orig::AbstractVector{<:Real}, 
+    model::Symbol, 
+    bin_centers_arrays::NamedTuple{names, <:NTuple{2, AbstractVector{<:Real}}}
+    ) where {names}
+
+    # Check if the new bin centers are within the allowed range.
+    E_range, cosθ_range = MODEL_2_RANGETYPE[model]
+    E_new,   cosθ_new   = bin_centers_arrays
+    _check_bins_in_range(E_new, cosθ_new, E_range, cosθ_range)
+
+    # The interpolation nodes must be in ascending order.
+    order     = sortperm(cosθ_orig)
+    cosθ_orig = cosθ_orig[order]
+    F_orig    = F_orig[:, order]
+
+    # Interpolate in log-log space for energy and flux. Atmospheric neutrino
+    # spectra fall roughly as a power law in terms of energy. 
+    logE_orig = log.(E_orig)
+    logF_orig = log.(F_orig)
+    itp = linear_interpolation((logE_orig, cosθ_orig), logF_orig;
+                               extrapolation_bc = Flat())
+
+    # Evaluate on the new grid and go back from log(Phi) to Phi.
+    Phi_new = [exp(itp(log(E), cosθ)) for E in E_new, cosθ in cosθ_new]
+    return Phi_new
+end
+
+function _get_interpolated_flux(
+    F_orig::AbstractArray{<:Real, 3},                                
+    E_orig::AbstractVector{<:Real},                                
+    cosθ_orig::AbstractVector{<:Real},                               
+    ϕ_orig::AbstractVector{<:Real},                     
+    model::Symbol,                            
+    bin_centers_arrays::NamedTuple{names, <:NTuple{3, AbstractVector{<:Real}}}
+) where {names}
+
+    # Check if the new bin centers are within the allowed range.
+    E_range, cosθ_range    = MODEL_2_RANGETYPE[model]
+    E_new, cosθ_new, ϕ_new = bin_centers_arrays
+    _check_bins_in_range(E_new, cosθ_new, E_range, cosθ_range)
+
+    # The interpolation nodes must be in ascending order.
+    ocosθ     = sortperm(cosθ_orig)
+    oϕ        = sortperm(ϕ_orig)
+    cosθ_orig = cosθ_orig[ocosθ]
+    ϕ_orig    = ϕ_orig[oϕ]
+    F_orig    = F_orig[:, ocosθ, oϕ]
+
+    # ϕ is periodic (360°): pad one bin on each side so that interpolation
+    # between the last and first bin wraps around instead of being flat.
+    ϕ_ext   = vcat(ϕ_orig[end] - 360, ϕ_orig, ϕ_orig[1] + 360)
+    Phi_ext = cat(F_orig[:, :, end:end], F_orig, F_orig[:, :, 1:1]; dims = 3)
+
+    # Interpolate in log-log space for energy and flux, linearly in cosθ and ϕ.
+    logE_orig   = log.(E_orig)
+    logPhi_ext  = log.(Phi_ext)
+    itp = linear_interpolation((logE_orig, cosθ_orig, ϕ_ext), logPhi_ext;
+                               extrapolation_bc = Flat())
+
+    # Evaluate on the new grid (ϕ wrapped into [0, 360)) and go back to Phi.
+    Phi_new = [exp(itp(log(E), c, mod(p, 360.0)))
+               for E in E_new, c in cosθ_new, p in ϕ_new]
+    return Phi_new
+end
+
+# ============================================================================
+# Uncertainties of the interpolated fluxes
+# ============================================================================
+
+# Cheng: relative uncertainties at the vertical and horizontal directions,
+# given at these energies [GeV].
+const CHENG_ERR_ENERGIES = [0.35, 0.6, 1.0, 2.0, 5.0, 10.0, 30.0, 50.0, 100.0]
+
+const CHENG_ERRS_VERT = Dict(
+    "NuMu_flux"     => [0.175, 0.095, 0.058, 0.052, 0.072, 0.090, 0.115, 0.140, 0.180],
+    "Nue_flux"      => [0.225, 0.120, 0.075, 0.050, 0.035, 0.042, 0.075, 0.115, 0.225],
+    "AntiNuMu_flux" => [0.170, 0.090, 0.060, 0.043, 0.038, 0.047, 0.065, 0.075, 0.100],
+    "AntiNue_flux"  => [0.225, 0.120, 0.080, 0.055, 0.042, 0.050, 0.085, 0.125, 0.275],
+)
+const CHENG_ERRS_HOR = Dict(
+    "NuMu_flux"     => [0.200, 0.100, 0.057, 0.048, 0.047, 0.048, 0.054, 0.058, 0.066],
+    "Nue_flux"      => [0.280, 0.130, 0.072, 0.045, 0.030, 0.022, 0.020, 0.020, 0.020],
+    "AntiNuMu_flux" => [0.200, 0.100, 0.058, 0.038, 0.030, 0.027, 0.030, 0.033, 0.037],
+    "AntiNue_flux"  => [0.270, 0.130, 0.072, 0.048, 0.032, 0.022, 0.020, 0.020, 0.020],
+)
+
+"""
+    _add_flux_uncertainties!(nuflux, model)
+
+Add the uncertainty entries to `nuflux`, a dictionary of fluxes.
+
+- `:Honda`: relative uncertainty that depends only on energy (7 % below 10 GeV,
+  14 % up to 100 GeV, 25 % above).
+- `:Cheng`: relative uncertainty interpolated in log(E) for vertical and
+  horizontal directions, then linearly in |cosθ| between the two.
+
+Works for fluxes of shape `(nE, nθ)` and `(nE, nθ, nϕ)`.
+"""
+_add_flux_uncertainties!(nuflux::Dict{String, Any}, model::Symbol) =
+    _add_flux_uncertainties!(nuflux, Val(model))
+
+function _add_flux_uncertainties!(nuflux::Dict{String, Any}, ::Val{:Honda})
+
+    rel_err = map(E -> E < 10.0 ? 0.07 : (E <= 100.0 ? 0.14 : 0.25), nuflux["Energies"])
+
+    for (key, key_err) in zip(FLUX_KEYS, FLUX_ERRS_KEYS)
+        nuflux[key_err] = nuflux[key] .* rel_err   
+    end
+    return nuflux
+end
+
+function _add_flux_uncertainties!(nuflux::Dict{String, Any}, ::Val{:Cheng})
+
+    E_new    = nuflux["Energies"]
+    cosθ_new = nuflux["cosθgrid"]
+    logE_pts = log10.(CHENG_ERR_ENERGIES)
+
+    # Weight of the vertical value: 1 for vertical directions, 0 for horizontal ones. Shape (1, nθ).
+    w = abs.(cosθ_new)'
+
+    for (key, key_err) in zip(FLUX_KEYS, FLUX_ERRS_KEYS)
+        itp_v = extrapolate(interpolate(logE_pts, CHENG_ERRS_VERT[key], FritschCarlsonMonotonicInterpolation()), Flat())
+        itp_h = extrapolate(interpolate(logE_pts, CHENG_ERRS_HOR[key],  FritschCarlsonMonotonicInterpolation()), Flat())
+
+        errs_v = itp_v.(log10.(E_new))
+        errs_h = itp_h.(log10.(E_new))
+
+        # Linear interpolation wrt angle: matrix of shape (nE, nθ).
+        rel_err = errs_h .+ (errs_v .- errs_h) .* w
+
+        nuflux[key_err] = nuflux[key] .* rel_err
+    end
+    return nuflux
+end
+
+_add_flux_uncertainties!(::Dict{String, Any}, ::Val{M}) where {M} =
+    throw(ArgumentError("No uncertainty model implemented for $M."))
+
+# ============================================================================
+# Python call
+# ============================================================================
+
+# Identifier of the PythonCall package.
+const _PYTHONCALL_PKGID = Base.PkgId(
+    Base.UUID("6099a3de-0909-46bc-b1f4-468b9a2dfc0d"),
+    "PythonCall",
+)
+
+# Load PythonCall on first call and return the module (cheap afterwards).
+_require_pythoncall() = Base.require(_PYTHONCALL_PKGID)
+
+
