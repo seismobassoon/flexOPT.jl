@@ -13,7 +13,7 @@
 import Pkg
 global flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
 Pkg.activate(flexopt_root)
-using JLD2, LinearAlgebra, Dates, Printf, StaticArrays, SparseArrays
+using JLD2, LinearAlgebra, Dates, Printf, StaticArrays, SparseArrays, Profile
 case = isempty(ARGS) ? "tilt0" : ARGS[1]
 include(joinpath(flexopt_root, "dev", "common", "devBootstrap.jl"))
 DEV = parseDevArgs(["tiltedPlane", "eta0"]; steps=["tiltedPlane"], defaultStep="tiltedPlane",
@@ -57,6 +57,20 @@ function profileOnce(case)
         spmvA_ms=1e3t_spmv / nsteps, threads=Threads.nthreads(), blas=BLAS.get_num_threads())
 end
 
+if get(ENV, "CMAME_PROFILE_SETUP", "0") == "1"
+    # sampling profile of the set-up (second call, JIT already done), flat by function
+
+    try runTiltedPlane(case) catch err; err isa CaptureStop || rethrow() end   # warm-up
+    Profile.clear(); Profile.init(n=10^7, delay=0.01)
+    try
+        @profile runTiltedPlane(case)
+    catch err
+        err isa CaptureStop || rethrow()
+    end
+    open(joinpath(@__DIR__, "outputs", "cost", "profile_setup_$(CUT_SCHEME)_$(case).txt"), "w") do io
+        Profile.print(IOContext(io, :displaysize => (2000, 250)); format=:flat, sortedby=:count, mincount=50, noisefloor=2)
+    end
+end
 r = profileOnce(case)
 println(r)
 dir = joinpath(@__DIR__, "outputs", "cost"); mkpath(dir)

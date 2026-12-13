@@ -37,7 +37,7 @@ function lineErrors(times, traces, ref, windows)
         for ir in 1:5
             key = "$(line)_$(ir)"
             haskey(traces, key) || continue
-            tEnd = min(9.0, windows[key])
+            tEnd = min(9.0, windows[key], ref.times[end])   # the reference ends at 8.9994 s
             keep = times .<= tEnd
             tt = times[keep]
             rt = [at(ref.times, ref.traces[key].ut, t) for t in tt]
@@ -87,7 +87,10 @@ function main()
         ref = specRef(tm.case, 500)
         w = Dict(k => v.tReturn for (k, v) in d["traces"])
         e = ref === nothing ? Dict("deep" => NaN, "shallow" => NaN) : lineErrors(d["times"], d["traces"], ref, w)
-        push!(rows, (; code="flexOPT $(tm.scheme) cut-cell", case=tm.case, resolution="Δx = $(Int(tm.dx)) m",
+        mname = tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)"
+        cfl = hasproperty(tm, :cfl) ? tm.cfl : 6000 * tm.dt / tm.dx
+        push!(rows, (; code="flexOPT $(tm.scheme) cut-cell", case=tm.case, march=mname, cfl,
+            resolution="Δx = $(Int(tm.dx)) m",
             h_m=tm.dx, dof=tm.dof, steps=tm.steps, threads=tm.julia_threads,
             prep_s=tm.definitions_s + tm.setup_s + tm.rows_s, recipe_uncached_s=tm.recipe_uncached_s,
             march_s=tm.march_s, total_s=tm.load_s + tm.definitions_s + tm.run_s,
@@ -100,12 +103,12 @@ function main()
         ref = specRef(case, 500)
         w = get(windows, case, Dict("$(l)_$(i)" => 9.0 for l in ("deep", "shallow") for i in 1:5))
         e = el == 500 ? Dict("deep" => 0.0, "shallow" => 0.0) : lineErrors(r.times, r.traces, ref, w)
-        push!(rows, (; code="SPECFEM2D (NGLL 5)", case, resolution="element $(el / 1000) km",
+        push!(rows, (; code="SPECFEM2D (NGLL 5)", case, march="explicit", cfl=NaN, resolution="element $(el / 1000) km",
             h_m=el / 4, dof=2 * lg.npts, steps=lg.nstep, threads=1, prep_s=lg.total - lg.loop,
             recipe_uncached_s=NaN, march_s=lg.loop, total_s=lg.total, maxrss_GB=NaN,
             err_deep=e["deep"], err_shallow=e["shallow"]))
     end
-    sort!(rows; by=r -> (r.case, r.code, -r.h_m, r.threads))
+    sort!(rows; by=r -> (r.case, r.code, r.march, -r.h_m, r.threads, r.cfl))
     names = collect(keys(first(rows)))
     open(joinpath(COST, "cost_table.csv"), "w") do io
         println(io, join(names, ","))
@@ -114,10 +117,10 @@ function main()
     f1(x) = isfinite(x) ? @sprintf("%.1f", x) : "–"
     pct(x) = isfinite(x) ? @sprintf("%.2f %%", 100x) : "–"
     io = IOBuffer()
-    println(io, "| case | code | resolution | DOF | steps | threads | prep. [s] | march [s] | total [s] | max RSS [GB] | err deep | err shallow |")
-    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|")
+    println(io, "| case | code | march | CFL | resolution | DOF | steps | threads | prep. [s] | march [s] | total [s] | max RSS [GB] | err deep | err shallow |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r in rows
-        println(io, "| $(r.case) | $(r.code) | $(r.resolution) | $(r.dof) | $(r.steps) | $(r.threads) | ",
+        println(io, "| $(r.case) | $(r.code) | $(r.march) | $(isfinite(r.cfl) ? @sprintf("%.3f", r.cfl) : "–") | $(r.resolution) | $(r.dof) | $(r.steps) | $(r.threads) | ",
             "$(f1(r.prep_s)) | $(f1(r.march_s)) | $(f1(r.total_s)) | $(isfinite(r.maxrss_GB) ? @sprintf("%.2f", r.maxrss_GB) : "–") | ",
             "$(pct(r.err_deep)) | $(pct(r.err_shallow)) |")
     end
@@ -130,7 +133,7 @@ function main()
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab, ylabel="rel. L2 error (mean deep + shallow)",
             title="tilt0 (flat free surface), vs SPECFEM2D 0.5 km elements", titlesize=11)
         for code in keys(cols)
-            rs = sort(filter(r -> r.case == "tilt0" && r.code == code && !(r.threads == 1 && startswith(code, "flexOPT")) &&
+            rs = sort(filter(r -> r.case == "tilt0" && r.code == code && r.march in ("lu", "explicit") && !(r.threads == 1 && startswith(code, "flexOPT")) &&
                 isfinite(r.err_deep) && r.err_deep > 0, rows); by=r -> r.h_m)
             isempty(rs) && continue
             scatterlines!(ax, Float64[getproperty(r, xcol) for r in rs], [(r.err_deep + r.err_shallow) / 2 for r in rs];

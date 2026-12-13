@@ -38,7 +38,8 @@ const SCHEMES_1D = filter(!isnothing, [
 const SELECTED = let req = tf_list("CMAME_SCHEMES", "")
     isempty(req) ? SCHEMES_1D : filter(s -> s.name in req, SCHEMES_1D)
 end
-const SIZES_1D = QUICK ? [16, 32, 64] : [16, 24, 32, 48, 64, 96, 128, 192, 256]
+const SIZES_1D = haskey(ENV, "CMAME_SIZES") ? parse.(Int, split(ENV["CMAME_SIZES"], ",")) :
+    QUICK ? [16, 32, 64] : [16, 24, 32, 48, 64, 96, 128, 192, 256]
 const SCEN_1D = ["homogeneous", "same_wave_phase0", "same_wave_phase_pi2",
     "short_material_phase0", "short_material_phase_pi2"]
 const EQ_1D = ["1DpoissonHetero", "1DsismoFreqHetero"]

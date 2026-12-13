@@ -386,6 +386,43 @@ constant coefficients) is the correct one for even P; centring on μ is not a fi
 coefficient order 3 of OPT4). Mixtures for even P were not run: no mixture weights are defined
 for P = 2, 4. The option was removed from `src/` (patch kept, see above).
 
+## 9. Faster cut-cell march: lumped explicit (13 Dec 2026, no src/ change)
+
+Flat free surface (`tilt0`), errors vs SPECFEM2D 0.5 km, raw traces (deep / shallow lines),
+8 threads; full table `cost/cost_table.md`. `FLEXOPT_MARCH=lumped` uses
+`dev/stencilKernel/lumpedMarch.jl` (lumped future block, k corrections).
+
+* Profile OPT5 Δx = 500 m (`profileCutCell.jl`): set-up 187 s, LU 2.7 s; per step solve 42 ms,
+  rhs 10 ms, SpMV 3.4 ms. The LU march spends its time in the triangular solves.
+* Lumped k = 2, OPT5 Δx = 500 m: stable up to CFL 0.9 (blow-up at 1.2, 1.5, 2.0).
+
+| CFL | 0.0707 | 0.15 | 0.3 | 0.45 | 0.6 | 0.75 | 0.9 | LU 0.0707 |
+|---|---|---|---|---|---|---|---|---|
+| march (s) | 26.8 | 11.4 | 5.8 | 4.0 | 3.0 | 2.4 | 2.0 | 80.6 |
+| err deep | 0.62 % | 0.64 % | 0.68 % | 0.78 % | 0.93 % | 1.15 % | 1.42 % | 2.48 % |
+
+* Why lumped k = 2 is *closer* to SPECFEM than LU: k = 4, k = 8 and LU all give 2.48–2.50 %
+  (at CFL 0.15–0.6), so k = 2 is not the converged implicit scheme; its O(dt) deviation happens
+  to cancel part of the spatial error at Δx = 500 m. Do not sell it as a more accurate scheme.
+* The converged implicit scheme (LU or k = 4) is time-step independent (2.50 % from CFL 0.07 to
+  0.6) and blows up at CFL 0.9: LU at CFL 0.6 already cuts the march from 80.6 s to 12.6 s.
+* Δx = 250 m OPT5: LU CFL 0.07 march 1043 s (0.38 % / 0.14 %); lumped k = 2 CFL 0.6 25.6 s
+  (0.33 % / 0.19 %), CFL 0.45 30.6 s; k = 2 at CFL 0.9 grows late (shallow line ~1e4) → keep
+  CFL ≤ 0.6 for OPT5. OPT3 lumped k = 2 CFL 0.9 is stable at 500/375/250 m (march 1.0/4.8/10 s).
+* What remains slow is the set-up (assembly, rows, condensation): 95 s (OPT3) / 225 s (OPT5)
+  at 500 m, 230 s / 735 s at 250 m, against 1–26 s of march; SPECFEM2D total 4–150 s.
+  Sampling profile of the set-up (OPT5, 500 m, second call; `cost/profile_setup_OPT5_tilt0.txt`):
+  all of it is `numericalOperatorConstruction` (src/fullyNumericalOPT/makeCostFunctions.jl);
+  ~50 % in `_evaluate_recipe` (l. 233), whose hot spot is `Dict{Any,Any}` look-ups keyed by
+  SymbolicUtils expressions (hashing, `ht_keyindex`), and ~40 % in generators that build
+  `CartesianIndex`/`Bool` vectors per point (`carAddDim`, batchUseful.jl l. 70). Likely easy wins
+  (src/ changes, need N. Fuji's OK, not done): key the recipe coefficients by integer index
+  instead of symbolic expression, precompute the stencil offsets once, reuse the per-point
+  buffers; then thread the per-point loop.
+* Bug fixed in `costAnalysis.jl`: the error window ran past the end of the SPECFEM reference
+  (8.9994 s) and compared against zeros (spurious 24 %); LU and SPECFEM rows unchanged.
+* SPECFEM2D MPI 8: not run (the local build has `MPI = no`; `specfemBenchmark.jl` fixes NPROC 1).
+
 ## 8. Failures, caveats
 
 Nothing in `src/` failed or was modified. What did not work, or needs a second look:
