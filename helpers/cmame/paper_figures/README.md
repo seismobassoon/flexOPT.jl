@@ -46,7 +46,7 @@ G = n/√5. Material "λ/3": material wave three times shorter than the field wa
   zigzag vs cut cell: (a) reflection lag, (b) relative L2 error vs η at 16 points per
   wavelength, (c) convergence at η = 0.37 (panel (a) of the original figure, the waveforms,
   is not re-exported: it needs a rerun of `dev/cutCells/paper1D.jl`).
-* `fig_spherical1D` (double column; for the geodynamics paper) — PREM, moment tensor at
+* `fig_spherical1D` (double column; in this paper after all, owner 13 Dec 2026) — PREM, moment tensor at
   500 km, f ≤ 0.05 Hz: misfit vs radial spacing (a, b) and vs one-core CPU time (c, d), our
   operators vs tipsv/tish and DSM-TI; references tipsv re = 1e-5 (P-SV) and OPT5 h = 2.5 km
   (SH, tish does not converge).
@@ -58,3 +58,93 @@ G = n/√5. Material "λ/3": material wave three times shorter than the field wa
   the predictions of the moment theory.
 * `table_abs_errors_1D.tex` / `.csv` — absolute relative L2 solution errors at G = 5, 10, 20
   (the CSV also has the residuals), homogeneous and λ/3. Needs `\usepackage{booktabs}`.
+
+## Illustration and cost-split figures (13 Dec 2026, second batch)
+
+Scripts (repository root):
+
+```sh
+# reads existing outputs only (seconds):
+julia --project=. helpers/cmame/paper_figures/sphericalData.jl        # -> data/spherical/spherical_traces.jld2
+julia --project=. helpers/cmame/paper_figures/costSplit.jl            # -> table_cost_split.{csv,tex}
+julia --project=. helpers/cmame/paper_figures/make_illustrations.jl   # -> the three figures below
+# the only rerun (~5 min, 8 threads): Gaussian hill OPT5 cut cell, lumped explicit k = 2, to keep the wavefield
+FLEXOPT_CUT_SCHEME=OPT5 FLEXOPT_MARCH=lumped julia --project=. --threads=8 helpers/cmame/paper_figures/hillField.jl
+```
+
+Inputs not in git (`data/` is ignored): `data/hill/hill_field.jld2` (hillField.jl), `data/hill/specfem_hill*.jld2`
+(copied from `dev/cutCells/outputs/references/`), `data/spherical/spherical_traces.jld2` (sphericalData.jl, from
+the p8 caches in `data/dev/spherical1Delastic/` and `tmp/classicDSM_out/` of the main checkout),
+`data/cost/*_solver.log` (SPECFEM2D solver logs of `data/specfem2d_benchmarks/cutcells_*`) and
+`../outputs/cost/flex_*.jld2` (timing tuples of costFlexOPT.jl).
+
+* `fig_elastic2D_illustration` (double column) — 2-D elastic free-surface benchmark with topography
+  (Gaussian hill H = 3 km, σ = 5 km; homogeneous vₚ = 6000 m/s, vₛ = 3464 m/s, ρ = 2700 kg/m³; vertical
+  Gaussian force at (−10, −20) km, Ricker 0.65 Hz). (a) Model, source (star), deep (black) and shallow (white)
+  receivers; dashed box: area of (b). (b) Cartesian grid (Δx = 500 m) near the hill: interior nodes, nodes of
+  cut cells on the material and void sides, void nodes extended from the material (cubic extension, OPT5)
+  and pinned void nodes; the surface is the exact level set, not a staircase. (c–e) Vertical displacement at
+  t = 4.5, 6.5, 8.5 s (OPT5 cut cell, lumped explicit march k = 2, CFL 0.07), one symmetric colour scale clipped
+  at half the largest value: direct P and S, reflections and conversions at the free surface, scattering and
+  surface waves on the hill. (f–i) Wiggles of raw displacement (u_x, u_z) on the deep (z = −10 km) and shallow
+  (1 km below the local surface) lines, one scale per line for every code: SPECFEM2D with 0.5 km elements on
+  the hill mesh (reference, thick black), OPT5 cut cell (blue) and OPT5 zigzag (staircase surface, dashed
+  vermilion; LU march, dev/cutCells cache). The zigzag error is concentrated on the shallow line near the hill.
+* `fig_spherical1D_illustration` (double column) — 1-D spherical Earth (PREM, elastic, isotropic part),
+  moment tensor at 500 km depth, f ≤ 0.05 Hz (IPGP–ERI workshop runs, nothing recomputed).
+  (a) PREM vₚ, vₛ, ρ; dotted: discontinuities (every one is a grid node). (b) Radial spacing of the flexOPT
+  grids (each zone split into equal intervals, at least 12 per zone, hence the finer crust) and the mean
+  spacing of tipsv at re = 10⁻³. (c) Zero frequency: tipsv + tish at 10° (source 590 km), Z and R, as
+  distributed (the ω = 0 term skipped, `if (i.ne.0)`) and with it; with the complex-frequency method the ω = 0
+  term is the response at ω = −iω_I, and dropping it leaves an exponentially growing trend after the final
+  e^{ω_I t} (here ≈ 2 % (Z) and 4 % (R) of the trace maximum at 1500–2000 s). DSM-TI (dsmti-3.1.8) skips it too;
+  all classic runs of the paper are made with ω = 0 added (patches in `tmp/classicDSM_out/patches/`).
+  (d–f) Record sections Z, R, T, 10°–170°: tipsv + tish re = 10⁻³ (black) and flexOPT OPT5, h = 10 km (blue);
+  raw amplitudes, one gain per component for both codes (traces clipped at ±0.9 station spacing).
+* `fig_cost_split` (double column) — Wall time of the flat free-surface benchmark split into construction
+  (grey: flexOPT recipe load + scheme + JIT compilation; SPECFEM2D mesher, databases and solver set-up;
+  orange: flexOPT operator assembly, cut-cell rows, LU factorisation or lumped condensation) and time marching
+  (blue); error vs SPECFEM2D 0.5 km (deep / shallow) at the end of each bar; flexOPT 8 threads, SPECFEM2D 1 core.
+* `table_cost_split.tex` / `.csv` — the same split for every timed run (flat and hill): DOF, steps,
+  construction (s), time per step (ms), marching (s), errors; the CSV also gives each part (recipe_s, rows_s,
+  assembly_s, mesher_s, prepare_s) and a break-even column (below). The uncached symbolic recipe costs another
+  6.2 s (OPT3) / 9.9 s (OPT5) once per scheme (not in the table: it is cached on disk). SPECFEM2D totals come
+  from whole seconds (`specfem_el*.log`), so its construction is known to ±0.5 s.
+
+### Cost: what the split says (draft for the text)
+
+* flexOPT's cost is construction, not marching: OPT5 Δx = 500 m spends 226–267 s building the operator
+  (≈ 60 s recipe + JIT, ≈ 190 s `numericalOperatorConstruction`, cut rows 4 s, LU 2.7 s) and 3–81 s marching;
+  SPECFEM2D builds its mesh in 0.2–7 s. The set-up profile (SUMMARY §9) puts ~50 % of the assembly in
+  symbolic-keyed dictionary look-ups of `_evaluate_recipe` and ~40 % in per-point index vectors: these are
+  implementation costs (src/ changes, not done), not properties of the method.
+* Construction depends on the model (and the grid), not on the source: for many sources on one model it is
+  paid once. In FWI the operator must be rebuilt when the model changes, but the recipe (symbolic part) is
+  reused, and every source of an iteration shares the operator.
+* Break-even against the cheapest SPECFEM2D run that is at least as accurate (both constructions paid once,
+  same model): N* = (C_flex − C_sem)/(M_sem − M_flex). On this benchmark SPECFEM2D with 2 km elements
+  (0.22 % / 0.12 %, 3.8 s on one core) is already more accurate than every flexOPT run at Δx = 500 m, and
+  its time per step (2.5 ms, 1 core) is below flexOPT's (8–17 ms lumped, 18–53 ms LU, 8 threads). Only the
+  lumped runs at large CFL march faster in total (fewer steps): N* ≈ 35–126 forward runs for OPT3
+  (CFL 0.3–0.9) and 132–292 for OPT5 (CFL 0.6–0.9) against SPECFEM2D 2 km — but at a larger error (OPT5 0.9–1.4 % vs 0.2 %), so this is not an
+  equal-accuracy break-even. At equal accuracy there is no break-even yet: honest statement for the paper.
+
+### Spherical 1-D: why tipsv/tish are cheaper (13 Dec 2026)
+
+Both sides were timed on ONE core (`p8t` with `-t 1`, Fortran single-threaded), so it is not a threading
+effect. Per (ω, l) the classic codes spend ≈ 0.1–0.2 ms (tish: 101 410 (ω, l) pairs, 2033 radial layers,
+16 s), flexOPT ≈ 2.4 ms for P-SV + SH at h = 5 km (106 557 pairs, 2145 + 600 unknowns, 264 s) — about 50×
+more per unknown. The number of l is the same (tish stops at l ≈ 900 at 0.05 Hz, ours lmax = ωR/2.5 + 250).
+The differences are in the frequency loop (`dev/spherical1Delastic/lib/sources1D.jl`, not in src/):
+1. a new sparse matrix is assembled for every (ω, l) (`T, H0, Hk, HΛ` combined with allocation: the p8t run
+   allocated 5.4 TiB, 29 % GC time) and factorised by UMFPACK (general sparse LU, symbolic analysis and
+   pivoting each time); tipsv/tish write into a preallocated band and use a band LDLᵀ without pivoting
+   (`dcsymbdl`, `dclisb`), factorised once per l and reused for all m;
+2. tipsv/tish cut the depth range for large l (`calcutd`, ratc: rows below the turning depth are dropped),
+   and back-substitute only from the source row (`dcsbdlv` with `ns`);
+3. the classic grid follows the local wavelength (re criterion), ours is uniform per zone.
+A synthetic test (`bandSolverBench.jl`, random band, n = 2145, half band 9, one core) gives 9.8 ms per
+(ω, l) for sparse assembly + UMFPACK and 0.89 ms for an in-place band LU: ≈ 11× from point 1 alone. With
+1 + 2 the OPT5 loop should reach the classic cost at equal accuracy while keeping 2–7× fewer radial points
+(estimate, not measured). With 8 threads the frequency loop is ~8× faster in wall time (frequencies are
+independent), which is fair to mention but not a like-for-like comparison.

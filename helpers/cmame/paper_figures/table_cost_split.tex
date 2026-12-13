@@ -1,0 +1,31 @@
+% helpers/cmame/paper_figures/costSplit.jl -- needs \usepackage{booktabs}
+\begin{tabular}{lllrrrrrrrr}
+\toprule
+case & code / scheme & march & \(\Delta x\) / element & DOF & steps & construction (s) & per step (ms) & march (s) & err.\ deep (\%) & err.\ shallow (\%) \\
+\midrule
+flat & SPECFEM2D (NGLL 5) & explicit & el.\ 2.0 km & 77602 & 1528 & 0.24 & 2.46 & 3.76 & 0.22 & 0.12 \\
+flat & SPECFEM2D (NGLL 5) & explicit & el.\ 1.0 km & 308802 & 3055 & 1.74 & 7.29 & 22.3 & 0.01 & 0.01 \\
+flat & SPECFEM2D (NGLL 5) & explicit & el.\ 0.5 km & 1232002 & 6110 & 7.26 & 24.0 & 147 & 0.00 & 0.00 \\
+flat & OPT3 cut cell & LU & 500 m & 79048 & 1528 & 113 & 17.5 & 26.8 & 22.32 & 9.41 \\
+flat & OPT3 cut cell & LU & 375 m & 140392 & 2037 & 143 & 31.5 & 64.2 & 13.65 & 5.07 \\
+flat & OPT3 cut cell & LU & 250 m & 311688 & 3055 & 234 & 75.5 & 231 & 6.25 & 2.12 \\
+flat & OPT3 cut cell & lumped, \(k=2\), CFL 0.071 & 500 m & 79048 & 1528 & 111 & 9.45 & 14.4 & 20.77 & 8.80 \\
+flat & OPT3 cut cell & lumped, \(k=2\), CFL 0.3 & 500 m & 79048 & 360 & 95.7 & 8.32 & 3.00 & 21.00 & 8.57 \\
+flat & OPT3 cut cell & lumped, \(k=2\), CFL 0.6 & 500 m & 79048 & 180 & 95.7 & 8.43 & 1.52 & 21.26 & 8.65 \\
+flat & OPT3 cut cell & lumped, \(k=2\), CFL 0.9 & 375 m & 140392 & 160 & 141 & 30.1 & 4.82 & 13.66 & 4.62 \\
+flat & OPT5 cut cell & LU & 500 m & 79048 & 1528 & 267 & 52.8 & 80.6 & 2.48 & 0.70 \\
+flat & OPT5 cut cell & LU & 375 m & 140392 & 2037 & 376 & 103 & 210 & 1.72 & 1.33 \\
+flat & OPT5 cut cell & LU & 250 m & 311688 & 3055 & 731 & 341 & 1043 & 0.38 & 0.14 \\
+flat & OPT5 cut cell & lumped, \(k=2\), CFL 0.071 & 500 m & 79048 & 1528 & 254 & 17.5 & 26.8 & 0.62 & 0.68 \\
+flat & OPT5 cut cell & lumped, \(k=2\), CFL 0.3 & 500 m & 79048 & 360 & 226 & 16.2 & 5.83 & 0.68 & 0.68 \\
+flat & OPT5 cut cell & lumped, \(k=2\), CFL 0.6 & 500 m & 79048 & 180 & 226 & 16.6 & 2.98 & 0.93 & 0.69 \\
+flat & OPT5 cut cell & lumped, \(k=2\), CFL 0.9 & 375 m & 140392 & 160 & 373 & 44.8 & 7.17 & 1.48 & 1.17 \\
+flat & OPT5 cut cell & lumped, \(k=2\), CFL 0.6 & 250 m & 311688 & 360 & 719 & 71.2 & 25.6 & 0.33 & 0.19 \\
+\midrule
+hill & SPECFEM2D (NGLL 5) & explicit & el.\ 2.0 km & 77602 & 1528 & 1.19 & 2.50 & 3.81 & 0.57 & 1.54 \\
+hill & SPECFEM2D (NGLL 5) & explicit & el.\ 1.0 km & 308802 & 3055 & 1.81 & 7.26 & 22.2 & 0.08 & 0.28 \\
+hill & SPECFEM2D (NGLL 5) & explicit & el.\ 0.5 km & 1232002 & 6110 & 7.47 & 24.0 & 147 & 0.00 & 0.00 \\
+hill & OPT3 cut cell & LU & 500 m & 81940 & 1528 & 113 & 19.2 & 29.3 & 21.41 & 7.83 \\
+hill & OPT5 cut cell & LU & 500 m & 81940 & 1528 & 253 & 52.7 & 80.6 & 2.37 & 1.54 \\
+\bottomrule
+\end{tabular}
