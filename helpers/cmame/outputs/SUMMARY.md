@@ -1,7 +1,7 @@
 # CMAME benchmarks — night of 12–13 Dec 2026
 
-Claude-authored. `src/` unchanged for sections 1–7; section 8 documents one approved,
-opt-in change in `src/motorsOPT/makeOPTrecette.jl`. Code: `helpers/cmame/`
+Claude-authored. `src/` unchanged for sections 1–7; section 7 documents one approved,
+opt-in change in `src/motorsOPT/makeOPTrecette.jl`, since reverted (patch kept). Code: `helpers/cmame/`
 (`cmame_common.jl`, `bench1D.jl`, `bench2D.jl`, `plots.jl`, `summarize.jl`;
 cost: `runCostQueue.sh`, `costFlexOPT.jl`, `costAnalysis.jl`).
 Outputs: this folder (CSV, JLD2, PNG + PDF, logs in `logs/`). Nothing committed.
@@ -335,7 +335,12 @@ Commands (as recorded in run.jl):
 
 ## 7. Even P: test function centred on μ = ν + ½ (src/ change approved by N. Fuji, 13 Dec 2026)
 
-**Change** (one file, `src/motorsOPT/makeOPTrecette.jl`, commit on this branch, not pushed):
+**Status: reverted** at the owner's request (commit 7565573, reverted by the next commit;
+`src/` is again identical to before). The change is kept as
+`helpers/cmame/evenP/evenPointsTestCentre.patch`; to reproduce the test:
+`git apply helpers/cmame/evenP/evenPointsTestCentre.patch`, then the commands below.
+
+**Change** (one file, `src/motorsOPT/makeOPTrecette.jl`):
 new recipe parameter `evenPointsTestCentre::Bool` (**default `false`** = historical behaviour).
 * `makeOPTsemiSymbolic`: reads the parameter, passes `even_points_test_centre` to both
   `_construct_test_blocks` calls (l.h.s. and r.h.s.), stores it in the recipe.
@@ -379,8 +384,7 @@ cases), and in SH only the mass term is left (order 0). A second-order operator 
 constant coefficients) is the correct one for even P; centring on μ is not a fix. If even P
 "did not work" in the earlier code, the cause is elsewhere (e.g. P = 2, or the variable-
 coefficient order 3 of OPT4). Mixtures for even P were not run: no mixture weights are defined
-for P = 2, 4. The option is kept, default off, so the experiment can be reproduced; it can be
-removed if you prefer.
+for P = 2, 4. The option was removed from `src/` (patch kept, see above).
 
 ## 8. Failures, caveats
 
