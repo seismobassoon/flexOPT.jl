@@ -1,6 +1,7 @@
 # CMAME benchmarks — night of 12–13 Dec 2026
 
-Claude-authored. Nothing in `src/` was modified. Code: `helpers/cmame/`
+Claude-authored. `src/` unchanged for sections 1–7; section 8 documents one approved,
+opt-in change in `src/motorsOPT/makeOPTrecette.jl`. Code: `helpers/cmame/`
 (`cmame_common.jl`, `bench1D.jl`, `bench2D.jl`, `plots.jl`, `summarize.jl`;
 cost: `runCostQueue.sh`, `costFlexOPT.jl`, `costAnalysis.jl`).
 Outputs: this folder (CSV, JLD2, PNG + PDF, logs in `logs/`). Nothing committed.
@@ -332,7 +333,56 @@ Commands (as recorded in run.jl):
 `julia --project=. -t auto dev/spherical1Delastic/run.jl p8`;
 `julia --project=. -t 1 dev/spherical1Delastic/run.jl p8t`.
 
-## 7. Failures, caveats
+## 7. Even P: test function centred on μ = ν + ½ (src/ change approved by N. Fuji, 13 Dec 2026)
+
+**Change** (one file, `src/motorsOPT/makeOPTrecette.jl`, commit on this branch, not pushed):
+new recipe parameter `evenPointsTestCentre::Bool` (**default `false`** = historical behaviour).
+* `makeOPTsemiSymbolic`: reads the parameter, passes `even_points_test_centre` to both
+  `_construct_test_blocks` calls (l.h.s. and r.h.s.), stores it in the recipe.
+* `constructAmatrix` (geometry loop) and `_constructAmatrix_single`: new keyword
+  `even_points_test_centre=false`; in the per-coordinate loop,
+  `WνOffset = test_nu_offset + (even_points_test_centre && iseven(maxNodes) ? 0.5 : 0.0)`,
+  i.e. the existing `WνOffset` mechanism of `WYYKKIntegralNumerical` (already used by
+  `evenOrderHalfShiftMode`) moves only W (and its reference points) by +½ along a coordinate
+  with an even number of points. Y/K Taylor families unchanged; odd P never touched.
+
+**Odd P unchanged** (`evenP/recipeSnapshot.jl` before/after, `evenP/compareSnapshots.jl`):
+23 recipes built without cache are identical before and after (FD3, FD5, OPT2, OPT3, OPT4,
+OPT5, OPT7, the OPT5/OPT7 mixture components, 1-D Poisson and SH, plus 2-D acoustic OPT3).
+With the default `false`, OPT2 and OPT4 are also identical.
+
+**Result with `evenPointsTestCentre=true`** (`CMAME_EVEN_CENTRE=1`,
+`bench1D_orders_evenCentre.csv`, `bench1D_conv_evenCentre.csv`; stencils in `evenP/stencils.txt`):
+
+| 1-D, OPT4 | residual order (W on ν → W on μ) | solution order (W on ν → W on μ) |
+|---|---|---|
+| Poisson homogeneous | 4.0 → **2.0** | 4.0 → 1.9 |
+| Poisson λ/3 (generic) | 3.0 → **2.0** | 3.0 → 1.9–2.4 |
+| SH homogeneous | 4.0 → **2.0** | 4.0 → **diverges** (err 0.11 at n = 256) |
+| SH λ/3 | 3.0 → **2.0** | 3.0 → erratic (−0.8 … 0.5) |
+
+Prediction for the historical OPT4 (moment theory/sympy): 4 constant / 3 variable, which the
+historical convention already gives (section 1). Centring makes it worse, for a structural
+reason: a stencil on {−1, 0, 1, 2} that is symmetric about the half node μ always vanishes on
+the checkerboard mode (−1)ʲ, for both A and Γ (A(π) = Γ(π) = 0 to 1e-14 in `stencils.txt`,
+e.g. Poisson A = 1.25·(1, −1, −1, 1), Γ = (−1, 25, 25, −1)/48). On a periodic grid with an even
+number of nodes the global system is therefore singular (odd–even decoupling, as for a
+collocated grid with staggered testing); in SH the checkerboard is a spurious solution at
+every ω, which is why the SH solution does not converge. The same argument holds for any even
+P (P = 6: alternating sum of a symmetric stencil about a half node is zero).
+
+**P = 2** is not consistent in either convention: with two nodes the Taylor expansion is
+linear, so the stiffness ∫W′κu′ vanishes for constant κ (Poisson A = 0 to 1e-15 in both
+cases), and in SH only the mass term is left (order 0). A second-order operator needs P ≥ 3.
+
+**Reading.** The historical convention (W on ν, one extra node with a ~1e-15 weight for
+constant coefficients) is the correct one for even P; centring on μ is not a fix. If even P
+"did not work" in the earlier code, the cause is elsewhere (e.g. P = 2, or the variable-
+coefficient order 3 of OPT4). Mixtures for even P were not run: no mixture weights are defined
+for P = 2, 4. The option is kept, default off, so the experiment can be reproduced; it can be
+removed if you prefer.
+
+## 8. Failures, caveats
 
 Nothing in `src/` failed or was modified. What did not work, or needs a second look:
 

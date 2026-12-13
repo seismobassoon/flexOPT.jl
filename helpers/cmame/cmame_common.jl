@@ -68,6 +68,11 @@ function cm_component_recipe(equation, P, kind, dx; dt=nothing, spacings=nothing
         "recipe_backend" => CPU(),
         "variationalForm" => fd ? :strong : :weak,
     )
+    # CMAME_EVEN_CENTRE=1: even P, test function centred on μ = ν + 1/2
+    # (option evenPointsTestCentre of makeOPTsemiSymbolic, Dec 2026)
+    if get(ENV, "CMAME_EVEN_CENTRE", "0") == "1" && iseven(P)
+        params["evenPointsTestCentre"] = true
+    end
     if spacings !== nothing && any(!=(1), spacings)
         knots = Any[something(hat_knots(P, a), collect(1:P)) for a in spacings]
         has_time && push!(knots, [1, 2, 3])

@@ -1,0 +1,64 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba`
+[09:33:14] bench1D start; stages ["conv", "dispersion"]; schemes OPT2,OPT4
+[09:33:14] mixture P=5 weights (0.26666666666666666, 0.7333333333333333) predicted 6
+[09:33:14] mixture P=7 weights (0.17316017316017315, 0.8268398268398268) predicted 8
+[09:33:14] prediction OPT2: Poisson (0, 0) SH (0, 0)
+[09:33:14] prediction OPT4: Poisson (4, 3) SH (4, 3)
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_44594c09.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_44594c09.jld2 saved.
+[09:33:58] 1DpoissonHetero OPT2 n=16 recipe 43.3 s  ok
+[09:34:00] 1DpoissonHetero OPT2 n=24 recipe 0.1 s  ok
+[09:34:00] 1DpoissonHetero OPT2 n=32 recipe 0.1 s  ok
+[09:34:00] 1DpoissonHetero OPT2 n=48 recipe 0.1 s  ok
+[09:34:00] 1DpoissonHetero OPT2 n=64 recipe 0.1 s  ok
+[09:34:00] 1DpoissonHetero OPT2 n=96 recipe 0.1 s  ok
+[09:34:01] 1DpoissonHetero OPT2 n=128 recipe 0.1 s  ok
+[09:34:01] 1DpoissonHetero OPT2 n=192 recipe 0.1 s  ok
+[09:34:01] 1DpoissonHetero OPT2 n=256 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_4cd8a2c1.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_4cd8a2c1.jld2 saved.
+[09:34:07] 1DpoissonHetero OPT4 n=16 recipe 5.4 s  ok
+[09:34:07] 1DpoissonHetero OPT4 n=24 recipe 0.2 s  ok
+[09:34:07] 1DpoissonHetero OPT4 n=32 recipe 0.3 s  ok
+[09:34:08] 1DpoissonHetero OPT4 n=48 recipe 0.2 s  ok
+[09:34:09] 1DpoissonHetero OPT4 n=64 recipe 0.8 s  ok
+[09:34:09] 1DpoissonHetero OPT4 n=96 recipe 0.2 s  ok
+[09:34:09] 1DpoissonHetero OPT4 n=128 recipe 0.2 s  ok
+[09:34:10] 1DpoissonHetero OPT4 n=192 recipe 0.3 s  ok
+[09:34:10] 1DpoissonHetero OPT4 n=256 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_e9901cb5.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_e9901cb5.jld2 saved.
+[09:34:15] 1DsismoFreqHetero OPT2 n=16 recipe 4.9 s  ok
+[09:34:16] 1DsismoFreqHetero OPT2 n=24 recipe 0.2 s  ok
+[09:34:17] 1DsismoFreqHetero OPT2 n=32 recipe 0.2 s  ok
+[09:34:17] 1DsismoFreqHetero OPT2 n=48 recipe 0.3 s  ok
+[09:34:17] 1DsismoFreqHetero OPT2 n=64 recipe 0.2 s  ok
+[09:34:18] 1DsismoFreqHetero OPT2 n=96 recipe 0.2 s  ok
+[09:34:18] 1DsismoFreqHetero OPT2 n=128 recipe 0.2 s  ok
+[09:34:18] 1DsismoFreqHetero OPT2 n=192 recipe 0.2 s  ok
+[09:34:19] 1DsismoFreqHetero OPT2 n=256 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_af3409a7.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_af3409a7.jld2 saved.
+[09:34:24] 1DsismoFreqHetero OPT4 n=16 recipe 5.1 s  ok
+[09:34:25] 1DsismoFreqHetero OPT4 n=24 recipe 1.1 s  ok
+[09:34:26] 1DsismoFreqHetero OPT4 n=32 recipe 0.5 s  ok
+[09:34:27] 1DsismoFreqHetero OPT4 n=48 recipe 0.5 s  ok
+[09:34:27] 1DsismoFreqHetero OPT4 n=64 recipe 0.6 s  ok
+[09:34:28] 1DsismoFreqHetero OPT4 n=96 recipe 0.5 s  ok
+[09:34:29] 1DsismoFreqHetero OPT4 n=128 recipe 0.5 s  ok
+[09:34:30] 1DsismoFreqHetero OPT4 n=192 recipe 0.5 s  ok
+[09:34:30] 1DsismoFreqHetero OPT4 n=256 recipe 0.5 s  ok
+[09:34:32] stage conv finished in 77.2 s
+[09:34:32] dispersion OPT2 done
+[09:34:33] dispersion OPT4 done
+[09:34:33] stage dispersion finished in 1.5 s
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
