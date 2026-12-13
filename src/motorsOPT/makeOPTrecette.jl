@@ -185,10 +185,6 @@ function makeOPTsemiSymbolic(params::Dict)
         ))
     evenOrderHalfShiftMode =
         Symbol(_opt_paramget(params, :evenOrderHalfShiftMode, :none))
-    # Even number of stencil points P along a coordinate: centre the test
-    # function W on the Taylor centre μ = ν + 1/2 instead of on node ν.
-    # Odd P is never affected. Default false (historical behaviour).
-    evenPointsTestCentre = Bool(_opt_paramget(params, :evenPointsTestCentre, false))
     evenOrderHalfShiftMode in (:none, :w_only, :all) ||
         throw(ArgumentError("evenOrderHalfShiftMode must be :none, :w_only, or :all"))
     nuGeometryMode in (:middle, :all) ||
@@ -253,7 +249,6 @@ function makeOPTsemiSymbolic(params::Dict)
                 Δnum, α, materialVariables;
                 hierarchical=hierarchicalTestFunctions,
                 even_order_half_shift_mode=evenOrderHalfShiftMode,
-                even_points_test_centre=evenPointsTestCentre,
                 recipe_backend=recipe_backend,
                 taylor_inverse_mode=taylorInverseMode,
                 trial_function_ref_points=trialFunctionRefPoints,
@@ -298,7 +293,7 @@ function makeOPTsemiSymbolic(params::Dict)
     numbersOfTheSystem = numbersOfTheSystemR
     _,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ=investigateDependencies(equationCharacteristics,numbersOfTheSystem,trialFunctionsCharacteristics,TaylorOptionsμ,TaylorOptionsμᶜ)
     bigα,varM,CartesianDependencies=bigαFinder(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ)
-    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, even_points_test_centre=evenPointsTestCentre, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)))
+    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)))
     testFunctionOrders == testFunctionOrdersForce ||
         error("left and right hierarchical test orders differ")
     testFunctionOffsets == testFunctionOffsetsForce ||
@@ -311,7 +306,7 @@ function makeOPTsemiSymbolic(params::Dict)
     nConfigurations=size(nodes)[1]
     numbersOfTheSystem=(numbersOfTheSystemL=numbersOfTheSystemL,numbersOfTheSystemR=numbersOfTheSystemR,nConfigurations=nConfigurations)
     fieldNames=(fields=fields, extfields=extfields)
-    recette=(lhs=lhs,rhs=rhs,nodes=nodes,centresIndices=centresIndices,numbersOfTheSystem=numbersOfTheSystem,fieldNames=fieldNames,Cˡη=Cˡη,CˡηForce=CˡηForce, testFunctionOrders=testFunctionOrders, testFunctionOffsets=testFunctionOffsets, testDerivativeOrders=lhsTestDerivativeOrders, form=form, variationalForm=variationalForm, weakForm=weakForm, hierarchicalTestFunctions=hierarchicalTestFunctions, evenOrderHalfShiftMode=evenOrderHalfShiftMode, evenPointsTestCentre=evenPointsTestCentre, taylorInverseMode=taylorInverseMode, recipe_backend=_recipe_backend_name(recipe_backend), recipe_backend_type=string(typeof(recipe_backend)))
+    recette=(lhs=lhs,rhs=rhs,nodes=nodes,centresIndices=centresIndices,numbersOfTheSystem=numbersOfTheSystem,fieldNames=fieldNames,Cˡη=Cˡη,CˡηForce=CˡηForce, testFunctionOrders=testFunctionOrders, testFunctionOffsets=testFunctionOffsets, testDerivativeOrders=lhsTestDerivativeOrders, form=form, variationalForm=variationalForm, weakForm=weakForm, hierarchicalTestFunctions=hierarchicalTestFunctions, evenOrderHalfShiftMode=evenOrderHalfShiftMode, taylorInverseMode=taylorInverseMode, recipe_backend=_recipe_backend_name(recipe_backend), recipe_backend_type=string(typeof(recipe_backend)))
     return @strdict(recette)
 
 end
@@ -337,7 +332,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
     return constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=ImakeReport, recipe_backend=recipe_backend, taylor_inverse_mode=taylor_inverse_mode)
 end
 
-function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, even_points_test_centre=false)
+function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing)
     numberGeometries = configsTaylorμ.numberGeometries
     numberGeometries == configsTaylorμᶜ.numberGeometries ||
         throw(ArgumentError("field and material Taylor grids must expose the same ν geometries"))
@@ -368,7 +363,6 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
             test_nu_offset=test_nu_offset,
             interpolation_offset=interpolation_offset,
             test_derivative_orders=test_derivative_orders,
-            even_points_test_centre=even_points_test_centre,
         )
     end
 
@@ -376,7 +370,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
     return Ajiννᶜ, results[1][2], results[1][3]
 end
 
-function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, even_points_test_centre=false)
+function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing)
     
     # for the future develpments: ν can move but it's already more or less coded! look at pointν and nGeometry
 
@@ -460,13 +454,10 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
             collect(1:maxNodes) :
             collect(referencePointsHere)
         integrationBounds = axis_option(test_integration_bounds, iCoord)
-        # even number of points along this coordinate: W centred on μ = ν + 1/2
-        WνOffsetHere = test_nu_offset +
-            (even_points_test_centre && iseven(maxNodes) ? 0.5 : 0.0)
         # WνOffset is deliberately applied inside WYYKK only to the test
         # family Wν.  The Yμ/Yμᶜ interpolation families and Kμ/Kμᶜ Taylor
         # kernels remain on their original field/material μ grids.
-        params = (orderBspline1D=orderBspline[iCoord], YorderBspline1Dμᶜ=YorderBsplineμᶜ[iCoord], YorderBspline1Dμ=YorderBsplineμ[iCoord], μᶜs=μᶜaxes[iCoord], μs=μaxes[iCoord], maxNode = pointsIndices[end][iCoord], ν=ν, νRefPoints=νRefPoints, WνOffset=WνOffsetHere, WDerivativeOrder=testDerivativeOrders[iCoord], integrationBounds=integrationBounds, lᶜ_nᶜ_max=lᶜ_nᶜ_max, l_n_max=l_n_max,  Δ=Δnum[iCoord],ImakeReport=ImakeReport)
+        params = (orderBspline1D=orderBspline[iCoord], YorderBspline1Dμᶜ=YorderBsplineμᶜ[iCoord], YorderBspline1Dμ=YorderBsplineμ[iCoord], μᶜs=μᶜaxes[iCoord], μs=μaxes[iCoord], maxNode = pointsIndices[end][iCoord], ν=ν, νRefPoints=νRefPoints, WνOffset=test_nu_offset, WDerivativeOrder=testDerivativeOrders[iCoord], integrationBounds=integrationBounds, lᶜ_nᶜ_max=lᶜ_nᶜ_max, l_n_max=l_n_max,  Δ=Δnum[iCoord],ImakeReport=ImakeReport)
         coefWYYKK[iCoord] = WYYKKIntegralNumerical(params) 
     end
 
