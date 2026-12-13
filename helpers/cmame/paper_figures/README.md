@@ -148,3 +148,22 @@ A synthetic test (`bandSolverBench.jl`, random band, n = 2145, half band 9, one 
 1 + 2 the OPT5 loop should reach the classic cost at equal accuracy while keeping 2–7× fewer radial points
 (estimate, not measured). With 8 threads the frequency loop is ~8× faster in wall time (frequencies are
 independent), which is fair to mention but not a like-for-like comparison.
+
+## Appendix A: Geller–Takeuchi coefficients reproduced by makeOPTsemiSymbolic (13 Dec 2026)
+
+Where it was done: `scripts/compareTakeuchiGellerRecette.jl` (commit 6612406, 27 Jul 2026, "takeuchi - ok") and
+the choice of `famousEquationType` in `notebooks/optMakerExample.ipynb` ("1DsismoFreqHomo" = GT95,
+"1DsismoTimeHomo" = GT98). The script builds the local recipe with makeOPTsemiSymbolic (3 points in space and
+time, hat test functions, supplementary order 2), substitutes constant ρ, μ and compares every interior
+coefficient with the published operator, ρ part and μ part separately, then combined: Geller & Takeuchi (1998)
+Eq. (18) (1-D SH, time domain) and Takeuchi & Geller (2000) Eqs. (23)–(25) (2-D scalar). Rerun today in quick
+mode (`FLEXOPT_RECETTE_QUICK=1`, a few minutes, log `appendixA_TakeuchiGeller_quick.log`): all PASS, max
+|Δc| ≤ 2e-15; the full mode also uses ρ = 2.7, μ = 31 and Δ = 0.1.
+Not done: P-SV. The Eq. (54) comparison (four-point mixed derivative of the off-diagonal blocks) is written
+(`validate_2000_psv`) but not enabled, because the paper mixes supports (three points on the diagonal blocks,
+four on the off-diagonal ones) while a flexOPT recipe has one spatial support per system. After Wednesday.
+
+Draft sentence for the text: the published coefficients for heterogeneous media (GT95, GT98, TG2000) are not a
+consequence of the error analysis — the material is put in by ad hoc averaging of the homogeneous operator —
+so we compare with them only for constant ρ, μ (λ); for variable coefficients flexOPT derives the operator
+from the same weak form (Taylor-expanded material inside the element), which the published schemes do not do.
