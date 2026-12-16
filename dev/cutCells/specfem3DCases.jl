@@ -25,7 +25,11 @@ end
 include(joinpath(@__DIR__, "geometryCases3D.jl"))
 using JLD2, Printf
 
-const SF3 = (element=2000.0, lateral=25e3, below=25e3, dt=0.0025)
+# ENV FLEXOPT_SF3_ELEMENT (m, default 2000): element size; DT scaled with it (2.5 ms at 2 km).
+# With FLEXOPT_SF3_ELEMENT set, the run goes to its own directory and reference file (suffix _el<size>m).
+const SF3_ELEMENT = parse(Float64, get(ENV, "FLEXOPT_SF3_ELEMENT", "2000"))
+const SF3 = (element=SF3_ELEMENT, lateral=25e3, below=25e3, dt=0.0025 * SF3_ELEMENT / 2000)
+const SF3_TAG = haskey(ENV, "FLEXOPT_SF3_ELEMENT") ? "_el$(round(Int, SF3_ELEMENT))m" : ""
 specfem3DRoot() = get(ENV, "SPECFEM3D_ROOT", normpath(joinpath(flexopt_root, "..", "othersPackages", "specfem3d")))
 
 "Set `KEY = value` lines of a SPECFEM parameter file (keys must exist)."
@@ -157,8 +161,9 @@ function prepareSpecfem3DCase(case, dir)
     (nex=nex, nz=nz, nstep=nstep, nsources=length(weights), root=root)
 end
 
+const t_specfem = Ref(NaN)
 function runSpecfem3DCase(case; redo=get(ENV, "FLEXOPT_REDO_SPECFEM", "0") == "1")
-    dir = joinpath(flexopt_root, "data", "specfem3d_benchmarks", "cutcells3d_$(case)")
+    dir = joinpath(flexopt_root, "data", "specfem3d_benchmarks", "cutcells3d_$(case)$(SF3_TAG)")
     if redo || !isfile(joinpath(dir, "OUTPUT_FILES", "output_solver.txt")) ||
        !occursin("End of the simulation", read(joinpath(dir, "OUTPUT_FILES", "output_solver.txt"), String))
         info = prepareSpecfem3DCase(case, dir)
@@ -171,6 +176,7 @@ function runSpecfem3DCase(case; redo=get(ENV, "FLEXOPT_REDO_SPECFEM", "0") == "1
             end
         end
         @printf("  SPECFEM3D %s done in %.0f s\n", case, t)
+        t_specfem[] = t
     else
         println("  SPECFEM3D $case: existing run reused ($dir)")
     end
@@ -194,11 +200,11 @@ function runSpecfem3DCase(case; redo=get(ENV, "FLEXOPT_REDO_SPECFEM", "0") == "1
     end
     outDir = joinpath(@__DIR__, "outputs", "references")
     mkpath(outDir)
-    jldsave(joinpath(outDir, "specfem3d_$(case).jld2"); case, times, traces)
+    jldsave(joinpath(outDir, "specfem3d_$(case)$(SF3_TAG).jld2"); case, times, traces, element=SF3.element, seconds=t_specfem[])
     tr = traces["deep_3"]           # above the source: u_1 = u_2 = 0 by symmetry
     @printf("  check above the source: max(|u_1|,|u_2|)/max|u_n| = %.3f (≈ 0)\n",
         max(maximum(abs, tr.u1), maximum(abs, tr.u2)) / maximum(abs, tr.un))
-    println("  traces -> ", joinpath(outDir, "specfem3d_$(case).jld2"))
+    println("  traces -> ", joinpath(outDir, "specfem3d_$(case)$(SF3_TAG).jld2"))
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
