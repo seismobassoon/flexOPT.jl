@@ -136,7 +136,7 @@ An elastic bar ends at $x_s = x_{\mathrm{last}} + \eta\,\Delta x$, a fraction $\
 Figure~\ref{fig:hill3D} shows the same construction in three dimensions: a homogeneous elastic half-space bounded by a Gaussian hill (2.5~km high, standard deviation 3~km) on a regular grid ($\Delta x=500$~m, $1.3\times10^5$ nodes, 6090 cut-cell nodes), excited by a vertical force at 6~km depth, with OPT3 operators and the lumped explicit march (two corrections). The P and S wavefronts reach the curved surface and are converted there without any mesh adapted to the topography. On eight threads, the volume operators take 30~s, the geometry of the cut cells 26~s, the cut-cell rows 110~s and the 1019 time steps 21~s. \todo{3D accuracy against a reference (SPECFEM3D) still to be done.}
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig_hill3D.pdf}
+  \includegraphics[width=\textwidth]{figures/fig_hill3D.png}
   \caption{Three-dimensional elastic half-space with a Gaussian hill (OPT3, cut cells, $\Delta x=500$~m): vertical displacement $u_z$ at 3.0, 3.6, 4.2 and 4.8~s on the vertical section through the crest of the hill ($y=2$~km) and on the free surface behind it, raw amplitudes on a common scale; the star is the vertical force at 6~km depth.}
   \label{fig:hill3D}
 \end{figure}
