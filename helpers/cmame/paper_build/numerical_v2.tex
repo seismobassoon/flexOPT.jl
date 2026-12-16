@@ -92,7 +92,7 @@ We solve the anelastic wave equation in PREM, in the frequency domain ($f\le0.05
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_deepSource.pdf}
-  \caption{Moment tensor at 635~km depth in PREM: raw waveforms (one gain per trace, shared by all codes, peak amplitude of the reference at the right of each trace) of OPT5 without truncation, with the $l$-truncation rule of TISH/TIPSV and with a depth-aware rule, for receivers at the surface, 300~km and 500~km, with the residuals at the same scale.}
+  \caption{Moment tensor at 635~km depth in PREM: raw waveforms (one gain per trace, shared by all codes, peak amplitude of the reference at the right of each trace) of OPT5 without truncation, with the $l$-truncation rule of TISH/TIPSV and with a depth-aware rule, for receivers at the surface, 300~km and 500~km, with the residuals of the vertical component magnified ten times (same gains).}
   \label{fig:deepSource}
 \end{figure}
  These techniques are independent of the operator and can be transferred to our implementation, and the loop over frequencies is trivially parallel. Per pair $(\omega,l)$, TISH needs about 0.15~ms against 2.4~ms for our OPT5 prototype (P-SV and SH, $h=5$~km); a banded in-place solver alone reduces our cost by a factor of about 11 in a synthetic test. Note also that the released versions of TISH/TIPSV and DSM-TI skip the zero-frequency term of the spectrum. With a complex frequency $\omega-\mathrm{i}\omega_I$, this term is the response at $\omega=-\mathrm{i}\omega_I$, and omitting it produces an exponentially growing drift of the traces (about $2\%$ (Z) and $4\%$ (R) of the maximum amplitude at $10^\circ$, after 1500--2000~s); it is restored in our reference computations. \begin{figure}[t]
