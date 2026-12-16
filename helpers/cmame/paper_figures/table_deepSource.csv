@@ -1,0 +1,12 @@
+receiver_depth_km,code,misfit_vs_OPT5ref,misfit_without_zero_frequency,mean_lmax_psv,mean_lmax_sh,mean_lmax_ref_psv
+0.0,"OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)",3.8917415143241896e-7,3.890690810517177e-7,336.0,331.0,619.0
+0.0,"OPT5 + depth-aware l-rule (eps 1e-6)",3.1661256335913457e-7,1.9665252030062466e-7,531.0,531.0,619.0
+300.0,"OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)",0.0001298080795988355,0.000129491879820187,336.0,331.0,805.0
+300.0,"OPT5 + depth-aware l-rule (eps 1e-6)",3.2805959822390984e-7,2.4907945874969605e-7,643.0,643.0,805.0
+500.0,"OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)",0.00842507880096968,0.0083724633850444,336.0,331.0,1389.0
+500.0,"OPT5 + depth-aware l-rule (eps 1e-6)",6.806168161226317e-7,6.223646910277385e-7,993.0,993.0,1389.0
+0.0,"dsmti ngrid_r=8000 (lmax 1200)",0.027109673550548035,0.027109882946850183,NaN,NaN,619.0
+0.0,"tish+tipsv ratl=1e-12 (re 1e-5)",4.817172996225531e-5,4.817210433031991e-5,NaN,NaN,619.0
+0.0,"tish+tipsv ratl=1e-5 (re 1e-5)",4.81731177183375e-5,4.817349078156009e-5,NaN,NaN,619.0
+0.0,"tish+tipsv ratl=1e-5 vs ratl=1e-12",3.7886296971434795e-7,3.787556541708764e-7,NaN,NaN,NaN
+0.0,"OPT5 ref with i=0 dropped (as distributed tish/tipsv)",0.003943026245022969,0.0,NaN,NaN,NaN

@@ -1,0 +1,32 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23`
+VERSION = v"1.12.6"
+Threads.nthreads() = 9
+Base.active_project() = "/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/Project.toml"
+devs = Metal.devices() = Metal.MTL.MTLDeviceInstance[Metal.MTL.MTLDeviceInstance (object of type AGXG13XDevice)]
+→ Using Metal backend (1 device(s))
+Selected backend type: MetalBackend
+OPT5     Γ[δ]   offsets [-2, -1, 0, 1, 2]
+         g0 = -0.004167 +0.100000 +0.808333 +0.100000 -0.004167   (raw Σ = 1)
+         g1 = +0.041667 -0.583333 +0.000000 +0.583333 -0.041667   (raw Σo·g = 1)
+         moments Σ o^q g0, q=0..5: +1.00e+00 -1.48e-15 +1.67e-01 +2.57e-16 +6.67e-02 +7.19e-15
+         moments Σ o^q g1, q=0..5: -3.47e-17 +1.00e+00 -4.02e-15 +5.00e-01 +2.22e-16 -1.50e+00
+systems: 21.3 s, dofs P-SV 4231, SH 1173
+receiver depths (grid nodes): [0.0, 300.0, 500.0]
+  10/164 frequencies, 121 s
+  20/164 frequencies, 190 s
+  30/164 frequencies, 274 s
+  40/164 frequencies, 357 s
+  50/164 frequencies, 448 s
+  60/164 frequencies, 528 s
+  70/164 frequencies, 615 s
+  80/164 frequencies, 701 s
+  90/164 frequencies, 785 s
+  100/164 frequencies, 872 s
+  110/164 frequencies, 962 s
+  120/164 frequencies, 1038 s
+  130/164 frequencies, 1115 s
+  140/164 frequencies, 1192 s
+  150/164 frequencies, 1285 s
+  160/164 frequencies, 1345 s
+  164/164 frequencies, 1376 s
+spectra: 1376.2 s on 9 threads; saved
