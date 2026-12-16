@@ -189,6 +189,18 @@ function makeOPTsemiSymbolic(params::Dict)
         throw(ArgumentError("evenOrderHalfShiftMode must be :none, :w_only, or :all"))
     nuGeometryMode in (:middle, :all) ||
         throw(ArgumentError("nuGeometryMode must be :middle or :all"))
+    # exactRational (opt-in, default false; revived Dec 2026): on the
+    # dimensionless grid Δ = 1 the recipe coefficients are rational numbers.
+    # The Taylor inverse and the contraction are then done in Rational{BigInt},
+    # so Ajiννᶜ, Γjiννᶜ come out as exact integer fractions (1//12, 5//6, ...).
+    # The default Float64 path below is untouched when this is false.
+    exactRational = Bool(_opt_paramget(params, :exactRational, false))
+    if exactRational
+        all(isone, Δ) || throw(ArgumentError(
+            "exactRational=true needs the dimensionless grid Δ = 1 in every coordinate; got Δ=$(Δ)"))
+        taylorInverseMode === :hierarchical_constrained || throw(ArgumentError(
+            "exactRational=true supports taylorInverseMode=:hierarchical_constrained only"))
+    end
     Δnum = SVector(Δ)
     # construction of NamedTuples
     trialFunctionsCharacteristics=(orderBtime=orderBtime,orderBspace=orderBspace,
@@ -201,7 +213,7 @@ function makeOPTsemiSymbolic(params::Dict)
     TaylorOptionsμᶜ=TaylorOptions(materItpl,supplementaryOrder)
 
     equationCharacteristics,equationCharacteristicsForce=famousEquations(famousEquationType)
-    recipe_backend = _resolve_auto_recipe_backend(
+    recipe_backend = exactRational ? CPU() : _resolve_auto_recipe_backend(
         recipe_backend_spec, length(equationCharacteristics.coordinates),
     )
     fields=equationCharacteristics.fields
@@ -254,6 +266,7 @@ function makeOPTsemiSymbolic(params::Dict)
                 trial_function_ref_points=trialFunctionRefPoints,
                 test_integration_bounds=testIntegrationBounds,
                 test_derivative_orders=collect(derivativeOrders),
+                exact_rational=exactRational,
             )
         return (
             matrix=matrix, localFields=localFields,
@@ -293,7 +306,7 @@ function makeOPTsemiSymbolic(params::Dict)
     numbersOfTheSystem = numbersOfTheSystemR
     _,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ=investigateDependencies(equationCharacteristics,numbersOfTheSystem,trialFunctionsCharacteristics,TaylorOptionsμ,TaylorOptionsμᶜ)
     bigα,varM,CartesianDependencies=bigαFinder(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ)
-    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)))
+    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)), exact_rational=exactRational)
     testFunctionOrders == testFunctionOrdersForce ||
         error("left and right hierarchical test orders differ")
     testFunctionOffsets == testFunctionOffsetsForce ||
@@ -332,7 +345,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
     return constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=ImakeReport, recipe_backend=recipe_backend, taylor_inverse_mode=taylor_inverse_mode)
 end
 
-function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing)
+function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false)
     numberGeometries = configsTaylorμ.numberGeometries
     numberGeometries == configsTaylorμᶜ.numberGeometries ||
         throw(ArgumentError("field and material Taylor grids must expose the same ν geometries"))
@@ -363,6 +376,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
             test_nu_offset=test_nu_offset,
             interpolation_offset=interpolation_offset,
             test_derivative_orders=test_derivative_orders,
+            exact_rational=exact_rational,
         )
     end
 
@@ -370,7 +384,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
     return Ajiννᶜ, results[1][2], results[1][3]
 end
 
-function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing)
+function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false)
     
     # for the future develpments: ν can move but it's already more or less coded! look at pointν and nGeometry
 
@@ -459,6 +473,9 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
         # kernels remain on their original field/material μ grids.
         params = (orderBspline1D=orderBspline[iCoord], YorderBspline1Dμᶜ=YorderBsplineμᶜ[iCoord], YorderBspline1Dμ=YorderBsplineμ[iCoord], μᶜs=μᶜaxes[iCoord], μs=μaxes[iCoord], maxNode = pointsIndices[end][iCoord], ν=ν, νRefPoints=νRefPoints, WνOffset=test_nu_offset, WDerivativeOrder=testDerivativeOrders[iCoord], integrationBounds=integrationBounds, lᶜ_nᶜ_max=lᶜ_nᶜ_max, l_n_max=l_n_max,  Δ=Δnum[iCoord],ImakeReport=ImakeReport)
         coefWYYKK[iCoord] = WYYKKIntegralNumerical(params) 
+        if exact_rational
+            coefWYYKK[iCoord] = exactRationalFromFloat.(coefWYYKK[iCoord])
+        end
     end
 
     #endregion
@@ -471,14 +488,25 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
     coefInversionDict["pinv_version"] = "$(taylor_inverse_mode)_hierarchical_v1"
     coefInversionDict["taylor_inverse_mode"] = taylor_inverse_mode
     coefInversionDict["exact_taylor_total_degree"] = exactTaylorTotalDegree
-    output=myProduceOrLoad(TaylorCoefInversion,coefInversionDict,"taylorCoefInv")
+    if exact_rational
+        # exact rational inverse: cheap, so not cached (keeps the Float64 cache keys unchanged)
+        coefInversionDict["exact_rational"] = true
+        output=TaylorCoefInversion(coefInversionDict)
+    else
+        output=myProduceOrLoad(TaylorCoefInversion,coefInversionDict,"taylorCoefInv")
+    end
     Cˡη=output["CˡηGlobal"]
 
     coefInversionDict = Dict{String,Any}(@strdict multiOrdersIndices pointsIndices μpointsIndices=μᶜPoints Δ=Δnum)
     coefInversionDict["pinv_version"] = "$(taylor_inverse_mode)_hierarchical_v1"
     coefInversionDict["taylor_inverse_mode"] = taylor_inverse_mode
     coefInversionDict["exact_taylor_total_degree"] = exactTaylorTotalDegree
-    output=myProduceOrLoad(TaylorCoefInversion,coefInversionDict,"taylorCoefInv")
+    if exact_rational
+        coefInversionDict["exact_rational"] = true
+        output=TaylorCoefInversion(coefInversionDict)
+    else
+        output=myProduceOrLoad(TaylorCoefInversion,coefInversionDict,"taylorCoefInv")
+    end
     Cˡηᶜ=output["CˡηGlobal"]
 
     #endregion 
@@ -562,7 +590,8 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
 
     
     selected_backend = _normalise_recipe_backend(recipe_backend)
-    coefficientFloat = selected_backend isa KernelAbstractions.CPU ? Float64 : Float32
+    coefficientFloat = exact_rational ? Rational{BigInt} :
+        (selected_backend isa KernelAbstractions.CPU ? Float64 : Float32)
 
     #region adapt the arrays to the GPU backend
     tableForμPoints_gpu = Adapt.adapt(selected_backend,tableForμPoints)
