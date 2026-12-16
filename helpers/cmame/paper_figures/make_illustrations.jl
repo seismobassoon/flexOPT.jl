@@ -3,8 +3,9 @@
 # helpers/cmame/paper_figures/make_illustrations.jl   (Claude-authored, Dec 2026; reads outputs only)
 #
 # Illustration figures for the CMAME paper, same style as make.jl (17.5 cm double column, 8 pt,
-# panel letters, no titles, PDF + 600 dpi PNG). Waveforms are wiggles of RAW amplitudes: one
-# scale per panel, shared by every code, no normalisation between methods.
+# panel letters, no titles, PDF + 600 dpi PNG). Waveforms are wiggles; every scale factor is shared
+# by all codes of a trace (no normalisation between methods). Spherical record sections: one gain
+# per trace (max of the reference), 16 Dec 2026, owner: the raw amplitudes were too weak.
 #   fig_elastic2D_illustration  <- data/hill/hill_field.jld2 (hillField.jl) + data/hill/specfem_hill_el500m.jld2
 #   fig_spherical1D_illustration <- data/spherical/spherical_traces.jld2 (sphericalData.jl)
 #   fig_cost_split              <- table_cost_split.csv (costSplit.jl)
@@ -170,13 +171,18 @@ function fig_spherical1D_illustration()
     # (c) zero frequency: classic codes as distributed (ω = 0 skipped) vs with ω = 0, Z and R at 10°
     zf = s["zeroFrequency"]
     axC = Axis(gT[1, 3]; xlabel="time (s)", ylabel="displacement at 10° (m)", limits=((0, 3000), nothing))
+    # one scale per component (max of the reference within the plotted window), shared by both curves
+    axC.ylabel = "displacement at 10° (scaled)"
+    axC.yticklabelsvisible = false
     for (comp, off) in (("Z", 0.0), ("R", 1.0))
         a = zf["with"][comp]; b = zf["without"][comp]
-        sc = maximum(abs, zf["with"]["Z"].traces[:, 1])
-        lines!(axC, a.t, -off * 2.2sc .+ a.traces[:, 1]; color=C_REF, linewidth=0.9)
-        lines!(axC, b.t, -off * 2.2sc .+ b.traces[:, 1]; color=C_ZZ, linewidth=0.7, linestyle=:dash)
-        text!(axC, 50, -off * 2.2sc + 0.8sc; text=comp, fontsize=FS, align=(:left, :center))
+        w = a.t .<= 3000
+        sc = maximum(abs, a.traces[w, 1])
+        lines!(axC, a.t, -off * 2.4 .+ a.traces[:, 1] ./ sc; color=C_REF, linewidth=0.9)
+        lines!(axC, b.t, -off * 2.4 .+ b.traces[:, 1] ./ sc; color=C_ZZ, linewidth=0.7, linestyle=:dash)
+        text!(axC, 50, -off * 2.4 + 0.8; text=@sprintf("%s (×%.1e m)", comp, sc), fontsize=FS, align=(:left, :center))
     end
+    ylims!(axC, -3.8, 1.3)
     axislegend(axC, [LineElement(color=C_REF), LineElement(color=C_ZZ, linestyle=:dash)],
         ["tipsv + tish with ω = 0", "as distributed (ω = 0 skipped)"]; position=:rb, labelsize=FS - 1)
     letter!(gT, (1, 3), 'c')
@@ -192,11 +198,12 @@ function fig_spherical1D_illustration()
             yticks=0:30:180, xticks=0:600:2400, yticklabelsvisible=j == 1, limits=(0, tmax, 0, 180))
         t = A[comp].t; keep = t .<= tmax
         amax = [maximum(abs, A[comp].traces[keep, i]) for i in eachindex(θ)]
-        gsc = 4.0 / median(amax)            # one gain per component for both codes
-        clip(v) = clamp.(v, -9.0, 9.0)
+        # one gain PER TRACE (max of the reference trace -> 4.5°), the same factor for both codes:
+        # amplitudes between codes stay raw, only the decay with distance is taken out
         for i in eachindex(θ)
-            lines!(ax, t[keep], θ[i] .+ clip(gsc .* A[comp].traces[keep, i]); color=C_REF, linewidth=1.1)
-            lines!(ax, B[comp].t[keep], θ[i] .+ clip(gsc .* B[comp].traces[keep, i]); color=C_OPT5, linewidth=0.45)
+            gsc = 4.5 / amax[i]
+            lines!(ax, t[keep], θ[i] .+ gsc .* A[comp].traces[keep, i]; color=C_REF, linewidth=1.1)
+            lines!(ax, B[comp].t[keep], θ[i] .+ gsc .* B[comp].traces[keep, i]; color=C_OPT5, linewidth=0.45)
         end
         text!(ax, 40, 175; text=comp, fontsize=FS, font=:bold, align=(:left, :top))
         letter!(gR, (1, j), 'd' + j - 1)
