@@ -154,7 +154,8 @@ independent), which is fair to mention but not a like-for-like comparison.
 Where it was done: `scripts/compareTakeuchiGellerRecette.jl` (commit 6612406, 27 Jul 2026, "takeuchi - ok") and
 the choice of `famousEquationType` in `notebooks/optMakerExample.ipynb` ("1DsismoFreqHomo" = GT95,
 "1DsismoTimeHomo" = GT98). The script builds the local recipe with makeOPTsemiSymbolic (3 points in space and
-time, hat test functions, supplementary order 2), substitutes constant ρ, μ and compares every interior
+time, hat test functions; supplementary order 0 for GT98 and TG2000 — the function default is 2, see
+the exact-fraction note below), substitutes constant ρ, μ and compares every interior
 coefficient with the published operator, ρ part and μ part separately, then combined: Geller & Takeuchi (1998)
 Eq. (18) (1-D SH, time domain) and Takeuchi & Geller (2000) Eqs. (23)–(25) (2-D scalar). Rerun today in quick
 mode (`FLEXOPT_RECETTE_QUICK=1`, a few minutes, log `appendixA_TakeuchiGeller_quick.log`): all PASS, max
@@ -167,3 +168,10 @@ Draft sentence for the text: the published coefficients for heterogeneous media 
 consequence of the error analysis — the material is put in by ad hoc averaging of the homogeneous operator —
 so we compare with them only for constant ρ, μ (λ); for variable coefficients flexOPT derives the operator
 from the same weak form (Taylor-expanded material inside the element), which the published schemes do not do.
+
+### Exact fractions (16 Dec 2026)
+`makeOPTsemiSymbolic` now has an opt-in `exactRational=true` mode on the dimensionless grid Δ = 1
+(src/ change approved by the owner). `helpers/cmame/exactDelta1/gtExactTable.jl` rebuilds the GT95,
+GT98 and TG2000 recipes in exact arithmetic: `table_GT_exact.tex` puts the coefficients as fractions next
+to the published ones. All identical with supplementaryOrder = 0; GT98 is **not** reproduced with
+supplementaryOrder = 2 (GT95 is, either way). Details: `helpers/cmame/exactDelta1/README.md`.
