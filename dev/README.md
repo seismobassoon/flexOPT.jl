@@ -57,6 +57,28 @@ names ambiguous). All variables of the last run stay available in the REPL
 Options: `<step>|all`, optional cases, `--redo=<stage>[,<stage>]|all`,
 `--full` (Kirishima: `quickRun = false`), `--reload`.
 
+### flexOPT as a precompiled package (Dec 2026)
+
+The repository is also a Julia package (`name = "flexOPT"` in Project.toml), so
+`using flexOPT` loads a precompiled flexOPT (with its own `flexOPT.commonBatchs`)
+instead of `include("src/flexOPT.jl")`. Load `src/batchFiles/batchGPU.jl` first if
+you want a GPU backend: flexOPT reads `Main.backend` when it is loaded.
+
+* `dev/cutCells/env.jl` (cut cells, cost runs, 3-D) uses it with `FLEXOPT_PKG=1`:
+
+      FLEXOPT_PKG=1 FLEXOPT_MARCH=lumped CMAME_CFL=0.9 julia --project=. -t 8 helpers/cmame/costFlexOPT.jl tilt0
+
+  OPT3 tilt0 at 500 m (lumped, CFL 0.9): 104 s -> 33 s in total (loading 27 -> 12 s,
+  `CutCellScheme` 23.6 -> 2.7 s, operator setup 14 -> 6 s); traces equal to 1e-15.
+* The precompilation workload (end of src/flexOPT.jl: recipe, volume operator,
+  cut-cell rows of the 2-D elastic OPT3 scheme on a 12 x 12 grid, with the disk cache
+  off) makes the precompilation itself take ~2.5 min, redone after every edit of
+  `src/`. While iterating on `src/`, keep the include mode (`FLEXOPT_PKG=0`, the
+  default), or switch the workload off:
+  `using Preferences, flexOPT; set_preferences!(flexOPT, "precompile_workload" => false; force=true)`.
+* Every other script still `include`s src/ exactly as before (results unchanged, bit
+  for bit).
+
 ## Caching rules
 
 * Every cached stage is written as

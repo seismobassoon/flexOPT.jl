@@ -240,7 +240,8 @@ function local_segment_index(seg, rangeSegments)
     return seg - first(rangeSegments) + 1
 end
 
-function rebuild_clamped_residuals!(b, allNodes, refKnots, numberFunctions, slot, p, simplify_expr)
+function _rebuild_clamped_residuals_superseded!(  # superseded by the definition below (was overwritten)
+    b, allNodes, refKnots, numberFunctions, slot, p, simplify_expr)
     left_support = support_segment_indices(refKnots[1], refKnots[p + 2], allNodes)
     for seg in left_support
         s = zero(Num)

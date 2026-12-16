@@ -24,6 +24,12 @@ before hashing and stored with the result.
 """
 cacheKeyExtras(functionName, paramDict) = nothing
 
+"""
+`CACHE_ENABLED[] = false` makes `myProduceOrLoad` compute without reading or writing
+the cache on disk (used by the precompilation workload of flexOPT).
+"""
+const CACHE_ENABLED = Ref(true)
+
 function myProduceOrLoad(functionName,paramDict,directoryName::String)
     output=myProduceOrLoad(functionName,paramDict,directoryName,directoryName)
     return output
@@ -42,6 +48,7 @@ function myProduceOrLoad(functionName,paramDict,directoryName::String,prefixName
     newDict = Dict{String,Any}(keyDict)
     newDict["hash_id"] = hash_id
     
+    CACHE_ENABLED[] || return functionName(newDict)
     output, _ = produce_or_load(functionName,newDict,datadir(directoryName);filename = config -> "$(prefixName)_$(newDict["hash_id"])")
     
     return output

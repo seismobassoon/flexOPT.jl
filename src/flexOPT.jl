@@ -4,17 +4,28 @@ module flexOPT
     using Dates
     using LinearAlgebra
     using KernelAbstractions
-    using ..commonBatchs
     using Adapt
 
-    # Use the backend selected by batchFiles/batchGPU.jl when the caller has
-    # loaded it.  A module import must nevertheless remain valid on its own:
-    # recipe construction then falls back to the KernelAbstractions CPU.
-    const backend = isdefined(Main, :backend) ?
-        getfield(Main, :backend) : KernelAbstractions.CPU()
-    const makeGPUarray = isdefined(Main, :makeGPUarray) ?
-        getfield(Main, :makeGPUarray) :
-        ((selected_backend, array) -> Adapt.adapt(selected_backend, array))
+    # Two ways to load flexOPT:
+    #  * as a package (`using flexOPT`, precompiled): flexOPT is a top-level module and
+    #    carries its own copy of commonBatchs (flexOPT.commonBatchs);
+    #  * by `include("src/flexOPT.jl")` after `include("src/commonBatchs.jl")` (the dev/
+    #    scripts): commonBatchs is the one of the including module.
+    if parentmodule(@__MODULE__) === @__MODULE__
+        include("commonBatchs.jl")
+    end
+    using ..commonBatchs
+
+    # Use the backend selected by batchFiles/batchGPU.jl when the caller has loaded it
+    # (before loading flexOPT); otherwise the KernelAbstractions CPU. Read when the module
+    # is loaded (__init__), not when it is precompiled.
+    backend = KernelAbstractions.CPU()
+    makeGPUarray = (selected_backend, array) -> Adapt.adapt(selected_backend, array)
+    function __init__()
+        isdefined(Main, :backend) && (global backend = getfield(Main, :backend))
+        isdefined(Main, :makeGPUarray) && (global makeGPUarray = getfield(Main, :makeGPUarray))
+        return nothing
+    end
 
     """
     Global default formulation used by `makeOPTsemiSymbolic` when the recipe
@@ -96,5 +107,50 @@ module flexOPT
     export quasiNumericalOperatorConstruction,constructingNumericalDiscretisedEquations
 
     export famousEquations, Ricker
+
+    # Precompilation workload (only run while the package is precompiled; a no-op when
+    # this file is include'd): the symbolic preparation of the OPT3 cut-cell scheme of the
+    # 2-D elastic equation, which is ~90 % compilation the first time it runs.
+    using PrecompileTools
+    @setup_workload begin
+        workloadParameters = Dict{String,Any}(
+            "famousEquationType" => "2DsismoTimeIsoHeteroSingleForce",
+            "Δ" => (1.0, 1.0, 1.0), "orderBtime" => 1, "orderBspace" => 1,
+            "pointsInSpace" => 3, "pointsInTime" => 3, "supplementaryOrder" => 2,
+            "variationalForm" => :weak,
+            "taylor_inverse_mode" => :weak_operator_optimized,
+            "fieldItpl" => (ptsSpace=1, ptsTime=1, offsetSpace=1.0, offsetTime=1, YorderBspace=-1, YorderBtime=-1),
+            "materItpl" => (ptsSpace=1, ptsTime=1, offsetSpace=1.0, offsetTime=1, YorderBspace=-1, YorderBtime=-1),
+            "recipe_backend" => KernelAbstractions.CPU(),
+        )
+        @compile_workload begin
+            commonBatchs.CACHE_ENABLED[] = false          # nothing read from or written to data/
+            try
+                redirect_stdout(devnull) do
+                    # recipe, volume operator, cut-cell geometry and rows on a 12 x 12 grid
+                    recipe = makeOPTsemiSymbolic(workloadParameters)
+                    n = 12
+                    models = [fill(1.0, n, n), fill(0.1, n, n), fill(0.05, n, n)]
+                    marching = recipe["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching
+                    family = (models=models, modelPoints=getModelPoints(models[1], 3, marching),
+                        Δ=(1.0, 1.0, 1.0), modelName="precompileWorkload")
+                    numerical = numericalOperatorConstruction(Dict{String,Any}("optRec" => recipe,
+                        "modelFam" => family, "absorbingBoundaries" => nothing,
+                        "maskedRegionInSpace" => nothing, "boundaryConditions" => nothing,
+                        "representation" => "matrixfree"))["numOperators"]
+                    volume = prepareLinearSystem(numerical)
+                    scheme = CutCellScheme(workloadParameters)
+                    coordinates = collect(0.0:1.0:n-1)
+                    levelSet = levelSetFromFunction(r -> r[2] - 7.3 - 0.2r[1], (coordinates, coordinates))
+                    geometry = CutCellGeometry(levelSet; maxDegree=scheme.maxDegree)
+                    cut = cutNodes(geometry)
+                    sliverAggregation(geometry; extension=:linear, reach=1)
+                    installRows(volume, cutCellRows(scheme, geometry, cut, models, volume))
+                end
+            finally
+                commonBatchs.CACHE_ENABLED[] = true
+            end
+        end
+    end
 
 end
