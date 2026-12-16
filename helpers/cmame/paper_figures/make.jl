@@ -283,6 +283,7 @@ function fig_cost()
     f = joinpath(OUT, "cost", "cost_table.csv")
     isfile(f) || return
     rows = readcsv(f)
+    splitRows = readcsv(joinpath(@__DIR__, "table_cost_split.csv"))
     fig = Figure(size=(W2, 0.48W2))
     groups = [("SPECFEM2D (NGLL 5)", "lu", colorant"#000000", :rect, "SPECFEM2D (1 core)"),
               ("flexOPT OPT3 cut-cell", "lu", SCHEME_STYLE["OPT3"].color, :circle, "OPT3, LU march"),
@@ -296,6 +297,7 @@ function fig_cost()
                                        (:dof, "degrees of freedom")))
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab,
             ylabel=j == 1 ? "rel. L2 error, raw traces" : "", yticks=LogTicks(-4:1:0))
+        ylims!(ax, 6e-5, 0.3)    # same error axis in the three panels
         for (code, march, col, mk, lab) in groups
             rs = filter(r -> r.case == "tilt0" && r.code == code && marchof(r) == march && !(r.threads == 1 && startswith(code, "flexOPT")) &&
                 r.err_deep isa Float64 && r.err_deep > 0 &&
@@ -306,7 +308,15 @@ function fig_cost()
                 rs = [argmin(r -> r.march_s, filter(r -> r.h_m == h, rs)) for h in unique(r.h_m for r in rs)]
             end
             rs = sort(rs; by=r -> r.h_m)
-            scatterlines!(ax, Float64[r[xcol] for r in rs], [(r.err_deep + r.err_shallow) / 2 for r in rs];
+            xs = Float64[r[xcol] for r in rs]
+            if startswith(code, "SPECFEM")   # march time and dof of the 1 km run are only in table_cost_split
+                for (i, r) in enumerate(rs)
+                    isnan(xs[i]) || continue
+                    m = filter(q -> q.case == "tilt0" && startswith(q.code, "SPECFEM") && q.resolution == r.resolution, splitRows)
+                    isempty(m) || (xs[i] = Float64(m[1][xcol]))
+                end
+            end
+            scatterlines!(ax, xs, [(r.err_deep + r.err_shallow) / 2 for r in rs];
                 color=col, marker=mk, markersize=5, linestyle=march == "lumped" ? :dash : :solid, label=lab)
         end
         ref = filter(r -> r.case == "tilt0" && r.resolution == "element 0.5 km", rows)
