@@ -130,7 +130,9 @@ for (label, pub) in (("GT95", gt95), ("GT98", gt98), ("TG2000", tg00))
     println(tex, "\\hline")
 end
 println(tex, "\\end{tabular}")
-println(tex, "\\par\\smallskip\\footnotesize Supplementary Taylor order \$s\$ giving the identity: ",
+# s = 2 comparison hidden in the paper (owner, 16 Dec): kept as a LaTeX comment only
+println(tex, "\\par\\smallskip\\footnotesize All coefficients with supplementary Taylor order \$s=0\$, the order used throughout.")
+println(tex, "% identity per supplementary order: ",
     join(["$(l): " * join(["s=$s " * ((results[(l, s)].idm && results[(l, s)].ids) ? "yes" : "no") for s in sos if haskey(results, (l, s))], ", ")
           for l in ("GT95", "GT98", "TG2000")], "; "), ".")
 println(tex, "\\end{table}")
