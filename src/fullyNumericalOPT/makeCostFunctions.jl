@@ -371,6 +371,13 @@ end
 
 _eval_slots(recipe::CoefficientRecipe, slots, values) =
     isempty(recipe.vars) ? recipe.constant : recipe.f(values[slots])
+function _eval_slots(recipe::AffineCoefficientRecipe, slots, values)
+    c = recipe.constant
+    @inbounds for (w, s) in zip(recipe.weights, slots)
+        c += w * values[s]
+    end
+    return c
+end
 _eval_slots(recipe::ComplexCoefficientRecipe, slots, values) =
     complex(_eval_slots(recipe.real_recipe, slots[1], values), _eval_slots(recipe.imag_recipe, slots[2], values))
 
