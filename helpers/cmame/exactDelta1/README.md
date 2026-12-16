@@ -41,6 +41,7 @@ only its default argument is 2). With 2, the extra Taylor terms of the
 space–time stencil (x²t, xt², x²t², …) are fitted by least squares and change the
 mixed coefficients. GT95 (space only, 3 points) has no such extra freedom.
 
-Note: the GT95 reference fractions were entered as the homogeneous 3-point OPT
-operator (mass (1,10,1)/12, stiffness (1,−2,1)), i.e. the space part of GT98 Eq.
-(18); check the equation number in GT95 before citing.
+Note: the GT95 reference is Geller & Takeuchi (1995) eq. (3.31), confirmed by the
+owner on 16 Dec. Fractions: mass ρω²Δx(1,10,1)/12, stiffness μ(1,−2,1)/Δx, shown at
+Δx = 1. The normalisation as written in GT95 eq. 3.31 is still to be cross-checked by
+the author (comment line in table_GT_exact.tex).
