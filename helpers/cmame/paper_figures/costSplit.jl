@@ -107,7 +107,8 @@ f1(x) = isfinite(x) ? (x >= 100 ? @sprintf("%.0f", x) : x >= 10 ? @sprintf("%.1f
 pc(x) = isfinite(x) ? @sprintf("%.2f", 100x) : "--"
 keep(r) = startswith(r.code, "SPECFEM") || r.march == "lu" ? (isapprox(r.cfl, 0.0707; atol=1e-3) || isnan(r.cfl)) :
     (r.march == "lumped2" && ((r.h_m == 500 && r.cfl in (0.0707, 0.3, 0.6)) || (r.h_m == 250 && r.cfl == 0.6) ||
-                              (r.h_m == 375 && r.cfl == 0.9)))
+                              (r.h_m == 375 && r.cfl == 0.9))) ||
+    (r.march == "lumped1" && r.h_m == 500 && r.cfl in (0.3, 0.6))      # one correction (16 Dec runs)
 open(joinpath(HERE, "table_cost_split.tex"), "w") do io
     println(io, "% helpers/cmame/paper_figures/costSplit.jl -- needs \\usepackage{booktabs}")
     println(io, "\\begin{tabular}{lllrrrrrrrr}\n\\toprule")
@@ -125,6 +126,15 @@ open(joinpath(HERE, "table_cost_split.tex"), "w") do io
         case == "tilt0" && println(io, "\\midrule")
     end
     println(io, "\\bottomrule\n\\end{tabular}")
+    # plain explicit FD step, same sparse kernel (SparseArrays mul!, 1 thread): helpers/cmame/fdStepKernel.jl
+    fd = joinpath(HERE, "..", "outputs", "cost", "fd_step_kernel.csv")
+    if isfile(fd)
+        ls = [split(l, ",") for l in readlines(fd)[2:end]]
+        println(io, "\\par\\smallskip\\footnotesize Lumped march = collocated predictor--corrector (lumped future block ",
+            "as predictor, extrapolated start, \\(k\\) corrections with the complete operator). Plain explicit FD step ",
+            "with the same sparse kernel (one thread, full \\(P\\times P\\) stencil, 2 fields): ",
+            join(["$(l[1]) $(l[2]) m: $(@sprintf("%.2f", parse(Float64, l[5]))) ms" for l in ls], "; "), ".")
+    end
 end
 for r in rows
     sm, n = breakEven(r)

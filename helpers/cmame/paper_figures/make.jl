@@ -289,7 +289,9 @@ function fig_cost()
               ("flexOPT OPT5 cut-cell", "lu", SCHEME_STYLE["OPT5"].color, :circle, "OPT5, LU march"),
               ("flexOPT OPT3 cut-cell", "lumped", SCHEME_STYLE["OPT3"].color, :utriangle, "OPT3, lumped explicit"),
               ("flexOPT OPT5 cut-cell", "lumped", SCHEME_STYLE["OPT5"].color, :utriangle, "OPT5, lumped explicit")]
-    marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ? "lumped" : "lu")
+    # lumped = predictor-corrector with k >= 2 corrections; k = 1 (16 Dec runs) is stable but not converged: not plotted
+    marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ?
+        (r.march == "lumped1" ? "k1" : "lumped") : "lu")
     for (j, (xcol, xlab)) in enumerate(((:march_s, "time-marching wall time (s)"), (:total_s, "total wall time (s)"),
                                        (:dof, "degrees of freedom")))
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab,
