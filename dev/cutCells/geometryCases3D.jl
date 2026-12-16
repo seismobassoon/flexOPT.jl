@@ -22,7 +22,9 @@
 
 using LinearAlgebra
 
-const GC3 = (vp=6000.0, vs=3464.0, rho=2700.0, dx=500.0,
+# ENV FLEXOPT_3D_DX (m, default 500): grid spacing of flexOPT (cost study, Dec 2026); the source
+# Gaussian (σ = 500 m) is then sampled on these nodes. Leave it unset for the SPECFEM3D runs.
+const GC3 = (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
     duration=6.0, force=1e10, sigma=500.0, cutoff=2.0,
     sourceDepth=6e3, deepDepth=3e3, shallowDepth=1e3,
     lineOffsets=[-5e3, -2.5e3, 0.0, 2.5e3, 5e3], crossOffsets=[-5e3, -2.5e3, 2.5e3, 5e3],
