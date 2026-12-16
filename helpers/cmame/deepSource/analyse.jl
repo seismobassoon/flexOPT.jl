@@ -3,7 +3,8 @@
 # Reads data/deepSource/deep590_OPT5_h2.5.jld2 (deepSource.jl) and the classic DSM runs of
 # tmp/classicDSM_out/deep590 (main checkout), writes the misfit table and the wiggle figure
 # to helpers/cmame/paper_figures/ (table_deepSource.{csv,tex}, fig_deepSource.{pdf,png}).
-# Raw amplitudes: one plotting scale per panel, the same for every trace and code.
+# Raw traces (no normalisation between codes): one gain per trace, shared by every code on that trace;
+# its peak amplitude is printed at the right of the trace.
 import Pkg; Pkg.activate(normpath(joinpath(@__DIR__, "..", "..", "..")))
 using JLD2, Printf, LinearAlgebra, CairoMakie
 const ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
@@ -121,7 +122,7 @@ open(joinpath(PF, "table_deepSource.tex"), "w") do io
     println(io, "\\hline\\end{tabular}\\end{table}")
 end
 
-# ---------------- figure: wiggles, raw amplitudes (one scale per panel)
+# ---------------- figure: wiggles, raw traces, one gain per trace (shared by the codes)
 θplot = 10:20:170; iθ = [findfirst(==(θ), collect(θdeg)) for θ in θplot]
 fig = Figure(size=(1500, 1500), fontsize=13)
 comps = ((:ur, "Z"), (:uφ, "T"), (:ur, "Z residual"))
@@ -130,12 +131,13 @@ for (row, (c, cname)) in enumerate(comps), (id, d) in enumerate(depths)
     resid = row == 3
     mf = misfit(r["dsm_$(id)"], r["ref_$(id)"])
     sel = t .<= 2000
-    scale = 8.0 / maximum(abs, tref[sel, iθ])        # degrees per unit displacement, same for all traces
+    gains = [7.0 / maximum(abs, tref[sel, j]) for j in iθ]   # degrees per unit displacement, one per trace
     ax = Axis(fig[row, id]; xlabel="time (s)", ylabel=row == 1 && id == 1 ? "epicentral distance (°)" : "",
-        title=resid ? @sprintf("Z: (l-cut − full), same scale as Z above, %.0f km (spectral misfit %.1e)", d, mf) :
+        title=resid ? @sprintf("Z: (l-cut − full), same gains as Z above, %.0f km (spectral misfit %.1e)", d, mf) :
                       @sprintf("%s, receivers at %.0f km depth", cname, d), yticks=collect(θplot))
     for (k, j) in enumerate(iθ)
-        θ = θplot[k]
+        θ = θplot[k]; scale = gains[k]
+        text!(ax, 2020, θ; text=@sprintf("%.1e", 1 / scale * 7), align=(:left, :center), fontsize=9, color=:gray30)
         if resid
             lines!(ax, t[sel], θ .+ scale .* (tdsm[sel, j] .- tref[sel, j]); color=:red, linewidth=0.9)
             continue
@@ -150,9 +152,9 @@ for (row, (c, cname)) in enumerate(comps), (id, d) in enumerate(depths)
         end
     end
     ylims!(ax, 0, 180)
-    text!(ax, 1980, 175; text=@sprintf("scale: 1° = %.2e (same for all traces)", 1 / scale), align=(:right, :top), fontsize=10)
+    xlims!(ax, -50, 2330)
     (row == 1) && axislegend(ax; position=:rb, labelsize=10)
 end
-Label(fig[0, :], "PREM, moment tensor at $(DEPTH) km depth, f ≤ 0.05 Hz: l-truncation by surface amplitude (tish/tipsv) vs full sum", fontsize=15)
+Label(fig[0, :], "PREM, moment tensor at $(DEPTH) km depth, f ≤ 0.05 Hz: l-truncation by surface amplitude (tish/tipsv) vs full sum (one gain per trace; peak of the full sum in m at right)", fontsize=15)
 save(joinpath(PF, "fig_deepSource.pdf"), fig); save(joinpath(PF, "fig_deepSource.png"), fig; px_per_unit=2)
 println("wrote table_deepSource.{csv,tex}, fig_deepSource.{pdf,png}")
