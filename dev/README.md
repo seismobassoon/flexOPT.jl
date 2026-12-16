@@ -74,8 +74,8 @@ you want a GPU backend: flexOPT reads `Main.backend` when it is loaded.
   cut-cell rows of the 2-D elastic OPT3 scheme on a 12 x 12 grid, with the disk cache
   off) makes the precompilation itself take ~2.5 min, redone after every edit of
   `src/`. While iterating on `src/`, keep the include mode (`FLEXOPT_PKG=0`, the
-  default), or switch the workload off:
-  `using Preferences, flexOPT; set_preferences!(flexOPT, "precompile_workload" => false; force=true)`.
+  default), or switch the workload off with a `LocalPreferences.toml` next to
+  Project.toml containing `[flexOPT]` and `precompile_workload = false`.
 * Every other script still `include`s src/ exactly as before (results unchanged, bit
   for bit).
 
