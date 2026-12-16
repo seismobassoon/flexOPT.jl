@@ -375,6 +375,18 @@ function fig_spherical()
         m === nothing && continue
         push!(rows, (part=m[1], scheme=m[2], setting=m[3], t=parse(Float64, m[4]), err=parse(Float64, m[5])))
     end
+    # banded solver (Dec 2026, dev/spherical1Delastic/lib/bandedSolve1D.jl): one-core times of our
+    # schemes from timing_ours_banded.csv (stage p8t with SPH_SOLVER=banded; same spectra to 1e-12),
+    # instead of the sparse-LU times of the log
+    fb = joinpath(DATA, "spherical_timing_banded.csv")
+    if isfile(fb)
+        tb = Dict{Tuple{String,String},Float64}()
+        for l in readlines(fb)[2:end]
+            sc, h, th, ts, tsp = split(l, ",")
+            th == "1" && (tb[(sc, string(parse(Float64, h)))] = parse(Float64, ts) + parse(Float64, tsp))
+        end
+        rows = [haskey(tb, (r.scheme, r.setting)) ? merge(r, (t=tb[(r.scheme, r.setting)],)) : r for r in rows]
+    end
     # radial spacing of the classic codes (mean h; SUMMARY.md section 6)
     hclassic = Dict("re=1e-2" => 4.4, "re=1e-3" => 1.4, "re=1e-4" => 0.44, "re=1e-5" => 0.14)
     hof(r) = r.scheme in ("DSMconv", "OPT3", "OPT5") ? parse(Float64, r.setting) :
