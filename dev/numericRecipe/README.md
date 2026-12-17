@@ -13,3 +13,14 @@ for those who want to benchmark against "analytic" solutions.
 * `check.jl`: affine vs symbolic recipes, coefficient by coefficient.
 
 Run: `julia --project=. -t 8 dev/numericRecipe/check.jl [elastic2D_OPT3|elastic2D_OPT5|elastic3D_OPT3 ...]`
+
+## Status (17 Dec 2026, afternoon)
+* The slow part was the moment contraction (`windowContraction!`, P²·L² loops per α on the CPU),
+  not Symbolics: affine and symbolic took the same time (3-D OPT3: 375 s each). On the CPU it is
+  now two matrix products per α (`_windowContractionBLAS!`), equal to the kernel to 2.5e-15
+  (`CHECK_CONTRACTION=1 julia ... check.jl`); `FLEXOPT_CONTRACTION=kernel` restores the loop.
+* 3-D OPT5 recipe: 4 min (peek.jl: 308 s on 2 threads), 29 MB (symbolic: 188 MB, > 6 h;
+  kept in data/semiSymbolic/symbolic_backup_20261217/).
+* 3-D OPT5 --tiny: selfCheck 7e-14; implicit (BiCGStab) stable, 13 it/step; lumped
+  predictor-corrector (k = 2) blows up at step 92 even at CFL 0.06 (open question).
+  Memory 15 GB for the tiny case: 500 m flat3D likely > 64 GB.

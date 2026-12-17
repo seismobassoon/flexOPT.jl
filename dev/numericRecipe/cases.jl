@@ -12,3 +12,4 @@ cases = Dict(
     "elastic2D_OPT3" => base("2DsismoTimeIsoHeteroSingleForce", (1.0, 1.0, 1.0)),
     "elastic2D_OPT5" => opt5(base("2DsismoTimeIsoHeteroSingleForce", (1.0, 1.0, 1.0))),
     "elastic3D_OPT3" => base("3DsismoTimeIsoHeteroForce", (1.0, 1.0, 1.0, 1.0)))
+cases["elastic3D_OPT5"] = opt5(cases["elastic3D_OPT3"])
