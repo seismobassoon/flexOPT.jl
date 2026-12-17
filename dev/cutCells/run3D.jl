@@ -303,7 +303,17 @@ function run3D(case)
     @show selfCheck
     maximum(values(selfCheck)) < selfCheckTolerance(recipe3D) || error("cut-cell rows of an uncut node differ from the volume rows: $selfCheck")
     println("  computing cut-cell rows for $(length(cut)) nodes ..."); flush(stdout)
-    tRows = @elapsed rows = flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+    # cut-cell rows cached on disk (flat3D OPT5 at 500 m: 53 min)
+    rowsKey = commonBatchs.hash_parameters(Dict{String,Any}("case" => case, "scheme" => CUT_SCHEME,
+        "geometry" => CUT_GEOMETRY, "dx" => dx, "dt" => dt, "whole" => collect(Nwhole), "nCut" => length(cut),
+        "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding))
+    rowsFile = datadir("dev/cutCells", "rows3D_$(rowsKey).jld2")
+    tRows = @elapsed rows = if isfile(rowsFile)
+        println("  cut-cell rows loaded from ", rowsFile); JLD2.load(rowsFile, "rows")
+    else
+        r = flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+        mkpath(dirname(rowsFile)); JLD2.jldsave(rowsFile; rows=r); r
+    end
     CIw = CartesianIndices(Nwhole)
     one3, Nm = CartesianIndex(1, 1, 1), CartesianIndex(Nmodel)
     nWeighted = 0
@@ -317,9 +327,12 @@ function run3D(case)
     end
     @printf("  cut-cell rows %.0f s (%d L entries Cerjan-weighted)\n", tRows, nWeighted)
     @printf("  memory before installing rows: %.1f GB (max RSS)\n", Sys.maxrss() / 1e9)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
-    volume = nothing; rows = nothing
-    GC.gc()
+    # one stage at a time, the previous matrices freed before the next (17 Dec 2026: 73 GB peak at 500 m)
+    system = flexOPT.installRows(volume, rows); volume = nothing; rows = nothing; GC.gc()
+    @printf("  rows installed: footprint %.1f GB\n", Base.gc_live_bytes() / 1e9)
+    system = flexOPT.applyAggregation(system, aggregation); GC.gc()
+    isempty(farVoid) || (system = flexOPT.pinRows(system, farVoid); GC.gc())
+    @printf("  aggregation applied: live %.1f GB, max RSS %.1f GB\n", Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
 
     # condensation of the void constraints: u = E u_r, u_r = unknowns of the material nodes;
     # extended void nodes u_v = Σ w u_J (J material), far void u = 0
