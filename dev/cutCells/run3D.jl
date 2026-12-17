@@ -64,6 +64,8 @@ CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
 PREDICTOR3D = get(ENV, "FLEXOPT_PREDICTOR", "centre")
 PREDICTOR3D in ("centre", "near27") || error("FLEXOPT_PREDICTOR must be centre or near27")
 P27SWEEPS3D = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "2"))
+ROWS_DEDUP3D = get(ENV, "FLEXOPT_ROWS_DEDUP", "1") == "1"
+include(joinpath(@__DIR__, "cutRowsDedup.jl"))
 #   FLEXOPT_GUESS=extrap (default): start from x = 2u^n - u^(n-1), so the corrections act on the
 #   second time difference (Takeuchi & Geller 2000 idea); = pb: start from x = P b (Dec. 1 first test).
 GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
@@ -308,10 +310,32 @@ function run3D(case)
         "geometry" => CUT_GEOMETRY, "dx" => dx, "dt" => dt, "whole" => collect(Nwhole), "nCut" => length(cut),
         "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding))
     rowsFile = datadir("dev/cutCells", "rows3D_$(rowsKey).jld2")
+    # FLEXOPT_ROWS_DEDUP=1 (default): rows computed once per cut configuration (cutRowsDedup.jl);
+    # FLEXOPT_ROWS_CHECK=1: compare them with the cached rows of the node-by-node computation
+    computeRows() = ROWS_DEDUP3D ? cutCellRowsDedup(scheme3D, geom, cut, modelsWhole, volume) :
+        flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+    if get(ENV, "FLEXOPT_ROWS_CHECK", "") == "1" && isfile(rowsFile)
+        ref = JLD2.load(rowsFile, "rows")
+        tNew = @elapsed new = computeRows()
+        worst = 0.0; scale = 0.0; same = true
+        for key in (:A, :L, :R)
+            a, b = getproperty(ref, key), getproperty(new, key)
+            same &= Set(keys(a)) == Set(keys(b))
+            for (row, ea) in a
+                da = Dict{Int,Float64}(); for (c, v) in ea; da[c] = get(da, c, 0.0) + v; end
+                db = Dict{Int,Float64}(); for (c, v) in get(b, row, []); db[c] = get(db, c, 0.0) + v; end
+                for c in union(keys(da), keys(db))
+                    worst = max(worst, abs(get(da, c, 0.0) - get(db, c, 0.0))); scale = max(scale, abs(get(da, c, 0.0)))
+                end
+            end
+        end
+        @printf("  ROWS CHECK: same rows %s, max |Δ| %.3e (max entry %.3e), %.0f s vs cached\n", same, worst, scale, tNew)
+        flush(stdout)
+    end
     tRows = @elapsed rows = if isfile(rowsFile)
         println("  cut-cell rows loaded from ", rowsFile); JLD2.load(rowsFile, "rows")
     else
-        r = flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+        r = computeRows()
         mkpath(dirname(rowsFile)); JLD2.jldsave(rowsFile; rows=r); r
     end
     CIw = CartesianIndices(Nwhole)
