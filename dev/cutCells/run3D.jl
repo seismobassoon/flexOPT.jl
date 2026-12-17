@@ -56,11 +56,20 @@ MARCH3D = get(ENV, "FLEXOPT_MARCH", "bicgstab")
 CFL3D = parse(Float64, get(ENV, "CMAME_CFL", "NaN"))
 MARCH3D in ("bicgstab", "lumped") || error("FLEXOPT_MARCH must be bicgstab or lumped")
 CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
+# predictor of the lumped march (17 Dec 2026, owner's idea): centre (row sums lumped to the node,
+# default) | near27: every entry of a row moved to the nearest of the 27 points around the node
+# (row sums kept), inverted approximately by FLEXOPT_P27_SWEEPS block-Jacobi sweeps started from
+# the centre guess. OPT5 3-D tiny: ρ(I - QA) = 1.23 (centre, diverges), 0.56 / 0.40 (near27, 1 / 2
+# sweeps), 0.13 (near27 exact inverse); dev/numericRecipe/predictor.jl.
+PREDICTOR3D = get(ENV, "FLEXOPT_PREDICTOR", "centre")
+PREDICTOR3D in ("centre", "near27") || error("FLEXOPT_PREDICTOR must be centre or near27")
+P27SWEEPS3D = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "2"))
 #   FLEXOPT_GUESS=extrap (default): start from x = 2u^n - u^(n-1), so the corrections act on the
 #   second time difference (Takeuchi & Geller 2000 idea); = pb: start from x = P b (Dec. 1 first test).
 GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
 GUESS3D in ("extrap", "pb") || error("FLEXOPT_GUESS must be extrap or pb")
 MARCH_LABEL3D = MARCH3D == "bicgstab" ? "bicgstab" : GUESS3D == "pb" ? "lumped$(CORRECTIONS3D)" : "lumpedX$(CORRECTIONS3D)"
+PREDICTOR3D == "near27" && MARCH3D == "lumped" && (MARCH_LABEL3D *= "_near27s$(P27SWEEPS3D)")
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
 optParameters3D = Dict{String,Any}(
@@ -125,6 +134,42 @@ function predictorBlocks(A::SparseMatrixCSC, NF::Int, NP::Int, diagonalPoints::B
 end
 
 """
+    near27Predictor(A, NF, NP, points, shape) -> (P27, D)
+
+P27: the entries of each row of `A` (rows point-major, columns field-major) moved to the nearest
+of the 27 points around the row's node (offset clamped to ±1 per axis; the node itself if that
+point is not an unknown), so that the row sums are kept; D: the true 3×3 diagonal blocks.
+"""
+function near27Predictor(A::SparseMatrixCSC, NF::Int, NP::Int, points::Vector{Int}, shape)
+    CI = CartesianIndices(Tuple(shape))
+    ijk = [Tuple(CI[p]) for p in points]
+    pos = Dict(ijk[k] => k for k in eachindex(ijk))
+    I_, J_, V_ = Int[], Int[], Float64[]
+    rv, nz = rowvals(A), nonzeros(A)
+    for c in 1:size(A, 2)
+        q = (c - 1) % NP + 1; f = (c - 1) ÷ NP + 1
+        for k in nzrange(A, c)
+            r = rv[k]; p = (r - 1) ÷ NF + 1
+            o = clamp.(ijk[q] .- ijk[p], -1, 1)
+            t = get(pos, ijk[p] .+ o, p)
+            push!(I_, r); push!(J_, t + NP * (f - 1)); push!(V_, nz[k])
+        end
+    end
+    P27 = sparse(I_, J_, V_, size(A)...)
+    return P27, predictorBlocks(A, NF, NP, trues(NP))
+end
+
+"Q r ≈ P27⁻¹ r: centre (lumped) guess, then `sweeps` block-Jacobi sweeps with the true diagonal blocks."
+function applyNear27!(y, r, centre, P27op, D, sweeps, tmp, res)
+    flexOPT.applyLumpedFuturePredictor!(y, centre, r)
+    for _ in 1:sweeps
+        mul!(res, P27op, y); res .= r .- res
+        flexOPT.applyLumpedFuturePredictor!(tmp, D, res); y .+= tmp
+    end
+    return y
+end
+
+"""
     bicgstabLumped!(x, A, b, P, w; tol, maxit)
 
 Right-preconditioned BiCGStab for A x = b, preconditioner = the lumped-future blocks P
@@ -167,13 +212,15 @@ end
 Lumped predictor x = P b (or, with `guess=true`, the initial x as given), then k Richardson corrections x += P (b - A x) (k products A x).
 With `monitor`, one extra product gives the relative residual of the accepted x (else NaN).
 """
+_applyQ!(y, P, r) = P isa Function ? P(y, r) : flexOPT.applyLumpedFuturePredictor!(y, P, r)
+
 function richardsonLumped!(x, A, b, P, w, k; monitor=false, guess=false)
     if !guess        # else x already holds the initial guess (e.g. 2u^n - u^(n-1))
-        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+        tP = time_ns(); _applyQ!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
     end
     for _ in 1:k
         mul!(w.r, A, x); w.r .= b .- w.r
-        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+        tP = time_ns(); _applyQ!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
         x .+= w.y
     end
     monitor || return k, NaN
@@ -295,9 +342,25 @@ function run3D(case)
         Ar = system.A_unknown[rowsS, :] * E
         Lr = system.L_known[rowsS, :]
     end
+    if get(ENV, "FLEXOPT_DUMP_AR", "") != ""        # condensed system for offline predictor studies
+        solidIdx = [Tuple(CartesianIndices(Nwhole)[p]) for p in solidPts]
+        JLD2.jldsave(ENV["FLEXOPT_DUMP_AR"]; Ar, NF, Ns, solidIdx, Nwhole=Tuple(Nwhole))
+        println("  Ar dumped to ", ENV["FLEXOPT_DUMP_AR"])
+    end
     tPred = @elapsed predictor = predictorBlocks(Ar, NF, Ns, falses(Ns))
     @printf("  condensed system: %d material nodes (%.0f s); predictor %.0f s, worst block condition %.2e\n",
         Ns, tCond, tPred, predictor.worstCondition)
+
+    marchPredictor = predictor
+    if MARCH3D == "lumped" && PREDICTOR3D == "near27"
+        tP27 = @elapsed begin
+            P27, D27 = near27Predictor(Ar, NF, Ns, solidPts, Nwhole)
+            P27op = flexOPT.fastSpMV(P27, flexOPT.spmvKind() == "stencil" ? "csr" : flexOPT.spmvKind())
+            tmp27 = zeros(size(Ar, 1)); res27 = zeros(size(Ar, 1))
+            marchPredictor = (y, r) -> applyNear27!(y, r, predictor, P27op, D27, P27SWEEPS3D, tmp27, res27)
+        end
+        @printf("  near27 predictor: nnz %.0f per row, %d Jacobi sweeps (%.1f s)\n", nnz(P27) / size(Ar, 1), P27SWEEPS3D, tP27)
+    end
 
     # sparse products of the march (perf step 2, src/numSolvers/stencilOperator.jl):
     # FLEXOPT_SPMV=csr (default, threaded) | csc (SparseArrays, 1 thread) | stencil (threaded, 27/125 pts)
@@ -372,7 +435,7 @@ function run3D(case)
         end
         used, rel = MARCH3D == "bicgstab" ?
             bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
-            richardsonLumped!(ur, ArT, rhs, predictor, work, CORRECTIONS3D;
+            richardsonLumped!(ur, ArT, rhs, marchPredictor, work, CORRECTIONS3D;
                 monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
         tSolve += (time_ns() - tS) / 1e9
         iters[nstep] = used; resid[nstep] = rel

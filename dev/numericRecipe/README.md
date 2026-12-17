@@ -24,3 +24,10 @@ Run: `julia --project=. -t 8 dev/numericRecipe/check.jl [elastic2D_OPT3|elastic2
 * 3-D OPT5 --tiny: selfCheck 7e-14; implicit (BiCGStab) stable, 13 it/step; lumped
   predictor-corrector (k = 2) blows up at step 92 even at CFL 0.06 (open question).
   Memory 15 GB for the tiny case: 500 m flat3D likely > 64 GB.
+* Explicit march, 3-D OPT5 (owner's idea, 17 Dec): the centre-lumped predictor diverges
+  (ρ(I - QA) = 1.23: residual ×16 per step, blow-up at step 92). Moving every entry of a row to
+  the nearest of the 27 points around the node (row sums kept, "near27") gives ρ = 0.13 with the
+  exact inverse, 0.40 with 2 block-Jacobi sweeps (`predictor.jl` on the dumped A_r of --tiny;
+  plain truncation to 27 points with the rest at the centre: ρ = 119). In run3D.jl:
+  `FLEXOPT_PREDICTOR=near27 FLEXOPT_P27_SWEEPS=2`. --tiny, 2 corrections: stable, residual 5e-6,
+  traces = BiCGStab(1e-10) to 0.9 % (L2), march 1.5 s vs 4.1 s.
