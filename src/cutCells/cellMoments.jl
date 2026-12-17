@@ -167,6 +167,9 @@ function CutCellGeometry(ls0::CutLevelSet{N}; maxDegree::Int=4, tolerance::Float
     state = zeros(Int8, cellsShape)
     moments = Dict{CartesianIndex{N},Array{Float64,N}}()
     corners = CartesianIndices(ntuple(_ -> 0:1, N))
+    # Dec 2026: the moments of the cut cells are computed on threads (independent cells), then
+    # stored serially: same values as the former single loop.
+    cutCells = CartesianIndex{N}[]
     for c in CartesianIndices(cellsShape)
         φc = [ls.φ[c + k] for k in corners]
         if all(<=(0.0), φc)
@@ -175,18 +178,25 @@ function CutCellGeometry(ls0::CutLevelSet{N}; maxDegree::Int=4, tolerance::Float
         elseif zigzag || all(>(0.0), φc)
             state[c] = 0
         else
-            m = cellMoments(φc, maxDegree)
-            f = m[1]
-            fraction[c] = f
-            if f <= tolerance
-                state[c] = 0
-            elseif f >= 1 - tolerance
-                fraction[c] = 1.0
-                state[c] = 1
-            else
-                state[c] = 2
-                moments[c] = m
-            end
+            push!(cutCells, c)
+        end
+    end
+    cutMoments = Vector{Array{Float64,N}}(undef, length(cutCells))
+    Threads.@threads for i in eachindex(cutCells)
+        c = cutCells[i]
+        cutMoments[i] = cellMoments([ls.φ[c + k] for k in corners], maxDegree)
+    end
+    for (c, m) in zip(cutCells, cutMoments)
+        f = m[1]
+        fraction[c] = f
+        if f <= tolerance
+            state[c] = 0
+        elseif f >= 1 - tolerance
+            fraction[c] = 1.0
+            state[c] = 1
+        else
+            state[c] = 2
+            moments[c] = m
         end
     end
     CutCellGeometry{N}(ls, maxDegree, fraction, state, moments)

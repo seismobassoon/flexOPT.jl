@@ -402,7 +402,9 @@ function pointSourceSynthetics(psv::ElasticGlobalSystem, sh, R; rs_km, sources,
                                receiversθdeg=10:10:170, φr=π / 2,
                                tlen=3276.8, fmax=0.05, omegaiTlen=1e-4,
                                lmaxOf=ω -> ceil(Int, ω * R / 3.0) + 30, lcap=1500,
-                               verbose=true, parts=(:psv, :sh), split=false)
+                               verbose=true, parts=(:psv, :sh), split=false,
+                               solver=Symbol(get(ENV, "SPH_SOLVER", "lu")))
+    solver in (:lu, :banded) || error("solver must be :lu or :banded")
     ωI = -log(omegaiTlen) / tlen
     kmax = floor(Int, fmax * tlen)
     ωs = [2π * k / tlen for k in 0:kmax]
@@ -451,14 +453,33 @@ function pointSourceSynthetics(psv::ElasticGlobalSystem, sh, R; rs_km, sources,
     # each thread writes only its own row iω.  BLAS threads would oversubscribe.
     Threads.nthreads() > 1 && LinearAlgebra.BLAS.set_num_threads(1)
     ndone = Threads.Atomic{Int}(0); t0 = time()
+    # banded solver (lib/bandedSolve1D.jl): one workspace per running task, from a pool
+    banded = solver == :banded
+    BP = banded && doP ? BandedSystem(psv, qP) : nothing
+    BS = banded && doS ? BandedSystem(sh, qS) : nothing
+    pool = Channel{Any}(Threads.nthreads())
+    rowsP = banded && doP ? BP.iperm[[Us, Vs]] : Int[]
+    rowsS = banded && doS ? BS.iperm[[Ws]] : Int[]
+    LPp = banded && doP ? LP[BP.perm, :] : nothing
+    LSp = banded && doS ? LS[BS.perm, :] : nothing
+    banded && for _ in 1:Threads.nthreads()
+        put!(pool, (P=isnothing(BP) ? nothing : bandedWorkspace(BP, length(rowsP)),
+                    S=isnothing(BS) ? nothing : bandedWorkspace(BS, length(rowsS))))
+    end
     Threads.@threads :dynamic for iω in 1:nω
         ω = ωs[iω]
         Ωc = (ω - im * ωI) * R
         lmax = min(lmaxAll, lmaxOf(ω))
+        ws = banded ? take!(pool) : nothing
         for l in 0:lmax
             if doP
-                G = lu(anelasticOperator(psv, qP, Ωc, ω, l)) \ LP
-                gU = G[Us, :]; gV = G[Vs, :]
+                if banded
+                    G = bandedRowsSolve!(ws.P, BP, _operatorCoefficients(qP, Ωc, ω, l), LPp, rowsP)
+                    gU = G[1, :]; gV = G[2, :]
+                else
+                    G = lu(anelasticOperator(psv, qP, Ωc, ω, l)) \ LP
+                    gU = G[Us, :]; gV = G[Vs, :]
+                end
                 for nm in names
                     d = S[nm]; o = outP[nm]
                     for j in 1:4
@@ -469,7 +490,8 @@ function pointSourceSynthetics(psv::ElasticGlobalSystem, sh, R; rs_km, sources,
                 end
             end
             if doS && l >= 1
-                gW = (lu(anelasticOperator(sh, qS, Ωc, ω, l)) \ LS)[Ws, :]
+                gW = banded ? vec(bandedRowsSolve!(ws.S, BS, _operatorCoefficients(qS, Ωc, ω, l), LSp, rowsS)) :
+                     (lu(anelasticOperator(sh, qS, Ωc, ω, l)) \ LS)[Ws, :]
                 for nm in names
                     d = S[nm]; o = outS[nm]
                     for j in 1:2
@@ -479,6 +501,7 @@ function pointSourceSynthetics(psv::ElasticGlobalSystem, sh, R; rs_km, sources,
                 end
             end
         end
+        banded && put!(pool, ws)
         k = Threads.atomic_add!(ndone, 1) + 1
         verbose && (k % 20 == 0 || k == nω) &&
             @printf("  %s: %d/%d frequencies, %.1f s (%d threads)\n", psv.label, k, nω,

@@ -1,0 +1,108 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_023daff6.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_023daff6.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/taylorCoefInv/taylorCoefInv_d4909a5e.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/taylorCoefInv/taylorCoefInv_d4909a5e.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_98f10043.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/WYYKKIntegralSymbolic/WYYKKIntegralSymbolic_98f10043.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/taylorCoefInv/taylorCoefInv_423e917c.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/exciting-sinoussi-d1d49b/data/taylorCoefInv/taylorCoefInv_423e917c.jld2 saved.
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+Takeuchi-Geller local-recette validation
+Comparing rho and mu interior coefficients separately, then combined; no time marching is used.
+
+ρ = 1, λ = 1, μ = 1
+
+1998 rho coefficients
+  offset          flexOPT              paper                difference
+  (-1, -1)         8.333333333333e-02   8.333333333333e-02   3.469e-16
+  (-1, 0)         -1.666666666667e-01  -1.666666666667e-01  -1.249e-15
+  (-1, 1)          8.333333333333e-02   8.333333333333e-02   5.829e-16
+  (0, -1)          8.333333333333e-01   8.333333333333e-01   3.331e-16
+  (0, 0)          -1.666666666667e+00  -1.666666666667e+00   1.554e-15
+  (0, 1)           8.333333333333e-01   8.333333333333e-01  -1.665e-15
+  (1, -1)          8.333333333333e-02   8.333333333333e-02  -5.551e-16
+  (1, 0)          -1.666666666667e-01  -1.666666666667e-01   9.159e-16
+  (1, 1)           8.333333333333e-02   8.333333333333e-02  -2.359e-16
+1998 rho coefficients           max|Δc| = 1.6653e-15 at (0, 1)        PASS
+
+1998 mu coefficients
+  offset          flexOPT              paper                difference
+  (-1, -1)        -8.333333333333e-02  -8.333333333333e-02  -5.690e-16
+  (-1, 0)         -8.333333333333e-01  -8.333333333333e-01  -3.331e-16
+  (-1, 1)         -8.333333333333e-02  -8.333333333333e-02   2.914e-16
+  (0, -1)          1.666666666667e-01   1.666666666667e-01   1.055e-15
+  (0, 0)           1.666666666667e+00   1.666666666667e+00  -1.110e-15
+  (0, 1)           1.666666666667e-01   1.666666666667e-01   9.992e-16
+  (1, -1)         -8.333333333333e-02  -8.333333333333e-02  -2.776e-17
+  (1, 0)          -8.333333333333e-01  -8.333333333333e-01  -7.772e-16
+  (1, 1)          -8.333333333333e-02  -8.333333333333e-02   1.388e-17
+1998 mu coefficients            max|Δc| = 1.1102e-15 at (0, 0)        PASS
+1998 combined, Δ=(1.0,1.0)      max|Δc| = 1.5543e-15 at (-1, 0)       PASS
+
+2000 rho coefficients
+  offset          flexOPT              paper                difference
+  (-1, -1, -1)     6.944444444445e-03   6.944444444444e-03   8.327e-17
+  (-1, -1, 0)     -1.388888888889e-02  -1.388888888889e-02  -4.198e-16
+  (-1, -1, 1)      6.944444444444e-03   6.944444444444e-03  -7.806e-18
+  (-1, 0, -1)      6.944444444444e-02   6.944444444444e-02   3.469e-16
+  (-1, 0, 0)      -1.388888888889e-01  -1.388888888889e-01   3.053e-16
+  (-1, 0, 1)       6.944444444444e-02   6.944444444444e-02   4.163e-16
+  (-1, 1, -1)      6.944444444445e-03   6.944444444444e-03   1.466e-16
+  (-1, 1, 0)      -1.388888888889e-02  -1.388888888889e-02  -4.389e-16
+  (-1, 1, 1)       6.944444444444e-03   6.944444444444e-03  -5.204e-17
+  (0, -1, -1)      6.944444444445e-02   6.944444444444e-02   5.551e-16
+  (0, -1, 0)      -1.388888888889e-01  -1.388888888889e-01  -4.718e-16
+  (0, -1, 1)       6.944444444444e-02   6.944444444444e-02   1.249e-16
+  (0, 0, -1)       6.944444444444e-01   6.944444444444e-01  -1.110e-16
+  (0, 0, 0)       -1.388888888889e+00  -1.388888888889e+00  -1.776e-15
+  (0, 0, 1)        6.944444444444e-01   6.944444444444e-01   3.331e-16
+  (0, 1, -1)       6.944444444444e-02   6.944444444444e-02  -2.914e-16
+  (0, 1, 0)       -1.388888888889e-01  -1.388888888889e-01   1.443e-15
+  (0, 1, 1)        6.944444444444e-02   6.944444444444e-02  -2.776e-16
+  (1, -1, -1)      6.944444444444e-03   6.944444444444e-03  -7.199e-17
+  (1, -1, 0)      -1.388888888889e-02  -1.388888888889e-02   1.700e-16
+  (1, -1, 1)       6.944444444444e-03   6.944444444444e-03  -2.602e-17
+  (1, 0, -1)       6.944444444444e-02   6.944444444444e-02   6.939e-17
+  (1, 0, 0)       -1.388888888889e-01  -1.388888888889e-01  -2.776e-16
+  (1, 0, 1)        6.944444444444e-02   6.944444444444e-02  -1.249e-16
+  (1, 1, -1)       6.944444444444e-03   6.944444444444e-03  -1.475e-16
+  (1, 1, 0)       -1.388888888889e-02  -1.388888888889e-02   2.429e-17
+  (1, 1, 1)        6.944444444444e-03   6.944444444444e-03   3.816e-17
+2000 rho coefficients           max|Δc| = 1.7764e-15 at (0, 0, 0)     PASS
+
+2000 mu coefficients
+  offset          flexOPT              paper                difference
+  (-1, -1, -1)    -1.388888888889e-02  -1.388888888889e-02   5.204e-18
+  (-1, -1, 0)     -1.388888888889e-01  -1.388888888889e-01  -1.360e-15
+  (-1, -1, 1)     -1.388888888889e-02  -1.388888888889e-02   2.238e-16
+  (-1, 0, -1)     -5.555555555556e-02  -5.555555555556e-02  -2.290e-16
+  (-1, 0, 0)      -5.555555555556e-01  -5.555555555556e-01   3.331e-16
+  (-1, 0, 1)      -5.555555555556e-02  -5.555555555556e-02   1.527e-16
+  (-1, 1, -1)     -1.388888888889e-02  -1.388888888889e-02   8.153e-17
+  (-1, 1, 0)      -1.388888888889e-01  -1.388888888889e-01  -3.608e-16
+  (-1, 1, 1)      -1.388888888889e-02  -1.388888888889e-02   4.129e-16
+  (0, -1, -1)     -5.555555555556e-02  -5.555555555556e-02  -9.298e-16
+  (0, -1, 0)      -5.555555555556e-01  -5.555555555556e-01   1.998e-15
+  (0, -1, 1)      -5.555555555556e-02  -5.555555555556e-02   3.400e-16
+  (0, 0, -1)       2.777777777778e-01   2.777777777778e-01   1.665e-15
+  (0, 0, 0)        2.777777777778e+00   2.777777777778e+00   1.776e-15
+  (0, 0, 1)        2.777777777778e-01   2.777777777778e-01  -1.443e-15
+  (0, 1, -1)      -5.555555555556e-02  -5.555555555556e-02  -5.204e-16
+  (0, 1, 0)       -5.555555555556e-01  -5.555555555556e-01  -6.661e-16
+  (0, 1, 1)       -5.555555555556e-02  -5.555555555556e-02   3.469e-17
+  (1, -1, -1)     -1.388888888889e-02  -1.388888888889e-02   2.307e-16
+  (1, -1, 0)      -1.388888888889e-01  -1.388888888889e-01  -6.384e-16
+  (1, -1, 1)      -1.388888888889e-02  -1.388888888889e-02   1.856e-16
+  (1, 0, -1)      -5.555555555556e-02  -5.555555555556e-02  -5.621e-16
+  (1, 0, 0)       -5.555555555556e-01  -5.555555555556e-01   0.000e+00
+  (1, 0, 1)       -5.555555555556e-02  -5.555555555556e-02   3.331e-16
+  (1, 1, -1)      -1.388888888889e-02  -1.388888888889e-02   4.059e-16
+  (1, 1, 0)       -1.388888888889e-01  -1.388888888889e-01   5.551e-17
+  (1, 1, 1)       -1.388888888889e-02  -1.388888888889e-02   2.776e-17
+2000 mu coefficients            max|Δc| = 1.9984e-15 at (0, -1, 0)    PASS
+2000 combined, Δ=(1.0,1.0,1.0)  max|Δc| = 1.7764e-15 at (-1, -1, 0)   PASS
+
+All enabled generated-recette comparisons agree with the published operators.
+Eq. (54) is not enabled: flexOPT currently reconstructs the coupled elastic system globally and does not expose the paper's separately assembled four-point mixed-derivative operator.

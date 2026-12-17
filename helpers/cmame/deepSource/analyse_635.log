@@ -1,0 +1,13 @@
+depth    code / rule                                                misfit       no i=0       L psv    L sh     Lref    
+0.0      OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)    3.892e-07    3.891e-07    336      331      619     
+0.0      OPT5 + depth-aware l-rule (eps 1e-6)                       3.166e-07    1.967e-07    531      531      619     
+300.0    OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)    1.298e-04    1.295e-04    336      331      805     
+300.0    OPT5 + depth-aware l-rule (eps 1e-6)                       3.281e-07    2.491e-07    643      643      805     
+500.0    OPT5 + tish/tipsv l-rule (ratl 1e-5, surface amplitude)    8.425e-03    8.372e-03    336      331      1389    
+500.0    OPT5 + depth-aware l-rule (eps 1e-6)                       6.806e-07    6.224e-07    993      993      1389    
+0.0      dsmti ngrid_r=8000 (lmax 1200)                             2.711e-02    2.711e-02    NaN      NaN      619     
+0.0      tish+tipsv ratl=1e-12 (re 1e-5)                            4.817e-05    4.817e-05    NaN      NaN      619     
+0.0      tish+tipsv ratl=1e-5 (re 1e-5)                             4.817e-05    4.817e-05    NaN      NaN      619     
+0.0      tish+tipsv ratl=1e-5 vs ratl=1e-12                         3.789e-07    3.788e-07    NaN      NaN      NaN     
+0.0      OPT5 ref with i=0 dropped (as distributed tish/tipsv)      3.943e-03    0.000e+00    NaN      NaN      NaN     
+wrote table_deepSource.{csv,tex}, fig_deepSource.{pdf,png}

@@ -5,6 +5,8 @@
 #     julia --project=. -t 1 dev/spherical1Delastic/run.jl p8t
 # (and, if you like, again with -t auto: both are kept, keyed by the thread count).
 # Writes outputs/p8/timing_ours.csv (scheme, h_km, threads, s_systems, s_spectra).
+# SPH_SOLVER=banded (lib/bandedSolve1D.jl): banded in-place solver instead of the sparse LU;
+# then outputs/p8/timing_ours_banded.csv.
 
 p8tRecipes = Dict{Any,Any}()
 p8tRuns = [("DSMconv", 20.0), ("DSMconv", 10.0), ("DSMconv", 5.0),
@@ -35,7 +37,7 @@ function p8tOne(scheme, h)
 end
 
 p8tOne("DSMconv", 50.0)            # warm-up: compilation is not part of the timing
-csv = joinpath(DEV_OUTPUT_DIR[], "p8", "timing_ours.csv")
+csv = joinpath(DEV_OUTPUT_DIR[], "p8", get(ENV, "SPH_SOLVER", "lu") == "banded" ? "timing_ours_banded.csv" : "timing_ours.csv")
 mkpath(dirname(csv))
 rows = String[]
 for (sc, h) in p8tRuns

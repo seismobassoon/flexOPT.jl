@@ -205,11 +205,65 @@ function _compile_coefficient_recipe(expr::Complex)
     )
 end
 
+"""
+Coefficient that is affine in the material values: `constant + Σ weights[i] * vars[i]`
+(Dec 2026). The OPT coefficients are linear in the material (moments of the B-spline
+material interpolation), so Symbolics is only needed once, to read off these numbers; the
+assembly then is a plain numerical contraction (no generated function per coefficient).
+"""
+struct AffineCoefficientRecipe{V}
+    vars::V
+    weights::Vector{Float64}
+    constant::Float64
+end
+
+# Affine recipes built directly by makeOPTsemiSymbolic (recipeForm = :affine): already numbers.
+_compile_coefficient_recipe(recipe::AffineCoefficientRecipe) = recipe
+
+"Sum of two affine coefficients (weak-form groups of the same recipe are added)."
+function Base.:+(a::AffineCoefficientRecipe, b::AffineCoefficientRecipe)
+    vars = Any[]; weights = Float64[]
+    position = Dict{Any,Int}()
+    for r in (a, b), (v, w) in zip(r.vars, r.weights)
+        i = get(position, v, 0)
+        if i == 0
+            push!(vars, v); push!(weights, w); position[v] = length(vars)
+        else
+            weights[i] += w
+        end
+    end
+    return AffineCoefficientRecipe(vars, weights, a.constant + b.constant)
+end
+
+"Symbolics expression of an affine coefficient (for inspection, or to compare with a symbolic recipe)."
+affineToSymbolic(r::AffineCoefficientRecipe) =
+    r.constant + sum((w * Symbolics.Num(v) for (w, v) in zip(r.weights, r.vars)); init=Symbolics.Num(0))
+
+function _affine_coefficient_recipe(expr, vars)
+    weights = Vector{Float64}(undef, length(vars))
+    for (i, v) in enumerate(vars)
+        g = Symbolics.derivative(expr, v)
+        isempty(Symbolics.get_variables(g)) || return nothing        # not affine in v
+        gv = Symbolics.value(g)
+        gv isa Real || return nothing
+        weights[i] = Float64(gv)
+    end
+    c = Symbolics.value(Symbolics.substitute(expr, Dict(v => 0 for v in vars)))
+    c isa Real || return nothing
+    return AffineCoefficientRecipe(vars, weights, Float64(c))
+end
+
 function _compile_coefficient_recipe(expr)
     vars = collect(Symbolics.get_variables(expr))
     if isempty(vars)
         return CoefficientRecipe(vars, nothing, _numerical_value(expr))
     end
+    affine = try
+        _affine_coefficient_recipe(expr, vars)
+    catch
+        nothing
+    end
+    affine === nothing || return affine
     f = Symbolics.build_function(expr, vars; expression=Val(false))
     return CoefficientRecipe(vars, f, nothing)
 end
@@ -233,6 +287,14 @@ function _evaluate_recipe(recipe::CoefficientRecipe, materialMapping::Dict)
     return recipe.f([materialMapping[v] for v in recipe.vars])
 end
 
+function _evaluate_recipe(recipe::AffineCoefficientRecipe, materialMapping::Dict)
+    v = recipe.constant
+    for (w, x) in zip(recipe.weights, recipe.vars)
+        v += w * materialMapping[x]
+    end
+    return v
+end
+
 function _evaluate_recipe(recipe::ComplexCoefficientRecipe, materialMapping::Dict)
     return complex(
         _evaluate_recipe(recipe.real_recipe, materialMapping),
@@ -253,6 +315,116 @@ function _make_field_arrays(fieldSyms, NtypeofFields, activeTimePoints, νWhole,
     return fieldArrays
 end
 
+
+# ---- assembly helpers (Dec 2026 speed-up of numericalOperatorConstruction)
+"Geometry-only part of the assembly: material slots and the ordered list of couplings."
+function _assembly_geometry(varM, nVarUsed, localPointsSpaceIndicesHere, localLinearIndices, iTimeMax,
+        nTestOrderBlocks, NtypeofExpr, NtypeofFields, symA, coefficientRecipes, iGeometry, recipeIndex, recipeList)
+    slotOf = Dict{Any,Int}()
+    writes = Tuple{Int,Int,Int}[]                 # (iT, iVar, k = index of the local point)
+    jLocals = collect(localPointsSpaceIndicesHere)
+    for iT in 1:iTimeMax, iVar in 1:nVarUsed, (k, jLocal) in enumerate(jLocals)
+        push!(writes, (iT, iVar, k))
+        slotOf[varM[iVar, localLinearIndices[carAddDim(jLocal, iT)]]] = length(writes)   # last write wins
+    end
+    slotsCache = Dict{Int,Any}()
+    slots = Vector{Any}(undef, length(recipeList))
+    slots_of(r::Union{CoefficientRecipe,AffineCoefficientRecipe}) = Int[slotOf[v] for v in r.vars]
+    slots_of(r::ComplexCoefficientRecipe) = (slots_of(r.real_recipe), slots_of(r.imag_recipe))
+    # entries in the original push order: block, expression, time, local point, field
+    entries = NTuple{6,Int}[]                     # (block, iExpr, iT, k, iField, recipe id)
+    for iTestOrderBlock in 1:nTestOrderBlocks, iExpr in 1:NtypeofExpr, iT in 1:iTimeMax,
+        (k, jLocal) in enumerate(jLocals), iField in 1:NtypeofFields
+        lin = localLinearIndices[carAddDim(jLocal, iT)]
+        recipe = nTestOrderBlocks == 1 && ndims(symA) == 4 ?
+            coefficientRecipes[lin, iField, iExpr, iGeometry] :
+            coefficientRecipes[lin, iField, iExpr, iGeometry, iTestOrderBlock]
+        id = recipeIndex[recipe]
+        isassigned(slots, id) || (slots[id] = slots_of(recipe))
+        push!(entries, (iTestOrderBlock, iExpr, iT, k, iField, id))
+    end
+    # numerical tables when every coefficient of this geometry is affine (or constant) and real
+    isreal_affine(r) = r isa AffineCoefficientRecipe ||
+        (r isa CoefficientRecipe && isempty(r.vars) && r.constant isa Real)
+    affine = all(e -> isreal_affine(recipeList[e[6]]), entries)
+    tables = nothing
+    if affine
+        n = length(entries)
+        eConst = Vector{Float64}(undef, n)
+        eStart = Vector{Int32}(undef, n + 1)
+        tSlot = Int32[]
+        tWeight = Float64[]
+        for (i, e) in enumerate(entries)
+            r = recipeList[e[6]]
+            eStart[i] = length(tSlot) + 1
+            if r isa AffineCoefficientRecipe
+                eConst[i] = r.constant
+                append!(tSlot, Int32.(slots[e[6]]))
+                append!(tWeight, r.weights)
+            else
+                eConst[i] = Float64(r.constant)
+            end
+        end
+        eStart[n + 1] = length(tSlot) + 1
+        tables = (; eConst, eStart, tSlot, tWeight)
+    end
+    return (; writes, jLocals, entries, slots, tables)
+end
+
+"Push the couplings of one test point from the numerical tables (affine coefficients)."
+function _push_test_point_affine!(rows, cols, vals::Vector{Float64}, entries, tables, slotValues::Vector{Float64},
+        weights, firstCols, rowBase, rowStrideBlock)
+    eConst, eStart, tSlot, tWeight = tables.eConst, tables.eStart, tables.tSlot, tables.tWeight
+    @inbounds for (i, (block, iExpr, iT, k, iField, _)) in enumerate(entries)
+        w = weights[iT, k]
+        iszero(w) && continue
+        c = eConst[i]
+        for t in eStart[i]:(eStart[i + 1] - 1)
+            c += tWeight[t] * slotValues[tSlot[t]]
+        end
+        coef = w * c
+        iszero(coef) && continue
+        push!(rows, Int32(rowBase + (iExpr - 1) + (block - 1) * rowStrideBlock))
+        push!(cols, Int32(firstCols[iT, k] + (iField - 1)))
+        push!(vals, coef)
+    end
+    return vals
+end
+
+_eval_slots(recipe::CoefficientRecipe, slots, values) =
+    isempty(recipe.vars) ? recipe.constant : recipe.f(values[slots])
+function _eval_slots(recipe::AffineCoefficientRecipe, slots, values)
+    c = recipe.constant
+    @inbounds for (w, s) in zip(recipe.weights, slots)
+        c += w * values[s]
+    end
+    return c
+end
+_eval_slots(recipe::ComplexCoefficientRecipe, slots, values) =
+    complex(_eval_slots(recipe.real_recipe, slots[1], values), _eval_slots(recipe.imag_recipe, slots[2], values))
+
+"Material values of one variable into its slots (function barrier)."
+function _fill_slot_values!(slotValues, writes, iVar, bounced, timeDependent, model)
+    for (w, (iT, jVar, k)) in enumerate(writes)
+        jVar == iVar || continue
+        slotValues[w] = model[carAddDim(bounced[k], timeDependent ? iT : 1)]
+    end
+    return slotValues
+end
+
+"Push the couplings of one test point (function barrier: concrete argument types)."
+function _push_test_point!(rows, cols, vals, entries, recipeList, slots, slotValues, weights, firstCols,
+        rowBase, rowStrideBlock)
+    for (block, iExpr, iT, k, iField, id) in entries
+        w = weights[iT, k]
+        iszero(w) && continue
+        row = rowBase + (iExpr - 1) + (block - 1) * rowStrideBlock
+        col = firstCols[iT, k] + (iField - 1)
+        coef = w * _eval_slots(recipeList[id], slots[id], slotValues)
+        vals = _push_coupling!(rows, cols, vals, row, col, coef)
+    end
+    return vals
+end
 
 function numericalOperatorConstruction(params::Dict)
     @unpack optRec,modelFam,absorbingBoundaries,maskedRegionInSpace=params
@@ -341,91 +513,111 @@ function numericalOperatorConstruction(optRec,modelFam,side;absorbingBoundaries=
     )
     residualLinearIndices = LinearIndices((NtypeofExpr, length(νWhole), nTestOrderBlocks))
 
-    rows = Int32[]
-    cols = Int32[]
-    vals = _coefficient_vector(coefficient_type)
-
-    for iTestFunctions in eachindex(νWhole)
-        νtmpWhole = νWhole[iTestFunctions]
-        testFunctionMask[νtmpWhole] || continue
-        iGeometry = νGeometry[iTestFunctions]
-        localPointsHere = localPointsIndices[iGeometry]
-        middlepointHere = νRelative[iTestFunctions]
-        localPointsSpaceHere = carDropDim.(localPointsHere)
-        localPointsSpaceIndicesHere = CartesianIndices(Tuple(localPointsSpaceHere[end]))
-        middlepointSpaceHere = svec2car(carDropDim(middlepointHere))
-        iTimeMax = timePointsUsedForOneStep[iGeometry]
-
-        νᶜtmpWhole = localPointsSpaceIndicesHere .+ (νtmpWhole .- middlepointSpaceHere)
-        νᶜtmpModel = conv.whole2model.(νᶜtmpWhole)
-        localLinearIndices = LinearIndices(Tuple(localPointsHere[end]))
-
-        materialMapping = Dict{Any,Any}()
-        for iT in 1:iTimeMax
-            for iVar in 1:min(NtypeofCoefficientVariables, length(Models))
-                spaceModelBouncedPoints = ModelPoints[1:end-1, iVar]
-                iiT = ModelPoints[end, iVar] > 1 ? iT : 1
-                νᶜtmpModelTruncated = BouncingCoordinates.(νᶜtmpModel, Ref(spaceModelBouncedPoints))
-
-                for jPoint in νᶜtmpWhole
-                    jPointLocal = jPoint - νtmpWhole + middlepointSpaceHere
-                    jPointTLocal = carAddDim(jPointLocal, iT)
-                    linearjPointTLocal = localLinearIndices[jPointTLocal]
-                    materialMapping[varM[iVar, linearjPointTLocal]] =
-                        Models[iVar][carAddDim(νᶜtmpModelTruncated[jPointLocal], iiT)]
-                end
-            end
-        end
-
-        for iTestOrderBlock in 1:nTestOrderBlocks, iExpr in 1:NtypeofExpr
-            row = residualLinearIndices[iExpr, iTestFunctions, iTestOrderBlock]
-
-            for iT in 1:iTimeMax
-                for jPoint in νᶜtmpWhole
-                    jPointLocal = jPoint - νtmpWhole + middlepointSpaceHere
-                    jPointTLocal = carAddDim(jPointLocal, iT)
-                    linearjPointTLocal = localLinearIndices[jPointTLocal]
-
-                    jPointInWhole = is_all_less_than_or_equal(wholeMin, jPoint) &&
-                                    is_all_less_than_or_equal(jPoint, wholeMax)
-                    boundaryWeight = 0.0
-
-                    if jPointInWhole
-                        jPointModel = conv.whole2model(jPoint)
-                        jPointInModel =
-                            is_all_less_than_or_equal(modelMin, jPointModel) &&
-                            is_all_less_than_or_equal(jPointModel, modelDomainMax)
-
-                        if jPointInModel || iT == iTimeMax
-                            boundaryWeight = 1.0
-                        else
-                            distance2 = distance2_point_to_box(
-                                jPointModel,
-                                modelMin,
-                                modelDomainMax,
-                            )
-                            boundaryWeight = CerjanBoundaryCondition(
-                                distance2;
-                                damping=cerjanDamping,
-                            )
-                        end
-                    end
-
-                    weight = jPointInWhole ? maskingField[jPoint] * boundaryWeight : 0.0
-                    iszero(weight) && continue
-
-                    for iField in 1:NtypeofFields
-                        col = fieldLinearIndices[iField, iT, Tuple(jPoint)...]
-                        recipe = nTestOrderBlocks == 1 && ndims(symA) == 4 ?
-                            coefficientRecipes[linearjPointTLocal, iField, iExpr, iGeometry] :
-                            coefficientRecipes[linearjPointTLocal, iField, iExpr, iGeometry, iTestOrderBlock]
-                        coef = weight * _evaluate_recipe(recipe, materialMapping)
-                        vals = _push_coupling!(rows, cols, vals, row, col, coef)
-                    end
-                end
-            end
+    # ---- assembly (Dec 2026 speed-up).
+    # Symbolics is used once, to turn every coefficient into numbers (affine in the material
+    # values, `AffineCoefficientRecipe`; a generated function only as a fallback). Everything
+    # that depends only on the local geometry is precomputed once per geometry:
+    #   * slots: each material symbol of varM -> position of its (last) write;
+    #   * entries: the (block, expression, time, local point, field) loop in its original order,
+    #     with the numerical coefficient tables (constant, slots, weights).
+    # Per test point only the material values of the slots, the Cerjan/mask weights and the
+    # column indices are computed, then a plain contraction. Test points are split into
+    # contiguous chunks over threads; the chunks are concatenated in order, so the coupling
+    # table has the same order as a serial run.
+    nVarUsed = min(NtypeofCoefficientVariables, length(Models))
+    slotEltype = mapreduce(m -> eltype(m), promote_type, Models[1:nVarUsed]; init=Float64)
+    geometryCache = Dict{Int,Any}()
+    recipeIndex = IdDict{Any,Int}()
+    recipeList = Any[]
+    for r in coefficientRecipes
+        get!(recipeIndex, r) do
+            push!(recipeList, r)
+            length(recipeList)
         end
     end
+    localGeometry(iGeometry) = begin
+        localPointsHere = localPointsIndices[iGeometry]
+        localPointsSpaceIndicesHere = CartesianIndices(Tuple(carDropDim(localPointsHere[end])))
+        localLinearIndices = LinearIndices(Tuple(localPointsHere[end]))
+        (localPointsSpaceIndicesHere, localLinearIndices, timePointsUsedForOneStep[iGeometry])
+    end
+    activeTests = [i for i in eachindex(νWhole) if testFunctionMask[νWhole[i]]]
+    for iGeometry in unique(νGeometry[activeTests])        # serial: fills the cache before the threads read it
+        (lsi, lli, iTimeMax) = localGeometry(iGeometry)
+        geometryCache[iGeometry] = _assembly_geometry(varM, nVarUsed, lsi, lli, iTimeMax,
+            nTestOrderBlocks, NtypeofExpr, NtypeofFields, symA, coefficientRecipes, iGeometry, recipeIndex, recipeList)
+    end
+    rowStrideBlock = NtypeofExpr * length(νWhole)
+
+    function assembleChunk(tests)
+        chunkRows = Int32[]
+        chunkCols = Int32[]
+        chunkVals = _coefficient_vector(coefficient_type)
+        for iTestFunctions in tests
+            νtmpWhole = νWhole[iTestFunctions]
+            iGeometry = νGeometry[iTestFunctions]
+            (localPointsSpaceIndicesHere, _, iTimeMax) = localGeometry(iGeometry)
+            middlepointSpaceHere = svec2car(carDropDim(νRelative[iTestFunctions]))
+            geo = geometryCache[iGeometry]
+
+            νᶜtmpWhole = localPointsSpaceIndicesHere .+ (νtmpWhole .- middlepointSpaceHere)
+            νᶜtmpModel = conv.whole2model.(νᶜtmpWhole)
+
+            # material values in slot order
+            slotValues = Vector{slotEltype}(undef, length(geo.writes))
+            for iVar in 1:nVarUsed
+                _fill_slot_values!(slotValues, geo.writes, iVar,
+                    BouncingCoordinates.(νᶜtmpModel, Ref(ModelPoints[1:end-1, iVar])),
+                    ModelPoints[end, iVar] > 1, Models[iVar])
+            end
+
+            # weights and first-field columns per (time level, local point)
+            nLocal = length(geo.jLocals)
+            weights = zeros(Float64, iTimeMax, nLocal)
+            firstCols = zeros(Int, iTimeMax, nLocal)
+            for k in 1:nLocal, iT in 1:iTimeMax
+                jPoint = νᶜtmpWhole[k]
+                jPointInWhole = is_all_less_than_or_equal(wholeMin, jPoint) &&
+                                is_all_less_than_or_equal(jPoint, wholeMax)
+                jPointInWhole || continue
+                boundaryWeight = 0.0
+                jPointModel = conv.whole2model(jPoint)
+                jPointInModel =
+                    is_all_less_than_or_equal(modelMin, jPointModel) &&
+                    is_all_less_than_or_equal(jPointModel, modelDomainMax)
+                if jPointInModel || iT == iTimeMax
+                    boundaryWeight = 1.0
+                else
+                    distance2 = distance2_point_to_box(jPointModel, modelMin, modelDomainMax)
+                    boundaryWeight = CerjanBoundaryCondition(distance2; damping=cerjanDamping)
+                end
+                weights[iT, k] = maskingField[jPoint] * boundaryWeight
+                firstCols[iT, k] = fieldLinearIndices[1, iT, Tuple(jPoint)...]
+            end
+            rowBase = residualLinearIndices[1, iTestFunctions, 1]
+            chunkVals = if geo.tables !== nothing && chunkVals isa Vector{Float64} && slotValues isa Vector{Float64}
+                _push_test_point_affine!(chunkRows, chunkCols, chunkVals, geo.entries, geo.tables, slotValues,
+                    weights, firstCols, rowBase, rowStrideBlock)
+            else
+                _push_test_point!(chunkRows, chunkCols, chunkVals, geo.entries, recipeList, geo.slots, slotValues,
+                    weights, firstCols, rowBase, rowStrideBlock)
+            end
+        end
+        return (chunkRows, chunkCols, chunkVals)
+    end
+
+    nChunks = min(length(activeTests), 4 * Threads.nthreads())
+    chunks = nChunks <= 1 ? [activeTests] :
+        [activeTests[round(Int, (c - 1) * length(activeTests) / nChunks) + 1:round(Int, c * length(activeTests) / nChunks)]
+         for c in 1:nChunks]
+    parts = Vector{Any}(undef, length(chunks))
+    Threads.@threads for c in eachindex(chunks)
+        parts[c] = assembleChunk(chunks[c])
+    end
+    rows = reduce(vcat, (p[1] for p in parts); init=Int32[])
+    cols = reduce(vcat, (p[2] for p in parts); init=Int32[])
+    valType = mapreduce(p -> eltype(p[3]), promote_type, parts; init=eltype(_coefficient_vector(coefficient_type)))
+    vals = reduce(vcat, (convert(Vector{valType}, p[3]) for p in parts); init=valType[])
 
     table = CouplingTable(rows, cols, vals)
     nrow = NtypeofExpr * length(νWhole) * nTestOrderBlocks
@@ -1131,14 +1323,7 @@ function BouncingCoordinates(a::CartesianIndex,PointsUsed)
     if length(a) !== length(PointsUsed)
         @error "cannot bound this CartesianIndex due to the dimension mismatch"
     end
-    avector=car2vec(a)
-    for iCoord in eachindex(avector)
-        if avector[iCoord] < 1
-            avector[iCoord] = 1
-        elseif avector[iCoord] > PointsUsed[iCoord]
-            avector[iCoord] = PointsUsed[iCoord]
-        end
-    end
-    a=vec2car(avector)
-    return a
+    # clamp every coordinate to 1:PointsUsed[i] (tuple version, no allocation; Dec 2026)
+    t = Tuple(a)
+    return CartesianIndex(ntuple(i -> clamp(t[i], 1, PointsUsed[i]), length(t)))
 end

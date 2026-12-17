@@ -437,6 +437,15 @@ function TaylorCoefInversion(coefInversionDict::Dict)
     numberOfLs   = length(multiOrdersIndices)
     numberOfMus = length(μpointsIndices) 
 
+    if get(coefInversionDict, "exact_rational", false)
+        # opt-in exact mode (makeOPTsemiSymbolic exactRational=true, Δ = 1)
+        CˡηExact = Array{Rational{BigInt},3}(undef,numberOfEtas,numberOfLs,numberOfMus)
+        for μ_oneD in axes(CˡηExact,3)
+            CˡηExact[:,:,μ_oneD]=exactTaylorCoefInversion(multiOrdersIndices,pointsIndices,Δ,μpointsIndices[μ_oneD]; taylor_inverse_mode=taylorInverseMode, exact_total_degree=exactTaylorTotalDegree)
+        end
+        return Dict{String,Any}("CˡηGlobal" => CˡηExact)
+    end
+
     CˡηGlobal = Array{Float64,3}(undef,numberOfEtas,numberOfLs,numberOfMus)
 
     # this is the C^{(l)}_{\mu+\eta; μ, \nu}
@@ -628,6 +637,154 @@ function hierarchicalTaylorPseudoInverse(
     exact_error <= 1e3 * rtol ||
         error("hierarchical Taylor constraints were not preserved; error=$exact_error")
 
+    return C
+end
+
+# ---------------------------------------------------------------------------
+# Exact rational mode (opt-in, makeOPTsemiSymbolic exactRational=true, Δ = 1).
+# Same construction as TaylorCoefInversion/hierarchicalTaylorPseudoInverse, in
+# Rational{BigInt}: the Moore-Penrose inverses are taken through an exact rank
+# factorisation, and the supplementary least-squares fit inside null(Aexact)
+# uses the orthogonal projector onto that null space, which gives the same
+# minimum-norm correction as the orthonormal SVD basis of the Float64 version.
+# ---------------------------------------------------------------------------
+
+"Exact reduced row echelon form; returns (R, pivot columns)."
+function _exact_rref(M::AbstractMatrix{Rational{BigInt}})
+    R = Matrix{Rational{BigInt}}(M)
+    nrow, ncol = size(R)
+    pivots = Int[]
+    r = 1
+    for c in 1:ncol
+        r > nrow && break
+        p = findfirst(i -> !iszero(R[i, c]), r:nrow)
+        p === nothing && continue
+        p += r - 1
+        if p != r
+            R[[r, p], :] = R[[p, r], :]
+        end
+        R[r, :] ./= R[r, c]
+        for i in 1:nrow
+            i == r && continue
+            iszero(R[i, c]) && continue
+            R[i, :] .-= R[i, c] .* R[r, :]
+        end
+        push!(pivots, c)
+        r += 1
+    end
+    return R, pivots
+end
+
+_exact_rank(M) = length(_exact_rref(M)[2])
+
+"Exact Moore-Penrose inverse through the rank factorisation M = F G."
+function exactPseudoInverse(M::AbstractMatrix{Rational{BigInt}})
+    R, pivots = _exact_rref(M)
+    r = length(pivots)
+    r == 0 && return zeros(Rational{BigInt}, size(M, 2), size(M, 1))
+    F = Matrix{Rational{BigInt}}(M[:, pivots])
+    G = R[1:r, :]
+    return G' * inv(G * G') * inv(F' * F) * F'
+end
+
+"""
+    exactRationalFromFloat(x)
+
+Exact rational value of a Float64 that is, mathematically, a fraction with a
+small denominator (integrals of piecewise polynomials with rational coefficients
+between integer or half-integer nodes, Δ = 1). The fraction with the smallest
+denominator within 1e-11 relative is unique when the true denominator is below
+~3e5, so the reconstruction is exact; larger denominators raise an error.
+"""
+function exactRationalFromFloat(x::Real; maxden=10^5)
+    q = rationalize(BigInt, Float64(x); tol=1e-11 * max(1.0, abs(Float64(x))))
+    denominator(q) <= maxden || error(
+        "exactRationalFromFloat: $x does not look like a small-denominator fraction (got $q)")
+    return q
+end
+
+function exactTaylorCoefInversion(multiOrdersIndices,pointsIndices,Δ,μPoint; taylor_inverse_mode=:hierarchical_constrained, exact_total_degree=nothing)
+    taylor_inverse_mode === :hierarchical_constrained || throw(ArgumentError(
+        "exact Taylor inverse: only :hierarchical_constrained is available"))
+    all(isone, Δ) || throw(ArgumentError("exact Taylor inverse needs Δ = 1"))
+    numberOfLs = length(multiOrdersIndices)
+    numberOfEtas = length(pointsIndices)
+    A = Matrix{Rational{BigInt}}(undef, numberOfLs, numberOfEtas)
+    μExact = Rational{BigInt}.(μPoint)   # Float64 μ (integers, half integers) converts exactly
+    for iAvailablePoint in eachindex(pointsIndices)
+        η = Rational{BigInt}.(pointsIndices[iAvailablePoint]) .- μExact
+        for j in multiOrdersIndices
+            linearJ = LinearIndices(multiOrdersIndices)[j]
+            orders = car2svec(j) .- 1
+            A[linearJ, iAvailablePoint] =
+                prod(η .^ orders) // prod(factorial.(big.(orders)))
+        end
+    end
+    return exactHierarchicalTaylorPseudoInverse(A, multiOrdersIndices, pointsIndices;
+        exact_total_degree=exact_total_degree)
+end
+
+function exactHierarchicalTaylorPseudoInverse(
+    A::AbstractMatrix{Rational{BigInt}},
+    multiOrdersIndices,
+    pointsIndices;
+    exact_total_degree=nothing,
+)
+    order_indices = vec(collect(multiOrdersIndices))
+    points = vec(collect(pointsIndices))
+    coordinate_dimension = length(first(points))
+    coordinate_counts = [length(unique(point[d] for point in points)) for d in 1:coordinate_dimension]
+    active_dimensions = findall(>(1), coordinate_counts)
+    requested_degree = isnothing(exact_total_degree) ?
+        (isempty(active_dimensions) ? 0 :
+            minimum(coordinate_counts[d] - 1 for d in active_dimensions)) :
+        Int(exact_total_degree)
+    total_degree(index) = sum(index[d] - 1 for d in active_dimensions)
+
+    candidates = sort(
+        findall(index -> total_degree(index) <= requested_degree, order_indices);
+        by=row -> (total_degree(order_indices[row]), Tuple(order_indices[row])),
+    )
+    exact_rows = Int[]
+    selected_orders = Set{Tuple}()
+    current_rank = 0
+    for row in candidates
+        exponent = Tuple(order_indices[row][d] - 1 for d in 1:coordinate_dimension)
+        predecessors_present = all(1:coordinate_dimension) do d
+            exponent[d] == 0 || begin
+                predecessor = ntuple(k -> exponent[k] - (k == d), coordinate_dimension)
+                predecessor in selected_orders
+            end
+        end
+        predecessors_present || continue
+        trial_rank = _exact_rank(A[[exact_rows; row], :])
+        trial_rank > current_rank || continue
+        push!(exact_rows, row)
+        push!(selected_orders, exponent)
+        current_rank = trial_rank
+    end
+    supplementary_rows = setdiff(collect(axes(A, 1)), exact_rows)
+    Aexact = A[exact_rows, :]
+
+    C = zeros(Rational{BigInt}, size(A, 2), size(A, 1))
+    pinvExact = exactPseudoInverse(Aexact)
+    C[:, exact_rows] .= pinvExact
+    nNodes = size(A, 2)
+    projector = Matrix{Rational{BigInt}}(I, nNodes, nNodes) - pinvExact * Aexact
+    if !isempty(supplementary_rows) && !iszero(projector)
+        Ahigh = A[supplementary_rows, :]
+        target_high = zeros(Rational{BigInt}, length(supplementary_rows), size(A, 1))
+        for (row, global_row) in enumerate(supplementary_rows)
+            target_high[row, global_row] = 1
+        end
+        C .+= exactPseudoInverse(Ahigh * projector) * (target_high - Ahigh * C)
+    end
+    target_exact = zeros(Rational{BigInt}, length(exact_rows), size(A, 1))
+    for (row, global_row) in enumerate(exact_rows)
+        target_exact[row, global_row] = 1
+    end
+    Aexact * C == target_exact ||
+        error("exact hierarchical Taylor constraints were not preserved")
     return C
 end
 

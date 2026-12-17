@@ -1,0 +1,9 @@
+equation,scheme,cfl_stable,cfl_unstable,speed,definition,status
+"2DacousticTime","FD3",0.7062499999999999,0.7078125,2.0,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DacousticTime","OPT3",0.7062499999999999,0.7078125,2.0,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DacousticTime","OPT5",0.6703125,0.671875,2.0,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DacousticTime","OPT5mix",0.55625,0.5578125,2.0,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DsismoTimeIsoHeteroForce","FD3",0.8765625,0.878125,2.23606797749979,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DsismoTimeIsoHeteroForce","OPT3",0.8765625,0.878125,2.23606797749979,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DsismoTimeIsoHeteroForce","OPT5",0.8328125000000001,0.8343750000000001,2.23606797749979,"c_max dt/dx, von Neumann on homogeneous medium","ok"
+"2DsismoTimeIsoHeteroForce","OPT5mix",0.684375,0.6859375,2.23606797749979,"c_max dt/dx, von Neumann on homogeneous medium","ok"

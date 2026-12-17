@@ -52,6 +52,8 @@ pc3D = (tolerance=1e-10, maxIterations=60, relaxation=1.0)
 #   lumped: x = P b (explicit lumped step), then FLEXOPT_CORRECTIONS=k Richardson corrections
 #   x += P (b - A x): k products Ar per step (k = 0: pure explicit step).
 MARCH3D = get(ENV, "FLEXOPT_MARCH", "bicgstab")
+# CMAME_CFL=c: Δt = c·Δx/vp (cost study, Dec 2026) instead of 0.2Δx/(2√3 vp) ≈ 0.0577 Δx/vp
+CFL3D = parse(Float64, get(ENV, "CMAME_CFL", "NaN"))
 MARCH3D in ("bicgstab", "lumped") || error("FLEXOPT_MARCH must be bicgstab or lumped")
 CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
 #   FLEXOPT_GUESS=extrap (default): start from x = 2u^n - u^(n-1), so the corrections act on the
@@ -195,7 +197,7 @@ end
 
 function run3D(case)
     dx = GC3.dx
-    dt = 0.20 * dx / (sqrt(3) * GC3.vp * 2)
+    dt = isnan(CFL3D) ? 0.20 * dx / (sqrt(3) * GC3.vp * 2) : CFL3D * dx / GC3.vp
     g = case3DGrid(case; halfWidth=size3D.halfWidth, below=size3D.below, padding=size3D.padding)
     Nmodel = (length(g.x), length(g.y), length(g.z))
     Nwhole = (length(g.xw), length(g.yw), length(g.zw))
@@ -408,13 +410,16 @@ function run3D(case)
     Dict{String,Any}("case" => case, "times" => collect(0:steps) .* dt, "traces" => traces,
         "selfCheck" => selfCheck, "nCut" => length(cut), "nMerged" => nMerged,
         "nExtended" => length(aggregation) - nMerged, "solverIterations" => iters, "solverResiduals" => resid,
-        "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole)
+        "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
+        "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
+        "steps" => steps, "threads" => Threads.nthreads())
 end
 
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,
     "geometry" => CUT_GEOMETRY, "extension" => String(CUT_EXTENSION), "dx" => GC3.dx,
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
+    (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 

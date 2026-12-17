@@ -315,13 +315,16 @@ function cutCellRows(scheme::CutCellScheme, geom::CutCellGeometry{N}, nodes, mod
     fullS = _sMoments(fullCellMoments(N, p))
     zeroS = zeros(Float64, ntuple(_ -> p + 1, N))
     cache = Dict{CartesianIndex{N},Array{Float64,N}}()
+    cacheLock = ReentrantLock()                  # the rows of the nodes are computed on threads
     function lookup(c::CartesianIndex{N})
-        get!(cache, c) do
-            checkbounds(Bool, geom.state, c) || return fullS          # outside the grid: as the volume
-            st = geom.state[c]
-            st == 2 && return _sMoments(trim(side === :minus ? geom.moments[c] :
-                fullCellMoments(N, geom.maxDegree) .- geom.moments[c]))
-            st == own ? fullS : zeroS
+        lock(cacheLock) do
+            get!(cache, c) do
+                checkbounds(Bool, geom.state, c) || return fullS          # outside the grid: as the volume
+                st = geom.state[c]
+                st == 2 && return _sMoments(trim(side === :minus ? geom.moments[c] :
+                    fullCellMoments(N, geom.maxDegree) .- geom.moments[c]))
+                st == own ? fullS : zeroS
+            end
         end
     end
     _cutCellRowsWithMoments(scheme, lookup, nodes, models, prepared; model2whole=model2whole)
@@ -370,13 +373,37 @@ function _cutCellRowsWithMoments(scheme::CutCellScheme, lookup, nodes, models, p
     νspace = CartesianIndex(Tuple(scheme.ν[1:N]))
     stencilSpace = [CartesianIndex(Tuple(Int.(pt[1:N]))) - νspace for pt in scheme.pointsIndices]
     stencilTime = [Int(pt[end]) for pt in scheme.pointsIndices]
+    blocks = vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)])
+    entries = [_blockEntries(b, N) for (b, _) in blocks]
+
+    # Dec 2026: the nodes are split into contiguous chunks computed on threads, each with its
+    # own dictionaries and node-value cache; every row belongs to one node, so merging the
+    # chunks gives exactly the serial result (`lookup` must be thread-safe: it is in cutCellRows).
+    nodeList = collect(nodes)
+    nChunks = clamp(min(length(nodeList) ÷ 4, 4 * Threads.nthreads()), 1, max(1, length(nodeList)))
+    chunks = [nodeList[round(Int, (c - 1) * length(nodeList) / nChunks) + 1:round(Int, c * length(nodeList) / nChunks)]
+              for c in 1:nChunks]
+    parts = Vector{Any}(undef, nChunks)
+    Threads.@threads for c in 1:nChunks
+        parts[c] = _cutCellRowsChunk(chunks[c], scheme, lookup, models, prepared, model2whole,
+            blocks, entries, N, T, NP, NFF, pointLinear, modelShape, stencilSpace, stencilTime)
+    end
+    rowsA = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    rowsL = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    rowsR = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    for part in parts
+        merge!(rowsA, part.A); merge!(rowsL, part.L); merge!(rowsR, part.R)
+    end
+    (A=rowsA, L=rowsL, R=rowsR)
+end
+
+function _cutCellRowsChunk(nodes, scheme, lookup, models, prepared, model2whole,
+                           blocks, entries, N, T, NP, NFF, pointLinear, modelShape, stencilSpace, stencilTime)
     rowsA = Dict{Int,Vector{Tuple{Int,Float64}}}()
     rowsL = Dict{Int,Vector{Tuple{Int,Float64}}}()
     rowsR = Dict{Int,Vector{Tuple{Int,Float64}}}()
     nodeValueCache = Dict{Any,Float64}()
-    blocks = vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)])
-    entries = [_blockEntries(b, N) for (b, _) in blocks]
-
+    NF = prepared.NField
     for G in nodes
         lpG = pointLinear[model2whole(G)]
         materialAt = [CartesianIndex(ntuple(d -> clamp(G[d] + off[d], 1, modelShape[d]), N))
@@ -530,11 +557,15 @@ function _accumulateS!(S::Matrix{Float64}, rows::Vector{Int}, cols::Vector{Int},
     return S
 end
 
+const _SYMBOLIC_SUBSTITUTE_LOCK = ReentrantLock()   # Symbolics is not assumed thread-safe
+
 function _nodeValue(node, vars, models, point, nVars, cache, iα, block)
     values = ntuple(i -> Float64(models[i][point]), nVars)
     get!(cache, (objectid(block), iα, values)) do
         substitution = Dict{Any,Any}(vars[i] => values[i] for i in 1:nVars)
-        Float64(Symbolics.value(Symbolics.substitute(node, substitution)))
+        lock(_SYMBOLIC_SUBSTITUTE_LOCK) do
+            Float64(Symbolics.value(Symbolics.substitute(node, substitution)))
+        end
     end
 end
 

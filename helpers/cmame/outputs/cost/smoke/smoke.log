@@ -1,0 +1,35 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba`
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+ 22.863593 seconds (84.75 M allocations: 3.896 GiB, 1.37% gc time, 89.71% compilation time: <1% of which was recompilation)
+scheme2D.maxDegree = 9
+scheme2D.pointsShape = (3, 3, 3)
+  grid 121 × 84, Δx = 1000.0 m, Δt = 0.01179 s
+  121 cut nodes (121 solid), 0 void nodes merged, 121 extended, 242 pinned
+selfCheck = (A = 5.186866588943419e-16, L = 5.228631808619376e-16, R = 4.029886824779279e-15)
+  cut-cell rows: 0.5 s
+  linear system: LU check residual = 4.4e-16
+  propagation: 4.9 s
+(case = "tilt0", scheme = "OPT3", geometry = "cut", march = "lu", dx = 1000.0, dt = 0.01178511301977579, steps = 764, nx = 121, nz = 84, dof = 20328, julia_threads = 8, blas_threads = 8, backend = "CPU", cpu = "Apple M1 Max", ncpu = 8, load_s = 0.6877970695495605, definitions_s = 55.921837833, recipe_uncached_s = NaN, run_s = 32.254572, rows_s = 0.49799525, march_s = 4.873590417, setup_s = 26.882986333000005, maxrss_GB = 2.781097412109375, date = "2026-12-13T02:27:30.177")

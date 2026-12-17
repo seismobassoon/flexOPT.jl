@@ -1,0 +1,158 @@
+% =====================================================================
+% intro_v2.tex  -- DRAFT (Claude, 12 Dec 2026) -- replaces intro.tex once approved
+% Sources: current intro.tex, EGU2025 posters 1 & 2, mixedTestFunctions.tex
+% %TODO-NOBU: lines marked like this need your check (refs, tone, claims)
+% New bib keys needed: see refs_v2.bib (Marfurt_1984, Ainsworth_2010,
+%   Takeuchi_Geller_2000_FD, Tan_Huang_2014, Takeuchi_2005)
+% =====================================================================
+\section{Introduction}
+
+Compact numerical operators, which involve only a few nodes in space and time
+yet remain accurate, are at the heart of every forward and inverse problem in
+computational geophysics.  In seismology, one family of such operators has
+been both remarkably successful and remarkably puzzling for three decades: the
+\textit{optimally accurate operators} (OPT) of Geller, Takeuchi and
+co-workers~\cite{Geller_1995,Geller_1998,Takeuchi_Geller_2000_FD,Geller_2011,Hasegawa_2016,Hasegawa_2018}.
+This paper explains where these operators come from, shows how to derive them
+systematically for an arbitrary linear partial differential equation, and
+uses this understanding to make them more accurate.
+
+\paragraph{The OPT/DSM puzzle}
+The story begins with the Direct Solution Method (DSM)~\cite{Geller_1994}, a
+Galerkin finite-element method in which the displacement is expanded on linear
+B-splines (hat functions) and the same hats are used as test functions.  For
+the one-dimensional SH equation in the frequency domain, Geller and Takeuchi
+(1995, hereafter GT95)~\cite{Geller_1995} observed that the error of this
+conventional scheme is not uniform: it peaks sharply at the eigenfrequencies
+of the system.  Analysing the error in the normal-mode basis, they showed that
+the error of the mass matrix can be made to cancel the error of the stiffness
+matrix, so that neither term needs to be accurate on its own.  The resulting
+``modified'' operators, with the now familiar weights $(1,10,1)/12$ for the
+mass term, removed the error peaks.  The same reasoning was then transposed to
+time-domain finite differences in 1D~\cite{Geller_1998}, to 2D and 3D elastic
+media~\cite{Takeuchi_Geller_2000_FD}, to predictor--corrector time
+stepping~\cite{Geller_2011}, to a formal error analysis of higher-order
+elements~\cite{Hasegawa_2016} and to spectral elements~\cite{Hasegawa_2018}.
+DSM with optimally accurate operators has since computed the synthetic
+seismograms and Fr\'echet kernels behind many studies of the deep Earth and
+Mars~\cite[e.g.][]{Cummins_Computation_1997,Kawai_Complete_2006,Fuji_2010,Fuji_2012,Konishi_2014,Konishi_2020,Fuji_2020,Franken_2020,Jacob_2022}.
+
+Yet the operators never spread beyond this community.  Each new equation,
+dimension or time scheme required a new and lengthy derivation, and the final
+coefficients were usually published with the remark that ``the details of the
+derivation are omitted''.  %TODO-NOBU: exact wording/source of this sentence (GT98?)
+Moreover, heterogeneity was never treated explicitly: the coefficients were
+derived for locally homogeneous media, and the elastic moduli $C_{ijkl}$ and
+the density $\rho$ entering them were replaced by ad hoc local averages,
+without quantitative justification of the resulting accuracy.
+The community has looked at them with a mixture of respect and puzzlement.
+Reviews of numerical seismology note their accuracy but ask why they are not
+used more widely~\cite{Igel_2016}; the finite-difference literature points out
+that the approach does not carry over to staggered grids~\cite{Moczo_2007};
+the normal-mode argument has been judged too complicated to be
+generalised~\cite{Tan_Huang_2014}; and recent distributional finite-difference
+work regards optimisation of this kind as desirable but unclear in
+practice~\cite{Masson_2023}.  %TODO-NOBU: check each paraphrase against the paper (poster EGU2025_2 quotes)
+Even the authors of the method noted that new operators would have to be
+re-optimised one by one~\cite{Takeuchi_2005}.  Behind these remarks lies a
+simple question that has never been answered clearly: \textit{is OPT a
+finite-difference method or a finite-element method?}
+
+\paragraph{Our answer}
+We show that OPT is a finite-element method, in the sense that it evaluates
+the weak form of the equation against locally supported test functions
+$W_{\pmb{\nu}}$, but \textit{not} a Galerkin method: the test functions are
+never used to expand the field.  Instead, the field and the material
+coefficients are reconstructed around each node by a local Taylor expansion
+whose coefficients are obtained from the nodal values of the stencil, as in a
+finite-difference method.  Each bilinear integral of the weak form is then
+evaluated to the order permitted by the stencil.  Seen this way, the errors of
+the mass and stiffness terms do not need to cancel; each term is simply
+computed more accurately than in the Galerkin scheme, whose hat-function
+expansion of $u$ truncates the integrals too early.  This reading reproduces
+the operators of GT95 and of Geller and Takeuchi (1998) coefficient by
+coefficient, without any normal-mode argument, and it turns the derivation
+into an algorithm.  We implemented it in Julia with
+Symbolics.jl~\cite{Gowda_2021}: given a linear PDE, a stencil and a test
+function, the code produces the operator automatically, for any number of
+dimensions, for time- or frequency-domain problems, and for heterogeneous
+coefficients.  To our knowledge this is the first systematic derivation of
+optimally accurate operators.
+
+In this paper we restrict ourselves to linear PDEs and to collocated stencils.
+Since the derivation applies to any linearised operator, non-linear problems
+(e.g.\ groundwater flow or viscoelastic rheologies) can be addressed by
+applying it within a Newton or Picard iteration, which we are preparing.  The
+same weak form also yields staggered-grid operators, which answers the
+limitation noted in~\cite{Moczo_2007}.  Both extensions will be presented in
+future contributions.  %TODO-NOBU: also mention non-linear outlook in Discussion
+
+\paragraph{The test function as a design variable}
+Separating the test function from the expansion of the field has a second
+consequence.  Since $W_{\pmb{\nu}}$ no longer has to be a basis function, it
+becomes a free design parameter.  We show that the truncation error depends on
+$W_{\pmb{\nu}}$ only through a few of its moments, and that a mixture of two
+hat functions with closed-form rational weights (for instance
+$\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$ on five points) raises the order of
+accuracy by two for variable coefficients, where a single hat loses two
+orders.  The weights depend on the stencil only; they are positive, so the
+mixed test function remains a local average rather than an extrapolation.
+Note that, unlike in Galerkin and spectral-element methods, simply raising
+the degree of the B-spline test function does not bring this gain
+(Section~\ref{sec:mixedW}).
+The idea is related in spirit to blended mass matrices that optimise the
+dispersion of finite and spectral elements in homogeneous
+media~\cite{Marfurt_1984,Ainsworth_2010}; here the blending acts on the test
+function and targets heterogeneous coefficients.
+
+\paragraph{Relation to other compact schemes}
+The resulting operators share the compactness of high-order compact finite
+differences~\cite{Lele1992Nov,Spotz1995Oct,Spotz1996Mar}, including schemes
+designed for variable-coefficient Poisson problems~\cite{Abide2020Dec}, which
+match derivatives across neighbouring nodes without evaluating a weak form.
+They are also close to the distributional finite-difference
+method~\cite{Masson_2022,Masson_2023}, a finite-difference method with a
+strong finite-element character, which integrates the field piecewise against
+high-order basis functions.  Unlike both, our derivation starts from the weak
+form, so that natural boundary conditions, such as a free surface, are
+incorporated directly into the weak formulation.
+
+\paragraph{Structured grids without meshing: cut cells}
+Finite-element and spectral-element methods handle topography and internal
+interfaces by fitting a mesh to them.  Building such meshes for realistic
+geological models is costly and fragile, and it must be repeated whenever the
+geometry changes, for instance at each iteration of a structural inversion or
+when sweeping through families of models.  Regular grids avoid meshing but
+usually represent a free surface or an interface as a staircase (``zigzag''),
+which degrades accuracy and generates spurious diffractions, especially for
+surface waves~\cite{Bohlen_2006}.  Because our operators are derived from a
+weak form evaluated node by node, they offer a third way: on a regular grid,
+the integrals of the weak form are simply restricted to the part of the
+support of $W_{\pmb{\nu}}$ that lies inside the medium, with the boundary
+geometry entering through its normal.  The natural boundary condition is then
+incorporated in the weak form of the cells cut by the surface, in the spirit of cut-cell
+and unfitted finite-element methods~\cite{Burman_2015}, while the operator
+keeps the compactness and the data structure of a finite-difference scheme.
+Off-grid interfaces had already been introduced in optimally accurate
+finite differences, but through modified operators derived by hand for each
+configuration~\cite{Mizutani_2002,Ovcharenko_2015,Fuji_2016_EAGE}; the
+present framework derives them automatically.
+
+\paragraph{Contributions and outline}
+The contributions of this paper are:
+(i) a general derivation of optimally accurate operators for linear PDEs,
+based on a natural weak form in which only the outer divergence is transferred
+to the test function (Section~2);
+(ii) dimensionless recipes, built once on a unit grid and scaled to any grid
+spacing, which are invariant under a change of units and better conditioned
+(Section~\ref{sec:nondim});
+(iii) a symbolic proof that this derivation recovers the classical operators of
+Geller and Takeuchi (Appendix~\ref{app:GT});
+(iv) closed-form mixed test functions that raise the order of accuracy for
+heterogeneous media (Section~\ref{sec:mixedW});
+(v) numerical validation for Poisson, acoustic and elastic equations in one
+to three dimensions (Section~\ref{sec:numerical-validation});
+(vi) a cut-cell treatment of the free surface on a regular grid, compared with
+the staircase representation (Section~\ref{sec:num-freesurface}).
+Because the theory is general and therefore abstract, Appendix~\ref{app:GT}
+applies the theory to the one-dimensional SH equation and shows that it reproduces the homogeneous operators of GT95 and GT98 exactly.

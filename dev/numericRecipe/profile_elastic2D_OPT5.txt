@@ -1,0 +1,37 @@
+ Count  Overhead File                                                     Line Function
+ =====  ======== ====                                                     ==== ========
+    52         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 262 (::flexOPT.var"#makeOPTsemiSymbolic##2#makeOPTsemiSymbolic##3"{Dict{Any, Vector{Any}}, @NamedTuple{exprs::Tuple{Symbolics.Num, Symbolics.Num}, fields::Tuple{Symbolics.Num, …
+    53         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 245 makeOPTsemiSymbolic(params::Dict{String, Any})
+    53         0 @Base/abstractarray.jl                                  3372 map(f::Function, A::Vector{Any})
+    55        54 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 806 macro expansion
+    60        51 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 807 macro expansion
+    62         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 788 macro expansion
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                  95 kwcall(::@NamedTuple{hierarchical::Bool, even_order_half_shift_mode::Symbol, recipe_backend::KernelAbstractions.CPU, taylor_inverse_mode::Symbol, trial_function_ref_points:…
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 107 _construct_test_blocks(equationCharacteristics::@NamedTuple{exprs::Tuple{Symbolics.Num, Symbolics.Num}, fields::Tuple{Symbolics.Num, Symbolics.Num}, vars::Tuple{Symbolics.N…
+    64         0 @Base/abstractarray.jl                                  3372 map
+    64         0 @Base/array.jl                                           810 _collect(c::Vector{Int64}, itr::Base.Generator{Vector{Int64}, flexOPT.var"#9#10"{Symbol, Base.Pairs{Symbol, Any, Nothing, @NamedTuple{recipe_backend::KernelAbstractions.CPU…
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 112 #9
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 372 constructAmatrix
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 377 constructAmatrix(equationCharacteristics::@NamedTuple{exprs::Tuple{Symbolics.Num, Symbolics.Num}, fields::Tuple{Symbolics.Num, Symbolics.Num}, vars::Tuple{Symbolics.Num, Sy…
+    64         0 @Base/array.jl                                           732 collect_similar
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 392 (::flexOPT.var"#24#25"{Bool, KernelAbstractions.CPU, Symbol, Nothing, Nothing, Float64, Float64, Vector{Int64}, Bool, Bool, @NamedTuple{exprs::Tuple{Symbolics.Num, Symbolic…
+    64         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 412 kwcall(::@NamedTuple{ImakeReport::Bool, recipe_backend::KernelAbstractions.CPU, taylor_inverse_mode::Symbol, trial_function_ref_points::Nothing, test_integration_bounds::No…
+    65         0 @Base/client.jl                                          550 _start()
+    65         0 @Base/client.jl                                          317 exec_options(opts::Base.JLOptions)
+    65         0 @Base/Base.jl                                            306 include(mod::Module, _path::String)
+    65         0 @Base/loading.jl                                        2934 _include(mapexpr::Function, mod::Module, _path::String)
+    65         0 @Base/loading.jl                                        2874 include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+    65         0 @Base/boot.jl                                            489 eval(m::Module, e::Any)
+    65         0 @Base/array.jl                                           732 collect_similar(cont::Vector{Int64}, itr::Base.Generator{Vector{Int64}, flexOPT.var"#9#10"{Symbol, Base.Pairs{Symbol, Any, Nothing, @NamedTuple{recipe_backend::KernelAbstra…
+    65         1 @Base/generator.jl                                        48 iterate
+    76         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 776 macro expansion
+   178         0 @flexOPT/src/motorsOPT/makeOPTrecette.jl                 785 macro expansion
+   312       141 @flexOPT/src/motorsOPT/makeOPTrecette.jl                   ? macro expansion
+   446         0 @Base/abstractarray.jl                                  1345 getindex
+   513       513 @Base/essentials.jl                                      920 getindex
+   514         0 @Base/array.jl                                           929 getindex
+   867         0 @KernelAbstractions/src/cpu.jl                           120 (::KernelAbstractions.var"#__run##4#__run##5"{KernelAbstractions.Kernel{KernelAbstractions.CPU, KernelAbstractions.NDIteration.StaticSize{(8, 8, 8)}, KernelAbstractions.NDI…
+   867         0 @KernelAbstractions/src/cpu.jl                           145 __thread_run(tid::Int64, len::Int64, rem::Int64, obj::KernelAbstractions.Kernel{KernelAbstractions.CPU, KernelAbstractions.NDIteration.StaticSize{(8, 8, 8)}, KernelAbstract…
+   867         0 none                                                       ? cpu_windowContraction!(__ctx__::KernelAbstractions.CompilerMetadata{KernelAbstractions.NDIteration.DynamicSize, KernelAbstractions.NDIteration.DynamicCheck, CartesianIndex{…
+   867         0 @KernelAbstractions/src/macros.jl                        314 macro expansion
+Total snapshots: 2576. Utilization: 75% across all threads and tasks. Use the `groupby` kwarg to break down by thread and/or task.

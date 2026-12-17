@@ -1,6 +1,13 @@
 # dev/cutCells/env.jl -- full flexOPT environment for the operator steps
 # (freeEnd1D, tiltedPlane); the `geometry` step does not need it.
 
+if !@isdefined(CUTCELLS_FULL_ENV) && get(ENV, "FLEXOPT_PKG", "0") == "1"
+    # precompiled package: the backend first (read by flexOPT.__init__), then `using flexOPT`
+    !@isdefined(backend) && include(joinpath(flexopt_root, "src", "batchFiles", "batchGPU.jl"))
+    @eval using flexOPT
+    @eval const commonBatchs = flexOPT.commonBatchs
+    @eval using .commonBatchs
+end
 if !@isdefined(CUTCELLS_FULL_ENV)
     !@isdefined(commonBatchs) && include(joinpath(flexopt_root, "src", "commonBatchs.jl"))
     @eval using .commonBatchs

@@ -1,0 +1,154 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba`
+[10:07:04] bench1D start; stages ["conv"]; schemes FD3,FD5,OPT2,OPT3,OPT4,OPT5,OPT5mix,OPT7,OPT7mix
+[10:07:04] mixture P=5 weights (0.26666666666666666, 0.7333333333333333) predicted 6
+[10:07:04] mixture P=7 weights (0.17316017316017315, 0.8268398268398268) predicted 8
+[10:07:05] prediction FD3: Poisson (2, 2) SH (2, 2)
+[10:07:05] prediction FD5: Poisson (4, 4) SH (4, 4)
+[10:07:05] prediction OPT2: Poisson (0, 0) SH (0, 0)
+[10:07:05] prediction OPT3: Poisson (4, 2) SH (4, 2)
+[10:07:05] prediction OPT4: Poisson (4, 3) SH (4, 3)
+[10:07:05] prediction OPT5: Poisson (6, 4) SH (6, 4)
+[10:07:05] prediction OPT5mix: Poisson (6, 6) SH (6, 6)
+[10:07:05] prediction OPT7: Poisson (8, 6) SH (8, 6)
+[10:07:05] prediction OPT7mix: Poisson (8, 8) SH (8, 8)
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99198d28.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99198d28.jld2 saved.
+[10:07:26] 1DpoissonHetero FD3 n=10 recipe 21.0 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_cae708ab.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_cae708ab.jld2 saved.
+[10:07:29] 1DpoissonHetero FD3 n=20 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_cadc3ffb.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_cadc3ffb.jld2 saved.
+[10:07:30] 1DpoissonHetero FD3 n=40 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_fa6b03ab.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_fa6b03ab.jld2 saved.
+[10:07:30] 1DpoissonHetero FD5 n=10 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b5138616.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b5138616.jld2 saved.
+[10:07:30] 1DpoissonHetero FD5 n=20 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_600ea291.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_600ea291.jld2 saved.
+[10:07:30] 1DpoissonHetero FD5 n=40 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b7eb3356.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b7eb3356.jld2 saved.
+[10:07:32] 1DpoissonHetero OPT2 n=10 recipe 1.7 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_94780751.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_94780751.jld2 saved.
+[10:07:32] 1DpoissonHetero OPT2 n=20 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_3002ace9.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_3002ace9.jld2 saved.
+[10:07:32] 1DpoissonHetero OPT2 n=40 recipe 0.1 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_a876ea01.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_a876ea01.jld2 saved.
+[10:07:32] 1DpoissonHetero OPT3 n=10 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_608138e5.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_608138e5.jld2 saved.
+[10:07:33] 1DpoissonHetero OPT3 n=20 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_39ca7b08.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_39ca7b08.jld2 saved.
+[10:07:33] 1DpoissonHetero OPT3 n=40 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_51276c36.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_51276c36.jld2 saved.
+[10:07:33] 1DpoissonHetero OPT4 n=10 recipe 0.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_1640c149.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_1640c149.jld2 saved.
+[10:07:34] 1DpoissonHetero OPT4 n=20 recipe 0.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99618c73.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99618c73.jld2 saved.
+[10:07:34] 1DpoissonHetero OPT4 n=40 recipe 0.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_622ce4ba.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_622ce4ba.jld2 saved.
+[10:07:34] 1DpoissonHetero OPT5 n=10 recipe 0.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_57b25b61.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_57b25b61.jld2 saved.
+[10:07:35] 1DpoissonHetero OPT5 n=20 recipe 0.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99b8ca79.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_99b8ca79.jld2 saved.
+[10:07:35] 1DpoissonHetero OPT5 n=40 recipe 0.3 s  ok
+[10:07:38] 1DpoissonHetero OPT5mix n=10 recipe 2.8 s  ok
+[10:07:39] 1DpoissonHetero OPT5mix n=20 recipe 0.7 s  ok
+[10:07:40] 1DpoissonHetero OPT5mix n=40 recipe 0.6 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b6eb7b9f.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_b6eb7b9f.jld2 saved.
+[10:07:40] 1DpoissonHetero OPT7 n=10 recipe 0.6 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_44b85f6f.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_44b85f6f.jld2 saved.
+[10:07:41] 1DpoissonHetero OPT7 n=20 recipe 0.5 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_74a5d434.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/focused-hodgkin-1a88ba/data/taylorCoefInv/taylorCoefInv_74a5d434.jld2 saved.
+[10:07:42] 1DpoissonHetero OPT7 n=40 recipe 1.1 s  ok
+[10:07:44] 1DpoissonHetero OPT7mix n=10 recipe 1.3 s  ok
+[10:07:45] 1DpoissonHetero OPT7mix n=20 recipe 1.2 s  ok
+[10:07:46] 1DpoissonHetero OPT7mix n=40 recipe 1.2 s  ok
+[10:07:50] 1DsismoFreqHetero FD3 n=10 recipe 3.6 s  ok
+[10:07:51] 1DsismoFreqHetero FD3 n=20 recipe 0.3 s  ok
+[10:07:52] 1DsismoFreqHetero FD3 n=40 recipe 0.3 s  ok
+[10:07:52] 1DsismoFreqHetero FD5 n=10 recipe 0.4 s  ok
+[10:07:53] 1DsismoFreqHetero FD5 n=20 recipe 0.4 s  ok
+[10:07:53] 1DsismoFreqHetero FD5 n=40 recipe 0.4 s  ok
+[10:07:55] 1DsismoFreqHetero OPT2 n=10 recipe 1.7 s  ok
+[10:07:55] 1DsismoFreqHetero OPT2 n=20 recipe 0.2 s  ok
+[10:07:56] 1DsismoFreqHetero OPT2 n=40 recipe 0.2 s  ok
+[10:07:56] 1DsismoFreqHetero OPT3 n=10 recipe 0.4 s  ok
+[10:07:56] 1DsismoFreqHetero OPT3 n=20 recipe 0.3 s  ok
+[10:07:57] 1DsismoFreqHetero OPT3 n=40 recipe 0.4 s  ok
+[10:07:58] 1DsismoFreqHetero OPT4 n=10 recipe 0.5 s  ok
+[10:07:58] 1DsismoFreqHetero OPT4 n=20 recipe 0.5 s  ok
+[10:07:59] 1DsismoFreqHetero OPT4 n=40 recipe 0.5 s  ok
+[10:08:00] 1DsismoFreqHetero OPT5 n=10 recipe 0.7 s  ok
+[10:08:00] 1DsismoFreqHetero OPT5 n=20 recipe 0.7 s  ok
+[10:08:01] 1DsismoFreqHetero OPT5 n=40 recipe 0.7 s  ok
+[10:08:05] 1DsismoFreqHetero OPT5mix n=10 recipe 3.0 s  ok
+[10:08:07] 1DsismoFreqHetero OPT5mix n=20 recipe 2.0 s  ok
+[10:08:08] 1DsismoFreqHetero OPT5mix n=40 recipe 1.5 s  ok
+[10:08:10] 1DsismoFreqHetero OPT7 n=10 recipe 1.1 s  ok
+[10:08:11] 1DsismoFreqHetero OPT7 n=20 recipe 1.0 s  ok
+[10:08:12] 1DsismoFreqHetero OPT7 n=40 recipe 1.0 s  ok
+[10:08:15] 1DsismoFreqHetero OPT7mix n=10 recipe 2.5 s  ok
+[10:08:18] 1DsismoFreqHetero OPT7mix n=20 recipe 3.1 s  ok
+[10:08:21] 1DsismoFreqHetero OPT7mix n=40 recipe 2.5 s  ok
+[10:08:24] stage conv finished in 78.3 s
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU

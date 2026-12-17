@@ -1,0 +1,1966 @@
+
+ **********************************************
+ **** Specfem 2-D Solver - serial version  ****
+ **********************************************
+
+ Running Git version of the code corresponding to 7137639c8b5ec8975279f71da80bf796030c234d
+ dating 2026-07-18 22:25:24 +0200
+
+
+ NDIM =            2
+
+ NGLLX =            5
+ NGLLZ =            5
+
+ using single precision for the calculations
+
+ smallest and largest possible floating-point numbers are:    1.17549435E-38   3.40282347E+38
+
+ Reading the parameter file...
+
+ Title of the simulation: flexOPT FD3 OPT3 SPECFEM2D benchmark
+
+   using existing STATIONS file: ./DATA/STATIONS
+   file name is ./DATA/STATIONS
+   found           10  receivers
+
+ Parameter file successfully read 
+
+ Reading in SOURCE file...
+
+ Source           1
+   Position xs, zs =   -10000.000000000000       -21000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    248824678.53371400     
+
+ Source           2
+   Position xs, zs =   -10500.000000000000       -20500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    676375602.13035822     
+
+ Source           3
+   Position xs, zs =   -10000.000000000000       -20500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    1115154842.2149284     
+
+ Source           4
+   Position xs, zs =   -9500.0000000000000       -20500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    676375602.13035822     
+
+ Source           5
+   Position xs, zs =   -11000.000000000000       -20000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    248824678.53371400     
+
+ Source           6
+   Position xs, zs =   -10500.000000000000       -20000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    1115154842.2149284     
+
+ Source           7
+   Position xs, zs =   -10000.000000000000       -20000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    1838579508.4839978     
+
+ Source           8
+   Position xs, zs =   -9500.0000000000000       -20000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    1115154842.2149284     
+
+ Source           9
+   Position xs, zs =   -9000.0000000000000       -20000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    248824678.53371400     
+
+ Source          10
+   Position xs, zs =   -10500.000000000000       -19500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    676375602.13035822     
+
+ Source          11
+   Position xs, zs =   -10000.000000000000       -19500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    1115154842.2149284     
+
+ Source          12
+   Position xs, zs =   -9500.0000000000000       -19500.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    676375602.13035822     
+
+ Source          13
+   Position xs, zs =   -10000.000000000000       -19000.000000000000     
+
+   Source type:            1
+   (1=force, 2=moment tensor)
+
+   Force source:
+   Angle of the source (deg) =   -0.0000000000000000     
+
+   Time function type:           8
+   ( 0=Normalized Gaussian,  1=Ricker,          2=First derivative,  3=Gaussian,        4=Dirac,
+     5=Heaviside,            6=Ocean type I,    7=Ocean type II,     8=Read from file,  9=Burst,
+    10=Sinusoidal,          11=Ormsby,         12=Brune,            13=Smoothed Brune, 14=Yoffe,
+    15=Integrated Yoffe )
+   External source time function file:
+   Source read from file: ./DATA/source_time_function.txt
+   Multiplying factor =    248824678.53371400     
+
+ all sources are okay
+
+
+
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ Program SPECFEM2D: 
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ flexOPT FD3 OPT3 SPECFEM2D benchmark
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ D a t e : 13 - 12 - 2026                                 T i m e  : 03:19:59
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+
+
+ C o n t r o l
+ =============
+
+     Number of spectral element control nodes. . .(npgeo) =    9801
+     Number of space dimensions. . . . . . . . . . (NDIM) =       2
+
+
+ C o n t r o l
+ =============
+
+     Display frequency . . . (NTSTEP_BETWEEN_OUTPUT_INFO) =    100
+     Color display . . . . . . . . . . . . . . . (colors) =      1
+      == 0     black and white display              
+      == 1     color display                        
+     Numbered mesh . . . . . . . . . . . . . . .(numbers) =      0
+      == 0     do not number the mesh               
+      == 1     number the mesh                      
+
+
+ C o n t r o l
+ =============
+
+     Seismograms recording type . . . . . . .(seismotype) = 1
+     Angle for first line of receivers. . . . .(anglerec) =   0.00
+
+
+ C o n t r o l
+ =============
+
+     Read external initial field. . . . . .(initialfield) =      F
+     Add Bielak conditions (add_Bielak_conditions_bottom) =      F
+     Add Bielak conditions .(add_Bielak_conditions_right) =      F
+     Add Bielak conditions . .(add_Bielak_conditions_top) =      F
+     Add Bielak conditions. .(add_Bielak_conditions_left) =      F
+     Attenuation in solid . . .(ATTENUATION_VISCOELASTIC) =      F
+     Attenuation in fluid . . (ATTENUATION_VISCOACOUSTIC) =      F
+     Save grid in ASCII file or not . (output_grid_ASCII) =      F
+     Save a file with total energy or not.(OUTPUT_ENERGY) =      T
+
+
+ C o n t r o l
+ =============
+
+     Vector display type . . . . . . . . .(imagetype_postscript) =      1
+     Percentage of cut for vector plots. . . . . . . .(cutsnaps) =   1.00
+     Subsampling of velocity model display. (subsamp_postscript) =      1
+
+
+ I t e r a t i o n s 
+ ===================
+
+     Number of time iterations . . . . .(NSTEP) =    3055
+     Time step increment. . . . . . . . . .(DT) =   2.946278E-03
+     Total simulation duration . . . . . (ttot) =   9.000880E+00
+
+
+ reading mesh databases:
+ reading nodal coordinates...
+
+ -- Spectral Elements --
+
+
+     Number of spectral elements . . . . . . . . .  (nspec) =   9600
+     Number of control nodes per element . . . . . (NGNOD) =      4
+     Number of points in X-direction . . . . . . . (NGLLX) =      5
+     Number of points in Z-direction . . . . . . . (NGLLZ) =      5
+     Number of points per element. . . . . . (NGLLX*NGLLZ) =     25
+     Number of points for display . . . . . . (pointsdisp) =      6
+     Number of element material sets . . . . . . . (numat) =      1
+     Number of acoustic forcing elements (nelem_acforcing) =      0
+     Number of acoustic free surf (nelem_acoustic_surface) =      0
+
+ reading attenuation setup...
+ reading material properties..
+
+
+ M a t e r i a l   s e t s :   2 D  (p o r o) e l a s t i c i t y
+ ======================================================
+
+     Number of material sets . . . . . . (numat) =     1
+
+
+     ----------------------------------------------------
+     -- Material described by external tomography file --
+     ----------------------------------------------------
+     Material set number. . . . . . . . (jmat) =     1
+
+
+ reading interfaces informations...
+   number of interfaces         =            0
+
+ reading absorbing boundary...
+   Total number of absorbing elements =          280
+
+   any absorbing boundary flag        =  T
+   PML boundary flag                  =  T
+   Stacey boundary flag               =  F
+
+
+ Absorbing boundaries:
+   using PML boundary conditions
+
+ reading acoustic forcing...
+   acoustic forcing                             =  F
+   number of acoustic forcing boundary elements =            0
+
+ reading free surface information...
+   number of acoustic free surface boundary elements =            0
+
+ reading coupling surfaces...
+   number of fluid-solid edges  =            0
+   number of fluid-poro  edges  =            0
+   number of solid-poro  edges  =            0
+
+ reading tangential curves...
+   number of tangential curve nodes =            0
+
+ reading axial elements...
+   number of axial elements     =            0
+
+ done reading mesh databases
+
+
+ Setting up mesh
+
+ Generating global mesh numbering (fast version)...
+
+ Mesh numbering:
+   Total number of elements:         9600
+
+   Total number of acoustic elements           =            0
+   Total number of elastic/visco/poro elements =         9600
+
+ Exact total number of grid points in the mesh:       154401
+
+ Approximate number of acoustic degrees of freedom in the mesh:            0
+ Approximate number of elastic degrees of freedom in the mesh:       308802
+   (there are 2 degrees of freedom per point for elastic elements)
+
+ Approximate total number of degrees of freedom in the mesh
+ (sum of the two values above):       308802
+
+  (for simplicity viscoelastic or poroelastic elements, if any,
+   are counted as elastic in the above three estimates;
+   in reality they have more degrees of freedom)
+
+ Mesh dimensions:
+   Xmin,Xmax of the whole mesh =   -70000.000000000000        50000.000000000007     
+   Zmin,Zmax of the whole mesh =   -80000.000000000000        0.0000000000000000     
+
+ Material properties:
+   MODEL                   : tomo
+   nspec                   :         9600
+   external velocity model :  T
+
+   assigning an external tomography velocity and density model
+   model selected             : tomo
+   setup with binary database :            0
+
+   tomographic model file: ./DATA/kirishima_tomography.xyz
+      reading in tomography model data
+      file format: ascii
+
+      Number of grid points: NX * NZ =        39283
+
+      tomo model vp : min/max =    6000.00000      /    6000.00000    
+                 vs : min/max =    3464.00000      /    3464.00000    
+                 rho: min/max =    2700.00000      /    2700.00000    
+
+   number of GLL points with tomographic model values:       240000
+
+   done reading external model
+
+   setting up material arrays
+   setting up anisotropic arrays
+   elasticitiy:
+     rho : min/max =    2700.00000     /   2700.00000    
+     vs  : min/max =    3464.00000     /   3464.00000    
+     vp  : min/max =    6000.00000     /   6000.00000    
+
+   all material arrays done
+
+   written file: ./OUTPUT_FILES/mesh00000_vs.vtk
+   written file: ./OUTPUT_FILES/mesh00000_vp.vtk
+   written file: ./OUTPUT_FILES/mesh00000_rho.vtk
+
+ Domains:
+   total number of acoustic elements        =            0
+   total number of elastic elements         =         9600
+   total number of poroelastic elements     =            0
+   total number of electromagnetic elements =            0
+
+ Setting up MPI communication arrays
+
+   maximum number of MPI interfaces (for a single slice) =            0
+
+   This is a single process simulation, no need for MPI communication
+
+   number of outer elements  =            0
+   number of inner elements  =         9600
+
+   percentage of outer elements    0.00000000     %
+   percentage of inner elements    100.000000     %
+
+   number of global nodes in outer elements  =            0
+   number of global nodes in inner elements  =       154401
+
+   determining communication phases:
+   elastic domains:
+   total number of outer/inner elements =            0        9600
+   total percentage of outer elements    0.00000000     %
+   total percentage of inner elements    100.000000     %
+
+ All mesh setup done successfully
+
+ Sources
+ =======
+
+   Total number of sources:           13
+
+   Setting parameters for source           1
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0000000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.1000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    2.4882467853E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           2
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0500000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.0500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    6.7637560213E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           3
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0000000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.0500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    1.1151548422E+09
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           4
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -9.5000000000E+03
+     Z-position (meters). . . . . . . . . . =   -2.0500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    6.7637560213E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           5
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.1000000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.0000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    2.4882467853E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           6
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0500000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.0000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    1.1151548422E+09
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           7
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0000000000E+04
+     Z-position (meters). . . . . . . . . . =   -2.0000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    1.8385795085E+09
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           8
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -9.5000000000E+03
+     Z-position (meters). . . . . . . . . . =   -2.0000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    1.1151548422E+09
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source           9
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -9.0000000000E+03
+     Z-position (meters). . . . . . . . . . =   -2.0000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    2.4882467853E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source          10
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0500000000E+04
+     Z-position (meters). . . . . . . . . . =   -1.9500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    6.7637560213E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source          11
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0000000000E+04
+     Z-position (meters). . . . . . . . . . =   -1.9500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    1.1151548422E+09
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source          12
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -9.5000000000E+03
+     Z-position (meters). . . . . . . . . . =   -1.9500000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    6.7637560213E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+   Setting parameters for source          13
+
+     Source Type. . . . . . . . . . . . . . = Collocated Force
+     X-position (meters). . . . . . . . . . =   -1.0000000000E+04
+     Z-position (meters). . . . . . . . . . =   -1.9000000000E+04
+     Fundamental frequency (Hz) . . . . . . =    6.4950000000E-01
+     Time delay (s) . . . . . . . . . . . . =    0.0000000000E+00
+     Multiplying factor . . . . . . . . . . =    2.4882467853E+08
+     Angle from vertical direction (deg). . =   -0.0000000000E+00
+
+     Source time function
+     External source time function file ./DATA/source_time_function.txt
+
+ determining source onset times...
+   simulation start time t0 =   -1.8475750577367205       s
+
+   Source:            1
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            2
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            3
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            4
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            5
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            6
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            7
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            8
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:            9
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:           10
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:           11
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:           12
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+   Source:           13
+     Onset time. . . . . . =   -1.8475750577367205     
+     Fundamental period. . =    1.5396458814472671     
+     Fundamental frequency =   0.64949999999999997     
+     The onset time is ok
+
+ Source:            1
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10000.0000    
+             original z:   -21000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7020
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000       0.99999999999999267     
+
+
+ end of force source detection
+
+ Source:            2
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10500.0000    
+             original z:   -20500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7140
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            3
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10000.0000    
+             original z:   -20500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7140
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            4
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -9500.00000    
+             original z:   -20500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7141
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            5
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -11000.0000    
+             original z:   -20000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7139
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            6
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10500.0000    
+             original z:   -20000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7140
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        1.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            7
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10000.0000    
+             original z:   -20000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7140
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            8
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -9500.00000    
+             original z:   -20000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7141
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        1.0000000000000000     
+
+
+ end of force source detection
+
+ Source:            9
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -9000.00000    
+             original z:   -20000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7141
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+
+
+ end of force source detection
+
+ Source:           10
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10500.0000    
+             original z:   -19500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7260
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:           11
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10000.0000    
+             original z:   -19500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7260
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:           12
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -9500.00000    
+             original z:   -19500.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7261
+  in elastic domain
+  at xi,gamma coordinates =    0.0000000000000000        0.0000000000000000     
+
+
+ end of force source detection
+
+ Source:           13
+ *******************************
+  locating force source
+ *******************************
+
+ Force source:
+             original x:   -10000.0000    
+             original z:   -19000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         7380
+  in elastic domain
+  at xi,gamma coordinates =   0.99999999999999944      -0.99999999999998868     
+
+
+ end of force source detection
+
+
+ receivers:
+
+ Total number of receivers =           10
+
+
+ ********************
+  locating receivers
+ ********************
+
+ reading receiver information from the ./DATA/STATIONS file
+
+
+ Station #            1     FX      S0001                           
+             original x:   -30000.0000    
+             original z:   -10000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         8320
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+ Distance from source:    22825.4238      m
+
+
+ Station #            2     FX      S0002                           
+             original x:   -20000.0000    
+             original z:   -10000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         8330
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+ Distance from source:    14866.0684      m
+
+
+ Station #            3     FX      S0003                           
+             original x:   -10000.0000    
+             original z:   -10000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         8340
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+ Distance from source:    11000.0000      m
+
+
+ Station #            4     FX      S0004                           
+             original x:    0.00000000    
+             original z:   -10000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         8350
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+ Distance from source:    14866.0684      m
+
+
+ Station #            5     FX      S0005                           
+             original x:    10000.0000    
+             original z:   -10000.0000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         8360
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000        1.0000000000000000     
+ Distance from source:    22825.4238      m
+
+
+ Station #            6     FX      S0006                           
+             original x:   -30000.0000    
+             original z:   -1000.00000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         9401
+  in elastic domain
+  at xi,gamma coordinates =   -1.0000000000000047       0.99999999999999278     
+ Distance from source:    28284.2715      m
+
+
+ Station #            7     FX      S0007                           
+             original x:   -20000.0000    
+             original z:   -1000.00000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         9411
+  in elastic domain
+  at xi,gamma coordinates =   -1.0000000000000047       0.99999999999999278     
+ Distance from source:    22360.6797      m
+
+
+ Station #            8     FX      S0008                           
+             original x:   -10000.0000    
+             original z:   -1000.00000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         9540
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000036       -1.0000000000000069     
+ Distance from source:    20000.0000      m
+
+
+ Station #            9     FX      S0009                           
+             original x:    0.00000000    
+             original z:   -1000.00000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         9550
+  in elastic domain
+  at xi,gamma coordinates =    1.0000000000000000       -1.0000000000000069     
+ Distance from source:    22360.6797      m
+
+
+ Station #           10     FX      S0010                           
+             original x:    10000.0000    
+             original z:   -1000.00000    
+ Closest estimate found:    0.00000000      m away
+  in rank            0
+  in element         9441
+  in elastic domain
+  at xi,gamma coordinates =   -1.0000000000000016       0.99999999999999301     
+ Distance from source:    28284.2715      m
+
+ maximum error in location of all the receivers:    0.00000000      m
+
+ end of receiver detection
+
+ found a total of           10  receivers, this is okay
+
+
+ Preparing timerun:
+
+ Movie simulation:
+   color images         - JPEG image type:            5
+   number of steps between outputs       :          100
+
+ Preparing image coloring: jpeg
+   allocating color image arrays
+   locating all the pixels of color images
+   total number of image pixels =       428800
+   done locating all the pixels of color images
+   coloring image background based on velocity
+
+ Checking mesh and stability
+
+ ********
+ Model: P (or PI) velocity min,max =    6000.0000000000000        6000.0000000000000     
+ Model: S velocity min,max         =    3463.9999589427762        3463.9999589427762     
+ Model: density min,max            =    2700.0000000000000        2700.0000000000000     
+ ********
+
+
+ *********************************************
+ *** Verification of simulation parameters ***
+ *********************************************
+
+ *** Max grid size =    1000.0000000000055     
+ *** Min grid size =    999.99999999999636     
+ *** Max/min ratio =    1.0000000000000091     
+
+ *** Minimum GLL point distance  =    172.67316464601078     
+ *** Average GLL point distance  =    249.99999999999909     
+
+ *** Minimum period resolved     =   0.36085450774125033     
+ *** Maximum frequency resolved  =    2.7711999671542058      Hz
+
+ *** Maximum suggested time step                 =    1.4389430387167565E-002
+ *** Maximum suggested (Ricker) source frequency =    1.1084799868616824     
+
+ *** for DT :    2.94627831E-03
+ *** Max CFL stability condition of the time scheme based on P wave velocity (must be below about 0.50 or so) =   0.10237647271887240     
+
+ mesh resolution output files:
+   written file: ./OUTPUT_FILES/mesh00000_res_minimum_period.vtk
+   written file: ./OUTPUT_FILES/mesh00000_res_dt_suggested.vtk
+
+ Preparing timerun constants
+
+ Preparing array allocations
+   arrays for elastic domains
+   done initialization
+
+
+ Preparing PML
+   rotate PML activated   : F
+   backward reconstruction: F
+   total number of PML spectral elements:          822
+
+   number of points on acoustic abs in this slice =            0
+   number of points on  elastic abs in this slice =         1121
+
+   defining PML coefficients:
+     using mesh dimension : xmin/xmax =   -70000.0000     /   50000.0000    
+                            zmin/zmax =   -80000.0000     /   0.00000000    
+     thickness PML: left   =    3000.00000    
+                    right  =    3000.00000    
+                    bottom =    3000.00000    
+                    top    =    0.00000000    
+     maximum dominant frequency (sources):   0.649500012    
+     PML coefficients all set
+
+ Attenuation:
+   viscoelastic  attenuation:  F (shear & bulk attenuation in elastic domains)
+   viscoacoustic attenuation:  F (bulk attenuation in acoustic domains)
+   poro-fluid    attenuation:  F (viscous attenuation in poroelastic domains)
+   permittivity  attenuation:  F (for electromagnetic materials)
+
+ Preparing mass matrices
+   initializing mass matrices
+   inverting mass matrices
+
+
+ Preparing source time function
+   time stepping scheme:   Newmark
+   time stepping stages:            1
+   time step size      :    2.94627831E-03
+
+   number of time steps:         3055
+   number of sources   :           13
+
+   saving the source time function in a text file...
+
+ preparing optimized arrays
+   fused array done
+
+ Elapsed time for preparing timerun in seconds =   0.33233404159545898     
+
+ ************
+  time loop
+ ************
+               scheme:         Newmark
+
+            time step:    2.94627831E-03  s
+ number of time steps:         3055
+ total simulated time:    9.00088024      seconds
+ start time:  -1.84757507      seconds
+
+
+ =========================================
+ =  T i m e  e v o l u t i o n  l o o p  =
+ =========================================
+
+
+ Starting time iteration loop ...
+
+
+ ******************************************************************
+ Time step #       5 out of    3055
+ ******************************************************************
+ Time: -1.835790E+00 s
+ We have done   0.130975768     % of the total
+ Max norm of vector field in solid (elastic) =    3.45018181E-11
+ Elapsed time in seconds =    2.7999877929687500E-002
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    5.5999755859375000E-003
+ Time steps remaining =         3050
+ Estimated remaining time in seconds =    17.079925537109375     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 17 s
+ Estimated total run time in seconds =    17.107925415039062     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 17 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step            5
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    8.0778308486628703E-009
+ Color image created
+
+
+ ******************************************************************
+ Time step #     100 out of    3055
+ ******************************************************************
+ Time: -1.555894E+00 s
+ We have done    3.24165034     % of the total
+ Max norm of vector field in solid (elastic) =    2.43878659E-08
+ Elapsed time in seconds =   0.71599984169006348     
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    7.1599984169006346E-003
+ Time steps remaining =         2955
+ Estimated remaining time in seconds =    21.157795321941375     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 21 s
+ Estimated total run time in seconds =    21.873795163631438     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          100
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.1746849888113502E-007
+ Color image created
+
+
+ ******************************************************************
+ Time step #     200 out of    3055
+ ******************************************************************
+ Time: -1.261266E+00 s
+ We have done    6.51604462     % of the total
+ Max norm of vector field in solid (elastic) =    1.95457528E-06
+ Elapsed time in seconds =    1.4359998703002930     
+ Elapsed time in hh:mm:ss =      0 h 00 m 01 s
+ Mean elapsed time per time step in seconds =    7.1799993515014645E-003
+ Time steps remaining =         2855
+ Estimated remaining time in seconds =    20.498898148536682     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 20 s
+ Estimated total run time in seconds =    21.934898018836975     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          200
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    2.7590933314058930E-005
+ Color image created
+
+
+ ******************************************************************
+ Time step #     300 out of    3055
+ ******************************************************************
+ Time: -9.666379E-01 s
+ We have done    9.79043865     % of the total
+ Max norm of vector field in solid (elastic) =    7.30210959E-05
+ Elapsed time in seconds =    2.1569998264312744     
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    7.1899994214375818E-003
+ Time steps remaining =         2755
+ Estimated remaining time in seconds =    19.808448406060538     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 19 s
+ Estimated total run time in seconds =    21.965448232491813     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          300
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    8.2627218216657639E-004
+ Color image created
+
+
+ ******************************************************************
+ Time step #     400 out of    3055
+ ******************************************************************
+ Time: -6.720100E-01 s
+ We have done    13.0648327     % of the total
+ Max norm of vector field in solid (elastic) =    1.25141058E-03
+ Elapsed time in seconds =    2.8819999694824219     
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    7.2049999237060545E-003
+ Time steps remaining =         2655
+ Estimated remaining time in seconds =    19.129274797439574     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 19 s
+ Estimated total run time in seconds =    22.011274766921996     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          400
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    1.0589615441858768E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #     500 out of    3055
+ ******************************************************************
+ Time: -3.773822E-01 s
+ We have done    16.3392277     % of the total
+ Max norm of vector field in solid (elastic) =    9.44471546E-03
+ Elapsed time in seconds =    3.6129999160766602     
+ Elapsed time in hh:mm:ss =      0 h 00 m 03 s
+ Mean elapsed time per time step in seconds =    7.2259998321533205E-003
+ Time steps remaining =         2555
+ Estimated remaining time in seconds =    18.462429571151734     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 18 s
+ Estimated total run time in seconds =    22.075429487228394     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          500
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.1323682069778442E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #     600 out of    3055
+ ******************************************************************
+ Time: -8.275438E-02 s
+ We have done    19.6136208     % of the total
+ Max norm of vector field in solid (elastic) =    2.79754978E-02
+ Elapsed time in seconds =    4.3289999961853027     
+ Elapsed time in hh:mm:ss =      0 h 00 m 04 s
+ Mean elapsed time per time step in seconds =    7.2149999936421709E-003
+ Time steps remaining =         2455
+ Estimated remaining time in seconds =    17.712824984391528     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 17 s
+ Estimated total run time in seconds =    22.041824980576830     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          600
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.6589521467685699E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #     700 out of    3055
+ ******************************************************************
+ Time:    0.2119 s
+ We have done    22.8880157     % of the total
+ Max norm of vector field in solid (elastic) =    2.12249756E-02
+ Elapsed time in seconds =    5.0479998588562012     
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    7.2114283697945732E-003
+ Time steps remaining =         2355
+ Estimated remaining time in seconds =    16.982913810866219     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 16 s
+ Estimated total run time in seconds =    22.030913669722420     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          700
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =   0.15319585800170898     
+ Color image created
+
+
+ ******************************************************************
+ Time step #     800 out of    3055
+ ******************************************************************
+ Time:    0.5065 s
+ We have done    26.1624107     % of the total
+ Max norm of vector field in solid (elastic) =    4.22199182E-02
+ Elapsed time in seconds =    5.7609999179840088     
+ Elapsed time in hh:mm:ss =      0 h 00 m 05 s
+ Mean elapsed time per time step in seconds =    7.2012498974800112E-003
+ Time steps remaining =         2255
+ Estimated remaining time in seconds =    16.238818518817425     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 16 s
+ Estimated total run time in seconds =    21.999818436801434     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          800
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =   0.17613369226455688     
+ Color image created
+
+
+ ******************************************************************
+ Time step #     900 out of    3055
+ ******************************************************************
+ Time:    0.8011 s
+ We have done    29.4368038     % of the total
+ Max norm of vector field in solid (elastic) =    4.66380678E-02
+ Elapsed time in seconds =    6.4769999980926514     
+ Elapsed time in hh:mm:ss =      0 h 00 m 06 s
+ Mean elapsed time per time step in seconds =    7.1966666645473902E-003
+ Time steps remaining =         2155
+ Estimated remaining time in seconds =    15.508816662099626     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 15 s
+ Estimated total run time in seconds =    21.985816660192278     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step          900
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =   0.13357475399971008     
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1000 out of    3055
+ ******************************************************************
+ Time:    1.0958 s
+ We have done    32.7111969     % of the total
+ Max norm of vector field in solid (elastic) =    2.51902137E-02
+ Elapsed time in seconds =    7.1940000057220459     
+ Elapsed time in hh:mm:ss =      0 h 00 m 07 s
+ Mean elapsed time per time step in seconds =    7.1940000057220460E-003
+ Time steps remaining =         2055
+ Estimated remaining time in seconds =    14.783670011758804     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 14 s
+ Estimated total run time in seconds =    21.977670017480850     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 21 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+
+ Total number of time steps done:         1000
+ Writing the seismograms by main proc alone took    3.62796783E-02  seconds
+
+ Creating color image of size          800  x          563  for time step         1000
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =   0.12938413023948669     
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1100 out of    3055
+ ******************************************************************
+ Time:    1.3904 s
+ We have done    35.9855919     % of the total
+ Max norm of vector field in solid (elastic) =    2.14740857E-02
+ Elapsed time in seconds =    7.9559998512268066     
+ Elapsed time in hh:mm:ss =      0 h 00 m 07 s
+ Mean elapsed time per time step in seconds =    7.2327271374789150E-003
+ Time steps remaining =         1955
+ Estimated remaining time in seconds =    14.139981553771278     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 14 s
+ Estimated total run time in seconds =    22.095981404998085     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1100
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    8.6398057639598846E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1200 out of    3055
+ ******************************************************************
+ Time:    1.6850 s
+ We have done    39.2599869     % of the total
+ Max norm of vector field in solid (elastic) =    1.97679922E-02
+ Elapsed time in seconds =    8.6919999122619629     
+ Elapsed time in hh:mm:ss =      0 h 00 m 08 s
+ Mean elapsed time per time step in seconds =    7.2433332602183020E-003
+ Time steps remaining =         1855
+ Estimated remaining time in seconds =    13.436383197704950     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 13 s
+ Estimated total run time in seconds =    22.128383109966911     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1200
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    8.3041660487651825E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1300 out of    3055
+ ******************************************************************
+ Time:    1.9796 s
+ We have done    42.5343819     % of the total
+ Max norm of vector field in solid (elastic) =    1.86040439E-02
+ Elapsed time in seconds =    9.4089999198913574     
+ Elapsed time in hh:mm:ss =      0 h 00 m 09 s
+ Mean elapsed time per time step in seconds =    7.2376922460702748E-003
+ Time steps remaining =         1755
+ Estimated remaining time in seconds =    12.702149891853333     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 12 s
+ Estimated total run time in seconds =    22.111149811744689     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1300
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    7.8220330178737640E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1400 out of    3055
+ ******************************************************************
+ Time:    2.2743 s
+ We have done    45.8087769     % of the total
+ Max norm of vector field in solid (elastic) =    1.75841749E-02
+ Elapsed time in seconds =    10.131999969482422     
+ Elapsed time in hh:mm:ss =      0 h 00 m 10 s
+ Mean elapsed time per time step in seconds =    7.2371428353445871E-003
+ Time steps remaining =         1655
+ Estimated remaining time in seconds =    11.977471392495291     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 11 s
+ Estimated total run time in seconds =    22.109471361977711     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1400
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    7.2810724377632141E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1500 out of    3055
+ ******************************************************************
+ Time:    2.5689 s
+ We have done    49.0831680     % of the total
+ Max norm of vector field in solid (elastic) =    1.66178811E-02
+ Elapsed time in seconds =    10.855999946594238     
+ Elapsed time in hh:mm:ss =      0 h 00 m 10 s
+ Mean elapsed time per time step in seconds =    7.2373332977294924E-003
+ Time steps remaining =         1555
+ Estimated remaining time in seconds =    11.254053277969360     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 11 s
+ Estimated total run time in seconds =    22.110053224563600     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1500
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    6.8960353732109070E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1600 out of    3055
+ ******************************************************************
+ Time:    2.8635 s
+ We have done    52.3575630     % of the total
+ Max norm of vector field in solid (elastic) =    1.57154184E-02
+ Elapsed time in seconds =    11.583999872207642     
+ Elapsed time in hh:mm:ss =      0 h 00 m 11 s
+ Mean elapsed time per time step in seconds =    7.2399999201297758E-003
+ Time steps remaining =         1455
+ Estimated remaining time in seconds =    10.534199883788824     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 10 s
+ Estimated total run time in seconds =    22.118199755996464     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1600
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    6.5074525773525238E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1700 out of    3055
+ ******************************************************************
+ Time:    3.1582 s
+ We have done    55.6319580     % of the total
+ Max norm of vector field in solid (elastic) =    1.49234813E-02
+ Elapsed time in seconds =    12.313999891281128     
+ Elapsed time in hh:mm:ss =      0 h 00 m 12 s
+ Mean elapsed time per time step in seconds =    7.2435293478124285E-003
+ Time steps remaining =         1355
+ Estimated remaining time in seconds =    9.8149822662858401     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 09 s
+ Estimated total run time in seconds =    22.128982157566966     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1700
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    6.1526637524366379E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1800 out of    3055
+ ******************************************************************
+ Time:    3.4528 s
+ We have done    58.9063530     % of the total
+ Max norm of vector field in solid (elastic) =    1.42285554E-02
+ Elapsed time in seconds =    13.031999826431274     
+ Elapsed time in hh:mm:ss =      0 h 00 m 13 s
+ Mean elapsed time per time step in seconds =    7.2399999035729305E-003
+ Time steps remaining =         1255
+ Estimated remaining time in seconds =    9.0861998789840275     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 09 s
+ Estimated total run time in seconds =    22.118199705415300     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1800
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.8412563055753708E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    1900 out of    3055
+ ******************************************************************
+ Time:    3.7474 s
+ We have done    62.1807480     % of the total
+ Max norm of vector field in solid (elastic) =    1.37140630E-02
+ Elapsed time in seconds =    13.758999824523926     
+ Elapsed time in hh:mm:ss =      0 h 00 m 13 s
+ Mean elapsed time per time step in seconds =    7.2415788550125922E-003
+ Time steps remaining =         1155
+ Estimated remaining time in seconds =    8.3640235775395446     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 08 s
+ Estimated total run time in seconds =    22.123023402063470     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         1900
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.5687393993139267E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2000 out of    3055
+ ******************************************************************
+ Time:    4.0420 s
+ We have done    65.4551392     % of the total
+ Max norm of vector field in solid (elastic) =    1.32343676E-02
+ Elapsed time in seconds =    14.480999946594238     
+ Elapsed time in hh:mm:ss =      0 h 00 m 14 s
+ Mean elapsed time per time step in seconds =    7.2404999732971192E-003
+ Time steps remaining =         1055
+ Estimated remaining time in seconds =    7.6387274718284610     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 07 s
+ Estimated total run time in seconds =    22.119727418422698     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+
+ Total number of time steps done:         2000
+ Writing the seismograms by main proc alone took    2.97603607E-02  seconds
+
+ Creating color image of size          800  x          563  for time step         2000
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.3272370249032974E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2100 out of    3055
+ ******************************************************************
+ Time:    4.3367 s
+ We have done    68.7295380     % of the total
+ Max norm of vector field in solid (elastic) =    1.27879316E-02
+ Elapsed time in seconds =    15.234999895095825     
+ Elapsed time in hh:mm:ss =      0 h 00 m 15 s
+ Mean elapsed time per time step in seconds =    7.2547618548075357E-003
+ Time steps remaining =          955
+ Estimated remaining time in seconds =    6.9282975713411963     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 06 s
+ Estimated total run time in seconds =    22.163297466437022     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2100
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    5.1094118505716324E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2200 out of    3055
+ ******************************************************************
+ Time:    4.6313 s
+ We have done    72.0039291     % of the total
+ Max norm of vector field in solid (elastic) =    1.23716658E-02
+ Elapsed time in seconds =    15.968999862670898     
+ Elapsed time in hh:mm:ss =      0 h 00 m 15 s
+ Mean elapsed time per time step in seconds =    7.2586363012140448E-003
+ Time steps remaining =          855
+ Estimated remaining time in seconds =    6.2061340375380079     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 06 s
+ Estimated total run time in seconds =    22.175133900208905     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2200
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.9103017896413803E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2300 out of    3055
+ ******************************************************************
+ Time:    4.9259 s
+ We have done    75.2783203     % of the total
+ Max norm of vector field in solid (elastic) =    1.19821550E-02
+ Elapsed time in seconds =    16.691999912261963     
+ Elapsed time in hh:mm:ss =      0 h 00 m 16 s
+ Mean elapsed time per time step in seconds =    7.2573912662008532E-003
+ Time steps remaining =          755
+ Estimated remaining time in seconds =    5.4793304059816439     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 05 s
+ Estimated total run time in seconds =    22.171330318243605     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2300
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.7401506453752518E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2400 out of    3055
+ ******************************************************************
+ Time:    5.2205 s
+ We have done    78.5527191     % of the total
+ Max norm of vector field in solid (elastic) =    1.16161732E-02
+ Elapsed time in seconds =    17.417999982833862     
+ Elapsed time in hh:mm:ss =      0 h 00 m 17 s
+ Mean elapsed time per time step in seconds =    7.2574999928474429E-003
+ Time steps remaining =          655
+ Estimated remaining time in seconds =    4.7536624953150755     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 04 s
+ Estimated total run time in seconds =    22.171662478148939     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2400
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.6066176146268845E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2500 out of    3055
+ ******************************************************************
+ Time:    5.5152 s
+ We have done    81.8271103     % of the total
+ Max norm of vector field in solid (elastic) =    1.12707978E-02
+ Elapsed time in seconds =    18.144999980926514     
+ Elapsed time in hh:mm:ss =      0 h 00 m 18 s
+ Mean elapsed time per time step in seconds =    7.2579999923706052E-003
+ Time steps remaining =          555
+ Estimated remaining time in seconds =    4.0281899957656861     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 04 s
+ Estimated total run time in seconds =    22.173189976692200     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2500
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.4804599136114120E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2600 out of    3055
+ ******************************************************************
+ Time:    5.8098 s
+ We have done    85.1015091     % of the total
+ Max norm of vector field in solid (elastic) =    1.09493574E-02
+ Elapsed time in seconds =    18.881000041961670     
+ Elapsed time in hh:mm:ss =      0 h 00 m 18 s
+ Mean elapsed time per time step in seconds =    7.2619230930621803E-003
+ Time steps remaining =          455
+ Estimated remaining time in seconds =    3.3041750073432921     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 03 s
+ Estimated total run time in seconds =    22.185175049304963     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2600
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.3603278696537018E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2700 out of    3055
+ ******************************************************************
+ Time:    6.1044 s
+ We have done    88.3759003     % of the total
+ Max norm of vector field in solid (elastic) =    1.10557796E-02
+ Elapsed time in seconds =    19.605999946594238     
+ Elapsed time in hh:mm:ss =      0 h 00 m 19 s
+ Mean elapsed time per time step in seconds =    7.2614814617015695E-003
+ Time steps remaining =          355
+ Estimated remaining time in seconds =    2.5778259189040571     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    22.183825865498296     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2700
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.2452275753021240E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2800 out of    3055
+ ******************************************************************
+ Time:    6.3991 s
+ We have done    91.6502914     % of the total
+ Max norm of vector field in solid (elastic) =    1.11108497E-02
+ Elapsed time in seconds =    20.332999944686890     
+ Elapsed time in hh:mm:ss =      0 h 00 m 20 s
+ Mean elapsed time per time step in seconds =    7.2617856945310323E-003
+ Time steps remaining =          255
+ Estimated remaining time in seconds =    1.8517553521054133     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 01 s
+ Estimated total run time in seconds =    22.184755296792304     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2800
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.1337735950946808E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    2900 out of    3055
+ ******************************************************************
+ Time:    6.6937 s
+ We have done    94.9246902     % of the total
+ Max norm of vector field in solid (elastic) =    1.11740604E-02
+ Elapsed time in seconds =    21.065000057220459     
+ Elapsed time in hh:mm:ss =      0 h 00 m 21 s
+ Mean elapsed time per time step in seconds =    7.2637931231794685E-003
+ Time steps remaining =          155
+ Estimated remaining time in seconds =    1.1258879340928176     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 01 s
+ Estimated total run time in seconds =    22.190887991313275     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+ Creating color image of size          800  x          563  for time step         2900
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.1423302143812180E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    3000 out of    3055
+ ******************************************************************
+ Time:    6.9883 s
+ We have done    98.1990814     % of the total
+ Max norm of vector field in solid (elastic) =    1.10945068E-02
+ Elapsed time in seconds =    21.786000013351440     
+ Elapsed time in hh:mm:ss =      0 h 00 m 21 s
+ Mean elapsed time per time step in seconds =    7.2620000044504801E-003
+ Time steps remaining =           55
+ Estimated remaining time in seconds =   0.39941000024477641     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    22.185410013596218     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+ The run will finish approximately on: Sun Dec 13, 2026 03:20
+
+
+ Total number of time steps done:         3000
+ Writing the seismograms by main proc alone took    3.10840607E-02  seconds
+
+ Creating color image of size          800  x          563  for time step         3000
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.1951600462198257E-002
+ Color image created
+
+
+ ******************************************************************
+ Time step #    3055 out of    3055
+ ******************************************************************
+ Time:    7.1504 s
+ We have done    100.000000     % of the total
+ Max norm of vector field in solid (elastic) =    1.10422177E-02
+ Elapsed time in seconds =    22.226999998092651     
+ Elapsed time in hh:mm:ss =      0 h 00 m 22 s
+ Mean elapsed time per time step in seconds =    7.2756137473298371E-003
+ Time steps remaining =            0
+ Estimated remaining time in seconds =    0.0000000000000000     
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    22.226999998092651     
+ Estimated total run time in hh:mm:ss =      0 h 00 m 22 s
+
+
+ Total number of time steps done:         3055
+ Writing the seismograms by main proc alone took    6.26373291E-03  seconds
+
+ Creating color image of size          800  x          563  for time step         3055
+ drawing scalar image of the forward wavefield velocity...
+ Color image maximum amplitude =    4.2017880827188492E-002
+ Color image created
+
+
+ Time loop finished. Timing info:
+ Total duration of the time loop in seconds  =    22.2363358      s
+ Total duration of the time loop in hh:mm:ss =      0 h 00 m 22 s
+
+ Total number of time steps =         3055
+ Average duration of a time step of the time loop =    7.27866963E-03  s
+
+ Total number of spectral elements in the mesh =         9600
+     of which         8778  are regular elements
+     and          822  are PML elements.
+ Average duration of the calculation per spectral element =    7.58194744E-07  s
+
+
+ Total duration of the timeloop measured using date and time of the system
+     in seconds     =    22.2560005      s
+     in in hh:mm:ss =      0 h 00 m 22 s
+
+
+
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ Program SPECFEM2D: 
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ flexOPT FD3 OPT3 SPECFEM2D benchmark
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------
+ D a t e : 13 - 12 - 2026                                 T i m e  : 03:20:23
+ -------------------------------------------------------------------------------
+ -------------------------------------------------------------------------------

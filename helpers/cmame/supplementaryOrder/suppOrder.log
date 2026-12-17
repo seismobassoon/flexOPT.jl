@@ -1,0 +1,179 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d5122c18.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d5122c18.jld2 saved.
+[11:05:11] 1DsismoTime so=0 homogeneous ppw=5.0 residual 8.203e-02
+[11:05:12] 1DsismoTime so=0 same_wave_phase0 ppw=5.0 residual 1.635e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_a1c24a8c.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_a1c24a8c.jld2 saved.
+[11:05:12] 1DsismoTime so=0 homogeneous ppw=10.0 residual 5.411e-03
+[11:05:12] 1DsismoTime so=0 same_wave_phase0 ppw=10.0 residual 1.221e-02
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6b3cd8d7.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6b3cd8d7.jld2 saved.
+[11:05:12] 1DsismoTime so=0 homogeneous ppw=20.0 residual 3.428e-04
+[11:05:13] 1DsismoTime so=0 same_wave_phase0 ppw=20.0 residual 7.982e-04
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_4856dd19.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_4856dd19.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_74adde59.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_74adde59.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_b467aa18.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_b467aa18.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6c7d4bda.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6c7d4bda.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_7f7e2986.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_7f7e2986.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_4c8e7b7c.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_4c8e7b7c.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_7e893f5e.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_7e893f5e.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2402bf1f.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2402bf1f.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_ab76af88.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_ab76af88.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_30a95cea.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_30a95cea.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_abf2158a.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_abf2158a.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2cd0e3fe.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2cd0e3fe.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_03639fc8.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_03639fc8.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2caec3a3.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2caec3a3.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_5cfddc3a.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_5cfddc3a.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_83c33204.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_83c33204.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8f59a855.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8f59a855.jld2 saved.
+[11:05:21] 1DsismoTime so=0: CFL stable 1.0
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6d0dadb9.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_6d0dadb9.jld2 saved.
+[11:05:22] 1DsismoTime so=2 homogeneous ppw=5.0 residual 8.243e-02
+[11:05:22] 1DsismoTime so=2 same_wave_phase0 ppw=5.0 residual 1.639e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8824e7c4.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8824e7c4.jld2 saved.
+[11:05:22] 1DsismoTime so=2 homogeneous ppw=10.0 residual 5.418e-03
+[11:05:22] 1DsismoTime so=2 same_wave_phase0 ppw=10.0 residual 1.221e-02
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_0acfea6d.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_0acfea6d.jld2 saved.
+[11:05:23] 1DsismoTime so=2 homogeneous ppw=20.0 residual 3.429e-04
+[11:05:23] 1DsismoTime so=2 same_wave_phase0 ppw=20.0 residual 7.983e-04
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_15608815.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_15608815.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e782c5df.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e782c5df.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_3a48732f.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_3a48732f.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8adcb09e.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8adcb09e.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2edf2d8f.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2edf2d8f.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e16311e1.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e16311e1.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_96c91786.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_96c91786.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_3ba7df09.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_3ba7df09.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_c476b335.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_c476b335.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d06a75f2.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d06a75f2.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d59ee10b.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d59ee10b.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d734ae3d.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d734ae3d.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8a9c4443.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8a9c4443.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d6e03db1.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_d6e03db1.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_f6b3ec8e.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_f6b3ec8e.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_1b9f311a.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_1b9f311a.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8793b221.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_8793b221.jld2 saved.
+[11:05:35] 1DsismoTime so=2: CFL stable 1.0
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_084aaf97.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_084aaf97.jld2 saved.
+[11:05:48] 2DacousticTime so=0 homogeneous ppw=4.9 residual 7.444e-02
+[11:05:48] 2DacousticTime so=0 same_wave_phase0 ppw=4.9 residual 3.756e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_472b835c.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_472b835c.jld2 saved.
+[11:05:49] 2DacousticTime so=0 homogeneous ppw=9.8 residual 4.975e-03
+[11:05:50] 2DacousticTime so=0 same_wave_phase0 ppw=9.8 residual 1.192e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_eecb3870.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_eecb3870.jld2 saved.
+[11:05:51] 2DacousticTime so=0 homogeneous ppw=20.1 residual 2.895e-04
+[11:05:52] 2DacousticTime so=0 same_wave_phase0 ppw=20.1 residual 3.143e-02
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2f16969d.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_2f16969d.jld2 saved.
+[11:06:05] 2DacousticTime so=0: CFL stable 0.7062499999999999
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_ec073bd2.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_ec073bd2.jld2 saved.
+[11:06:06] 2DacousticTime so=2 homogeneous ppw=4.9 residual 7.466e-02
+[11:06:07] 2DacousticTime so=2 same_wave_phase0 ppw=4.9 residual 3.757e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fcec6439.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fcec6439.jld2 saved.
+[11:06:08] 2DacousticTime so=2 homogeneous ppw=9.8 residual 4.979e-03
+[11:06:09] 2DacousticTime so=2 same_wave_phase0 ppw=9.8 residual 1.192e-01
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e246d0a5.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e246d0a5.jld2 saved.
+[11:06:10] 2DacousticTime so=2 homogeneous ppw=20.1 residual 2.895e-04
+[11:06:11] 2DacousticTime so=2 same_wave_phase0 ppw=20.1 residual 3.143e-02
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_45d6b92f.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_45d6b92f.jld2 saved.
+[11:06:33] 2DacousticTime so=2: CFL stable 0.7062499999999999
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+
+residuals
+1DsismoTime      so=0 homogeneous        ppw   5.0  residual 8.203e-02  order NaN
+1DsismoTime      so=0 same_wave_phase0   ppw   5.0  residual 1.635e-01  order NaN
+1DsismoTime      so=0 homogeneous        ppw  10.0  residual 5.411e-03  order 3.92
+1DsismoTime      so=0 same_wave_phase0   ppw  10.0  residual 1.221e-02  order 3.74
+1DsismoTime      so=0 homogeneous        ppw  20.0  residual 3.428e-04  order 3.98
+1DsismoTime      so=0 same_wave_phase0   ppw  20.0  residual 7.982e-04  order 3.93
+1DsismoTime      so=2 homogeneous        ppw   5.0  residual 8.243e-02  order NaN
+1DsismoTime      so=2 same_wave_phase0   ppw   5.0  residual 1.639e-01  order NaN
+1DsismoTime      so=2 homogeneous        ppw  10.0  residual 5.418e-03  order 3.93
+1DsismoTime      so=2 same_wave_phase0   ppw  10.0  residual 1.221e-02  order 3.75
+1DsismoTime      so=2 homogeneous        ppw  20.0  residual 3.429e-04  order 3.98
+1DsismoTime      so=2 same_wave_phase0   ppw  20.0  residual 7.983e-04  order 3.94
+2DacousticTime   so=0 homogeneous        ppw   4.9  residual 7.444e-02  order NaN
+2DacousticTime   so=0 same_wave_phase0   ppw   4.9  residual 3.756e-01  order NaN
+2DacousticTime   so=0 homogeneous        ppw   9.8  residual 4.975e-03  order 3.9
+2DacousticTime   so=0 same_wave_phase0   ppw   9.8  residual 1.192e-01  order 1.66
+2DacousticTime   so=0 homogeneous        ppw  20.1  residual 2.895e-04  order 3.97
+2DacousticTime   so=0 same_wave_phase0   ppw  20.1  residual 3.143e-02  order 1.86
+2DacousticTime   so=2 homogeneous        ppw   4.9  residual 7.466e-02  order NaN
+2DacousticTime   so=2 same_wave_phase0   ppw   4.9  residual 3.757e-01  order NaN
+2DacousticTime   so=2 homogeneous        ppw   9.8  residual 4.979e-03  order 3.91
+2DacousticTime   so=2 same_wave_phase0   ppw   9.8  residual 1.192e-01  order 1.66
+2DacousticTime   so=2 homogeneous        ppw  20.1  residual 2.895e-04  order 3.98
+2DacousticTime   so=2 same_wave_phase0   ppw  20.1  residual 3.143e-02  order 1.86
+
+dispersion
+1DsismoTime      so=0 axis      ppw  5.0  phase-velocity error -5.489e-03
+1DsismoTime      so=0 axis      ppw 10.0  phase-velocity error -3.294e-04
+1DsismoTime      so=0 axis      ppw 20.0  phase-velocity error -2.035e-05
+1DsismoTime      so=2 axis      ppw  5.0  phase-velocity error -5.756e-03
+1DsismoTime      so=2 axis      ppw 10.0  phase-velocity error -3.973e-04
+1DsismoTime      so=2 axis      ppw 20.0  phase-velocity error -3.737e-05
+2DacousticTime   so=0 axis      ppw  5.0  phase-velocity error -5.489e-03
+2DacousticTime   so=0 axis      ppw 10.0  phase-velocity error -3.294e-04
+2DacousticTime   so=0 axis      ppw 20.0  phase-velocity error -2.035e-05
+2DacousticTime   so=0 diagonal  ppw  5.0  phase-velocity error -1.333e-03
+2DacousticTime   so=0 diagonal  ppw 10.0  phase-velocity error -8.146e-05
+2DacousticTime   so=0 diagonal  ppw 20.0  phase-velocity error -5.062e-06
+2DacousticTime   so=2 axis      ppw  5.0  phase-velocity error -5.756e-03
+2DacousticTime   so=2 axis      ppw 10.0  phase-velocity error -3.973e-04
+2DacousticTime   so=2 axis      ppw 20.0  phase-velocity error -3.737e-05
+2DacousticTime   so=2 diagonal  ppw  5.0  phase-velocity error -1.468e-03
+2DacousticTime   so=2 diagonal  ppw 10.0  phase-velocity error -1.155e-04
+2DacousticTime   so=2 diagonal  ppw 20.0  phase-velocity error -1.357e-05
+
+cfl
+(equation = "1DsismoTime", supplementaryOrder = 0, cfl_stable = 1.0, cfl_unstable = 1.003125)
+(equation = "1DsismoTime", supplementaryOrder = 2, cfl_stable = 1.0, cfl_unstable = 1.003125)
+(equation = "2DacousticTime", supplementaryOrder = 0, cfl_stable = 0.7062499999999999, cfl_unstable = 0.7093749999999999)
+(equation = "2DacousticTime", supplementaryOrder = 2, cfl_stable = 0.7062499999999999, cfl_unstable = 0.7093749999999999)
