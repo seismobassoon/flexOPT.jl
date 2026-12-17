@@ -195,6 +195,11 @@ function makeOPTsemiSymbolic(params::Dict)
     # so Ajiννᶜ, Γjiννᶜ come out as exact integer fractions (1//12, 5//6, ...).
     # The default Float64 path below is untouched when this is false.
     exactRational = Bool(_opt_paramget(params, :exactRational, false))
+    # recipeForm (Dec 2026): :affine (default) builds every coefficient of Ajiννᶜ/Γjiννᶜ
+    # directly as numbers (AffineCoefficientRecipe: constant + Σ weights × material values)
+    # from the numerical contraction, without Symbolics; :symbolic keeps the historical Num
+    # expressions (a "portal" for analytic benchmarks). exactRational implies :symbolic.
+    recipeForm = _recipe_form(params)
     if exactRational
         all(isone, Δ) || throw(ArgumentError(
             "exactRational=true needs the dimensionless grid Δ = 1 in every coordinate; got Δ=$(Δ)"))
@@ -267,6 +272,7 @@ function makeOPTsemiSymbolic(params::Dict)
                 test_integration_bounds=testIntegrationBounds,
                 test_derivative_orders=collect(derivativeOrders),
                 exact_rational=exactRational,
+                affine_recipe=recipeForm === :affine,
             )
         return (
             matrix=matrix, localFields=localFields,
@@ -306,7 +312,7 @@ function makeOPTsemiSymbolic(params::Dict)
     numbersOfTheSystem = numbersOfTheSystemR
     _,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ=investigateDependencies(equationCharacteristics,numbersOfTheSystem,trialFunctionsCharacteristics,TaylorOptionsμ,TaylorOptionsμᶜ)
     bigα,varM,CartesianDependencies=bigαFinder(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ)
-    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)), exact_rational=exactRational)
+    Γjiννᶜ,Flocal,CˡηForce,testFunctionOrdersForce,testFunctionOffsetsForce =_construct_test_blocks(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM; hierarchical=hierarchicalTestFunctions, even_order_half_shift_mode=evenOrderHalfShiftMode, recipe_backend=recipe_backend, taylor_inverse_mode=taylorInverseMode, trial_function_ref_points=trialFunctionRefPoints, test_integration_bounds=testIntegrationBounds, test_derivative_orders=zeros(Int, length(equationCharacteristics.coordinates)), exact_rational=exactRational, affine_recipe=recipeForm === :affine)
     testFunctionOrders == testFunctionOrdersForce ||
         error("left and right hierarchical test orders differ")
     testFunctionOffsets == testFunctionOffsetsForce ||
@@ -319,7 +325,7 @@ function makeOPTsemiSymbolic(params::Dict)
     nConfigurations=size(nodes)[1]
     numbersOfTheSystem=(numbersOfTheSystemL=numbersOfTheSystemL,numbersOfTheSystemR=numbersOfTheSystemR,nConfigurations=nConfigurations)
     fieldNames=(fields=fields, extfields=extfields)
-    recette=(lhs=lhs,rhs=rhs,nodes=nodes,centresIndices=centresIndices,numbersOfTheSystem=numbersOfTheSystem,fieldNames=fieldNames,Cˡη=Cˡη,CˡηForce=CˡηForce, testFunctionOrders=testFunctionOrders, testFunctionOffsets=testFunctionOffsets, testDerivativeOrders=lhsTestDerivativeOrders, form=form, variationalForm=variationalForm, weakForm=weakForm, hierarchicalTestFunctions=hierarchicalTestFunctions, evenOrderHalfShiftMode=evenOrderHalfShiftMode, taylorInverseMode=taylorInverseMode, recipe_backend=_recipe_backend_name(recipe_backend), recipe_backend_type=string(typeof(recipe_backend)))
+    recette=(lhs=lhs,rhs=rhs,nodes=nodes,centresIndices=centresIndices,numbersOfTheSystem=numbersOfTheSystem,fieldNames=fieldNames,Cˡη=Cˡη,CˡηForce=CˡηForce, testFunctionOrders=testFunctionOrders, testFunctionOffsets=testFunctionOffsets, testDerivativeOrders=lhsTestDerivativeOrders, form=form, variationalForm=variationalForm, weakForm=weakForm, hierarchicalTestFunctions=hierarchicalTestFunctions, evenOrderHalfShiftMode=evenOrderHalfShiftMode, taylorInverseMode=taylorInverseMode, recipeForm=recipeForm, recipe_backend=_recipe_backend_name(recipe_backend), recipe_backend_type=string(typeof(recipe_backend)))
     return @strdict(recette)
 
 end
@@ -329,23 +335,41 @@ end
 # Float32 under the same parameters are never reloaded as if they were Float64.
 # GPU-resolved recipes keep their historical key, so the existing (expensive)
 # 4D caches remain valid.
+"""
+    _recipe_form(params) -> :affine | :symbolic
+
+Form of the recipe coefficients (Dec 2026). `:affine` (default): numbers only, built from
+the numerical contraction; `:symbolic`: Symbolics `Num` expressions, as before. Forced to
+`:symbolic` with `exactRational=true` (exact fractions are symbolic by nature).
+"""
+function _recipe_form(params)
+    form = Symbol(_opt_paramget(params, :recipeForm, :affine))
+    form in (:affine, :symbolic) ||
+        throw(ArgumentError("recipeForm must be :affine or :symbolic, got $form"))
+    Bool(_opt_paramget(params, :exactRational, false)) && return :symbolic
+    return form
+end
+
 function commonBatchs.cacheKeyExtras(::typeof(makeOPTsemiSymbolic), params)
     spec = _opt_paramget(params, :recipe_backend,
         _opt_paramget(params, :coefficient_backend, :auto))
     equation = _opt_paramget(params, :famousEquationType, nothing)
     isnothing(equation) && return nothing
+    extras = Dict{String,Any}()
+    # affine recipes get their own cache entries; symbolic ones keep their historical keys
+    _recipe_form(params) === :affine && (extras["recipe_form"] = "affine")
     characteristics, _ = famousEquations(equation)
     selected = _resolve_auto_recipe_backend(spec, length(characteristics.coordinates))
-    selected isa KernelAbstractions.CPU || return nothing
-    return Dict{String,Any}("recipe_backend_resolved" => "cpu")
+    selected isa KernelAbstractions.CPU && (extras["recipe_backend_resolved"] = "cpu")
+    return isempty(extras) ? nothing : extras
 end
 
 
-function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained)
-    return constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=ImakeReport, recipe_backend=recipe_backend, taylor_inverse_mode=taylor_inverse_mode)
+function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, affine_recipe=false)
+    return constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμ,configsTaylorμ,Δnum,bigα,varM;ImakeReport=ImakeReport, recipe_backend=recipe_backend, taylor_inverse_mode=taylor_inverse_mode, affine_recipe=affine_recipe)
 end
 
-function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false)
+function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false, affine_recipe=false)
     numberGeometries = configsTaylorμ.numberGeometries
     numberGeometries == configsTaylorμᶜ.numberGeometries ||
         throw(ArgumentError("field and material Taylor grids must expose the same ν geometries"))
@@ -377,6 +401,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
             interpolation_offset=interpolation_offset,
             test_derivative_orders=test_derivative_orders,
             exact_rational=exact_rational,
+            affine_recipe=affine_recipe,
         )
     end
 
@@ -384,7 +409,7 @@ function constructAmatrix(equationCharacteristics,numbersOfTheSystem,ordersForSp
     return Ajiννᶜ, results[1][2], results[1][3]
 end
 
-function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false)
+function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ordersForSplinesμ,configsTaylorμ,ordersForSplinesμᶜ,configsTaylorμᶜ,Δnum,bigα,varM;ImakeReport=true, recipe_backend=backend, taylor_inverse_mode=:hierarchical_constrained, trial_function_ref_points=nothing, test_integration_bounds=nothing, test_nu_offset=0.0, interpolation_offset=0.0, test_derivative_orders=nothing, exact_rational=false, affine_recipe=false)
     
     # for the future develpments: ν can move but it's already more or less coded! look at pointν and nGeometry
 
@@ -647,10 +672,18 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
     #@show typeof(P) typeof(L) typeof(nDim) typeof(nα) typeof(int1max) typeof(int2max)
 
     integralOrderFlag = (isdefined(@__MODULE__, :opt_integral_order) && opt_integral_order == :lc_ln) ? Int32(2) : Int32(1)
-    kernel! = windowContraction!(selected_backend,(8,8,8))#,128,size(output_gpu))
-    kernel!(output_gpu, C_gpu, Cᶜ_gpu, int_gpu, tableForLoop_gpu,tableForμPoints_gpu,tableForμᶜPoints_gpu,
-       P,Pμᶜ,Pμ,L,nDim,nα,int1max,int2max,nGeometry_gpu,integralOrderFlag,ndrange=(P,P,nα*nGeometry))
-    KernelAbstractions.synchronize(selected_backend)
+    if selected_backend isa KernelAbstractions.CPU && !exact_rational &&
+            get(ENV, "FLEXOPT_CONTRACTION", "blas") != "kernel"   # "kernel": old loop, for checks
+        # Dec 2026: same contraction as matrix products (BLAS), one α at a time; the kernel
+        # below costs P²·L²·nDim per α and took hours for 3-D OPT5.
+        _windowContractionBLAS!(output_gpu, C_gpu, Cᶜ_gpu, int_gpu, tableForLoop_gpu,
+            tableForμPoints_gpu, tableForμᶜPoints_gpu, integralOrderFlag)
+    else
+        kernel! = windowContraction!(selected_backend,(8,8,8))#,128,size(output_gpu))
+        kernel!(output_gpu, C_gpu, Cᶜ_gpu, int_gpu, tableForLoop_gpu,tableForμPoints_gpu,tableForμᶜPoints_gpu,
+           P,Pμᶜ,Pμ,L,nDim,nα,int1max,int2max,nGeometry_gpu,integralOrderFlag,ndrange=(P,P,nα*nGeometry))
+        KernelAbstractions.synchronize(selected_backend)
+    end
 
     # Here output_gpu[x',x,eachα] ∑μ' ∑μ ∑l' ∑ l C[x',l',μ'] C[x,l,μ] ∏_iCoord K[iCoord][l-n,l'-n',μ,μ']
     # with (n',n) depends on eachα and x=η+μ0
@@ -674,7 +707,14 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
 
     #endregion
 
-    #region make Ajiννᶜ and AjiννᶜU symbolically (which we will soon remove!)
+    if affine_recipe && !exact_rational
+        Aaffine = _affineAjiννᶜ(bigα, vars, varM, pointsIndices, LI_points, newCoef,
+            NtypeofExpr, NtypeofFields, nGeometry, iConfigGeometry)
+        Aaffine === nothing || return Aaffine, Ulocal, Cˡη
+        @warn "a material node of the recipe is not affine in the material variables: symbolic recipe"
+    end
+
+    #region make Ajiννᶜ and AjiννᶜU symbolically (historical path, recipeForm = :symbolic)
     Ajiννᶜ = Array{Num,4}(undef,length(pointsIndices),NtypeofFields,NtypeofExpr,nGeometry)
     #AjiννᶜU = Array{Num,2}(undef,NtypeofExpr,nGeometry)
     
@@ -778,4 +818,134 @@ end
 
         output[xᶜ, x, α, iGeometry] = acc
     end
+end
+
+
+# ---------------------------------------------------------------- affine recipe (Dec 2026)
+"""
+    _affineNode(node, vars) -> (constant, weights) or nothing
+
+Reads a material node of the α tables (a Symbolics expression in the local material
+variables `vars`) as `constant + Σ weights[i] vars[i]`, by evaluating it at 0 and at the unit
+vectors, and checks the affinity at a second point. `nothing` if it is not affine (or not
+real numbers), in which case the caller falls back to the symbolic recipe.
+"""
+function _affineNode(node, vars)
+    n = length(vars)
+    evalAt(vals) = Symbolics.value(Symbolics.substitute(node, Dict(vars[i] => vals[i] for i in 1:n)))
+    c = evalAt(zeros(n))
+    c isa Real || return nothing
+    w = zeros(Float64, n)
+    for i in 1:n
+        e = zeros(n); e[i] = 1.0
+        v = evalAt(e)
+        v isa Real || return nothing
+        w[i] = Float64(v) - Float64(c)
+    end
+    probe = [0.37 + 0.11i for i in 1:n]
+    v = evalAt(probe)
+    v isa Real || return nothing
+    abs(Float64(v) - (Float64(c) + sum(w .* probe))) <= 1e-12 * (1 + abs(Float64(v))) || return nothing
+    return Float64(c), w
+end
+
+"""
+    _affineAjiννᶜ(bigα, vars, varM, pointsIndices, LI_points, newCoef, NtypeofExpr,
+                  NtypeofFields, nGeometry, iConfigGeometry)
+
+Numerical counterpart of the symbolic loop of `_constructAmatrix_single` (Eq. 54):
+
+    A[xᶜ, iField, iExpr] = Σ_α Σ_x newCoef[x, xᶜ, α] · node_α(material at x),
+
+with node_α affine in the material, so that every coefficient is an
+`AffineCoefficientRecipe` over the material symbols `varM[iVar, x]`. Same layout as the
+symbolic `Ajiννᶜ` (point, field, expression, geometry); the entries of the other geometries
+are zero, as in the symbolic path. Returns `nothing` if a node is not affine.
+"""
+function _affineAjiννᶜ(bigα, vars, varM, pointsIndices, LI_points, newCoef,
+        NtypeofExpr, NtypeofFields, nGeometry, iConfigGeometry)
+    nVars = length(vars)
+    nPoints = length(pointsIndices)
+    W = zeros(Float64, nVars, nPoints, nPoints, NtypeofFields, NtypeofExpr)   # (iVar, x, xᶜ, field, expr)
+    C = zeros(Float64, nPoints, NtypeofFields, NtypeofExpr)
+    linear = [LI_points[svec2car(x)] for x in pointsIndices]
+    indexLinearα = 1
+    for iExpr in 1:NtypeofExpr, iField in 1:NtypeofFields
+        for eachα in bigα[iExpr, iField]
+            affine = _affineNode(eachα.node, vars)
+            affine === nothing && return nothing
+            c, w = affine
+            for xLinear in linear, xᶜLinear in linear
+                k = Float64(newCoef[xLinear, xᶜLinear, indexLinearα, iConfigGeometry])
+                iszero(k) && continue
+                C[xᶜLinear, iField, iExpr] += k * c
+                for iVar in 1:nVars
+                    W[iVar, xLinear, xᶜLinear, iField, iExpr] += k * w[iVar]
+                end
+            end
+            indexLinearα += 1
+        end
+    end
+    symbols = [Symbolics.value(varM[iVar, x][]) for iVar in 1:nVars, x in 1:nPoints]
+    A = Array{Any,4}(undef, nPoints, NtypeofFields, NtypeofExpr, nGeometry)
+    zero_recipe = AffineCoefficientRecipe(Any[], Float64[], 0.0)
+    fill!(A, zero_recipe)
+    for iExpr in 1:NtypeofExpr, iField in 1:NtypeofFields, xᶜ in 1:nPoints
+        vs = Any[]; ws = Float64[]
+        for x in 1:nPoints, iVar in 1:nVars
+            wv = W[iVar, x, xᶜ, iField, iExpr]
+            iszero(wv) && continue
+            push!(vs, symbols[iVar, x]); push!(ws, wv)
+        end
+        A[xᶜ, iField, iExpr, iConfigGeometry] = AffineCoefficientRecipe(vs, ws, C[xᶜ, iField, iExpr])
+    end
+    return A
+end
+
+
+"""
+    _windowContractionBLAS!(output, C, Cc, int, table, tableμPoints, tableμᶜPoints, integralOrderFlag)
+
+CPU version of `windowContraction!` (Dec 2026), identical sums in another order:
+
+    output[xᶜ, x, α, g] = Σ_(lᶜ,μᶜ) Σ_(l,μ) Cc[xᶜ, lᶜ, μᶜ] · M_αg[(lᶜ,μᶜ), (l,μ)] · C[x, l, μ],
+    M_αg[(lᶜ,μᶜ), (l,μ)] = Π_d int[d, …, g]   (the 1-D moment integrals of the table entry),
+
+i.e. output[:, :, α, g] = Ccᶠ · M_αg · Cᶠᵀ with Cᶠ = reshape(C, P, L·Pμ): two matrix
+products per (α, g) instead of P²·L² scalar loops. Threads over (α, g).
+"""
+function _windowContractionBLAS!(output::AbstractArray{T,4}, C, Cc, int, table, tableμPoints, tableμᶜPoints,
+        integralOrderFlag) where {T}
+    P, L, Pμ = size(C)
+    Pμᶜ = size(Cc, 3)
+    nDim = size(int, 1)
+    nα = size(output, 3); nGeometry = size(output, 4)
+    Cf = reshape(Array{T}(C), P, L * Pμ)            # column (l, μ) = l + L (μ - 1)
+    Ccf = reshape(Array{T}(Cc), P, L * Pμᶜ)
+    jobs = [(α, g) for α in 1:nα for g in 1:nGeometry]
+    Threads.@threads for job in jobs
+        α, g = job
+        M = zeros(T, L * Pμᶜ, L * Pμ)
+        @inbounds for idx in 1:size(table, 2)
+            lᶜ = table[1, idx, α]; l = table[2, idx, α]
+            (lᶜ > 0 && l > 0) || continue
+            for μᶜ in 1:Pμᶜ, μ in 1:Pμ
+                prod_int = one(T)
+                for iDim in 1:nDim
+                    k = table[2 + iDim, idx, α]; lp = table[2 + nDim + iDim, idx, α]
+                    if k > 0 && lp > 0
+                        mᶜ = tableμᶜPoints[iDim, μᶜ]; m = tableμPoints[iDim, μ]
+                        prod_int *= integralOrderFlag == Int32(2) ? int[iDim, k, lp, m, mᶜ, g] :
+                                                                     int[iDim, lp, k, m, mᶜ, g]
+                    else
+                        prod_int = zero(T)
+                        break
+                    end
+                end
+                M[lᶜ + L * (μᶜ - 1), l + L * (μ - 1)] += prod_int
+            end
+        end
+        output[:, :, α, g] .= Ccf * (M * transpose(Cf))
+    end
+    return output
 end

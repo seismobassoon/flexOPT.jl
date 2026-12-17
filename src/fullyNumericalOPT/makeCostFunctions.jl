@@ -217,6 +217,28 @@ struct AffineCoefficientRecipe{V}
     constant::Float64
 end
 
+# Affine recipes built directly by makeOPTsemiSymbolic (recipeForm = :affine): already numbers.
+_compile_coefficient_recipe(recipe::AffineCoefficientRecipe) = recipe
+
+"Sum of two affine coefficients (weak-form groups of the same recipe are added)."
+function Base.:+(a::AffineCoefficientRecipe, b::AffineCoefficientRecipe)
+    vars = Any[]; weights = Float64[]
+    position = Dict{Any,Int}()
+    for r in (a, b), (v, w) in zip(r.vars, r.weights)
+        i = get(position, v, 0)
+        if i == 0
+            push!(vars, v); push!(weights, w); position[v] = length(vars)
+        else
+            weights[i] += w
+        end
+    end
+    return AffineCoefficientRecipe(vars, weights, a.constant + b.constant)
+end
+
+"Symbolics expression of an affine coefficient (for inspection, or to compare with a symbolic recipe)."
+affineToSymbolic(r::AffineCoefficientRecipe) =
+    r.constant + sum((w * Symbolics.Num(v) for (w, v) in zip(r.weights, r.vars)); init=Symbolics.Num(0))
+
 function _affine_coefficient_recipe(expr, vars)
     weights = Vector{Float64}(undef, length(vars))
     for (i, v) in enumerate(vars)
