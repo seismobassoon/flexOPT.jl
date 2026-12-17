@@ -43,7 +43,7 @@
 %% The amsmath package provides various useful equation environments.
 \usepackage{amsmath}
 \usepackage{hyperref}
-\usepackage{url,array,booktabs,graphicx}
+\usepackage{url,array,booktabs,graphicx,rotating}
 \providecommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 %\usepackage[style=numeric,sorting=none,compress=true]{biblatex}
 %% The amsthm package provides extended theorem environments
@@ -140,15 +140,16 @@
 
 %% Abstract
 \begin{abstract}
-Optimally accurate operators, introduced by Geller and Takeuchi for seismic waves, are compact and markedly more accurate than conventional ones of the same width. They have remained confined to a few equations, because each was derived by hand from an error analysis in which mass and stiffness errors compensate, and heterogeneous media were treated by ad hoc averaging.
-We show that these operators form a finite-element method that is not of Galerkin type: the weak form is evaluated against locally supported test functions, but the field and the coefficients are reconstructed around each node by a Taylor expansion of the nodal values, and only the outer divergence of the flux is transferred to the test function, so that natural boundary conditions are incorporated directly. This yields an algorithm that derives the operator of any linear partial differential equation, in any dimension, in the time or frequency domain and for heterogeneous coefficients. Operators built once on a dimensionless grid reproduce, in exact rational arithmetic, the published operators of Geller and Takeuchi.
-Since the test function no longer expands the field, it becomes a design variable. The truncation error depends on it only through a few moments: higher-degree B-splines do not help, whereas a mixture of two hat functions with closed-form positive weights gains two orders for variable coefficients.
-Examples for the Poisson, acoustic and elastic equations, a spherically symmetric Earth compared with established spectral codes, and a free surface represented by cut cells on a regular grid confirm the predicted orders, with errors up to four orders of magnitude smaller at equal stencil width.
+Optimally accurate operators, introduced by Geller and Takeuchi for seismic waves, are compact and markedly more accurate than conventional ones. They have remained confined to a few equations, because each was derived by hand from an error analysis in which mass and stiffness errors compensate, and heterogeneous media were treated by ad hoc averaging.
+We show that these operators form a finite-element method that is not of Galerkin type: the weak form is evaluated against locally supported test functions, but the field and the coefficients are reconstructed around each node by a Taylor expansion of the nodal values, and only the outer divergence of the flux is transferred to the test function, so that natural boundary conditions are incorporated directly. This yields an algorithm that derives the operator of any linear partial differential equation, in any dimension and for heterogeneous coefficients. Operators built once on a dimensionless grid reproduce, in exact rational arithmetic, the published operators of Geller and Takeuchi.
+Since the test function no longer expands the field, it becomes a design variable. The truncation error depends on it only through a few moments: higher-degree B-splines do not help, whereas a mixture of two hat functions with closed-form positive weights gains two orders for variable coefficients, and for first-order equations a hat centred between two nodes gives a second-order two-point operator.
+Examples for the Poisson, acoustic and elastic equations and a spherically symmetric Earth confirm the predicted orders, with errors up to four orders of magnitude smaller at equal stencil width. A free surface represented by cut cells on a regular grid matches spectral-element references within 0.7\% (flat) and 2.5\% (Gaussian hill) in raw waveforms.
 \end{abstract}
 %TODO-NOBU: check the CMAME abstract limit (Elsevier usual: 250 words); cost vs SPECFEM2D deliberately left out of the abstract
 
 %%Graphical abstract
 \begin{graphicalabstract}
+%\includegraphics{./OPT.png}
 \includegraphics[width=\textwidth]{figures/fig_hill3D.png}
 \end{graphicalabstract}
 
@@ -176,27 +177,8 @@ Examples for the Poisson, acoustic and elastic equations, a spherically symmetri
 \input{theory_v2}
 \input{test_functions_v2}
 \input{numerical_v2}
-\section{Discussion}\label{sec:discussion}
-% DRAFT (Claude, 17 Dec 2026) from Nobu's points; to be revised.
-\paragraph{Why the operators of Geller and Takeuchi are optimally accurate}
-The accuracy of the operators of GT95 and GT98 has been explained so far by a compensation between the errors of the mass and stiffness terms, derived by hand for each equation from a normal-mode argument. Seen as a finite-element method that is not of Galerkin type, the explanation becomes direct: each bilinear integral of the weak form is evaluated with a local Taylor reconstruction of the field and of the coefficients, to the order permitted by the stencil, instead of being truncated by the hat-function expansion of the field. No compensation is needed, and the same construction reproduces the published operators coefficient by coefficient (\ref{app:GT}) and extends to any linear equation, dimension and domain (time or frequency).
-
-\paragraph{The test function as a design variable}
-Because the test function no longer expands the field, it can be chosen for accuracy alone. The truncation error depends on it only through a few moments, so that higher-degree B-splines bring nothing, whereas a mixture of two hat functions with positive rational weights that depend on the stencil only raises the order to $P+1$ for odd stencils ($P=5$, 7) in heterogeneous media (Section~\ref{sec:mixedW}). This was not the case for the heterogeneous operators of GT95 and GT98, whose averages of the material parameters lose two orders. The same mechanism provides operators with any desired number of points; for even stencils, the leading error depends on the field and the coefficient, so that no universal mixture exists.
-
-\paragraph{Time marching and stability}
-The operators couple three time levels, as in GT98, and can be marched implicitly or with the predictor--corrector scheme of GT98 and a lumped mass. The explicit march is stable up to CFL numbers of 0.9 (OPT5, 2-D) and 0.5 (OPT3, 3-D) in our tests, with one or two corrections, and keeps the accuracy of the implicit march within the discretisation error. A formal stability analysis of the corrected scheme for variable coefficients and cut cells remains to be done.
-
-\paragraph{Limitations}
-Several points remain open. The source redistribution $\boldsymbol{\Gamma}$ is centred on the source node and loses accuracy when the stencil of the source touches a discontinuity (Section~\ref{sec:spherical1D}); an off-centred redistribution near interfaces is needed. Multi-centre Taylor expansions, i.e.\ reconstructions of the derivatives centred on sub-regions of the stencil, have been set aside: they use the same nodal values and therefore bring no additional information, and they become unstable when the derivatives are evaluated in a corner more localised than the local system. The construction of the 3-D operators is dominated by the memory of the assembly, and the 3-D OPT5 recipe is being generated. Compared with spectral-element codes on a conforming mesh, our time marching is now of the same order of cost, but SPECFEM2D and SPECFEM3D remain faster at equal accuracy for smooth geometries (Section~\ref{sec:costSPECFEM}); the explicit march has reduced this gap by one to two orders of magnitude, and the error of OPT5 keeps decreasing with the grid spacing.
-
-\paragraph{Outlook}
-The weak form with Taylor reconstruction does not rely on linearity at the level of each integral: the theoretical development for non-linear equations, applied within a Newton or Picard iteration, is in progress. The same weak form yields staggered-grid operators. Practical applications (global and regional seismology with strain Green's tensors, free surfaces with topography on regular grids, inversion) will be published separately.
-\section{Conclusion}\label{sec:conclusion}
-% DRAFT (Claude, 17 Dec 2026)
-The optimally accurate operators of Geller and Takeuchi are a finite-element method that is not of Galerkin type: the weak form is evaluated against locally supported test functions, while the field and the coefficients are reconstructed around each node by a Taylor expansion of the nodal values. This resolves the long-standing question of why these operators are so accurate, and turns their derivation into an algorithm, implemented in the Julia package flexOPT.jl, that produces the operator of any linear partial differential equation, in any dimension, in the time or frequency domain, for heterogeneous coefficients, and reproduces the published operators exactly. Freed from expanding the field, the test function becomes a design variable: a mixture of two hat functions with closed-form positive weights gives the order $P+1$ for odd stencils in heterogeneous media, which the original operators did not reach, and opens the way to operators of any stencil width. The numerical examples confirm the predicted orders for the Poisson, acoustic and elastic equations. For a spherically symmetric Earth, our code agrees with the established DSM codes, corrects the omission of the zero frequency in their released versions, and remains exact for receivers at depth. Cut cells give free surfaces of arbitrary shape on regular grids in two and three dimensions, and an explicit predictor--corrector march brings the cost of the time marching to the order of that of a spectral-element code. Non-linear equations are the next step.
+\input{discussion_conclusion_v2}
 \appendix
-\sloppy
 \input{appendix_GT_v2}
 \input{appendix_flexOPT}
 \bibliographystyle{elsarticle-num}

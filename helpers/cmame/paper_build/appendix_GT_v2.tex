@@ -70,15 +70,10 @@ The coefficients are sufficiently simple to compare directly rather than only
 through the compact notation above.  In
 flexOPT, both published forms are obtained from the same weak-form machinery
 using a linear hat test function and three nodes in each active coordinate.
-At unit grid spacing the two GT95 vectors are, explicitly,
+At unit grid spacing the two GT95 vectors are, explicitly:
 \begin{equation}
- \begin{split}
- \frac{\mathbf{s}}{12}
- &=\left(\frac{1}{12},\frac{5}{6},\frac{1}{12}\right),
- \qquad \mathbf{d}=(1,-2,1),\\
- \frac{\mathbf{s}}{12}
- &\simeq(0.083333333333,0.833333333333,0.083333333333).
- \end{split}
+ \frac{\mathbf{s}}{12}=\left(\frac{1}{12},\frac{5}{6},\frac{1}{12}\right),
+ \qquad \mathbf{d}=(1,-2,1).
  \label{eq:GT95-explicit-values}
 \end{equation}
 For GT98 we set $\Delta x=\Delta t=\rho=\mathfrak{G}=1$ and separate the
@@ -88,8 +83,9 @@ grouped, but every independent coefficient of the $3\times3$ stencil is
 retained.
 \input{figures/table_GT_exact}
 
+\begin{sloppypar}
 The comparison is also executable rather than only visual.  The script
-\path{scripts/compareTakeuchiGellerRecette.jl} substitutes $\rho$ and
+\texttt{scripts/\allowbreak{}compareTakeuchiGeller\allowbreak{}Recette.jl} substitutes $\rho$ and
 $\mathfrak{G}$ separately, compares every coefficient by its coordinate
 offset, and finally compares their linear combination.  In the current
 regression test, all nine coefficients of Eq.~\ref{eq:GT98-symbolic-stencil}
@@ -97,6 +93,7 @@ agree with the generated recipe to round-off precision (maximum absolute
 difference $1.6\times10^{-15}$ for the separated material contributions and
 $1.0\times10^{-15}$ for their combination at unit grid spacing).  This is a
 coefficient-level identity, not a comparison of two propagated waveforms. The same script compares the two-dimensional scalar operators of Takeuchi and Geller (2000, equations 23--25) \cite{Takeuchi_Geller_2000_FD}, with the same agreement ($|\Delta c|_{\max}\le 2\times10^{-15}$). The two-dimensional P-SV operator of the same paper uses a three-point support on the diagonal blocks and a four-point support for the mixed derivative of the off-diagonal blocks (their equation 54), whereas a flexOPT recipe has a single spatial support for the whole system; this comparison is left for future work. With the exact rational mode of \texttt{makeOPTsemiSymbolic} at $\Delta=1$, all these coefficients are obtained as exact fractions (Table~\ref{tab:GTexact}).
+\end{sloppypar}
 
 The identity with GT98 and TG2000 holds without supplementary Taylor orders ($\mathbf{D}_+=\emptyset$ in equation~\ref{eq:hierarchicalTaylorInverse}). With two supplementary orders, the additional Taylor terms ($x^2t$, $xt^2$, $x^2t^2$, \dots) are fitted in the least-squares sense and change the coefficients (e.g.\ $361/4350$ instead of $1/12$ and $1814/2175$ instead of $5/6$), whereas the GT95 coefficients are unchanged. In our tests (one and two dimensions, homogeneous and heterogeneous, time marching over five periods), these supplementary orders changed the errors by less than $1\%$; all operators in this paper are therefore built without them.
 

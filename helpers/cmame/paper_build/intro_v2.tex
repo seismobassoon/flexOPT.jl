@@ -69,9 +69,7 @@ finite-difference method.  Each bilinear integral of the weak form is then
 evaluated to the order permitted by the stencil.  Seen this way, the errors of
 the mass and stiffness terms do not need to cancel; each term is simply
 computed more accurately than in the Galerkin scheme, whose hat-function
-expansion of $u$ truncates the integrals too early.
-
-This reading reproduces
+expansion of $u$ truncates the integrals too early.  This reading reproduces
 the operators of GT95 and of Geller and Takeuchi (1998) coefficient by
 coefficient, without any normal-mode argument, and it turns the derivation
 into an algorithm.  We implemented it in Julia with
@@ -80,13 +78,14 @@ function, the code produces the operator automatically, for any number of
 dimensions, for time- or frequency-domain problems, and for heterogeneous
 coefficients.  To our knowledge this is the first systematic derivation of
 optimally accurate operators.
+
 In this paper we restrict ourselves to linear PDEs and to collocated stencils.
 Since the derivation applies to any linearised operator, non-linear problems
 (e.g.\ groundwater flow or viscoelastic rheologies) can be addressed by
 applying it within a Newton or Picard iteration, which we are preparing.  The
 same weak form also yields staggered-grid operators, which answers the
 limitation noted in~\cite{Moczo_2007}.  Both extensions will be presented in
-future contributions.
+future contributions.  %TODO-NOBU: also mention non-linear outlook in Discussion
 
 \paragraph{The test function as a design variable}
 Separating the test function from the expansion of the field has a second

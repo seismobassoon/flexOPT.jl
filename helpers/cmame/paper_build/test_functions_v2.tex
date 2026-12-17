@@ -9,7 +9,13 @@ In this section we first define the B-spline test functions, then show that
 the truncation error depends on $W_{\pmb{\nu}}$ only through a few of its
 moments.  This explains why raising the degree of the B-spline does not
 improve the operator, and it gives in closed form the mixtures of test
-functions that do.
+functions that do. Figure~\ref{fig:schematicW} summarises the difference with a Galerkin method and the mixed test function obtained below.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_schematic_W.pdf}
+  \caption{(a) Hat functions $h_1$ and $h_2$ of half-widths $\Delta y$ and $2\Delta y$ (normalised so that $\langle h_a,1\rangle=1$) and the mixed test function of OPT5, $W=\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$ (Section~\ref{sec:mixedW}). (b) Galerkin: the field is expanded on the hats, so that the integrals of the weak form see a piecewise-linear field, tested with the same hat. (c) OPT: the field is reconstructed from the nodal values of the stencil by a local Taylor polynomial, and the test function $W$ only weights the residual.}
+  \label{fig:schematicW}
+\end{figure}
 
 \subsection{B-spline test functions}
 \label{section:Bspline}
@@ -32,24 +38,25 @@ b_{\nu_n,0}(y_n) \triangleq \left \{
 \end{equation}
 and higher degrees are defined by the recurrence:
 \begin{equation}
-\begin{aligned}
+  \begin{aligned}
   b_{\nu_n,\iota}(y_n)
    ={}&
   \frac{y_n-y_{\nu_n - \lceil \iota/2 \rceil}}{\iota \Delta y_n}\,b_{\nu_n-\Delta \nu^\iota_n,\iota-1}(y_n)
+  +
+  \frac{y_{\nu_n+\lfloor \iota/2 \rfloor +1}-y_n}{\iota \Delta y_n}\,b_{\nu_n-\Delta \nu^\iota_n+1,\iota-1}(y_n),
   \\
-  &+\frac{y_{\nu_n+\lfloor \iota/2 \rfloor +1}-y_n}{\iota \Delta y_n}\,b_{\nu_n-\Delta \nu^\iota_n+1,\iota-1}(y_n),
-  \qquad \Delta \nu^\iota_n = \frac{1-(-1)^\iota}{2},
-\end{aligned}
+  &\text{with}\quad \Delta \nu^\iota_n = \frac{1-(-1)^\iota}{2},
+  \end{aligned}
 \end{equation}
 for $\nu_n \in \{ \nu_{nl}+1, \nu_{nl}+2, \dots, \nu_{nr}-1 \}$.  %TODO-NOBU: check the index shift Delta nu against the code (BsplineHelpers.jl)
 At the two extremities, the functions are defined so that the partition of
 unity holds:
 \begin{equation}
 \begin{aligned}
-b_{\nu_{nl},\iota} &\triangleq 1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}
+b_{\nu_{nl},\iota} \triangleq 1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}
 \ \ \textrm{on} \ \ [y_{\nu_{nl}},\, y_{\nu_{nl}+\lceil \iota/2 \rceil}),
 \\
-b_{\nu_{nr},\iota} &\triangleq 1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}
+b_{\nu_{nr},\iota} \triangleq 1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}
 \ \ \textrm{on} \ \ [y_{\nu_{nr}-\lceil \iota/2 \rceil},\, y_{\nu_{nr}}),
 \end{aligned}
 \end{equation}
@@ -106,13 +113,7 @@ In contrast with Galerkin and spectral-element methods, where a higher degree en
 
 \subsection{Mixed test functions}
 \label{sec:mixedW}
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig_schematic.pdf}
-  \caption{(a) Field seen by the weak form at a node: the Galerkin method integrates the hat-function expansion of the nodal values (piecewise linear), whereas OPT integrates the Taylor polynomial of the nodal values of the stencil (three or five nodes) around the node; both are tested against the same hat $W$. (b) The hats $h_1$ (three nodes) and $h_2$ (five nodes) and their mixture $W=\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$, which gives the order $P+1$ for the five-point stencil in heterogeneous media.}
-  \label{fig:schematic}
-\end{figure}
-The test function $W_{\pmb{\nu}}$ enters the operator only through the moment integrals of equation~\ref{eq:momentIntegrals} (Fig.~\ref{fig:schematic}). Since the weak form is linear in $W_{\pmb{\nu}}$, we can combine admissible test functions as:
+The test function $W_{\pmb{\nu}}$ enters the operator only through the moment integrals of equation~\ref{eq:momentIntegrals}. Since the weak form is linear in $W_{\pmb{\nu}}$, we can combine admissible test functions as:
 \begin{equation}
   W_{\pmb{\nu}} = \sum_i w_i\, W^{(i)}_{\pmb{\nu}}, \qquad \langle W^{(i)}_{\pmb{\nu}}, 1\rangle = 1, \qquad \sum_i w_i = 1,
   \label{eq:mixedW}
@@ -143,4 +144,8 @@ A mass or reaction term $\rho\,\omega_f^2 T$ (e.g.\ the SH equation in the frequ
 \subsection{Stencils with an even number of points}
 \label{sec:evenStencils}
 For an even number of points (Table~\ref{tab:stencils}), the stencil is not symmetric about the node on which $W_{\pmb{\nu}}$ is centred, and the odd moments no longer cancel. The interpolation argument above still gives the order $P-1$ for a variable coefficient, but without the additional order that symmetry provides for odd $P$: for $P=4$ and the hat $h_1$, exact symbolic computation gives the order 4 for a constant coefficient and 3 for a variable one, between OPT3 and OPT5.  %data: analysis_evenP.py
-Moreover, the weight that would cancel the leading term of a mixture of $h_1$ and $h_2$ depends on the field and the coefficient, not on the stencil alone, so that no universal mixed test function exists for even stencils. The test function must stay centred on the node $\nu$: centred on the Taylor centre $\mu=\nu+\tfrac12$, the operator and the source redistribution become symmetric about the half node and both annihilate the checkerboard mode $(-1)^{j}$, a classical odd--even decoupling, and the order drops to 2. Finally, OPT2 cannot represent a second-order operator: with two nodes the reconstructed field is linear, and the stiffness $\int W^\prime\kappa\,\tilde T^\prime$ vanishes; second-order operators require $P\ge3$. These statements are confirmed numerically in Section~\ref{sec:num1D}.
+Moreover, the weight that would cancel the leading term of a mixture of $h_1$ and $h_2$ depends on the field and the coefficient, not on the stencil alone, so that no universal mixed test function exists for even stencils. The test function must stay centred on the node $\nu$: centred on the Taylor centre $\mu=\nu+\tfrac12$, the operator and the source redistribution become symmetric about the half node and both annihilate the checkerboard mode $(-1)^{j}$, a classical odd--even decoupling, and the order drops to 2.
+
+Finally, OPT2 cannot represent a second-order operator: with two nodes the reconstructed field is linear, and the stiffness $\int W^\prime\kappa\,\tilde T^\prime$ vanishes; second-order operators require $P\ge3$.
+
+For first-order operators, on the contrary, OPT2 is the natural two-point scheme, provided that the hat is centred on the Taylor centre $\mu=\nu+\tfrac12$, with the uncut support $[\nu-\tfrac12,\nu+\tfrac32]$: for $u^\prime=f$ it gives $(u_{\nu+1}-u_\nu)/\Delta y=(f_\nu+f_{\nu+1})/2$, which is second order, and for $(a\,u)^\prime=f$ the conservative difference of the fluxes $a_{\nu+1}u_{\nu+1}-a_\nu u_\nu$. Centred on the node, the same hat gives $(u_{\nu+1}-u_\nu)/\Delta y=f_\nu$, which is only first order, and a non-conservative flux. Unlike the three-point centred schemes, the two-point schemes have no checkerboard mode: their null space contains only the constants. These statements are confirmed numerically in Section~\ref{sec:num1D}.
