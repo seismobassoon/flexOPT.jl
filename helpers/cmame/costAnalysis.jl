@@ -84,7 +84,8 @@ function main()
     end
     for (f, d) in flex
         tm = d["timing"]
-        ref = specRef(tm.case, 500)
+        # tilted planes: the exact answer is the flat reference (tilt0) at the same receiver (flat frame)
+        ref = specRef(startswith(tm.case, "tilt") ? "tilt0" : tm.case, 500)
         w = Dict(k => v.tReturn for (k, v) in d["traces"])
         e = ref === nothing ? Dict("deep" => NaN, "shallow" => NaN) : lineErrors(d["times"], d["traces"], ref, w)
         mname = tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)"
@@ -96,13 +97,13 @@ function main()
             march_s=tm.march_s, total_s=tm.load_s + tm.definitions_s + tm.run_s,
             maxrss_GB=tm.maxrss_GB, err_deep=e["deep"], err_shallow=e["shallow"]))
     end
-    for case in ("tilt0", "hill"), el in (2000, 1000, 500)
+    for case in ("tilt0", "hill", "tilt10", "tilt20", "tilt30"), el in (2000, 1000, 500)
         r = specRef(case, el)
         r === nothing && continue
         lg = specLog(case, el)
-        ref = specRef(case, 500)
+        ref = specRef(startswith(case, "tilt") ? "tilt0" : case, 500)   # tilted: the flat solution rotated
         w = get(windows, case, Dict("$(l)_$(i)" => 9.0 for l in ("deep", "shallow") for i in 1:5))
-        e = el == 500 ? Dict("deep" => 0.0, "shallow" => 0.0) : lineErrors(r.times, r.traces, ref, w)
+        e = (el == 500 && !(case in ("tilt10", "tilt20", "tilt30"))) ? Dict("deep" => 0.0, "shallow" => 0.0) : lineErrors(r.times, r.traces, ref, w)
         push!(rows, (; code="SPECFEM2D (NGLL 5)", case, march="explicit", cfl=NaN, resolution="element $(el / 1000) km",
             h_m=el / 4, dof=2 * lg.npts, steps=lg.nstep, threads=1, prep_s=lg.total - lg.loop,
             recipe_uncached_s=NaN, march_s=lg.loop, total_s=lg.total, maxrss_GB=NaN,
