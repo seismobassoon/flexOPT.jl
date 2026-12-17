@@ -1,0 +1,61 @@
+% appendix_flexOPT.tex -- DRAFT (Claude, 13 Dec 2026). To be \input after \appendix in main.tex.
+% needs \usepackage{array} in main.tex
+% Function names checked on the flexOPT repository (src/), 13 Dec 2026.
+\section{Correspondence between Section~2 and flexOPT.jl}
+\label{app:flexOPT}
+The theory of Section~2 is implemented in the Julia package flexOPT.jl, mainly
+in the folders \path{src/motorsOPT}, \path{src/compactSymbolicFunctions},
+\path{src/cutCells} and \path{src/numSolvers}.
+Table~\ref{tab:flexOPT} lists (file names are relative to these folders), step by step, where each ingredient of the
+derivation is computed.  The entry point is \texttt{makeOPTsemiSymbolic},
+which takes a dictionary of parameters (equation, stencil sizes, test-function
+orders, Taylor options, variational form) and returns the ``recipe'', i.e.\
+the coefficients of $\mathbf{A}$ and $\pmb{\Gamma}$ as functions of the
+nodal material values.  %TODO-NOBU: add repository URL / Zenodo DOI and version tag
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Steps of Section~2 and their implementation in flexOPT.jl (file: function).}
+\label{tab:flexOPT}
+\setlength{\tabcolsep}{3pt}\begin{tabular}{>{\raggedright}p{0.22\textwidth}>{\raggedright}p{0.46\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}}
+\hline
+Step (Section~2) & flexOPT.jl & Remark \\
+\hline
+Strong form in flux form, eqs.~\ref{eq:fluxForm}--\ref{eq:excitationOperator}
+ & \texttt{famousEquations.jl}:\newline \texttt{famousEquation}
+ & Symbolics.jl expression, e.g.\ \texttt{$\partial$x($\kappa$*$\partial$x(T))} \\
+Natural weak form vs.\ weighted residual, eqs.~\ref{eq:naturalWeakForm}, \ref{eq:weakFormInt}
+ & \texttt{makeOPTrecette.jl}: option \texttt{variationalForm}
+ & \texttt{:natural\_weak} or \texttt{:weighted\_residual} \\
+Taylor kernels $K_{\mathbf{l}}$, eqs.~\ref{eq:Taylor}--\ref{eq:compactTaylor}
+ & \texttt{TaylorExpansionHelpers.jl}:\newline \texttt{constructTaylorExpansions}
+ & also antiderivatives \\
+Taylor centre and stencil, Table~\ref{tab:stencils}
+ & \texttt{makeOPTsemiSymbolic}:\newline \texttt{pointsInSpace}, \texttt{pointsInTime}, \texttt{TaylorOptions}
+ & single centre only (multi-centre frozen) \\
+Reconstruction $C^{(\mathbf{l})}$, eqs.~\ref{eq:hierarchicalTaylorInverse}, \ref{eq:inverseTaylor}
+ & \texttt{others.jl}:\newline \texttt{TaylorCoefInversion},\newline \texttt{hierarchicalTaylorPseudoInverse}
+ & option \texttt{taylorInverseMode}; see the next row \\
+Dimensionless recipes, Section~\ref{sec:nondim}
+ & \texttt{nondimensionalisation.jl}:\newline \texttt{prepare\_nondimensional\_recipe},\newline \texttt{nondimensionalize\_elasticity\_tensor}
+ & recipe on the canonical grid $\Delta=1$ \\
+Test functions $W_{\pmb{\nu}}$ (B-splines)
+ & \texttt{BsplineHelpers.jl}:\newline \texttt{constructBsplineFamily}
+ & orders \texttt{orderBspace}, \texttt{orderBtime} \\
+Mixed test functions and their weights (Section~\ref{sec:mixedW})
+ & \texttt{testFunctionMoments.jl}:\newline \texttt{mixTestFunctions},\newline \texttt{optimalTestFunctionWeights},\newline \texttt{predictedOrder}
+ & exact rational weights \\
+Moment integrals $I^{0}$, $\mathbf{I}^{\nabla}$, eqs.~\ref{eq:momentIntegrals}, \ref{eq2:generalKernelIntegral}
+ & \texttt{integralWYYKK.jl}:\newline \texttt{WYYKKIntegralPureSymbolic},\newline \texttt{WYYKKIntegralNumerical}
+ & cached in \path{data/WYYKKIntegralSymbolic} \\
+Assembly of $\mathbf{A}$ and $\pmb{\Gamma}$, eqs.~\ref{eq:OPTmatrixElement}, \ref{eq:OPTsourceElement}
+ & \texttt{makeOPTrecette.jl}:\newline \texttt{constructAmatrix}
+ & returns the recipe \\
+Cut cells: restriction of eq.~\ref{eq:momentIntegrals} to $\Omega$
+ & \texttt{cutCells/}:\newline \texttt{CutCellGeometry}, \texttt{cellMoments},\newline \texttt{cutCellRows}, \texttt{sliverAggregation}
+ & level sets and normals from GeoPoints.jl \\
+Solution of $\mathbf{Av}=\pmb{\Gamma}\mathbf{g}-\mathbf{b}$
+ & \texttt{numSolvers/}:\newline \texttt{prepareLinearSystem},\newline \texttt{timeMarchingSchemes.jl},\newline \texttt{stencilOperator.jl}
+ & matrix-free stencil and operator cache \\
+\hline
+\end{tabular}
+\end{table}
