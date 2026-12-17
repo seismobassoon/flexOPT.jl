@@ -1,0 +1,68 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 47.181719 seconds (366.36 M allocations: 14.136 GiB, 3.73% gc time, 14.10% compilation time: <1% of which was recompilation)
+  threads: Julia 8, BLAS 1
+  model (33, 33, 37), whole (53, 53, 47) (0.13 M nodes), Δx = 500 m, Δt = 0.00481 s
+  volume operator 32.8 s
+  geometry 40 s: 6090 cut nodes
+  6090 cut nodes in 6090 configurations
+  cut-cell rows 186 s
+  step 101 / 1019  t = 0.49 s  max|u| 1.73e-10  (8 s)
+  step 202 / 1019  t = 0.97 s  max|u| 8.17e-08  (15 s)
+  step 303 / 1019  t = 1.46 s  max|u| 4.32e-06  (21 s)
+  step 404 / 1019  t = 1.94 s  max|u| 1.27e-05  (27 s)
+  step 505 / 1019  t = 2.43 s  max|u| 3.27e-05  (33 s)
+  step 606 / 1019  t = 2.92 s  max|u| 9.73e-06  (39 s)
+  step 707 / 1019  t = 3.40 s  max|u| 5.72e-06  (47 s)
+  step 808 / 1019  t = 3.89 s  max|u| 4.26e-06  (54 s)
+  step 909 / 1019  t = 4.37 s  max|u| 4.31e-06  (61 s)
+  step 1010 / 1019  t = 4.86 s  max|u| 4.09e-06  (68 s)
+saved /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/helpers/cmame/paper_figures/data/hill3D/hill3D_field.jld2
+      438.71 real      1246.00 user        14.68 sys
+         24231608320  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             3439350  page reclaims
+                  10  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  45  voluntary context switches
+              465500  involuntary context switches
+      11009106751297  instructions retired
+       2703115297370  cycles elapsed
+         21741439984  peak memory footprint

@@ -35,13 +35,15 @@ flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && num(r, "cfl
 # 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
 # once per configuration (dev/cutCells/cutRowsDedup.jl)
 opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5"), table)
-tot(r) = isfinite(num(r, "total_s")) ? num(r, "total_s") : num(r, "prep_s") + num(r, "march_s")
+# flexOPT: construction (volume operator, cut-cell geometry and rows) + march, without loading/compilation of the
+# code and the dimensionless recipe (once per equation and scheme); SPECFEM3D: whole run (mesher + solver)
+tot(r) = startswith(r["code"], "flexOPT") ? num(r, "prep_s") + num(r, "march_s") : num(r, "total_s")
 const ORANGE = colorant"#D55E00"
 specRows = sort(filter(r -> startswith(r["code"], "SPECFEM") && err(r) > 0, table); by=r -> -num(r, "h_m"))
 
 const GREEN = colorant"#009E73"
 fig = Figure(size=(W2, 0.75W2))
-for (j, (col, xlab)) in enumerate((("total_s", "total wall time (s)"), ("march_s", "time-marching wall time (s)")))
+for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (s)"), ("march_s", "time-marching wall time (s)")))
     ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab, ylabel=j == 1 ? "rel. L2 error" : "")
     scatterlines!(ax, [num(r, col) for r in flexRows], err.(flexRows); color=GREEN, marker=:circle,
         label="flexOPT OPT3 cut-cell, 8 threads")
@@ -67,7 +69,7 @@ for (j, (col, xlab)) in enumerate((("total_s", "total wall time (s)"), ("march_s
     letter!(fig, (1, j), 'a' + j - 1)
 end
 
-# wiggles of u_n (raw, one gain per line for every code)
+# wiggles of u_n (raw: one gain per trace, the same for every code; reference peak printed at the right)
 refD = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_flat3D_el500m_np8.jld2"))
 sp2 = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_flat3D_el2000m.jld2"))
 loadRun(f) = (d = load(joinpath(ROOT, "data", "dev", "cutCells", f)); haskey(d, "traces") ? d : first(values(d)))
@@ -84,9 +86,11 @@ end
 for (j, line) in enumerate(("deep", "shallow"))
     ax = Axis(fig[2, j]; xlabel="time (s)", ylabel=j == 1 ? "receiver" : "", yticks=1:9, yreversed=true,
         title="u_n, $(line) line ($(line == "deep" ? 3 : 1) km depth)", titlesize=FS, titlefont=:regular)
-    gain = 0.45 / maximum(maximum(abs, refD["traces"]["$(line)_$(i)"].un) for i in 1:9)
     for i in 1:9
         key = "$(line)_$(i)"
+        pk = maximum(abs, refD["traces"][key].un)
+        gain = 0.48 / pk
+        text!(ax, GC3.duration, i - 0.15; text=@sprintf("%.1e", pk), align=(:right, :bottom), fontsize=FS - 2, color=:gray30)
         lines!(ax, refD["times"], i .- gain .* refD["traces"][key].un; color=:black, linewidth=1.6,
             label=i == 1 ? "SPECFEM3D 0.5 km (reference)" : nothing)
         lines!(ax, sp2["times"], i .- gain .* sp2["traces"][key].un; color=:gray55, linewidth=0.9,

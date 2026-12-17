@@ -297,7 +297,7 @@ function fig_cost()
     # lumped = predictor-corrector with k >= 2 corrections; k = 1 (16 Dec runs) is stable but not converged: not plotted
     marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ?
         (r.march == "lumped1" ? "k1" : "lumped") : "lu")
-    for (j, (xcol, xlab)) in enumerate(((:march_s, "time-marching wall time (s)"), (:total_s, "total wall time (s)"),
+    for (j, (xcol, xlab)) in enumerate(((:march_s, "time-marching wall time (s)"), (:total_s, "construction + march wall time (s)"),
                                        (:dof, "degrees of freedom")))
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab,
             ylabel=j == 1 ? "rel. L2 error, raw traces" : "", yticks=LogTicks(-4:1:0))
@@ -313,6 +313,15 @@ function fig_cost()
             end
             rs = sort(rs; by=r -> r.h_m)
             xs = Float64[r[xcol] for r in rs]
+            if startswith(code, "flexOPT") && xcol == :total_s
+                # total = operators (cut-cell rows + assembly) + march, without the loading and compilation
+                # of the code and without the recipe (computed once per equation and scheme, dimensionless)
+                for (i, r) in enumerate(rs)
+                    m = filter(q -> q.case == r.case && q.code == r.code && q.march == r.march &&
+                        q.resolution == r.resolution && isapprox(Float64(q.cfl), Float64(r.cfl); rtol=1e-3), splitRows)
+                    xs[i] = isempty(m) ? NaN : Float64(m[1].rows_s + m[1].assembly_s + m[1].march_s)
+                end
+            end
             if startswith(code, "SPECFEM")   # march time and dof of the 1 km run are only in table_cost_split
                 for (i, r) in enumerate(rs)
                     isnan(xs[i]) || continue
