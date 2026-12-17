@@ -24,10 +24,14 @@ const W1 = 8.5CM
 const W2 = 17.5CM
 const FS = 8
 
-# Okabe–Ito palette; FD dashed, OPT hat solid, mixtures solid + filled markers
+# Okabe–Ito palette; box test function dashed, OPT hat solid, mixtures solid + filled markers
+# 17 Dec 2026 (owner): the "FD3/FD5" schemes of the benchmarks are the same construction with the box
+# (indicator) test function over the stencil, strong form (dev/numericRecipe/fdStencil.jl:
+# A = 2(1,-2,1), Γ = (1/3, 4/3, 1/3) for P = 3), not the conventional finite differences: labelled
+# "OPT3 box", "OPT5 box" (keys unchanged in the CSV files)
 const SCHEME_STYLE = Dict(
-    "FD3"     => (color=colorant"#7f7f7f", ls=:dash,  marker=:rect,     label="FD3"),
-    "FD5"     => (color=colorant"#000000", ls=:dash,  marker=:rect,     label="FD5"),
+    "FD3"     => (color=colorant"#7f7f7f", ls=:dash,  marker=:rect,     label="OPT3 box"),
+    "FD5"     => (color=colorant"#000000", ls=:dash,  marker=:rect,     label="OPT5 box"),
     "OPT3"    => (color=colorant"#009E73", ls=:solid, marker=:circle,   label="OPT3"),
     "OPT4"    => (color=colorant"#CC79A7", ls=:dot,   marker=:diamond,  label="OPT4"),
     "OPT5"    => (color=colorant"#0072B2", ls=:solid, marker=:circle,   label="OPT5"),
@@ -133,7 +137,7 @@ function fig_errorratio1D(rows)
     for (j, (eq, sc)) in enumerate([("1DpoissonHetero", "homogeneous"), ("1DpoissonHetero", "short_material_phase0"),
                                     ("1DsismoFreqHetero", "homogeneous"), ("1DsismoFreqHetero", "short_material_phase0")])
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel="points per wavelength",
-            ylabel=j == 1 ? "error(FD) / error(OPT)" : "", xticks=[5, 10, 20, 50, 100],
+            ylabel=j == 1 ? "error(box) / error(hat or mixed)" : "", xticks=[5, 10, 20, 50, 100],
             yticks=LogTicks(0:2:10))
         hlines!(ax, [1.0]; color=(:black, 0.4), linewidth=0.6)
         for (a, b) in pairs
