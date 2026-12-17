@@ -67,6 +67,6 @@ for cfl in CFLS
     println(out)
     dir = joinpath(@__DIR__, "outputs", "cost")
     mkpath(dir)
-    jldsave(joinpath(dir, "flex_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))_t$(Threads.nthreads())$(MARCH_TAG)$(cflTag).jld2");
+    jldsave(joinpath(dir, "flex_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))_t$(Threads.nthreads())$(MARCH_TAG)$(cflTag)$(CUT_GEOMETRY == "cut" ? "" : "_" * CUT_GEOMETRY).jld2");
         timing=out, times=result["times"], traces=result["traces"])
 end
