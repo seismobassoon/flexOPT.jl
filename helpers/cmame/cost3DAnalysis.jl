@@ -116,8 +116,7 @@ function main()
         n = prod(d["wholeShape"])
         push!(rows, (; code="flexOPT $(scheme) cut-cell", resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
             dof=3n, steps=d["steps"], threads=d["threads"],
-            # rows loaded from the disk cache (first OPT5 run): the time of the run that computed them
-            prep_s=d["volumeTime"] + d["geometryTime"] + (d["rowsTime"] < 10 && scheme == "OPT5" ? 3161.0 : d["rowsTime"]), march_s=d["marchTime"],
+            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"], march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
             total_s=tl.wall, maxrss_GB=tl.rss, err_deep=e["deep"], err_shallow=e["shallow"], file=f))
     end
     for (el, np) in ((2000, 1), (1000, 1), (1000, 8), (500, 8))

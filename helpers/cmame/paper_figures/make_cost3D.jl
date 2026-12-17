@@ -32,8 +32,8 @@ end
 num(r, k) = parse(Float64, r[k])
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
 flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
-# 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor (no /usr/bin/time:
-# total = construction + march)
+# 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
+# once per configuration (dev/cutCells/cutRowsDedup.jl)
 opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5"), table)
 tot(r) = isfinite(num(r, "total_s")) ? num(r, "total_s") : num(r, "prep_s") + num(r, "march_s")
 const ORANGE = colorant"#D55E00"
