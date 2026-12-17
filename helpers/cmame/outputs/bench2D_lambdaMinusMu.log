@@ -1,0 +1,23 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[22:02:06] bench2D start; stages ["conv"]; equations ["2DsismoTimeIsoHeteroForce"]; sizes [8, 12, 16, 24, 32, 48]
+[22:02:30] 2DsismoTimeIsoHeteroForce FD3 n=8 recipe 23.8 s  ok
+[22:02:43] 2DsismoTimeIsoHeteroForce FD3 n=12 recipe 1.9 s  ok
+[22:02:49] 2DsismoTimeIsoHeteroForce FD3 n=16 recipe 1.9 s  ok
+[22:03:00] 2DsismoTimeIsoHeteroForce FD3 n=24 recipe 1.9 s  ok
+[22:03:10] 2DsismoTimeIsoHeteroForce FD3 n=32 recipe 1.9 s  ok
+[22:03:21] 2DsismoTimeIsoHeteroForce FD3 n=48 recipe 2.0 s  ok
+[22:03:34] 2DsismoTimeIsoHeteroForce OPT3 n=8 recipe 4.3 s  ok
+[22:03:41] 2DsismoTimeIsoHeteroForce OPT3 n=12 recipe 2.1 s  ok
+[22:03:45] 2DsismoTimeIsoHeteroForce OPT3 n=16 recipe 2.1 s  ok
+[22:03:51] 2DsismoTimeIsoHeteroForce OPT3 n=24 recipe 2.1 s  ok
+[22:03:58] 2DsismoTimeIsoHeteroForce OPT3 n=32 recipe 2.2 s  ok
+[22:04:04] 2DsismoTimeIsoHeteroForce OPT3 n=48 recipe 2.2 s  ok
+[22:04:13] 2DsismoTimeIsoHeteroForce OPT5 n=8 recipe 4.8 s  ok
+[22:04:41] 2DsismoTimeIsoHeteroForce OPT5 n=12 recipe 4.7 s  ok
+[22:04:55] 2DsismoTimeIsoHeteroForce OPT5 n=16 recipe 4.7 s  ok
+[22:05:22] 2DsismoTimeIsoHeteroForce OPT5 n=24 recipe 4.7 s  ok
+[22:05:50] 2DsismoTimeIsoHeteroForce OPT5 n=32 recipe 4.7 s  ok
+[22:06:18] 2DsismoTimeIsoHeteroForce OPT5 n=48 recipe 4.8 s  ok
+[22:06:41] stage conv finished in 275.0 s
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
