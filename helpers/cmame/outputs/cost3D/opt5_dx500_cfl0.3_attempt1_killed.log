@@ -1,0 +1,133 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+284.464392 seconds (2.80 G allocations: 104.865 GiB, 2.62% gc time, 1.86% compilation time)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT5: flat3D (θ = 0.0°, φ = 30.0°)
+  model (33, 33, 32), whole (53, 53, 42) (0.12 M nodes, 0.35 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  volume operator built (cache disabled)
+  volume operator: 108.1 s, nnz A 123.2 M, L 246.3 M, R 123.2 M
+  geometry 72 s: 5618 cut nodes (2809 solid), 2809 void merged, 5618 extended, 0 pinned
+selfCheck = (A = 7.030434343312356e-14, L = 7.803020940562525e-14, R = 6.607723557777497e-14)
+  computing cut-cell rows for 5618 nodes ...
+
+[32427] signal 15: Terminated: 15
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:490
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+partition! at ./sort.jl:2437
+sort! at ./sort.jl:2443
+spcolmul! at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/SparseArrays/src/linalg.jl:317
+spmatmul at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/SparseArrays/src/linalg.jl:277
+* at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/SparseArrays/src/linalg.jl:217 [inlined]
+#applyAggregation#348 at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/cutCells/aggregation.jl:153
+applyAggregation at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/cutCells/aggregation.jl:111
+unknown function (ip: 0x35f6490d3) at (unknown file)
+run3D at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:320
+#43 at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:494 [inlined]
+#produce_or_load#38 at /Users/nobuaki/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:108
+produce_or_load at /Users/nobuaki/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:65 [inlined]
+myProduceOrLoad at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/batchFiles/batchDrWatson.jl:52
+unknown function (ip: 0x337f0c23f) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+do_call at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:123
+eval_stmt_value at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:194
+eval_body at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:689
+jl_interpret_toplevel_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:898
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1035
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:975
+ijl_toplevel_eval at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1047 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1092
+eval at ./boot.jl:489
+include_string at ./loading.jl:2874
+_include at ./loading.jl:2934
+include at ./Base.jl:306
+exec_options at ./client.jl:317
+_start at ./client.jl:550
+jfptr__start_29115.1 at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:971
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:1139
+unknown function (ip: 0x0) at (unknown file)
+Allocations: 5803031687 (Pool: 5803030215; Big: 1472); GC: 5363
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_2e50d9e0.jld2 does not exist. Producing it now...
+  cut-cell rows 3161 s (19130880 L entries Cerjan-weighted)
+  memory before installing rows: 32.7 GB (max RSS)
+time: command terminated abnormally
+     3775.42 real     20899.08 user       156.45 sys
+         32701005824  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            31069028  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 952  voluntary context switches
+             5674476  involuntary context switches
+     190606095819875  instructions retired
+      41010170292838  cycles elapsed
+         73382652416  peak memory footprint

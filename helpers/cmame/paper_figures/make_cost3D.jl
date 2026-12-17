@@ -31,7 +31,12 @@ table = let lines = readlines(joinpath(ROOT, "helpers", "cmame", "outputs", "cos
 end
 num(r, k) = parse(Float64, r[k])
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
-flexRows = sort(filter(r -> startswith(r["code"], "flexOPT") && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
+flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
+# 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor (no /usr/bin/time:
+# total = construction + march)
+opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5"), table)
+tot(r) = isfinite(num(r, "total_s")) ? num(r, "total_s") : num(r, "prep_s") + num(r, "march_s")
+const ORANGE = colorant"#D55E00"
 specRows = sort(filter(r -> startswith(r["code"], "SPECFEM") && err(r) > 0, table); by=r -> -num(r, "h_m"))
 
 const GREEN = colorant"#009E73"
@@ -43,6 +48,12 @@ for (j, (col, xlab)) in enumerate((("total_s", "total wall time (s)"), ("march_s
     for r in flexRows
         text!(ax, num(r, col), err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
     end
+    for r in opt5Rows
+        x = col == "total_s" ? tot(r) : num(r, col)
+        scatter!(ax, [x], [err(r)]; color=ORANGE, marker=:diamond, markersize=7,
+            label="flexOPT OPT5 cut-cell, 8 threads")
+        text!(ax, x, err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
+    end
     scatterlines!(ax, [num(r, col) for r in specRows], err.(specRows); color=:gray35, marker=:rect,
         label="SPECFEM3D (NGLL 5), 1 core")
     for r in specRows
@@ -51,7 +62,8 @@ for (j, (col, xlab)) in enumerate((("total_s", "total wall time (s)"), ("march_s
     end
     ref = only(filter(r -> r["resolution"] == "element 0.5 km", table))
     vlines!(ax, [num(ref, col)]; color=:black, linestyle=:dash, linewidth=0.8, label="reference SPECFEM3D 0.5 km, 8 MPI")
-    j == 2 && axislegend(ax; position=:rt)
+    j == 2 && Legend(fig[0, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2)
+    j == 1 && xlims!(ax, 60, 8e3)
     letter!(fig, (1, j), 'a' + j - 1)
 end
 
@@ -60,6 +72,7 @@ refD = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3
 sp2 = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_flat3D_el2000m.jld2"))
 loadRun(f) = (d = load(joinpath(ROOT, "data", "dev", "cutCells", f)); haskey(d, "traces") ? d : first(values(d)))
 flex = [(r, loadRun(r["file"])) for r in flexRows]
+opt5 = [(r, loadRun(r["file"])) for r in opt5Rows]
 function windowEnd(key)
     g = case3DGrid("flat3D"); s = case3DSource("flat3D")
     line, i = split(key, "_")
@@ -82,6 +95,10 @@ for (j, line) in enumerate(("deep", "shallow"))
             lines!(ax, d["times"], i .- gain .* d["traces"][key].un; color=GREEN, linewidth=0.9,
                 linestyle=k == 1 ? :dash : :solid,
                 label=i == 1 ? "flexOPT OPT3 $(round(Int, num(r, "h_m"))) m" : nothing)
+        end
+        for (r, d) in opt5
+            lines!(ax, d["times"], i .- gain .* d["traces"][key].un; color=ORANGE, linewidth=0.9,
+                label=i == 1 ? "flexOPT OPT5 $(round(Int, num(r, "h_m"))) m" : nothing)
         end
         scatter!(ax, [windowEnd(key)], [i]; marker=:vline, markersize=8, color=:gray30)
     end

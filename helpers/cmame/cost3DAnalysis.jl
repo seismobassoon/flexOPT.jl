@@ -103,16 +103,21 @@ function main()
         d = load(joinpath(RUNS, f))
         d = haskey(d, "traces") ? d : first(values(d))
         (d isa AbstractDict && haskey(d, "volumeTime") && get(d, "case", "") == "flat3D") || continue
+        prod(d["wholeShape"]) < 50_000 && continue        # --tiny / --small test boxes
         dx = d["dx"]; dt = d["dt"]; cfl = 6000 * dt / dx
-        lg = joinpath(OUT, @sprintf("flex_dx%d_cfl%s.log", round(Int, dx), string(round(cfl; digits=3))))
+        # 17 Dec 2026: OPT5 runs (near27 predictor) store "scheme"; the first one did not (file name)
+        scheme = get(d, "scheme", f == "run3D_2e50d9e0.jld2" ? "OPT5" : "OPT3")
+        prefix = scheme == "OPT5" ? "opt5" : "flex"
+        lg = joinpath(OUT, @sprintf("%s_dx%d_cfl%s.log", prefix, round(Int, dx), string(round(cfl; digits=3))))
         isfile(lg) || (lg = joinpath(OUT, "flex_dx$(round(Int, dx))_cfl$(cfl).log"))
         tl = timeLog(lg)
         amp = maximum(abs, d["traces"]["deep_3"].un)
         e = isfinite(amp) && amp < 1e3 ? lineErrors(d["times"], d["traces"], ref) : Dict("deep" => Inf, "shallow" => Inf)
         n = prod(d["wholeShape"])
-        push!(rows, (; code="flexOPT OPT3 cut-cell", resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
+        push!(rows, (; code="flexOPT $(scheme) cut-cell", resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
             dof=3n, steps=d["steps"], threads=d["threads"],
-            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"], march_s=d["marchTime"],
+            # rows loaded from the disk cache (first OPT5 run): the time of the run that computed them
+            prep_s=d["volumeTime"] + d["geometryTime"] + (d["rowsTime"] < 10 && scheme == "OPT5" ? 3161.0 : d["rowsTime"]), march_s=d["marchTime"],
             total_s=tl.wall, maxrss_GB=tl.rss, err_deep=e["deep"], err_shallow=e["shallow"], file=f))
     end
     for (el, np) in ((2000, 1), (1000, 1), (1000, 8), (500, 8))

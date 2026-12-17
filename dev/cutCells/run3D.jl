@@ -328,8 +328,11 @@ function run3D(case)
     @printf("  cut-cell rows %.0f s (%d L entries Cerjan-weighted)\n", tRows, nWeighted)
     @printf("  memory before installing rows: %.1f GB (max RSS)\n", Sys.maxrss() / 1e9)
     # one stage at a time, the previous matrices freed before the next (17 Dec 2026: 73 GB peak at 500 m)
+    GC.gc(true)
+    @printf("  before installing: live %.1f GB (volume A+L+R %.1f GB)\n", Base.gc_live_bytes() / 1e9,
+        12 * (nnz(volume.A_unknown) + nnz(volume.L_known) + nnz(volume.R_force)) / 1e9); flush(stdout)
     system = flexOPT.installRows(volume, rows); volume = nothing; rows = nothing; GC.gc()
-    @printf("  rows installed: footprint %.1f GB\n", Base.gc_live_bytes() / 1e9)
+    @printf("  rows installed: live %.1f GB\n", Base.gc_live_bytes() / 1e9); flush(stdout)
     system = flexOPT.applyAggregation(system, aggregation); GC.gc()
     isempty(farVoid) || (system = flexOPT.pinRows(system, farVoid); GC.gc())
     @printf("  aggregation applied: live %.1f GB, max RSS %.1f GB\n", Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
@@ -488,7 +491,8 @@ function run3D(case)
         "nExtended" => length(aggregation) - nMerged, "solverIterations" => iters, "solverResiduals" => resid,
         "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
-        "steps" => steps, "threads" => Threads.nthreads())
+        "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
+        "predictor" => PREDICTOR3D)
 end
 
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,
