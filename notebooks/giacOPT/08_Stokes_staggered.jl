@@ -45,6 +45,9 @@ INK = colorant"#3d3d3d"; NEUTRAL = colorant"#e8e8e8"
 divc = cgrad([colorant"#b8501e", colorant"#f47230", NEUTRAL, colorant"#257de0", colorant"#0f4a96"])
 seqc = cgrad([colorant"#cce3fd", colorant"#519ced", colorant"#1757ac", colorant"#0e3d7e"])
 order(e) = [log2(e[i] / e[i+1]) for i in 1:length(e)-1]
+figdir = mkpath(joinpath(pwd(), "figures", "08"))   # the notebook runs in notebooks/giacOPT
+"Save a figure as figures/08/<name>.png and return it (so the notebook still shows it)."
+savefig(fig, name) = (save(joinpath(figdir, name * ".png"), fig; px_per_unit=2); fig)
 fmt(v) = join((@sprintf("%9.2e", x) for x in v))
 fmto(v) = join((@sprintf("%5.2f", x) for x in v), " ")
 schemes = [(2, :dirac, "Dirac, K = 2 (MAC)"), (2, :hat, "hat, K = 2"), (4, :dirac, "Dirac, K = 4"), (4, :hat, "hat, K = 4")]
@@ -180,7 +183,7 @@ for (row, pb) in enumerate((donea, solkz)), (col, f) in enumerate((:vx, :vy, :p)
     end
 end
 Legend(fig[3, 1:3], fig.content[1], orientation=:horizontal, framevisible=false)
-fig
+savefig(fig, "convergence_donea_solkz")
 
 # %% [markdown]
 # Both test functions converge at the target order, for the velocity and for the pressure,
@@ -210,10 +213,10 @@ function fieldFigure(pb, rows)
     Label(fig[0, 1:6], pb.name, fontsize=18, font=:bold)
     fig
 end
-fieldFigure(donea, [(2, :hat), (4, :hat)])
+savefig(fieldFigure(donea, [(2, :hat), (4, :hat)]), "fields_donea")
 
 # %%
-fieldFigure(solkz, [(2, :hat), (4, :hat)])
+savefig(fieldFigure(solkz, [(2, :hat), (4, :hat)]), "fields_solkz")
 
 # %% [markdown]
 # Donea's errors are smooth, global modes: the error is not concentrated at the walls. In
@@ -387,7 +390,7 @@ for (col, (f, vals, cmap, rng)) in enumerate((("p", c71.p, seqc, (0.0, 5.2)), ("
     poly!(ax, polys, color=vec(vals), colormap=cmap, colorrange=rng, strokewidth=0)
     Colorbar(fig[1, 2col], colormap=cmap, limits=rng, width=10)
 end
-fig
+savefig(fig, "freesurface_mapped_fields")
 
 # %% [markdown]
 # The same fields as the FEM reference in `FCFV_Geodynamics.jl/images/FreeSurfaceTest_{P,Vx,Vy}.png`
@@ -421,7 +424,7 @@ for (k, e0) in ((2, 0.05), (4, 2e-2))
     text!(ax2, Nf[3], e0 * (Nf[3] / Nf[1])^(-k), text="N⁻$(k == 2 ? "²" : "⁴")", color=INK, align=(:left, :center), fontsize=13)
 end
 Legend(fig[1, 3], ax2, framevisible=false)
-fig
+savefig(fig, "freesurface_mapped_surface_vy_and_convergence")
 
 # %% [markdown]
 # ## 7. The same free surface on a Cartesian grid: cut cells
@@ -515,7 +518,7 @@ for (col, (f, vals, cmap, rng)) in enumerate((("p", pC, seqc, (0.0, 5.2)), ("vx"
     lines!(ax, xs, hsurf.(xs), color=INK, linewidth=1)
     Colorbar(fig[1, 2col], colormap=cmap, limits=rng, width=10)
 end
-fig
+savefig(fig, "freesurface_cutcells_fields")
 
 # %%
 fig = Figure(size=(760, 420))
@@ -533,7 +536,7 @@ for (k, e0, hh) in ((2, 0.03, hCut), (3, 0.008, hCut), (4, 0.02, hMap))
     text!(ax, hh[end], e0 * (hh[end] / hh[1])^k, text="h$(k == 2 ? "²" : k == 3 ? "³" : "⁴")", color=INK, align=(:right, :top), fontsize=13)
 end
 Legend(fig[1, 2], ax, framevisible=false)
-fig
+savefig(fig, "freesurface_mapped_vs_cutcells")
 
 # %% [markdown]
 # ## 8. Discontinuous viscosity: Schmid & Podladchikov (2003)
@@ -591,7 +594,7 @@ for (col, f) in enumerate((:vx, :vy, :p))
     end
 end
 Legend(fig[2, 1:3], fig.content[1], orientation=:horizontal, framevisible=false)
-fig
+savefig(fig, "schmid_convergence")
 
 # %%
 fig = fieldFigure(schmid, [(2, :hat), (4, :hat), (2, :dirac)])
@@ -599,7 +602,7 @@ fig = fieldFigure(schmid, [(2, :hat), (4, :hat), (2, :dirac)])
 for ax in filter(c -> c isa Axis, fig.content)
     lines!(ax, 0.2cos.(θc), 0.2sin.(θc), color=INK, linewidth=0.8)
 end
-fig
+savefig(fig, "schmid_fields")
 
 # %% [markdown]
 # * With the hat and $K = 2$, velocity and pressure converge at **first order** in $L^1$. The
@@ -616,6 +619,171 @@ fig
 # plus jump conditions (continuity of $\mathbf v$ and of the traction), as planned for stage 3 of
 # `src/cutCells`, or an aligned grid; viscosity averaging is the usual cheaper remedy, but it
 # keeps first order.
+
+# %% [markdown]
+# ## 9. An interface-aware reconstruction: the jump conditions as OPT Taylor conditions
+#
+# The recipes of §8 reconstruct each field with one Taylor polynomial across the stencil,
+# while the solution has a kink in $\mathbf v$ and a jump in $p$ at $\Gamma$. The fix, in the spirit
+# of flexOPT's planned `src/cutCells` stage 3 (Ovcharenko 2015) and of the immersed interface
+# method (IIM; StagFDTools branch `iim-discontinuous-viscosity`):
+#
+# * **Each row uses the viscosity of its own side**, constant over its stencil, and reads the
+#   solution of its own side. A stencil node $m$ on the other side enters through the extension
+#   $$z_m \;\to\; z_m + \big(Z_{\rm row} - Z_{\rm other}\big)(\mathbf x_m - \mathbf x_\Gamma),\qquad z = \eta\,\mathbf v\ \text{(velocities)},\quad z = p,$$
+#   where $Z_\pm$ are Taylor polynomials of each side about the foot point $\mathbf x_\Gamma$ of the
+#   row node on $\Gamma$ (degree 2 in $\mathbf v$, 1 in $p$).
+# * **The jump conditions are linear conditions on the 30 Taylor coefficients** of
+#   $(v_x, v_y, p)$ on both sides at $\mathbf x_\Gamma$, the same objects OPT's Taylor matrices work
+#   with:
+#   - the Stokes equations on each side (2 momentum, $\nabla\cdot\mathbf v$ and its gradient): 10 rows;
+#   - $[\mathbf v] = [\partial_s\mathbf v] = [\partial_{ss}\mathbf v] = 0$ and $[\boldsymbol\sigma\mathbf n] = [\partial_s(\boldsymbol\sigma\mathbf n)] = 0$
+#     along $\Gamma$ (normal $\mathbf n$, curvature $\kappa$): 10 rows.
+#
+#   They leave a family of 10 parameters, fitted by least squares to the nodes of both sides
+#   within $2.5h$ of $\mathbf x_\Gamma$. So $Z_\pm$, and the extension, are linear in the nodal
+#   unknowns. Nothing is derived by hand: another condition (e.g. a density jump, a slip
+#   law) is another row.
+# * Body force, wall conditions and the recipes themselves are unchanged
+#   (`solveStokesInterface`, `interfaceConditions`, `interfaceFit` in the library).
+#
+# First check: the exact solution satisfies the 20 conditions (Taylor coefficients by automatic
+# differentiation just inside and just outside $\Gamma$).
+
+# %%
+FD = ExactFieldSolutions.ForwardDiff
+schmidPrm = (mm=1.0, mc=100.0, rc=0.2, gr=0.0, er=-1.0)
+function exactTaylor(xΓ; prm=schmidPrm, ε=1e-9)
+    V(x) = ExactFieldSolutions.Stokes2D_Schmid2003_V(x, prm); P(x) = ExactFieldSolutions.Stokes2D_Schmid2003_p(x, prm)
+    c = zeros(30)
+    for (s, ρ) in ((1, 1 - ε), (2, 1 + ε))
+        x = [ρ * xΓ[1], ρ * xΓ[2]]
+        for (i, f) in enumerate((:vx, :vy))
+            g = FD.gradient(y -> V(y)[i], x); H = FD.hessian(y -> V(y)[i], x)
+            for (o, v) in zip(_VO, (V(x)[i], g[1], g[2], H[1, 1], H[1, 2], H[2, 2])); c[_col(s, f, o)] = v; end
+        end
+        gp = FD.gradient(P, x)
+        for (o, v) in zip(_PO, (P(x), gp[1], gp[2])); c[_col(s, :p, o)] = v; end
+    end
+    c
+end
+ifc100 = circleInterface(0.2, 100.0, 1.0)
+condRes = maximum(θ -> (n = (cos(θ), sin(θ)); (B, rr) = interfaceConditions(ifc100, n, 5.0);
+    maximum(abs, B * exactTaylor((0.2n[1], 0.2n[2])) - rr) / maximum(abs, exactTaylor((0.2n[1], 0.2n[2])))), range(0, 2π, length=25))
+B0, _ = interfaceConditions(ifc100, (cos(0.4), sin(0.4)), 5.0)
+check("interface conditions: 20 independent rows on 30 coefficients (family of 10)", rank(B0) == 20)
+check("the exact Schmid solution satisfies them (relative residual $(@sprintf("%.0e", condRes)), from the ±1e-9 offset)", condRes < 1e-6)
+
+# %%
+schmidI = StokesProblem(name="Schmid & Podladchikov (2003), interface-aware", x0=-0.5, Lx=1.0, y0=-0.5, Ly=1.0,
+    exact=schmid.exact, bc=schmid.bc)
+for W in (:hat, :dirac)
+    t = @elapsed conv[(schmidI.name, 2, W)] = map(Ns) do N
+        r = solveStokesInterface(schmidI, N, N, ifc100; K=2, W=W)
+        N == 64 && (keep[(schmidI.name, 2, W)] = r)
+        stokesErrors(r)
+    end
+    @printf("interface-aware, %-5s K = 2: %5.1f s\n", W, t)
+end
+eI(W, f) = [getfield(x, f) for x in conv[(schmidI.name, 2, W)]]
+println("\nL1 errors for N = ", Ns, ", then orders; last column L∞ of p")
+for (W, lab) in ((:hat, "hat"), (:dirac, "Dirac")), f in (:vx, :vy, :p)
+    @printf("  interface-aware, %-5s %-2s %s   %s", lab, f, fmt(eI(W, f)), fmto(order(eI(W, f))))
+    f === :p ? @printf("   L∞ %s  orders %s\n", fmt(eI(W, :pInf)), fmto(order(eI(W, :pInf)))) : println()
+end
+@printf("\nN = 128, hat: vx %.0f× and L∞(p) %.0f× smaller than without the interface (§8)\n",
+    eS(2, :hat, :vx)[end] / eI(:hat, :vx)[end], eS(2, :hat, :pInf)[end] / eI(:hat, :pInf)[end])
+
+# %%
+for W in (:hat, :dirac)
+    o = [order(eI(W, f))[end] for f in (:vx, :vy, :p)]
+    check("interface-aware, $W: vx, vy, p converge at order ≥ 2 in L1 (last pair: $(fmto(o)))", all(>=(2.0), o))
+    oi = order(eI(W, :pInf))
+    check("interface-aware, $W: L∞(p) converges, order ≥ 1.3 on every pair ($(fmto(oi)))", all(>=(1.3), oi))
+end
+check("interface-aware, hat, N = 128: vx 50× and L∞(p) 300× smaller than without the interface",
+    eI(:hat, :vx)[end] < eS(2, :hat, :vx)[end] / 50 && eI(:hat, :pInf)[end] < eS(2, :hat, :pInf)[end] / 300)
+
+# %% [markdown]
+# Two ingredients are essential (one $N = 64$ solve each):
+# * **Extend $z = \eta\mathbf v$, not $\mathbf v$.** A row inside the stiff inclusion reads the outer
+#   nodes through the extension; the Taylor remainder of the outer (soft) solution, $O(\delta^3)$,
+#   enters that row multiplied by $\eta_{\rm in}$ if $\mathbf v$ is extended, divided by the contrast if
+#   $\eta\mathbf v$ is (the same finding as the StagFDTools IIM stress form).
+# * **Weight the fit by the viscosity of each side** (the stiff side dominates, as in
+#   Landry's IIM). Unweighted, the inner Hessian picks up the outer remainder, and
+#   $[\nabla p] = \eta_{\rm out}\nabla^2\mathbf v_{\rm out} - \eta_{\rm in}\nabla^2\mathbf v_{\rm in}$ multiplies it by $\eta_{\rm in}$.
+
+# %%
+abl = Dict(lab => stokesErrors(solveStokesInterface(schmidI, 64, 64, f; K=2, W=:hat)) for (lab, f) in
+    (("both", ifc100), ("v extended", circleInterface(0.2, 100.0, 1.0; zext=false)),
+     ("unweighted fit", circleInterface(0.2, 100.0, 1.0; zweight=false))))
+for lab in ("both", "v extended", "unweighted fit")
+    @printf("N = 64, %-15s vx L1 %.2e   p L1 %.2e   L∞(p) %.2e\n", lab, abl[lab].vx, abl[lab].p, abl[lab].pInf)
+end
+check("finding: extending v instead of η v leaves L∞(p) > 0.5 at N = 64 (η v: < 0.15)", abl["v extended"].pInf > 0.5 && abl["both"].pInf < 0.15)
+check("finding: the unweighted fit leaves L∞(p) > 0.5 at N = 64", abl["unweighted fit"].pInf > 0.5)
+
+# %% [markdown]
+# **Contrast and position.** The same errors for $\eta_c/\eta_m = 10^2, 10^3, 10^6$ (stiff
+# inclusions), and with the grid shifted off the centre of the circle. A soft inclusion
+# ($10^{-3}$) converges too, with a larger error inside the inclusion, where the velocity
+# gradient is large and the fit weights its nodes by $10^{-3}$.
+
+# %%
+contrastRuns = Dict{Tuple{Float64,Float64},Vector{NamedTuple}}()
+for (mc, sh) in ((1e3, 0.0), (1e6, 0.0), (1e2, 0.0137), (1e-3, 0.0))
+    prm = (mm=1.0, mc=mc, rc=0.2, gr=0.0, er=-1.0)
+    pbc = StokesProblem(name="Schmid, contrast", x0=-0.5 + sh, Lx=1.0, y0=-0.5 + 0.7sh, Ly=1.0,
+        exact=(x, y) -> (q = Stokes2D_Schmid2003_circle([x, y]; params=prm); (q.V[1], q.V[2], q.p)), bc=schmid.bc)
+    contrastRuns[(mc, sh)] = [stokesErrors(solveStokesInterface(pbc, N, N, circleInterface(0.2, mc, 1.0); K=2, W=:hat)) for N in (32, 64, 128)]
+    e = contrastRuns[(mc, sh)]
+    @printf("ηc/ηm = %-6.0e shift %.4f   vx L1 %s   L∞(p) %s\n", mc, sh, fmt([x.vx for x in e]), fmt([x.pInf for x in e]))
+end
+ref = conv[(schmidI.name, 2, :hat)][end]
+check("contrast 10³ and 10⁶: same errors as 10² at N = 128 (within 5 %)",
+    all(abs(contrastRuns[(mc, 0.0)][end].pInf / ref.pInf - 1) < 0.05 && abs(contrastRuns[(mc, 0.0)][end].vx / ref.vx - 1) < 0.05 for mc in (1e3, 1e6)))
+check("grid shifted off the circle centre: L∞(p) < 0.05 at N = 128", contrastRuns[(1e2, 0.0137)][end].pInf < 0.05)
+check("soft inclusion (10⁻³): vx and p converge (L∞ decreasing, L∞(p) < 0.05 at N = 128)",
+    issorted([x.vxInf for x in contrastRuns[(1e-3, 0.0)]], rev=true) && contrastRuns[(1e-3, 0.0)][end].pInf < 0.05)
+
+# %%
+fig = Figure(size=(1150, 420))
+for (col, f) in enumerate((:vx, :vy, :p))
+    ax = Axis(fig[1, col], xscale=log10, yscale=log10, xlabel="h", ylabel=col == 1 ? "L¹ error" : "",
+        title="Schmid & Podladchikov: $f", xgridvisible=false, ygridvisible=false,
+        xticks=([1/128, 1/64, 1/32, 1/16], ["1/128", "1/64", "1/32", "1/16"]))
+    scatterlines!(ax, hs, eS(2, :hat, f), color=C2, marker=:rect, markersize=10, linewidth=2, label="hat, no interface (§8)")
+    scatterlines!(ax, hs, eI(:hat, f), color=C3, marker=:circle, markersize=10, linewidth=2, label="hat, interface-aware")
+    scatterlines!(ax, hs, eI(:dirac, f), color=C1, marker=:utriangle, markersize=10, linewidth=2, linestyle=:dash, label="Dirac, interface-aware")
+    for (k, e0) in ((1, eS(2, :hat, f)[1] / 2), (2, eI(:hat, f)[1] / 3))
+        lines!(ax, hs, e0 .* (hs ./ hs[1]) .^ k, color=INK, linestyle=:dot, linewidth=1)
+        text!(ax, hs[end], e0 * (hs[end] / hs[1])^k, text=k == 1 ? "h" : "h²", color=INK, align=(:right, :top), fontsize=13)
+    end
+end
+Legend(fig[2, 1:3], fig.content[1], orientation=:horizontal, framevisible=false)
+savefig(fig, "schmid_interface_convergence")
+
+# %%
+fig = fieldFigure(schmidI, [(2, :hat), (2, :dirac)])
+for ax in filter(c -> c isa Axis, fig.content)
+    lines!(ax, 0.2cos.(θc), 0.2sin.(θc), color=INK, linewidth=0.8)
+end
+savefig(fig, "schmid_interface_fields")
+
+# %% [markdown]
+# Compared with §8 (same colour conventions, each panel its own scale): the pressure error
+# along the interface is 100× smaller ($\approx 0.1$ against $\approx 10$ at $N = 64$) and decreases with
+# $h$. It is still largest in the cells next to $\Gamma$, with one-cell changes of sign (the
+# $L^\infty$ order, ≈ 1.5, is set there); away from $\Gamma$ the errors are smooth, and the
+# velocity error no longer has a ring of maxima around the inclusion. With the
+# interface in the reconstruction the Dirac test function works as well as the hat: each
+# row now sees one constant viscosity.
+#
+# Open: degree 2 in $\mathbf v$ caps the scheme at order 2 ($K = 4$ needs degree 4, i.e. two more
+# tangential derivatives of the conditions); a general level set (normals and curvature from
+# $\varphi$, not from the circle); stencils with two crossings (thin layers); the soft inclusion's
+# larger error constant; a body force with a density jump (one more row, untested).
 
 # %% [markdown]
 # ## Summary
@@ -645,7 +813,14 @@ fig
 # * Linear algebra: UMFPACK needs full partial pivoting on these saddle-point matrices.
 # * Discontinuous viscosity (Schmid & Podladchikov inclusion, not meshed): the hat $K = 2$
 #   converges at first order (pressure not in $L^\infty$), $K = 4$ is no better and the Dirac
-#   schemes do not converge. Next: an interface-aware reconstruction.
+#   schemes do not converge.
+# * With the **jump conditions written as linear conditions on the two sides' Taylor
+#   coefficients** at the interface (Stokes equations on each side, continuity of
+#   $\mathbf v$, $\partial_s\mathbf v$, $\partial_{ss}\mathbf v$, $\boldsymbol\sigma\mathbf n$, $\partial_s(\boldsymbol\sigma\mathbf n)$), a weighted fit
+#   of the remaining 10 parameters, and the extension of $\eta\mathbf v$ across $\Gamma$, the
+#   same recipes converge at order 2 in $L^1$ and $\approx 1.5$ in $L^\infty(p)$, for the hat and the
+#   Dirac, independently of the contrast ($10^2$–$10^6$): at $N = 128$, $L^\infty(p)$ is 400×
+#   smaller than without the interface.
 
 # %%
 summary()

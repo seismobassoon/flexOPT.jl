@@ -555,3 +555,231 @@ end
 
 "Value of field f at fine index (I, J) of a cut-cell solution (walls: 0; absent: NaN)."
 cutValue(r, f, I, J) = (k = get(r.id, (f, I, J), 0); k > 0 ? r.sol[k] : f !== :p ? 0.0 : NaN)
+
+# ================================================================== material interfaces
+#
+# Piecewise-constant viscosity with a sharp interface Γ that the grid does not follow
+# (flexOPT's src/cutCells stage 3, Ovcharenko 2015 §3.3.1, in OPT form).
+#
+# Every row uses the viscosity of its own side, constant over the stencil, and reads the
+# field of its own side: a stencil node m on the other side enters through the extension
+#     z_m  →  z_m + (Z_row − Z_other)(x_m − x_Γ),   z = η v (velocities), z = p (pressure),
+# i.e. v_m → (η_o/η_r) v_m + (P_row − (η_o/η_r) P_other)(x_m − x_Γ): the Taylor remainder of
+# the other side enters divided by the contrast (extending v itself multiplies it by it),
+# where P± are Taylor polynomials of (vx, vy, p) of each side about the foot point x_Γ of the
+# row node on Γ. P± are not fitted separately: they are tied together by linear conditions
+# on their Taylor coefficients at x_Γ,
+#   * the Stokes equations on each side (momentum, ∇·v and its gradient),
+#   * continuity of v, ∂s v, ∂ss v along Γ and of the traction σn and ∂s(σn),
+# which leave a family of 10 parameters (degree 2 in v, 1 in p); the family is fitted by least
+# squares to the nodes of both sides near x_Γ. The jump P_row − P_other is then a linear
+# function of nodal unknowns (no hand-derived jump formulas; a new condition is a new row).
+
+"Interface: φ < 0 on side 1 (η[1], g[1]), φ ≥ 0 on side 2; `foot(x, y)` → (xΓ, yΓ, n, κ) with n along ∇φ."
+Base.@kwdef struct Interface
+    phi::Function
+    foot::Function
+    eta::NTuple{2,Float64}
+    g::NTuple{2,NTuple{2,Float64}} = ((0.0, 0.0), (0.0, 0.0))
+    R::Float64 = 2.5          # fit radius, in cells
+    pweight::Float64 = 1.0    # weight of the pressure data (× h/η of the node's side)
+    zweight::Bool = true      # weight the data of each side by its η (fit z = η v): the stiff side dominates
+    zext::Bool = true         # extend z = η v (false: extend v itself, for comparison)
+    exactFit::Union{Nothing,Function} = nothing    # diagnostic: (xΓ, n) → exact 30 coefficients [P1; P2]
+end
+
+"Circle of radius rc centred at (x0, y0): φ = r − rc, n outward, κ = 1/rc."
+circleInterface(rc, ηin, ηout; x0=0.0, y0=0.0, kw...) = Interface(; phi=(x, y) -> hypot(x - x0, y - y0) - rc,
+    foot=(x, y) -> (r = hypot(x - x0, y - y0); n = ((x - x0) / r, (y - y0) / r); (x0 + rc * n[1], y0 + rc * n[2], n, 1 / rc)),
+    eta=(ηin, ηout), kw...)
+
+const _VO = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))   # Taylor orders of v
+const _PO = ((0, 0), (1, 0), (0, 1))                           # Taylor orders of p
+_kern2(δ, o) = δ[1]^o[1] * δ[2]^o[2] / (factorial(o[1]) * factorial(o[2]))
+_fieldIdx(f) = f === :vx ? 1 : f === :vy ? 2 : 3
+
+"Column of coefficient (side s, field f, order o) in the 30-vector [side 1: vx vy p | side 2: vx vy p]."
+function _col(s, f, o)
+    base = (s - 1) * 15
+    f === :vx ? base + findfirst(==(o), _VO) : f === :vy ? base + 6 + findfirst(==(o), _VO) : base + 12 + findfirst(==(o), _PO)
+end
+
+"""
+    interfaceConditions(iface, n, κ) -> (B, r)
+
+Linear conditions B c = r on the 30 Taylor coefficients at a point of Γ with unit normal n
+(from side 1 to side 2) and curvature κ (dt/ds = −κ n, dn/ds = κ t).
+"""
+function interfaceConditions(iface::Interface, n, κ)
+    t = (-n[2], n[1])
+    rows = Vector{Vector{Float64}}(); rhs = Float64[]
+    newrow() = zeros(30)
+    vf = (:vx, :vy)
+    d1(k) = k == 1 ? (1, 0) : (0, 1)
+    d2(k, l) = k == l ? (k == 1 ? (2, 0) : (0, 2)) : (1, 1)
+    # side functionals, as (vector, constant); jump = side 2 − side 1
+    function add!(row, s, f, o, c); row[_col(s, f, o)] += c; row; end
+    for s in 1:2                                        # Stokes equations on each side
+        η = iface.eta[s]; g = iface.g[s]
+        r = newrow(); add!(r, s, :vx, (2, 0), 2η); add!(r, s, :vx, (0, 2), η); add!(r, s, :vy, (1, 1), η); add!(r, s, :p, (1, 0), -1.0)
+        push!(rows, r); push!(rhs, g[1])
+        r = newrow(); add!(r, s, :vx, (1, 1), η); add!(r, s, :vy, (2, 0), η); add!(r, s, :vy, (0, 2), 2η); add!(r, s, :p, (0, 1), -1.0)
+        push!(rows, r); push!(rhs, g[2])
+        r = newrow(); add!(r, s, :vx, (1, 0), 1.0); add!(r, s, :vy, (0, 1), 1.0); push!(rows, r); push!(rhs, 0.0)
+        r = newrow(); add!(r, s, :vx, (2, 0), 1.0); add!(r, s, :vy, (1, 1), 1.0); push!(rows, r); push!(rhs, 0.0)
+        r = newrow(); add!(r, s, :vx, (1, 1), 1.0); add!(r, s, :vy, (0, 2), 1.0); push!(rows, r); push!(rhs, 0.0)
+    end
+    jump(fill!) = (r = newrow(); fill!(r, 2, 1.0); fill!(r, 1, -1.0); push!(rows, r); push!(rhs, 0.0))
+    for (i, f) in enumerate(vf)
+        jump((r, s, σ) -> add!(r, s, f, (0, 0), σ))                                       # [v] = 0
+        jump((r, s, σ) -> (for k in 1:2; add!(r, s, f, d1(k), σ * t[k]); end))            # [∂s v] = 0
+        jump((r, s, σ) -> (for k in 1:2, l in 1:2; add!(r, s, f, d2(k, l), σ * t[k] * t[l]); end;   # [∂ss v] = 0
+                           for k in 1:2; add!(r, s, f, d1(k), -σ * κ * n[k]); end))
+    end
+    # σ_ij = −p δij + η (∂j v_i + ∂i v_j);  traction T_i = σ_ij n_j
+    function sigma!(r, s, i, j, c)            # add c σ_ij
+        η = iface.eta[s]
+        i == j && add!(r, s, :p, (0, 0), -c)
+        add!(r, s, vf[i], d1(j), c * η); add!(r, s, vf[j], d1(i), c * η)
+    end
+    function dsigma!(r, s, i, j, c)           # add c t·∇σ_ij
+        η = iface.eta[s]
+        for k in 1:2
+            i == j && add!(r, s, :p, d1(k), -c * t[k])
+            add!(r, s, vf[i], d2(k, j), c * η * t[k]); add!(r, s, vf[j], d2(k, i), c * η * t[k])
+        end
+    end
+    for i in 1:2
+        jump((r, s, σ) -> (for j in 1:2; sigma!(r, s, i, j, σ * n[j]); end))                          # [T_i] = 0
+        jump((r, s, σ) -> (for j in 1:2; dsigma!(r, s, i, j, σ * n[j]); sigma!(r, s, i, j, σ * κ * t[j]); end))  # [∂s T_i] = 0
+    end
+    (reduce(vcat, transpose.(rows)), rhs)
+end
+
+"""
+    interfaceFit(iface, gr, xy, xΓ, n, κ, h, sideOf) -> (c0, G, cols)
+
+Two-sided Taylor reconstruction at x_Γ: the 30 coefficients [P1; P2] (each vx(6), vy(6),
+p(3)) as an affine function of the unknowns `cols`: c = c0 + G * u[cols].
+"""
+function interfaceFit(iface::Interface, gr, xy, xΓ, n, κ, h, sideOf)
+    B, r = interfaceConditions(iface, n, κ)
+    c0 = pinv(B) * r
+    N = nullspace(B)
+    size(N, 2) == 10 || error("interface conditions: null space of dimension $(size(N, 2)), expected 10")
+    # data: nodes of vx, vy, p within R h of x_Γ, both sides
+    rowsA = Vector{Vector{Float64}}(); w = Float64[]; cols = Int[]
+    for f in (:vx, :vy, :p), (k, nd) in enumerate(gr.nodes)
+        nd[1] === f || continue
+        x = xy[nd[2]+1, nd[3]+1]; δ = (x[1] - xΓ[1], x[2] - xΓ[2])
+        hypot(δ...) <= iface.R * h || continue
+        s = sideOf(x...)
+        a = zeros(30)
+        for o in (f === :p ? _PO : _VO); a[_col(s, f, o)] = _kern2(δ, o); end
+        push!(rowsA, a); push!(cols, k)
+        ws = iface.zweight ? iface.eta[s] : 1.0
+        push!(w, ws * (f === :p ? iface.pweight * h / iface.eta[s] : 1.0))
+    end
+    A = reduce(vcat, transpose.(rowsA))
+    W = Diagonal(w)
+    # c = c0 + N θ, θ = argmin |W (A (c0 + N θ) − u)|  →  θ = M (u − A c0), M = pinv(W A N) W
+    M = pinv(W * A * N) * W
+    cG = N * M                       # 30 × ndata
+    cc0 = c0 - cG * (A * c0)
+    (cc0, cG, cols)
+end
+
+"""
+    solveStokesInterface(pb, Nx, Ny, iface; K=2, W=:hat) -> NamedTuple
+
+Cartesian grid, viscosity iface.eta per side (pb.eta is not used), body force iface.g per
+side; stencil nodes across Γ extended with the two-sided reconstruction (see above).
+Interface away from the walls. Same output as `solveStokes`.
+"""
+function solveStokesInterface(pb::StokesProblem, Nx, Ny, iface::Interface; K=2, W=:hat, qrule=true)
+    gr = stokesGrid(pb, Nx, Ny); X = 2Nx; Y = 2Ny; bc = pb.bc
+    nodeN(col, q) = qrule ? nodeCount(col, q, K) : (col ? K + 1 : K)
+    hfx = pb.Lx / X; hfy = pb.Ly / Y; h = 2max(hfx, hfy)
+    xy = [(pb.x0 + I * hfx, pb.y0 + J * hfy) for I in 0:X, J in 0:Y]
+    geo = [(p[1], p[2], 1.0, 0.0, 1.0) for p in xy]
+    ext = pb.exact === nothing ? nothing : [pb.exact(p...) for p in xy]
+    value(f, I, J) = ext === nothing ? 0.0 : ext[I+1, J+1][_fieldIdx(f)]
+    sideOf(x, y) = iface.phi(x, y) < 0 ? 1 : 2
+    n = length(gr.nodes)
+    mult = !any(==(:free), bc)
+    Is = Int[]; Js = Int[]; Vs = Float64[]; b = zeros(n + mult)
+    jumps = Dict{Tuple{Int,Int},Any}(); nCut = Ref(0)
+    function jumpAt(I, J)          # cached per row node
+        get!(jumps, (I, J)) do
+            nCut[] += 1
+            x = xy[I+1, J+1]; fx = iface.foot(x...)
+            (xΓ=(fx[1], fx[2]), J=iface.exactFit === nothing ?
+                interfaceFit(iface, gr, xy, (fx[1], fx[2]), fx[3], fx[4], h, sideOf) :
+                (iface.exactFit((fx[1], fx[2]), fx[3]), zeros(30, 0), Int[]))
+        end
+    end
+    for (row, (f, I, J)) in enumerate(gr.nodes)
+        comp = f === :p ? 0 : _component(f)
+        terms = f === :vx ? XMOM : f === :vy ? YMOM : CONT
+        sr = sideOf(xy[I+1, J+1]...); η = iface.eta[sr]
+        for (fld, kind, s, D, fn) in terms
+            av = gr.avail[fld]
+            qx = (kind === :flux && s == 1) + (D == 1); qy = (kind === :flux && s == 2) + (D == 2)
+            nx = pickNodes(av[1], I, nodeN(I in av[1], qx), X)
+            ny = pickNodes(av[2], J, nodeN(J in av[2], qy), Y)
+            rec = numRecipe(kind, s, D, nx, ny, nothing, nothing, W)
+            scale = (kind === :flux ? (s == 1 ? hfx : hfy) : 1.0) * (D == 1 ? hfx : D == 2 ? hfy : 1.0)
+            for (db, ws) in rec
+                c = sum(w for (_, w, _) in ws) * fn(η, 1.0, 0.0, 1.0) / scale
+                iszero(c) && continue
+                Im, Jm = I + db[1], J + db[2]
+                col = gr.id[fld][Im+1, Jm+1]
+                sm = sideOf(xy[Im+1, Jm+1]...)
+                ratio = (iface.zext && sm != sr && fld !== :p) ? iface.eta[sm] / η : 1.0
+                if col > 0
+                    push!(Is, row); push!(Js, col); push!(Vs, c * ratio)
+                else
+                    b[row] -= c * ratio * value(fld, Im, Jm)
+                end
+                if sm != sr                          # extension: + (P_row − ratio P_other)(x_m)
+                    col > 0 || error("interface too close to a wall")
+                    jr = jumpAt(I, J); xΓ = jr.xΓ; (c0, G, cols) = jr.J
+                    δ = (xy[Im+1, Jm+1][1] - xΓ[1], xy[Im+1, Jm+1][2] - xΓ[2])
+                    off = fld === :vx ? 0 : fld === :vy ? 6 : 12
+                    ords = fld === :p ? _PO : _VO
+                    e = zeros(30)
+                    for (k, o) in enumerate(ords)
+                        K_ = _kern2(δ, o)
+                        e[(sr-1)*15+off+k] += K_; e[(sm-1)*15+off+k] -= ratio * K_
+                    end
+                    wts = c * (transpose(e) * G)
+                    for (k, cl) in enumerate(cols)
+                        iszero(wts[k]) || (push!(Is, row); push!(Js, cl); push!(Vs, wts[k]))
+                    end
+                    b[row] -= c * dot(e, c0)
+                end
+            end
+        end
+        if comp > 0                                  # body force of the row's side
+            av = gr.avail[f]
+            nx = pickNodes(av[1], I, K + 1, X); ny = pickNodes(av[2], J, K + 1, Y)
+            Γ = sum(sum(w for (_, w, _) in ws) for (_, ws) in numRecipe(:rem, 0, 0, nx, ny, nothing, nothing, W))
+            b[row] += Γ * iface.g[sr][comp]
+        end
+    end
+    pidx = [k for (k, nd) in enumerate(gr.nodes) if nd[1] === :p]
+    if mult
+        for k in pidx
+            push!(Is, k); push!(Js, n + 1); push!(Vs, 1.0); push!(Is, n + 1); push!(Js, k); push!(Vs, 1.0)
+        end
+        b[n+1] = ext === nothing ? 0.0 : sum(value(:p, gr.nodes[k][2], gr.nodes[k][3]) for k in pidx)
+    end
+    A = sparse(Is, Js, Vs, n + mult, n + mult)
+    ctl = SparseArrays.UMFPACK.get_umfpack_control(Float64, Int)
+    ctl[SparseArrays.UMFPACK.JL_UMFPACK_PIVOT_TOLERANCE] = 1.0
+    ctl[SparseArrays.UMFPACK.JL_UMFPACK_SYM_PIVOT_TOLERANCE] = 1.0
+    x = lu(A; control=ctl) \ b
+    res = norm(A * x - b) / max(norm(b), 1e-300)
+    res < 1e-8 || error("sparse solve failed: relative residual $res")
+    (sol=x[1:n], gr=gr, xy=xy, geo=geo, ext=ext, pb=pb, K=K, W=W, A=A, b=b, ncut=nCut[])
+end
