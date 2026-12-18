@@ -28,9 +28,11 @@
 #    beat the FD stencils of the same order.
 # 5. Limiting the 4th-order OPT flux with van Leer's φ: the result is 2nd order and not
 #    oscillation-free. Keeping OPT accuracy away from shocks needs another kind of limiter.
+# 6. That limiter, OPT5 + a-posteriori MOOD: order reduced only at the shock.
+# 7. Sign changes: Godunov flux; MOOD with an entropy check to open transonic rarefactions.
 #
-# All tests have $u > 0$ everywhere, so "upwind" means "from the left". With sign changes,
-# the upwind flux becomes the Godunov flux.
+# Sections 1–7 have $u > 0$ everywhere, so "upwind" means "from the left". Section 8 lets $u$
+# change sign: Godunov flux, transonic rarefaction and shock, and an entropy check in MOOD.
 
 # %%
 include("nbsetup.jl")
@@ -397,8 +399,10 @@ using SparseArrays
 struct MOOD <: Scheme
     name::String
     high::LinearFlux     # OPT recipe (order 4)
-    low::Limited         # van Leer, built from OPT stencils
+    low::Scheme          # van Leer, built from OPT stencils
+    entropyTol::Float64  # entropy-production detector κ (§8); Inf = off
 end
+MOOD(name, high, low) = MOOD(name, high, low, Inf)
 
 "Troubled cells of the candidate v (relaxed DMP + smooth-extremum test on u)."
 function troubled(v, U, N)
@@ -436,10 +440,19 @@ function moodEuler(u, dt, s::MOOD, h, bc)
             R = sparse(I_, J_, V_, N, N) \ R
         end
         v = u .+ dt .* R
-        new = troubled(v, U, N) .& .!bad
+        new = troubled(v, U, N)
+        isfinite(s.entropyTol) && (new .|= entropyProduction(U, R, s.high, h, N) .>
+            [max(s.entropyTol * abs(U[NG+i+1] - U[NG+i-1])^3 / h, 1e-2) for i in 1:N])
+        new .&= .!bad
         any(new) || return v, bad
         bad .|= new
     end
+end
+
+"Entropy production u_i R_i + (Ψ_{i+1/2} - Ψ_{i-1/2})/h of η = u²/2, ψ = u³/3, Ψ from the OPT interface weights (used in §8)."
+function entropyProduction(U, R, high, h, N)
+    Ψ = [sum(w * U[NG+j+k]^3 / 3 for (k, w) in high.g) for j in 0:N]
+    return [U[NG+i] * R[i] + (Ψ[i+1] - Ψ[i]) / h for i in 1:N]
 end
 
 "SSP-RK3 with MOOD in every stage; returns u and the troubled (x-index, t) pairs."
@@ -585,6 +598,221 @@ text!(ax2, 0.02, 1 / π, text="breaking time 1/π", align=(:left, :bottom), colo
 fig
 
 # %% [markdown]
+# ## 8. Sign changes: the Godunov flux
+#
+# So far $u > 0$ everywhere, so "upwind" meant "from the left", and the OPT upwind stencil
+# (Dirac at the right node) was the exact upwind flux $G_{i+1/2} = F(u_i)$. When $u$
+# changes sign the upwind direction changes, and at a **sonic point** ($F'(u) = u = 0$)
+# there is an extra condition: the entropy condition selects which weak solution is
+# physical. The schemes:
+# * **Murman–Roe**: the naive generalisation. Take the OPT upwind stencil on the side given by
+#   the sign of $a_{i+1/2} = (u_i + u_{i+1})/2$, i.e. $G = F(u_i)$ if $a \ge 0$, else
+#   $F(u_{i+1})$. This is conservative, but it lets entropy-violating **expansion shocks** through.
+# * **Godunov**: $G = \min_{u_i \le u \le u_{i+1}} F$ if $u_i \le u_{i+1}$, else
+#   $\max_{u_{i+1} \le u \le u_i} F$. Equal to the OPT upwind flux when $u > 0$, and it
+#   opens a transonic rarefaction ($G = F(0) = 0$).
+# * **van Leer, Godunov-based**: $G = G^{\rm God} + \varphi(r)\,(G^{\rm c} - G^{\rm God})$, with
+#   $G^{\rm c}$ the OPT central flux, and $r$ taken on the upwind side of $a_{i+1/2}$. For
+#   $u > 0$ this is exactly the van Leer scheme of §3.
+# * **OPT5 + MOOD** with the Godunov-based van Leer flux as fallback. The maximum-principle
+#   check of §7 is **not enough** here: across a stationary expansion shock $-1 \,|\, 1$
+#   every OPT flux equals $F(\pm 1) = \tfrac12$, nothing moves, and no new extremum
+#   appears. So a second check is added: the **entropy production** of the candidate,
+#   $E_i = u_i \dot u_i + (\Psi_{i+1/2} - \Psi_{i-1/2})/h$ for $\eta = u^2/2$, $\psi = u^3/3$
+#   ($\Psi$ with the same OPT interface weights). It is $O(h^4)$ in smooth flow, negative at
+#   an admissible shock, and $\approx [\![u]\!]^3/(12h) > 0$ at an expansion shock. A cell is
+#   troubled if $E_i > \max(\kappa\,|u_{i+1} - u_{i-1}|^3/h,\ 10^{-2})$ with $\kappa = 10^{-2}$.
+#   Each bound alone is not enough. The fixed one ($10^{-2}$) flags the steep, still smooth
+#   wave on coarse grids, and with the hat recipe from $t = 0$. The scaled one tends to 0
+#   at smooth extrema, where the $O(h^4)$ entropy error then exceeds it.
+
+# %%
+godunov(a, b) = a <= b ? (a > 0 ? burgersFlux(a) : b < 0 ? burgersFlux(b) : 0.0) : max(burgersFlux(a), burgersFlux(b))
+murmanRoe(a, b) = (a + b) / 2 >= 0 ? burgersFlux(a) : burgersFlux(b)
+struct TwoPoint <: Scheme; name::String; flux::Function; end
+struct VanLeerGodunov <: Scheme; name::String; central::Vector{Pair{Int,Float64}}; end
+interfaceFluxes(U, s::TwoPoint, N) = [s.flux(U[NG+j], U[NG+j+1]) for j in 0:N]
+function interfaceFluxes(U, s::VanLeerGodunov, N)
+    map(0:N) do j
+        uj, ur = U[NG+j], U[NG+j+1]; Δ = ur - uj
+        Gg = godunov(uj, ur)
+        Δup = (uj + ur) / 2 >= 0 ? uj - U[NG+j-1] : U[NG+j+2] - ur
+        φ = Δ == 0 ? (Δup == 0 ? 1.0 : 2.0) : φvanLeer(Δup / Δ)
+        Gg + φ * (G(U, s.central, j) - Gg)
+    end
+end
+
+murman = TwoPoint("Murman–Roe", murmanRoe)
+godunovS = TwoPoint("Godunov", godunov)
+vlG = VanLeerGodunov("van Leer (Godunov)", fw(interfaceWeights(central.d)))
+moodG_DMP = MOOD("OPT5 Dirac + MOOD (DMP only)", schemes["central FD4 (OPT5 Dirac)"], vlG)
+moodG = MOOD("OPT5 Dirac + MOOD (DMP + entropy)", schemes["central FD4 (OPT5 Dirac)"], vlG, 1e-2)
+moodGhat = MOOD("OPT5 hat + MOOD (DMP + entropy)", schemes["OPT5 hat"], vlG, 1e-2)
+run8(s::MOOD, u0, h, T, bc; kw...) = solveMOOD(s, u0, h, T, bc; kw...).u
+run8(s, u0, h, T, bc; kw...) = solve(s, u0, h, T, bc; kw...)
+
+h, x = grid(400); u0 = [xi < x0 ? 2.0 : 1.0 for xi in x]
+check("Godunov = OPT upwind flux and van Leer (Godunov) = van Leer of §3 when u > 0 (same solution, N = 400)",
+    solve(godunovS, u0, h, T, (2.0, 1.0)) ≈ res[("upwind, conservative", 400)] && solve(vlG, u0, h, T, (2.0, 1.0)) ≈ res[("van Leer", 400)])
+
+# %% [markdown]
+# ### Transonic rarefaction, $u_L = -1$, $u_R = 1$
+#
+# Exact solution: $u = -1$, $(x - x_0)/t$, $1$ (fan from $x_0 = 0.5$). The step itself is a weak
+# solution too (an expansion shock, speed $(u_L + u_R)/2 = 0$), but it violates the entropy
+# condition. $L^1$ error at $T = 0.3$.
+
+# %%
+x0r, Tr = 0.5, 0.3
+rarefaction(x) = clamp((x - x0r) / Tr, -1.0, 1.0)
+signSet = [murman, godunovS, vlG, schemes["central FD4 (OPT5 Dirac)"], moodG_DMP, moodG, moodGhat]
+rare = Dict{String,Vector{Float64}}(); eRare = Dict{String,Float64}()
+@printf("%-36s %6s %10s %8s %8s\n", "scheme", "N", "L1 error", "max", "min")
+for s in signSet
+    local h, x, u
+    h, x = grid(400)
+    rare[s.name] = u = run8(s, [xi < x0r ? -1.0 : 1.0 for xi in x], h, Tr, (-1.0, 1.0))
+    eRare[s.name] = h * sum(abs, u .- rarefaction.(x))
+    @printf("%-36s %6d %10.2e %8.4f %8.4f\n", s.name, 400, eRare[s.name], maximum(u), minimum(u))
+end
+
+# %%
+check("Murman–Roe: keeps the entropy-violating expansion shock (L1 error > 0.2)", eRare["Murman–Roe"] > 0.2)
+check("unlimited OPT5 and OPT5 + MOOD with the DMP check only: expansion shock kept (L1 > 0.2)",
+    eRare["central FD4 (OPT5 Dirac)"] > 0.2 && eRare[moodG_DMP.name] > 0.2)
+for n in ("Godunov", vlG.name, moodG.name, moodGhat.name)
+    check("$n: opens the rarefaction fan (L1 error < 0.02, vs 0.3 for the expansion shock)", eRare[n] < 0.02)
+end
+check("van Leer (Godunov) and OPT5 + MOOD more accurate than Godunov on the fan",
+    eRare[vlG.name] < eRare["Godunov"] && eRare[moodG.name] < eRare["Godunov"])
+
+# %% [markdown]
+# ### Transonic shock, $u_L = 1$, $u_R = -\tfrac12$
+#
+# Shock speed $s = (u_L + u_R)/2 = \tfrac14$; from $x_0 = 0.4$, at $x = 0.5$ at $T = 0.4$.
+# Position from the mass, as in §3.
+
+# %%
+uLs, uRs, x0s, Tsh = 1.0, -0.5, 0.4, 0.4
+xsS = x0s + (uLs + uRs) / 2 * Tsh
+@printf("%-36s %6s %14s %7s %8s %8s\n", "scheme", "N", "x_s (mass)", "width", "max", "min")
+shock8 = Dict{String,Vector{Float64}}(); blewUp = Dict{Tuple{String,Int},Bool}()
+for s in signSet, N in (200, 800)
+    local h, x, u, u0
+    h, x = grid(N); u0 = [xi < x0s ? uLs : uRs for xi in x]
+    u = try
+        run8(s, u0, h, Tsh, (uLs, uRs))
+    catch err
+        println(rpad(s.name, 36), " ", lpad(N, 6), "   ", sprint(showerror, err)); blewUp[(s.name, N)] = true
+        continue
+    end
+    N == 200 && (shock8[s.name] = u)
+    xs = x0s + h * (sum(u) - sum(u0)) / (uLs - uRs)
+    w = count(v -> 0.05 < (v - uRs) / (uLs - uRs) < 0.95, u)
+    @printf("%-36s %6d %14.10f %7d %8.4f %8.4f\n", s.name, N, xs, w, maximum(u), minimum(u))
+    if N == 800 && s in (godunovS, vlG, moodG, moodGhat)
+        check("$(s.name): transonic shock at the exact position, no oscillation",
+            abs(xs - xsS) < 1e-12 && maximum(u) <= uLs + 1e-3 && minimum(u) >= uRs - 1e-3)
+    end
+end
+
+# %%
+check("unlimited OPT5 on the transonic shock: oscillates at N = 200 and blows up at N = 800",
+    maximum(shock8["central FD4 (OPT5 Dirac)"]) > uLs + 0.1 && get(blewUp, ("central FD4 (OPT5 Dirac)", 800), false))
+check("OPT5 + MOOD with the DMP check alone is enough at a transonic *shock* (the entropy check is for rarefactions)",
+    maximum(shock8[moodG_DMP.name]) <= uLs + 1e-3 && minimum(shock8[moodG_DMP.name]) >= uRs - 1e-3)
+
+# %% [markdown]
+# ### Smooth wave with sign changes, then breaking
+#
+# $u_0 = \tfrac14 + \sin 2\pi x$ (periodic) breaks at $t_b = 1/(2\pi) \approx 0.16$. Before
+# that ($T = 0.1$) the convergence orders are measured, with the time stepping of §7. At
+# $T = 0.1$ the front is already steep ($|u_x| \approx 17$, about 2–3 cells on the coarsest grids).
+# There the entropy check does flag cells: for N ≤ 80 with the Dirac recipe, and for
+# N ≤ 160 with the hat. On finer grids nothing is flagged and the scheme is OPT5.
+
+# %%
+u0w(x) = 0.25 + sinpi(2x); du0w(x) = 2π * cospi(2x)
+function exactW(x, t)
+    ξ = x
+    for _ in 1:80
+        g = ξ + t * u0w(ξ) - x; ξ -= g / (1 + t * du0w(ξ)); abs(g) < 1e-15 && break
+    end
+    return u0w(ξ)
+end
+Tw = 0.1; eW = Dict{String,Vector{Float64}}(); flagsW = Dict{String,Vector{Int}}()
+for s in (godunovS, vlG, moodG, moodGhat)
+    eW[s.name] = map(Ns) do N
+        local h, x
+        h, x = grid(N)
+        if s isa MOOD
+            r = solveMOOD(s, u0w.(x), h, Tw, :periodic; dtOf=dtSmooth(h))
+            push!(get!(flagsW, s.name, Int[]), r.nflag); u = r.u
+        else
+            u = ssprk3(s, u0w.(x), h, Tw, :periodic, dtSmooth(h))
+        end
+        h * sum(abs, u .- exactW.(x, Tw))
+    end
+    @printf("%-36s %s   orders %s\n", s.name, join((@sprintf("%9.2e", e) for e in eW[s.name])), join((@sprintf("%5.2f", o) for o in order(eW[s.name])), " "))
+end
+for (n, f) in flagsW; println("troubled cell-stages per N ($(join(Ns, ", "))), $n: ", f); end
+
+# %%
+check("Godunov: order 1", abs(order(eW["Godunov"])[end] - 1) < 0.1)
+check("van Leer (Godunov): order ≈ 2 (≥ 1.8; the limiter clips at the extrema)", order(eW[vlG.name])[end] > 1.8)
+for s in (moodG, moodGhat)
+    check("$(s.name): no cell flagged for N ≥ 320, order 4 between the two finest grids",
+        all(==(0), flagsW[s.name][4:end]) && abs(order(eW[s.name])[end] - 4) < 0.15)
+end
+
+# %%
+Nb8, Tb8 = 200, 0.45
+h, x = grid(Nb8)
+rb8 = solveMOOD(moodG, u0w.(x), h, Tb8, :periodic; record=true)
+ub8 = solve(schemes["central FD4 (OPT5 Dirac)"], u0w.(x), h, Tb8, :periodic)
+hf, xfine = grid(16Nb8); uref8 = solve(vlG, u0w.(xfine), hf, Tb8, :periodic)
+@printf("after breaking: troubled cells from t = %.4f (t_b = %.4f); u in [%.4f, %.4f], reference [%.4f, %.4f]\n",
+    minimum(last.(rb8.flags)), 1 / 2π, extrema(rb8.u)..., extrema(uref8)...)
+check("OPT5 + MOOD after breaking: no oscillation (within the reference range ± 10⁻³)",
+    minimum(rb8.u) >= minimum(uref8) - 1e-3 && maximum(rb8.u) <= maximum(uref8) + 1e-3)
+check("no troubled cell well before breaking (t < 0.8 t_b)", minimum(last.(rb8.flags)) > 0.8 / 2π)
+uref8avg = [sum(uref8[16(i-1)+1:16i]) / 16 for i in 1:Nb8]   # reference averaged onto the N = 200 grid
+away = (grid(Nb8)[2] .< 0.55) .| (grid(Nb8)[2] .> 0.66)
+check("OPT5 + MOOD after breaking: TV ≤ TV(reference) and |u − u_ref| < 10⁻³ away from the shock (no hidden wiggles)",
+    TV(rb8.u) <= TV(uref8) && maximum(abs.(rb8.u .- uref8avg)[away]) < 1e-3)
+
+# %%
+fig = Figure(size=(900, 720))
+ax1 = Axis(fig[1, 1], xlabel="x", ylabel="u", title="transonic rarefaction, N = 400, T = 0.3",
+    xgridvisible=false, ygridvisible=false, limits=((0.2, 0.8), (-1.15, 1.15)))
+xr = range(0.2, 0.8, length=601)
+lines!(ax1, xr, rarefaction.(xr), color=INK, linewidth=2, label="exact")
+h, x = grid(400)
+for (n, c, m) in ((murman.name, C1, :circle), (godunovS.name, C2, :rect), (moodG.name, C3, :utriangle))
+    scatterlines!(ax1, x, rare[n], color=c, linewidth=2, markersize=5, marker=m, label=n)
+end
+axislegend(ax1, position=:lt, framevisible=false, labelsize=11)
+ax2 = Axis(fig[1, 2], xlabel="x", ylabel="u", title="transonic shock, N = 200, T = 0.4 (exact at x = 0.5)",
+    xgridvisible=false, ygridvisible=false, limits=((0.4, 0.6), (-0.7, 1.2)))
+h, x = grid(200)
+lines!(ax2, [0.4, 0.5, 0.5, 0.6], [uLs, uLs, uRs, uRs], color=INK, linewidth=2)
+for (n, c, m) in ((godunovS.name, C2, :rect), (vlG.name, C4, :diamond), (moodG.name, C3, :utriangle))
+    scatterlines!(ax2, x, shock8[n], color=c, linewidth=2, markersize=7, marker=m, label=n)
+end
+axislegend(ax2, position=:lb, framevisible=false, labelsize=11)
+ax3 = Axis(fig[2, 1], xlabel="x", ylabel="u", title="u₀ = 1/4 + sin 2πx at T = 0.45, N = 200", xgridvisible=false, ygridvisible=false)
+h, x = grid(Nb8)
+lines!(ax3, xfine, uref8, color=INK, linewidth=2, label="reference (van Leer, N = 3200)")
+lines!(ax3, x, ub8, color=C1, linewidth=1.5, label="OPT5 Dirac (no limiting)")
+scatterlines!(ax3, x, rb8.u, color=C3, linewidth=2, markersize=5, marker=:utriangle, label="OPT5 + MOOD")
+axislegend(ax3, position=:lb, framevisible=false, labelsize=11)
+ax4 = Axis(fig[2, 2], xlabel="x", ylabel="t", title="troubled cells", xgridvisible=false, ygridvisible=false, limits=((0, 1), (0, Tb8)))
+scatter!(ax4, x[first.(rb8.flags)], last.(rb8.flags), color=C2, markersize=3)
+hlines!(ax4, [1 / 2π], color=INK, linestyle=:dash, linewidth=1)
+text!(ax4, 0.02, 1 / 2π, text="breaking time 1/2π", align=(:left, :bottom), color=INK, fontsize=12)
+fig
+
+# %% [markdown]
 # ## Summary
 #
 # | scheme | where it comes from | conservative | shock | smooth order |
@@ -597,6 +825,17 @@ fig
 # | van Leer-limited OPT5 | φ-blend of OPT upwind and OPT5 Dirac | yes | right, slight undershoot | 2 |
 # | **OPT5 Dirac / hat + MOOD** | OPT5 recipe; van Leer only in troubled cells (hat: Γ lumped there) | yes | **right, sharp (2 nodes), no oscillation** | **4** |
 #
+# With sign changes (§8):
+#
+# | scheme | transonic rarefaction (−1 \| 1) | transonic shock (1 \| −½) | smooth order |
+# |---|---|---|---|
+# | Murman–Roe (OPT upwind by the sign of $a_{i+1/2}$) | **expansion shock** (entropy violated) | right | – |
+# | Godunov | fan, L¹ 1.3·10⁻² | right, 2 nodes | 1 |
+# | van Leer (Godunov) | fan, L¹ 1.3·10⁻³ | right, 2 nodes | 2 |
+# | OPT5 (no limiting) | expansion shock | oscillates, blows up at N = 800 | 4 |
+# | OPT5 + MOOD, maximum-principle check only | **expansion shock** | right, 2 nodes | 4 |
+# | **OPT5 Dirac / hat + MOOD + entropy check** | **fan**, L¹ 1.4·10⁻³ | **right, 2 nodes** | **4** |
+#
 # So the answer is yes, with a nonlinear switch on top of the linear recipe. The OPT
 # engine derives the upwind and central stencils that van Leer blends, and any OPT
 # stencil applied to nodal fluxes is conservative. A limiter applied everywhere (§6)
@@ -606,8 +845,12 @@ fig
 # the van Leer front: exact position, 2 nodes wide, no oscillation. With the hat recipe the
 # switch also acts on the mass matrix Γ (symmetric lumping, to stay conservative).
 #
-# Not done here: 2-D/3-D, sign changes of u (Godunov flux), and a cascade
-# OPT5 → OPT3 → upwind instead of the direct drop to van Leer.
+# With sign changes (§8), the fallback becomes the Godunov-based van Leer flux. The
+# detector also needs an entropy check, because a stationary expansion shock is invisible
+# to the maximum principle.
+#
+# Not done here: 2-D/3-D, other convex fluxes, and a cascade OPT5 → OPT3 → Godunov
+# instead of the direct drop to van Leer.
 
 # %%
 summary()
