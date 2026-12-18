@@ -51,6 +51,15 @@ niedMask = BitArray(modelResult["niedMask"])
 # ---- phases
 airMask = ρModel .<= AIR_DENSITY_CUTOFF
 waterMask = .!airMask .& (VsRaw .<= 0)
+# Since 2026-12-17 getParamsAndTopo really returns sea water (before: air, src bug). The ocean is
+# still treated "as a burden" (ocean_load.jl: free surface on the sea floor + its mass on the top
+# rock cell), so water cells are turned back into air here: same model as before the fix.
+if OCEAN_LOAD === :top_density && any(waterMask)
+    ρModel = copy(ρModel); VpModel = copy(VpModel)
+    ρModel[waterMask] .= AIR.ρ; VpModel[waterMask] .= AIR.vp
+    airMask = airMask .| waterMask
+    waterMask = falses(size(waterMask))
+end
 rockMask = .!airMask .& (VsRaw .> 0)
 
 # ---- minimum solid Vs (Yamaya et al. 2024: 1.0 km/s), Vp kept

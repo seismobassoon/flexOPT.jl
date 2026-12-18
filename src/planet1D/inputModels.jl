@@ -112,7 +112,10 @@ function read1DModel(modelFile::String)
             if m === nothing
                 # if the line starts from non numeric, then it is a comment
             else
-                pat=r"[+-]?\d*\.{0,1}[Ee]?\d+"
+                # a full float with an optional exponent (fixed 2026-12-17: the old pattern
+                # split 2.40683E+02 into 2.40683 and +02, so E-format files, e.g. most Mars
+                # models, had the wrong number of values and were rejected)
+                pat=r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?"
                 numbers = map(eachmatch(pat, a[i])) do mm
                     parse(Float64, mm.match)
                 end
