@@ -30,6 +30,8 @@
 #    oscillation-free. Keeping OPT accuracy away from shocks needs another kind of limiter.
 # 6. That limiter, OPT5 + a-posteriori MOOD: order reduced only at the shock.
 # 7. Sign changes: Godunov flux; MOOD with an entropy check to open transonic rarefactions.
+# 8. A MOOD cascade OPT5 → OPT3 → Godunov, and why a limited level (van Leer) belongs
+#    before Godunov.
 #
 # Sections 1–7 have $u > 0$ everywhere, so "upwind" means "from the left". Section 8 lets $u$
 # change sign: Godunov flux, transonic rarefaction and shock, and an entropy check in MOOD.
@@ -441,7 +443,7 @@ function moodEuler(u, dt, s::MOOD, h, bc)
         end
         v = u .+ dt .* R
         new = troubled(v, U, N)
-        isfinite(s.entropyTol) && (new .|= entropyProduction(U, R, s.high, h, N) .>
+        isfinite(s.entropyTol) && (new .|= entropyProduction(U, R, schemes["central FD4 (OPT5 Dirac)"], h, N) .>
             [max(s.entropyTol * abs(U[NG+i+1] - U[NG+i-1])^3 / h, 1e-2) for i in 1:N])
         new .&= .!bad
         any(new) || return v, bad
@@ -449,26 +451,32 @@ function moodEuler(u, dt, s::MOOD, h, bc)
     end
 end
 
-"Entropy production u_i R_i + (Ψ_{i+1/2} - Ψ_{i-1/2})/h of η = u²/2, ψ = u³/3, Ψ from the OPT interface weights (used in §8)."
+"""Entropy production u_i R_i + (Ψ_{i+1/2} - Ψ_{i-1/2})/h of η = u²/2, ψ = u³/3 (used in §8). Ψ must be a
+pointwise flux, so it is called with the OPT5 Dirac weights also for the hat recipes. The hat's own
+weights give ≈ Γ ψ_x, only O(h²) consistent with the pointwise u u̇."""
 function entropyProduction(U, R, high, h, N)
     Ψ = [sum(w * U[NG+j+k]^3 / 3 for (k, w) in high.g) for j in 0:N]
     return [U[NG+i] * R[i] + (Ψ[i+1] - Ψ[i]) / h for i in 1:N]
 end
 
-"SSP-RK3 with MOOD in every stage; returns u and the troubled (x-index, t) pairs."
-function solveMOOD(s::MOOD, u0, h, T, bc; cfl=0.4, dtOf=nothing, record=false)
-    u = copy(u0); t = 0.0; flags = Tuple{Int,Float64}[]; nflag = 0
+"SSP-RK3 with MOOD in every stage; returns u, the troubled (x-index, t) pairs, their level (§9)."
+function solveMOOD(s, u0, h, T, bc; cfl=0.4, dtOf=nothing, record=false)
+    step = s isa MOOD ? moodEuler : cascadeEuler            # cascadeEuler: §9
+    lvl(b::AbstractVector{Bool}) = 1 .+ b; lvl(b) = b       # level 1 = OPT5, > 1 = fallback
+    u = copy(u0); t = 0.0; flags = Tuple{Int,Float64}[]; levels = Int[]; nflag = 0
     while t < T - 1e-14
         dt = min(dtOf === nothing ? cfl * h / maximum(abs, u) : dtOf(u), T - t)
-        u1, b1 = moodEuler(u, dt, s, h, bc)
-        v2, b2 = moodEuler(u1, dt, s, h, bc); u2 = 0.75 .* u .+ 0.25 .* v2
-        v3, b3 = moodEuler(u2, dt, s, h, bc)
+        u1, b1 = step(u, dt, s, h, bc)
+        v2, b2 = step(u1, dt, s, h, bc); u2 = 0.75 .* u .+ 0.25 .* v2
+        v3, b3 = step(u2, dt, s, h, bc)
         u = u ./ 3 .+ (2 / 3) .* v3
-        b = b1 .| b2 .| b3; nflag += count(b)
-        record && append!(flags, [(i, t) for i in findall(b)])
+        b = max.(lvl(b1), lvl(b2), lvl(b3)); nflag += count(>(1), b)
+        if record
+            for i in findall(>(1), b); push!(flags, (i, t)); push!(levels, b[i]); end
+        end
         t += dt
     end
-    return (u=u, flags=flags, nflag=nflag)
+    return (u=u, flags=flags, levels=levels, nflag=nflag)
 end
 
 vanLeer = schemes["van Leer"]
@@ -623,7 +631,7 @@ fig
 #   an admissible shock, and $\approx [\![u]\!]^3/(12h) > 0$ at an expansion shock. A cell is
 #   troubled if $E_i > \max(\kappa\,|u_{i+1} - u_{i-1}|^3/h,\ 10^{-2})$ with $\kappa = 10^{-2}$.
 #   Each bound alone is not enough. The fixed one ($10^{-2}$) flags the steep, still smooth
-#   wave on coarse grids, and with the hat recipe from $t = 0$. The scaled one tends to 0
+#   wave on coarse grids. The scaled one tends to 0
 #   at smooth extrema, where the $O(h^4)$ entropy error then exceeds it.
 
 # %%
@@ -728,8 +736,8 @@ check("OPT5 + MOOD with the DMP check alone is enough at a transonic *shock* (th
 # $u_0 = \tfrac14 + \sin 2\pi x$ (periodic) breaks at $t_b = 1/(2\pi) \approx 0.16$. Before
 # that ($T = 0.1$) the convergence orders are measured, with the time stepping of §7. At
 # $T = 0.1$ the front is already steep ($|u_x| \approx 17$, about 2–3 cells on the coarsest grids).
-# There the entropy check does flag cells: for N ≤ 80 with the Dirac recipe, and for
-# N ≤ 160 with the hat. On finer grids nothing is flagged and the scheme is OPT5.
+# There the entropy check does flag cells, for N ≤ 80 (Dirac and hat recipes). On finer
+# grids nothing is flagged and the scheme is OPT5.
 
 # %%
 u0w(x) = 0.25 + sinpi(2x); du0w(x) = 2π * cospi(2x)
@@ -813,6 +821,240 @@ text!(ax4, 0.02, 1 / 2π, text="breaking time 1/2π", align=(:left, :bottom), co
 fig
 
 # %% [markdown]
+# ## 9. Cascade OPT5 → OPT3 → Godunov
+#
+# In §7–8 a troubled cell drops straight from OPT5 to the van Leer flux. A MOOD *cascade*
+# lowers the order step by step instead, and keeps as much accuracy as each cell allows.
+# Every cell carries a level $\ell_i$ (1 = OPT5, 2 = OPT3, 3 = Godunov), all starting at 1:
+# 1. the interface $i+\tfrac12$ uses the scheme of level $\max(\ell_i, \ell_{i+1})$, the
+#    less accurate of its two cells;
+# 2. with the hat recipes, the mass entry $\Gamma_{ij}$ ($i \ne j$) is taken from level
+#    $\max(\ell_i, \ell_j)$, and $\Gamma_{ii} = 1 - \sum_{j \ne i}\Gamma_{ij}$. Γ stays
+#    symmetric with unit row and column sums, so $\sum u$ is conserved exactly. A cell at the
+#    Godunov level has a lumped row. The lumping of §7 is the two-level case of this;
+# 3. candidate $v$; troubled cells move one level down; recompute until no troubled cell
+#    can move down any further. "Troubled" means the maximum-principle check of §7, plus
+#    the entropy check of §8 for cells still on a *linear* OPT level. Those are the only
+#    levels that can hold an expansion shock. Applied at the Godunov-based levels too, the
+#    entropy check (its Ψ uses the OPT5 weights) also flags admissible cells next to shocks.
+#
+# The last level, Godunov, is monotone under the CFL condition, so the cascade always ends.
+#
+# **Finding.** As requested, OPT5 → OPT3 → Godunov captures every test correctly: exact
+# shock positions, no oscillation, fans opened, and 4th order on fine grids. But it is
+# much *more diffusive* than the direct drop to van Leer of §8, for two reasons:
+# * OPT3 is linear too, so it oscillates at a discontinuity just like OPT5 and rarely passes
+#   the check there. The cells at the jump go on to Godunov.
+# * **Domino effect.** A cell between a Godunov interface and an OPT interface gets a first-order
+#   flux on one side and a central one on the other. In smooth flow these differ by
+#   $O(h\,u_x)$, so the cell's update is off by $O(\Delta t\, u_x)$, the same size as its local
+#   range. It fails the maximum-principle check, drops to Godunov, and passes the problem on
+#   to its neighbour. After the wave breaks, the 1–3 cells flagged in the first round
+#   spread over ~200 rounds to almost the whole domain (measured below).
+#
+# Inserting the Godunov-based van Leer flux as a limited 2nd-order level fixes both:
+# OPT5 → OPT3 → van Leer → Godunov, the usual MOOD cascade shape (unlimited high order →
+# limited 2nd order → 1st order). In smooth flow the van Leer flux is the central flux up to
+# $O(h^2)$ ($\varphi \approx 1$), so no domino starts. Godunov only remains as a safety net,
+# never needed in these tests.
+
+# %%
+struct Cascade <: Scheme
+    name::String
+    levels::Vector{Scheme}                    # interface fluxes, high → low order
+    γs::Vector{Vector{Pair{Int,Float64}}}     # mass rows per level ([0 => 1] = collocation)
+    entropyTol::Float64
+end
+massRow(s::LinearFlux) = s.γ; massRow(s) = [0 => 1.0]
+Cascade(name, levels; entropyTol=Inf) = Cascade(name, levels, [massRow(l) for l in levels], entropyTol)
+
+"One forward-Euler step of the cascade: returns v and the level of every cell."
+function cascadeEuler(u, dt, s::Cascade, h, bc)
+    N = length(u); U = pad(u, bc); periodic = bc === :periodic; nL = length(s.levels)
+    Gs = [interfaceFluxes(U, l, N) for l in s.levels]
+    γd = [Dict(γ) for γ in s.γs]; reach = maximum(abs(k) for γ in s.γs for (k, _) in γ)
+    hasMass = any(γ -> γ != [0 => 1.0], s.γs)
+    lev = ones(Int, N)
+    levAt(j) = periodic ? lev[mod1(j, N)] : (1 <= j <= N ? lev[j] : 1)
+    while true
+        Gi = [Gs[max(levAt(j), levAt(j + 1))][j+1] for j in 0:N]
+        R = -(Gi[2:N+1] .- Gi[1:N]) ./ h
+        if hasMass
+            I_, J_, V_ = Int[], Int[], Float64[]
+            for i in 1:N
+                off = 0.0
+                for k in -reach:reach
+                    k == 0 && continue
+                    j = periodic ? mod1(i + k, N) : i + k
+                    1 <= j <= N || continue
+                    w = get(γd[max(lev[i], lev[j])], k, 0.0)
+                    iszero(w) && continue
+                    push!(I_, i); push!(J_, j); push!(V_, w); off += w
+                end
+                push!(I_, i); push!(J_, i); push!(V_, 1 - off)
+            end
+            R = sparse(I_, J_, V_, N, N) \ R
+        end
+        v = u .+ dt .* R
+        bad = troubled(v, U, N)
+        if isfinite(s.entropyTol)   # only the linear (central OPT) levels can hold an expansion shock
+            linear = [s.levels[l] isa LinearFlux for l in lev]
+            bad .|= linear .& (entropyProduction(U, R, schemes["central FD4 (OPT5 Dirac)"], h, N) .>
+                [max(s.entropyTol * abs(U[NG+i+1] - U[NG+i-1])^3 / h, 1e-2) for i in 1:N])
+        end
+        move = bad .& (lev .< nL)
+        any(move) || return v, lev
+        lev[move] .+= 1
+    end
+end
+
+cascD = Cascade("cascade, Dirac (OPT5 → OPT3 → Godunov)",
+    [schemes["central FD4 (OPT5 Dirac)"], schemes["central FD2 (OPT3 Dirac)"], godunovS]; entropyTol=1e-2)
+cascH = Cascade("cascade, hat (OPT5 → OPT3 → Godunov)",
+    [schemes["OPT5 hat"], schemes["OPT3 hat"], godunovS]; entropyTol=1e-2)
+casc4D = Cascade("cascade, Dirac (OPT5 → OPT3 → van Leer → Godunov)",
+    [schemes["central FD4 (OPT5 Dirac)"], schemes["central FD2 (OPT3 Dirac)"], vlG, godunovS]; entropyTol=1e-2)
+casc4H = Cascade("cascade, hat (OPT5 → OPT3 → van Leer → Godunov)",
+    [schemes["OPT5 hat"], schemes["OPT3 hat"], vlG, godunovS]; entropyTol=1e-2)
+cascades = (cascD, cascH, casc4D, casc4H)
+"Share of the flagged cell-stages on each fallback level (2, 3, ...)."
+levelShare(r, nL) = (n = max(length(r.levels), 1); [count(==(L), r.levels) / n for L in 2:nL])
+nLevels(s) = s isa Cascade ? length(s.levels) : 2
+shareString(s, r) = join(("$(round(100v, digits=1)) %" for v in levelShare(r, nLevels(s))), " / ")
+
+# %% [markdown]
+# ### The four test problems
+#
+# Riemann problem of §3 ($2 \,|\, 1$), transonic rarefaction and transonic shock of §8.
+# Each is run with the cascade and, for comparison, with the single drop to van Leer (§8).
+
+# %%
+@printf("%-52s %-12s %14s %6s %9s %9s   %s\n", "scheme", "problem", "x_s / L1", "width", "max", "min", "flagged cell-stages per fallback level")
+problems = [
+    ("Riemann 2|1", 800, x -> x < x0 ? 2.0 : 1.0, (2.0, 1.0), T),
+    ("shock 1|-½", 800, x -> x < x0s ? uLs : uRs, (uLs, uRs), Tsh),
+    ("rarefaction", 400, x -> x < x0r ? -1.0 : 1.0, (-1.0, 1.0), Tr),
+]
+cres = Dict{Any,Any}()
+for s in (cascades..., moodG), (pname, N, init, bc, Tp) in problems
+    local h, x, u0, r
+    h, x = grid(N); u0 = init.(x)
+    cres[(s.name, pname)] = r = solveMOOD(s, u0, h, Tp, bc; record=true)
+    uLp, uRp = bc
+    if pname == "rarefaction"
+        q = h * sum(abs, r.u .- rarefaction.(x)); w = 0
+    else
+        q = (pname == "Riemann 2|1" ? x0 : x0s) + h * (sum(r.u) - sum(u0)) / (uLp - uRp)
+        w = count(v -> 0.05 < (v - uRp) / (uLp - uRp) < 0.95, r.u)
+    end
+    cres[(s.name, pname, :q)] = q; cres[(s.name, pname, :w)] = w
+    @printf("%-52s %-12s %14.10f %6d %9.5f %9.5f   %s\n", s.name, pname, q, w, maximum(r.u), minimum(r.u), shareString(s, r))
+end
+
+# %%
+for s in cascades
+    u = cres[(s.name, "Riemann 2|1")].u
+    check("$(s.name), Riemann 2|1: exact position, no oscillation",
+        abs(cres[(s.name, "Riemann 2|1", :q)] - xsExact) < 1e-12 && TV(u) <= 1 + 1e-3)
+    u = cres[(s.name, "shock 1|-½")].u
+    check("$(s.name), transonic shock: exact position, no oscillation",
+        abs(cres[(s.name, "shock 1|-½", :q)] - xsS) < 1e-12 && maximum(u) <= uLs + 1e-3 && minimum(u) >= uRs - 1e-3)
+    check("$(s.name), transonic rarefaction: fan opened (L1 < 0.02)", cres[(s.name, "rarefaction", :q)] < 0.02)
+end
+for s in (cascD, cascH)
+    check("finding — $(s.name): most troubled cells end at Godunov (> 70 % on the Riemann problem), shock 9 nodes wide (§8 fallback: 2)",
+        levelShare(cres[(s.name, "Riemann 2|1")], 3)[2] > 0.7 && cres[(s.name, "Riemann 2|1", :w)] >= 3 * cres[(moodG.name, "Riemann 2|1", :w)])
+end
+for s in (casc4D, casc4H)
+    check("$(s.name): shock 2 nodes, fan L1 < 2·10⁻³ (as sharp/accurate as the §8 fallback), Godunov level never used",
+        cres[(s.name, "Riemann 2|1", :w)] <= 2 && cres[(s.name, "rarefaction", :q)] < 2e-3 &&
+        all(p -> levelShare(cres[(s.name, p)], 4)[3] == 0, ("Riemann 2|1", "shock 1|-½", "rarefaction")))
+end
+
+# %% [markdown]
+# ### Smooth wave with sign changes: convergence and coarse grids
+#
+# The wave of §8 at $T = 0.1$. On fine grids no cell is flagged and every variant *is* OPT5.
+# On the coarse grids the variants differ: the 3-level cascade loses accuracy to the
+# Godunov level. The 4-level cascade (which tries OPT3 first) beats the §8 fallback at
+# N = 80 with the Dirac recipe; with the hat it is ≈ 15 % worse there (the hat's §8 fallback
+# is already close to plain OPT5 at N = 80).
+
+# %%
+eC = Dict{String,Vector{Float64}}(); flagsC = Dict{String,Vector{Int}}()
+for s in cascades
+    eC[s.name] = map(Ns) do N
+        local h, x, r
+        h, x = grid(N)
+        r = solveMOOD(s, u0w.(x), h, Tw, :periodic; dtOf=dtSmooth(h)); push!(get!(flagsC, s.name, Int[]), r.nflag)
+        h * sum(abs, r.u .- exactW.(x, Tw))
+    end
+end
+@printf("%-52s %s   %s\n", "scheme", join((lpad("N=$N", 9) for N in Ns)), "orders")
+for (n, e) in [(cascD.name, eC[cascD.name]), (casc4D.name, eC[casc4D.name]), (moodG.name, eW[moodG.name]),
+               (cascH.name, eC[cascH.name]), (casc4H.name, eC[casc4H.name]), (moodGhat.name, eW[moodGhat.name])]
+    @printf("%-52s %s   %s\n", n, join((@sprintf("%9.2e", v) for v in e)), join((@sprintf("%5.2f", o) for o in order(e)), " "))
+end
+for (n, f) in flagsC; println("troubled cell-stages per N, $n: ", f); end
+
+# %%
+for s in cascades
+    check("$(s.name): order 4 between the finest grids, no flag for N ≥ 320",
+        abs(order(eC[s.name])[end] - 4) < 0.15 && all(==(0), flagsC[s.name][4:end]))
+end
+check("finding — OPT5 → OPT3 → Godunov: larger error than the §8 van Leer fallback on the coarsest grid (Dirac and hat)",
+    eC[cascD.name][1] > eW[moodG.name][1] && eC[cascH.name][1] > eW[moodGhat.name][1])
+check("OPT5 → OPT3 → van Leer → Godunov: smaller error than the §8 fallback at N = 80 (Dirac), within 25 % of it (hat)",
+    eC[casc4D.name][2] < eW[moodG.name][2] && eC[casc4H.name][2] < 1.25eW[moodGhat.name][2])
+
+# %% [markdown]
+# ### After breaking: which level, where
+#
+# $T = 0.45$, $N = 200$. Space–time map of the cells below OPT5, by level.
+
+# %%
+h, x = grid(Nb8)
+rc = solveMOOD(cascD, u0w.(x), h, Tb8, :periodic; record=true)
+rc4 = solveMOOD(casc4D, u0w.(x), h, Tb8, :periodic; record=true)
+for (s, r) in ((cascD, rc), (casc4D, rc4), (moodG, rb8))
+    @printf("%-52s TV = %.4f (reference %.4f), max |u − u_ref| away from the shock = %.1e, levels: %s\n",
+        s.name, TV(r.u), TV(uref8), maximum(abs.(r.u .- uref8avg)[away]), shareString(s, r))
+end
+check("both cascades after breaking: no oscillation (TV ≤ TV(reference))", TV(rc.u) <= TV(uref8) && TV(rc4.u) <= TV(uref8))
+"Mean share of the domain below OPT5 per time step after t₀."
+function flaggedShare(r, t₀, N)
+    ts = unique(last.(r.flags)); after = filter(>(t₀), ts)
+    isempty(after) ? 0.0 : count(f -> f[2] > t₀, r.flags) / (length(after) * N)
+end
+fs3 = flaggedShare(rc, 0.2, Nb8); fs4 = flaggedShare(rc4, 0.2, Nb8)
+@printf("share of the domain below OPT5 per step for t > 0.2: 3-level %.0f %%, 4-level %.0f %%\n", 100fs3, 100fs4)
+check("finding — domino effect: the 3-level cascade puts > 50 % of the domain below OPT5 after breaking, the 4-level < 15 %",
+    fs3 > 0.5 && fs4 < 0.15)
+check("4-level cascade after breaking: |u − u_ref| < 10⁻³ away from the shock (3-level: > 5·10⁻³, Godunov diffusion)",
+    maximum(abs.(rc4.u .- uref8avg)[away]) < 1e-3 && maximum(abs.(rc.u .- uref8avg)[away]) > 5e-3)
+
+# %%
+fig = Figure(size=(1100, 400))
+ax1 = Axis(fig[1, 1], xlabel="x", ylabel="u", title="T = 0.45, N = 200 (zoom on the shock)", xgridvisible=false, ygridvisible=false,
+    limits=((0.5, 0.75), (-0.7, 1.15)))
+lines!(ax1, xfine, uref8, color=INK, linewidth=2, label="reference (N = 3200)")
+scatterlines!(ax1, x, rc.u, color=C1, linewidth=2, markersize=8, marker=:circle, label="OPT5 → OPT3 → Godunov")
+scatterlines!(ax1, x, rc4.u, color=C3, linewidth=2, markersize=8, marker=:utriangle, label="OPT5 → OPT3 → van Leer → Godunov")
+axislegend(ax1, position=:lb, framevisible=false, labelsize=11)
+for (col, r, lv, ttl) in ((2, rc, ((2, C2, "OPT3"), (3, C1, "Godunov")), "OPT5 → OPT3 → Godunov"),
+                          (3, rc4, ((2, C2, "OPT3"), (3, C3, "van Leer"), (4, C1, "Godunov")), "OPT5 → OPT3 → van Leer → Godunov"))
+    ax = Axis(fig[1, col], xlabel="x", ylabel="t", title=ttl, xgridvisible=false, ygridvisible=false, limits=((0.3, 0.8), (0, Tb8)))
+    for (L, c, lab) in lv
+        sel = r.levels .== L
+        any(sel) && scatter!(ax, x[first.(r.flags[sel])], last.(r.flags[sel]), color=c, markersize=3, label=lab)
+    end
+    hlines!(ax, [1 / 2π], color=INK, linestyle=:dash, linewidth=1)
+    axislegend(ax, position=:lt, framevisible=false, markersize=8)
+end
+Label(fig[0, 2:3], "cells below OPT5, by level (dashed: breaking time 1/2π)", fontsize=13)
+fig
+
+# %% [markdown]
 # ## Summary
 #
 # | scheme | where it comes from | conservative | shock | smooth order |
@@ -836,6 +1078,14 @@ fig
 # | OPT5 + MOOD, maximum-principle check only | **expansion shock** | right, 2 nodes | 4 |
 # | **OPT5 Dirac / hat + MOOD + entropy check** | **fan**, L¹ 1.4·10⁻³ | **right, 2 nodes** | **4** |
 #
+# Cascades (§9), Dirac recipe; the hat behaves the same:
+#
+# | cascade | Riemann 2 \| 1 | rarefaction L¹ | after breaking, error away from the shock | smooth order |
+# |---|---|---|---|---|
+# | OPT5 → van Leer (§8) | 2 nodes | 1.4·10⁻³ | 3.4·10⁻⁴ | 4 |
+# | OPT5 → OPT3 → Godunov | 9 nodes; domino effect: most of the domain drops to Godunov | 8.4·10⁻³ | 7.8·10⁻³ | 4 |
+# | **OPT5 → OPT3 → van Leer → Godunov** | **2 nodes** (Godunov never used) | **1.5·10⁻³** | **2.7·10⁻⁴** | **4**, best at N = 80 (Dirac) |
+#
 # So the answer is yes, with a nonlinear switch on top of the linear recipe. The OPT
 # engine derives the upwind and central stencils that van Leer blends, and any OPT
 # stencil applied to nodal fluxes is conservative. A limiter applied everywhere (§6)
@@ -849,8 +1099,14 @@ fig
 # detector also needs an entropy check, because a stationary expansion shock is invisible
 # to the maximum principle.
 #
-# Not done here: 2-D/3-D, other convex fluxes, and a cascade OPT5 → OPT3 → Godunov
-# instead of the direct drop to van Leer.
+# A cascade through the OPT recipes (§9) only helps if a *limited* 2nd-order level sits
+# before Godunov. OPT3 is linear, so it fails at a discontinuity just like OPT5. A Godunov
+# cell next to a central OPT cell also starts a domino effect through the
+# maximum-principle check.
+# OPT5 → OPT3 → van Leer → Godunov is then the most accurate variant on coarse grids,
+# with Godunov left as a safety net.
+#
+# Not done here: 2-D/3-D, and other convex fluxes.
 
 # %%
 summary()
