@@ -176,6 +176,16 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
     NF == 3 || error("device march: NF = 3 only")
     dev(v) = (a = KA.allocate(backend, eltype(v), length(v)); copyto!(a, v); a)
     zer(n) = KA.zeros(backend, T, n)
+    # device initialisation and compilation of the transfers (≈ 15 s on Metal, whatever the grid): like the
+    # loading of the code, not part of the construction; timed apart
+    tInit = @elapsed begin
+        for TT in (T, Int32, UInt8)
+            a = KA.allocate(backend, TT, 16); copyto!(a, ones(TT, 16)); Array(a); fill!(a, zero(TT))
+            b = KA.zeros(backend, TT, 16); copyto!(b, 1, a, 1, 4); b .= a .+ b; maximum(abs, b)
+        end
+        _k_csr!(backend, 256); KA.synchronize(backend)
+    end
+    @printf("  device initialisation %.1f s\n", tInit)
     tSetup = @elapsed begin
         nq = length(op.linoff); nl = size(op.st.A, 4)
         CA = dev(T.(vec(op.st.A)))                                  # (3,3,nq,nl) = (3,3,nq,1,nl)
@@ -314,5 +324,5 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         end
         @printf("  PROFILE per step: %.2f ms (march %.1f s / %d steps)\n", 1e3 * marchTime / steps, marchTime, steps)
     end
-    (rec=rec, marchTime=marchTime, setupTime=tSetup)
+    (rec=rec, marchTime=marchTime, setupTime=tSetup, initTime=tInit)
 end

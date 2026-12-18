@@ -9,8 +9,11 @@ run() { local case=$1 sch=$2 dx=$3 cfl=$4 name=$5; shift 5
   env FLEXOPT_PKG=1 FLEXOPT_CPU_RECIPE=1 FLEXOPT_MARCH=lumped FLEXOPT_CORRECTIONS=2 FLEXOPT_CUT_SCHEME=$sch \
     FLEXOPT_OPERATOR_CACHE=0 FLEXOPT_3D_DX=$dx CMAME_CFL=$cfl FLEXOPT_MATRIX_FREE=1 FLEXOPT_GPU=metal \
     FLEXOPT_REC_INTERP=cubic FLEXOPT_ROWS_CACHE=0 FLEXOPT_GPU_PROFILE=1 "$@" /usr/bin/time -l julia --project=. -t 8 dev/cutCells/run3D.jl $case --redo \
-    > $LOG/$name 2>&1 || echo "  FAILED" >> $Q; }
-# 18 Dec 2026, 09:00: all nine runs again (device march with warm-up outside the timing, no per-step host sync)
+    > $LOG/$name 2>&1 || { echo "  FAILED, retried" >> $Q; env FLEXOPT_PKG=1 FLEXOPT_CPU_RECIPE=1 FLEXOPT_MARCH=lumped \
+    FLEXOPT_CORRECTIONS=2 FLEXOPT_CUT_SCHEME=$sch FLEXOPT_OPERATOR_CACHE=0 FLEXOPT_3D_DX=$dx CMAME_CFL=$cfl \
+    FLEXOPT_MATRIX_FREE=1 FLEXOPT_GPU=metal FLEXOPT_REC_INTERP=cubic FLEXOPT_ROWS_CACHE=0 FLEXOPT_GPU_PROFILE=1 "$@" \
+    /usr/bin/time -l julia --project=. -t 8 dev/cutCells/run3D.jl $case --redo > $LOG/$name 2>&1 || echo "  FAILED again" >> $Q; }; }
+# 18 Dec 2026, 09:25: all nine runs again (device march with warm-up outside the timing, no per-step host sync, device initialisation timed apart; a run that crashes at start-up is retried once)
 run flat3D OPT3 500 0.5 flex_dx500_cfl0.5_mfmetal.log
 run flat3D OPT3 375 0.5 flex_dx375_cfl0.5_mfmetal.log
 run flat3D OPT3 250 0.5 flex_dx250_cfl0.5_mfmetal.log

@@ -1,96 +1,71 @@
-→ Using CPU backend (no GPU detected)
-Selected backend type: CPU
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
-(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
-(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
-293.525665 seconds (2.84 G allocations: 106.863 GiB, 2.80% gc time, 5.48% compilation time: 59% of which was recompilation)
-  threads: Julia 8, BLAS 1
 
-== 3-D OPT5: layer3D (θ = 0.0°, φ = 30.0°)
-  model (33, 33, 32), whole (53, 53, 42) (0.12 M nodes, 0.35 M unknowns), Δx = 500 m, Δt = 0.02500 s
-  matrix-free: no volume operator
-  geometry 97 s: 5618 cut nodes (2809 solid), 2809 void merged, 5618 extended, 0 pinned
-selfCheck = Dict(:A => 0.0)
-  computing cut-cell rows for 5618 nodes ...
-  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_c9528144.jld2
-  cut-cell rows 2 s (19130880 L entries Cerjan-weighted)
-  matrix-free stencils: 125 points, 42 z levels -> 11 distinct rows (32.9 s)
-  matrix-free operator: 109551 material nodes, 2809 irregular (cut / aggregated), 20714 near the grid edges
-  matrix-free set-up 41.3 s, live 6.6 GB, max RSS 16.4 GB
-  near27 predictor (matrix-free set-up): nnz 78 per row, 2 Jacobi sweeps
-  condensed system (matrix-free): 109551 material nodes, worst block condition 1.01e+00
-  device march: metal, Float32
-  step    12 / 240  max|u| 9.62e-12  (4.3 s)
-  step    24 / 240  max|u| 9.00e-10  (4.6 s)
-  step    36 / 240  max|u| 3.81e-08  (4.9 s)
-  step    48 / 240  max|u| 7.12e-07  (5.3 s)
-  step    60 / 240  max|u| 5.51e-06  (5.8 s)
-  step    72 / 240  max|u| 1.47e-05  (6.2 s)
-  step    84 / 240  max|u| 6.34e-06  (6.7 s)
-  step    96 / 240  max|u| 3.16e-05  (7.1 s)
-  step   108 / 240  max|u| 1.53e-05  (7.6 s)
-  step   120 / 240  max|u| 1.29e-05  (8.0 s)
-  step   132 / 240  max|u| 9.32e-06  (8.4 s)
-  step   144 / 240  max|u| 8.83e-06  (8.9 s)
-  step   156 / 240  max|u| 6.54e-06  (9.3 s)
-  step   168 / 240  max|u| 8.22e-06  (9.8 s)
-  step   180 / 240  max|u| 7.41e-06  (10.2 s)
-  step   192 / 240  max|u| 8.44e-06  (10.6 s)
-  step   204 / 240  max|u| 1.15e-05  (11.1 s)
-  step   216 / 240  max|u| 9.87e-06  (11.5 s)
-  step   228 / 240  max|u| 1.77e-05  (11.9 s)
-  step   240 / 240  max|u| 1.25e-05  (12.4 s)
-  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
-[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_861f66b9.jld2 does not exist. Producing it now...
-┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
-└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
-[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_861f66b9.jld2 saved.
-  march 12.4 s on metal (Float32), device set-up 14.6 s
-  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.000 (≈ 0)
-  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_861f66b9.jld2
-  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)
-      529.32 real      1213.40 user        16.96 sys
-         16365551616  maximum resident set size
+[82974] signal 4 (1): Illegal instruction: 4
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:113
+_xzm_xzone_malloc_freelist_outlined at /usr/lib/system/libsystem_malloc.dylib (unknown line)
+_Znwm at /usr/lib/libc++abi.dylib (unknown line)
+_ZN4llvm11MCAssembler14registerSymbolERKNS_8MCSymbolE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm10MCStreamer13visitUsedExprERKNS_6MCExprE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm10MCStreamer14emitAssignmentEPNS_8MCSymbolEPKNS_6MCExprE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm16MCObjectStreamer14emitAssignmentEPNS_8MCSymbolEPKNS_6MCExprE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN12_GLOBAL__N_115MCMachOStreamer14emitAssignmentEPN4llvm8MCSymbolEPKNS1_6MCExprE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm10MCStreamer22emitAbsoluteSymbolDiffEPKNS_8MCSymbolES3_j at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZNK4llvm10AsmPrinter12emitDwarfDIEERKNS_3DIEE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZNK4llvm10AsmPrinter12emitDwarfDIEERKNS_3DIEE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZNK4llvm10AsmPrinter12emitDwarfDIEERKNS_3DIEE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZNK4llvm10AsmPrinter12emitDwarfDIEERKNS_3DIEE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZNK4llvm10AsmPrinter12emitDwarfDIEERKNS_3DIEE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm9DwarfFile9emitUnitsEb at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm10DwarfDebug9endModuleEv at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm10AsmPrinter14doFinalizationERNS_6ModuleE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm13FPPassManager14doFinalizationERNS_6ModuleE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm6legacy15PassManagerImpl3runERNS_6ModuleE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm3orc14SimpleCompilerclERNS_6ModuleE at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+operator() at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jitlayers.cpp:1561
+addModule at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jitlayers.cpp:2044
+jl_compile_codeinst_now at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jitlayers.cpp:626
+jl_compile_codeinst_impl at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jitlayers.cpp:824
+jl_compile_method_internal at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/gf.c:3528
+_jl_invoke at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/gf.c:4006 [inlined]
+ijl_apply_generic at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/gf.c:4214
+#naturalWeakForm##4 at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/others.jl:98
+map at ./tuple.jl:360 [inlined]
+naturalWeakForm at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/others.jl:94
+unknown function (ip: 0x3243bca73) at (unknown file)
+CutCellScheme at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/cutCells/cutCellOperators.jl:95
+unknown function (ip: 0x323e059eb) at (unknown file)
+macro expansion at ./timing.jl:697 [inlined]
+top-level scope at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:353
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1024
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:975
+ijl_toplevel_eval at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1047 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1092
+eval at ./boot.jl:489
+include_string at ./loading.jl:2874
+_include at ./loading.jl:2934
+include at ./Base.jl:306
+exec_options at ./client.jl:317
+_start at ./client.jl:550
+jfptr__start_29115.1 at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:971
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:1139
+Allocations: 67337613 (Pool: 67336461; Big: 1152); GC: 27
+time: command terminated abnormally
+       41.23 real        38.59 user         3.53 sys
+          2068316160  maximum resident set size
                    0  average shared memory size
                    0  average unshared data size
                    0  average unshared stack size
-             1404242  page reclaims
-               53651  page faults
+              317223  page reclaims
+                 192  page faults
                    0  swaps
                    0  block input operations
                    0  block output operations
                    0  messages sent
                    0  messages received
-                   0  signals received
-                  54  voluntary context switches
-              246977  involuntary context switches
-      12899879663467  instructions retired
-       2767744842802  cycles elapsed
-         15032285560  peak memory footprint
+                   1  signals received
+                  13  voluntary context switches
+               46097  involuntary context switches
+        234740908603  instructions retired
+         95972087935  cycles elapsed
+          1266469336  peak memory footprint

@@ -623,7 +623,8 @@ function run3D(case)
             corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
             sponge=spongeR)
         rec = gpu.rec; marchTime = gpu.marchTime
-        @printf("  march %.1f s on %s (%s), device set-up %.1f s\n", marchTime, MFGPU3D, gpuT, gpu.setupTime)
+        @printf("  march %.1f s on %s (%s), device set-up %.1f s (+ initialisation %.1f s)\n", marchTime, MFGPU3D, gpuT,
+            gpu.setupTime, gpu.initTime)
     else
         ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
         tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
@@ -691,6 +692,7 @@ function run3D(case)
         "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
         "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D, "sponge" => SPONGE3D,
         "mfSetupTime" => (MF3D ? tMF : 0.0) + (MFGPU3D != "" ? gpu.setupTime : 0.0),
+        "deviceInitTime" => MFGPU3D != "" ? gpu.initTime : 0.0,
         "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
             "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : "") : "point")
 end
