@@ -88,7 +88,7 @@ function main()
         ref = specRef(startswith(tm.case, "tilt") ? "tilt0" : tm.case, 500)
         w = Dict(k => v.tReturn for (k, v) in d["traces"])
         e = ref === nothing ? Dict("deep" => NaN, "shallow" => NaN) : lineErrors(d["times"], d["traces"], ref, w)
-        mname = tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)"
+        mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)") * (get(tm, :predictor, "centre") == "centre" ? "" : "-near9")
         cfl = hasproperty(tm, :cfl) ? tm.cfl : 6000 * tm.dt / tm.dx
         push!(rows, (; code="flexOPT $(tm.scheme) $(get(tm, :geometry, "cut") == "zigzag" ? "staircase" : "cut-cell")", case=tm.case, march=mname, cfl,
             resolution="Δx = $(Int(tm.dx)) m",

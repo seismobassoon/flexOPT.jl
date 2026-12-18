@@ -31,3 +31,17 @@ Run: `julia --project=. -t 8 dev/numericRecipe/check.jl [elastic2D_OPT3|elastic2
   plain truncation to 27 points with the rest at the centre: ρ = 119). In run3D.jl:
   `FLEXOPT_PREDICTOR=near27 FLEXOPT_P27_SWEEPS=2`. --tiny, 2 corrections: stable, residual 5e-6,
   traces = BiCGStab(1e-10) to 0.9 % (L2), march 1.5 s vs 4.1 s.
+
+## 18 Dec 2026 — 9-point predictor for OPT5 in 2-D (owner's question)
+`FLEXOPT_PREDICTOR=near` in dev/stencilKernel/lumpedMarch.jl (near9 in 2-D, as near27 in run3D.jl);
+`FLEXOPT_DUMP_AR` dumps A_r. tilt0, OPT5, Δx = 500 m (errors deep/shallow vs SPECFEM2D):
+* ρ(I − QA), CFL 0.6: centre 0.69, near9 + 1 sweep 0.34, + 2 sweeps 0.20 (CFL 0.9: 0.61 / 0.25 / 0.15).
+* centre k=2: 0.93/0.69 % (CFL 0.6), stable up to CFL 0.9 (1.42/0.81 %).
+* near9 k=2: 2.15/0.82 %; near9 k=1: 17.4/7.9 % (1 sweep), 4.0/1.5 % (2 sweeps); near9 k=2 blows up at CFL 0.9.
+* LU (exact scheme): 2.5/0.7 % at every CFL ≤ 0.6 (also 2.48 % at CFL 0.07), grows at 0.75, blows up at 0.9.
+  lumped4/8 converge to it (2.5 %).
+So in 2-D the better predictor only converges faster to the exact OPT5 scheme, which is less accurate on
+the deep line and less stable than the centre k=2 march; the gap does not close as Δt → 0 (CFL 0.07:
+lumped2 0.62 % vs LU 2.48 %), i.e. it is a spatial effect: k=2 with the centre lumping acts like a partly
+lumped mass operator. Open: why the exact OPT5 scheme is worse on the deep line (mass/stiffness balance?).
+Outputs: helpers/cmame/outputs/cost/near9_study/ (kept out of the cost table).
