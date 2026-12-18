@@ -1,0 +1,168 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+281.477508 seconds (2.80 G allocations: 104.863 GiB, 2.86% gc time, 1.83% compilation time: <1% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT5: layer3D (θ = 0.0°, φ = 30.0°)  [--tiny]
+  model (9, 9, 21), whole (15, 15, 24) (0.01 M nodes, 0.02 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  volume operator built (cache disabled)
+  volume operator: 4.9 s, nnz A 4.9 M, L 9.8 M, R 4.9 M
+  geometry 7 s: 450 cut nodes (225 solid), 225 void merged, 450 extended, 0 pinned
+selfCheck = (A = 7.030434343312356e-14, L = 7.803020940562525e-14, R = 6.607723557777497e-14)
+  computing cut-cell rows for 450 nodes ...
+  450 cut nodes in 50 configurations
+  cut-cell rows 52 s (1313280 L entries Cerjan-weighted)
+  matrix-free stencils: 125 points, 24 z levels -> 11 distinct rows (31.5 s)
+  matrix-free operator: 4725 material nodes, 225 irregular (cut / aggregated), 2426 near the grid edges
+  matrix-free set-up 34.7 s, live 9.5 GB, max RSS 14.3 GB
+  memory before installing rows: 14.3 GB (max RSS)
+  before installing: live 5.1 GB (volume A+L+R 0.2 GB)
+  rows installed: live 5.4 GB
+  aggregation applied: live 5.8 GB, max RSS 14.3 GB
+  condensed system: 4725 material nodes (0 s); predictor 0 s, worst block condition 1.01e+00
+  near27 predictor: nnz 72 per row, 2 Jacobi sweeps (0.3 s)
+  MF CHECK A_r: rel. diff 7.86e-14
+  MF CHECK L_r: rel. diff 9.50e-14
+  MF CHECK L_r columns inside level 1: rel. diff 1.04e-13 (|y| 3.58e+01)
+  MF CHECK L_r columns inside level 2: rel. diff 9.81e-14 (|y| 6.11e+01)
+  MF CHECK L_r columns padding level 1: rel. diff 9.74e-14 (|y| 5.31e+01)
+  MF CHECK L_r columns padding level 2: rel. diff 9.16e-14 (|y| 9.20e+01)
+  MF CHECK assembled weight, x line: [0.04979, 0.2636, 0.7165, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.7165, 0.2636, 0.04979]
+  MF CHECK my weight,        x line: [0.04979, 0.2636, 0.7165, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.7165, 0.2636, 0.04979]
+  MF CHECK assembled weight, z line: [0.04979, 0.2636, 0.7165, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  MF CHECK my weight,        z line: [0.04979, 0.2636, 0.7165, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  MF CHECK padLower CartesianIndex(3, 3, 3), Nmodel (9, 9, 21), whole (15, 15, 24), damping 0.3333333333333333
+  MF CHECK col (2, 8, 12) row (1, 8, 10) e3: assembled 9.7325e-04 mine/w 3.6922e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 8, 10) e1: assembled 4.7462e-03 mine/w 1.8006e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 10) e3: assembled -9.7325e-04 mine/w -3.6922e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 11) e1: assembled -3.2665e-03 mine/w -1.2392e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 11) e2: assembled -1.7180e-03 mine/w -6.5176e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 11) e3: assembled -1.7015e-03 mine/w -6.4548e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 7, 11) e1: assembled -1.8711e-02 mine/w -7.0984e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 11) e1: assembled -3.2665e-03 mine/w -1.2392e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 11) e2: assembled 1.7180e-03 mine/w 6.5176e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 11) e3: assembled 1.7015e-03 mine/w 6.4548e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 8, 11) e1: assembled -2.3824e-02 mine/w -9.0379e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 8, 11) e3: assembled -1.3795e-02 mine/w -5.2332e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 8, 11) e1: assembled -1.3097e-01 mine/w -4.9684e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 11) e1: assembled -2.3824e-02 mine/w -9.0379e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 11) e3: assembled 1.3795e-02 mine/w 5.2332e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (4, 8, 11) e3: assembled -9.7825e-04 mine/w -3.7112e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 11) e1: assembled -3.2665e-03 mine/w -1.2392e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 11) e2: assembled 1.7180e-03 mine/w 6.5176e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 11) e3: assembled -1.7015e-03 mine/w -6.4548e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 9, 11) e1: assembled -1.8711e-02 mine/w -7.0984e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 11) e1: assembled -3.2665e-03 mine/w -1.2392e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 11) e2: assembled -1.7180e-03 mine/w -6.5176e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 11) e3: assembled 1.7015e-03 mine/w 6.4548e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 6, 12) e2: assembled 9.5700e-04 mine/w 3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 6, 12) e1: assembled 4.7524e-03 mine/w 1.8029e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 6, 12) e2: assembled -9.5700e-04 mine/w -3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 12) e1: assembled -2.3550e-02 mine/w -8.9342e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 12) e2: assembled -1.3495e-02 mine/w -5.1197e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 7, 12) e1: assembled -1.3069e-01 mine/w -4.9578e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 12) e1: assembled -2.3550e-02 mine/w -8.9342e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 12) e2: assembled 1.3495e-02 mine/w 5.1197e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (4, 7, 12) e2: assembled -9.5700e-04 mine/w -3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 8, 12) e1: assembled -1.7078e-01 mine/w -6.4786e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 8, 12) e1: assembled -8.9526e-01 mine/w -3.3963e+00 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 12) e1: assembled -1.7078e-01 mine/w -6.4786e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (4, 8, 12) e1: assembled 5.0811e-03 mine/w 1.9276e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 12) e1: assembled -2.3550e-02 mine/w -8.9342e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 12) e2: assembled 1.3495e-02 mine/w 5.1197e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 9, 12) e1: assembled -1.3069e-01 mine/w -4.9578e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 12) e1: assembled -2.3550e-02 mine/w -8.9342e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 12) e2: assembled -1.3495e-02 mine/w -5.1197e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (4, 9, 12) e2: assembled 9.5700e-04 mine/w 3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 10, 12) e2: assembled -9.5700e-04 mine/w -3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 10, 12) e1: assembled 4.7524e-03 mine/w 1.8029e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 10, 12) e2: assembled 9.5700e-04 mine/w 3.6306e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 13) e1: assembled -3.2096e-03 mine/w -1.2176e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 13) e2: assembled -1.6775e-03 mine/w -6.3637e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 7, 13) e3: assembled 1.4345e-03 mine/w 5.4421e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 7, 13) e1: assembled -1.8433e-02 mine/w -6.9927e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 13) e1: assembled -3.2096e-03 mine/w -1.2176e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 13) e2: assembled 1.6775e-03 mine/w 6.3637e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 7, 13) e3: assembled -1.4345e-03 mine/w -5.4421e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 8, 13) e1: assembled -2.3424e-02 mine/w -8.8861e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 8, 13) e3: assembled 1.1629e-02 mine/w 4.4118e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 8, 13) e1: assembled -1.2920e-01 mine/w -4.9015e-01 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 13) e1: assembled -2.3424e-02 mine/w -8.8861e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 8, 13) e3: assembled -1.1629e-02 mine/w -4.4118e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 13) e1: assembled -3.2096e-03 mine/w -1.2176e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 13) e2: assembled 1.6775e-03 mine/w 6.3637e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (1, 9, 13) e3: assembled 1.4345e-03 mine/w 5.4421e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 9, 13) e1: assembled -1.8433e-02 mine/w -6.9927e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 13) e1: assembled -3.2096e-03 mine/w -1.2176e-02 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 13) e2: assembled -1.6775e-03 mine/w -6.3637e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (3, 9, 13) e3: assembled -1.4345e-03 mine/w -5.4421e-03 ratio 0.2636
+  MF CHECK col (2, 8, 12) row (2, 8, 14) e1: assembled 4.6732e-03 mine/w 1.7729e-02 ratio 0.2636
+  MF CHECK L_r (α, β): rel. diff 1.76e-15
+  MF CHECK centre blocks: max diff 4.26e-14
+  MF CHECK near27: P27 max diff 1.12e-13, D blocks 3.80e-13
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_ae50e815.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_ae50e815.jld2 saved.
+  sparse products: csr, 8 threads, set up in 0.7 s
+  MF CHECK source: max diff 2.91e-14 (max 4.40e-01)
+  step     1 / 24  t = 0.03 s  max|u| 1.57e-14  solver it 2 res 9.3e-04  (1 s, ETA 17 s)
+  step     2 / 24  t = 0.05 s  max|u| 5.40e-14  solver it 2 res 3.5e-04  (1 s, ETA 10 s)
+  step     3 / 24  t = 0.08 s  max|u| 1.24e-13  solver it 2 res 2.1e-04  (1 s, ETA 6 s)
+  step     4 / 24  t = 0.10 s  max|u| 2.39e-13  solver it 2 res 1.5e-04  (1 s, ETA 5 s)
+  step     5 / 24  t = 0.12 s  max|u| 4.19e-13  solver it 2 res 1.3e-04  (1 s, ETA 4 s)
+  step     6 / 24  t = 0.15 s  max|u| 6.95e-13  solver it 2 res 1.1e-04  (1 s, ETA 3 s)
+  step     7 / 24  t = 0.18 s  max|u| 1.12e-12  solver it 2 res 1.0e-04  (1 s, ETA 2 s)
+  step     8 / 24  t = 0.20 s  max|u| 1.76e-12  solver it 2 res 9.8e-05  (1 s, ETA 2 s)
+  step     9 / 24  t = 0.23 s  max|u| 2.72e-12  solver it 2 res 9.4e-05  (1 s, ETA 2 s)
+  step    10 / 24  t = 0.25 s  max|u| 4.18e-12  solver it 2 res 9.0e-05  (1 s, ETA 1 s)
+  step    11 / 24  t = 0.28 s  max|u| 6.36e-12  solver it 2 res 8.8e-05  (1 s, ETA 1 s)
+  step    12 / 24  t = 0.30 s  max|u| 9.62e-12  solver it 2 res 8.5e-05  (1 s, ETA 1 s)
+  step    13 / 24  t = 0.33 s  max|u| 1.45e-11  solver it 2 res 8.3e-05  (1 s, ETA 1 s)
+  step    14 / 24  t = 0.35 s  max|u| 2.17e-11  solver it 2 res 8.1e-05  (1 s, ETA 1 s)
+  step    15 / 24  t = 0.38 s  max|u| 3.22e-11  solver it 2 res 7.9e-05  (1 s, ETA 1 s)
+  step    16 / 24  t = 0.40 s  max|u| 4.77e-11  solver it 2 res 7.7e-05  (1 s, ETA 0 s)
+  step    17 / 24  t = 0.43 s  max|u| 7.01e-11  solver it 2 res 7.6e-05  (1 s, ETA 0 s)
+  step    18 / 24  t = 0.45 s  max|u| 1.03e-10  solver it 2 res 7.4e-05  (1 s, ETA 0 s)
+  step    19 / 24  t = 0.48 s  max|u| 1.49e-10  solver it 2 res 7.2e-05  (1 s, ETA 0 s)
+  step    20 / 24  t = 0.50 s  max|u| 2.16e-10  solver it 2 res 7.0e-05  (1 s, ETA 0 s)
+  step    21 / 24  t = 0.53 s  max|u| 3.12e-10  solver it 2 res 6.8e-05  (1 s, ETA 0 s)
+  step    22 / 24  t = 0.55 s  max|u| 4.46e-10  solver it 2 res 6.6e-05  (1 s, ETA 0 s)
+  step    23 / 24  t = 0.58 s  max|u| 6.35e-10  solver it 2 res 6.4e-05  (1 s, ETA 0 s)
+  step    24 / 24  t = 0.60 s  max|u| 9.00e-10  solver it 2 res 6.3e-05  (1 s, ETA 0 s)
+  march 1.1 s = BiCGStab 0.5 s [Ar products 0.1 s (72, 1.18 ms each), predictor 0.2 s, vectors 0.2 s]
+        + right-hand side 0.2 s [Lr products 0.1 s (2.80 ms each)] + rest of the step 0.4 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.000 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_ae50e815.jld2
+  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)

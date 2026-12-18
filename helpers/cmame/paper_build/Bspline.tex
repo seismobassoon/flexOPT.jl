@@ -1,0 +1,89 @@
+
+\section{B-spline basis functions and their properties}
+\label{section:Bspline}
+In order to homogeneously take into account the local continuous contribution from the area between nodes, it is common to use the following set of test functions with $\iota$-th order B-spline basis functions:
+\begin{equation}
+  W_{\pmb{\nu}} (\mathbf{y})= \prod_{n=1}^{N} b_{\nu_{n},\iota}(y_{n}) \ \ \ \textrm{for} \ \ \ \mathbf{y} \in \Omega.
+  \end{equation}
+Here we define our set of $\iota$-order B-spline basis functions with simple constraints: i) the nodes are locally placed regularly ($\Delta y_n$ constant); ii) the energy center of each function is related to its index; iii) the number of functions in a segment $[y_{\nu_{nl}},y_{\nu_{nr}}]$ is strictly the number of nodes $|\mathbf{O}|$; iv) the sum of the set of functions should be equally one everywhere on the segment. It is straightforward to extend our definition but in this paper we will use these B-spline basis.
+The zero-th order B-spline basis functions $\iota=0$ are defined as:  
+\begin{equation}
+b_{\nu_n,0}(y_n) \triangleq \left \{
+\begin{array}{ll}
+1 & \textrm{if} \  y_{\nu_n} \le y_n  < y_{\nu_n+1 }\\
+0 & \textrm{otherwise} 
+\end{array}  
+\right .\ \ \textrm{for}  \ \ \nu_n \in \{ \nu_{nl}+1, \nu_{nl}+1, \cdots, \nu_{nr}-1 \},
+\end{equation}
+We then define the higher order B-spline basis functions by reccurence:
+\begin{eqnarray}
+  &&b_{\nu_n,\iota}(y_n)\nonumber \\
+   &=&
+  \frac{y_n-y_{\nu_n - \left \lceil \iota/2 \right \rceil}}{\iota \Delta y_n}b_{\nu^\iota_n-\Delta \nu_n,\iota-1}
+  +
+  \frac{y_{\nu_n+\left \lfloor \iota/2 \right \rfloor +1}-y_n}{\iota \Delta y_n}b_{\nu^\iota_n-\Delta \nu_n+1,\iota-1} \\
+  &\textrm{for}&  \nu_n \in \{ \nu_{nl}+1, \nu_{nl}+1, \cdots, \nu_{nr}-1 \},\nonumber\\
+  &\textrm{with}& \Delta \nu^\iota_n = [1-(-1)^\iota]/2 . \nonumber
+\end{eqnarray}
+
+For the left and right extremities, we impose the special definitions such that:
+\begin{equation}
+b_{\nu_{nl},\iota}(y_n) \triangleq \left \{
+  \begin{array}{ll}
+  1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}(y_n) & \textrm{if} \ y_{\nu_{nl}} \le y_n < y_{\nu_{nl}+\left\lceil \iota/2 \right \rceil} \\ 
+0 & \textrm{otherwise}
+  \end{array} \right .
+\end{equation}
+and
+\begin{equation}
+  b_{\nu_{nr},\iota}(y_n) \triangleq \left \{
+    \begin{array}{ll}
+    1- \sum_{\nu_n=\nu_{nl}+1}^{\nu_{nr}-1} b_{\nu_n,\iota}(y_n) & \textrm{if} \ y_{\nu_{nr}-\left\lceil \iota/2 \right \rceil} \le y_n < y_{\nu_{nr}} \\ 
+  0 & \textrm{otherwise}
+    \end{array} \right .
+  \end{equation}
+throughout the reccurence.
+The properties of these B-spline functions are i) their $(\iota+1)$-times derivability due to their polynomial forms (for a constant interval):
+\begin{eqnarray}
+  &&b_{\nu_n,\iota}^{(1)}(y_n) 
+  = \frac{1}{\iota \Delta y_n} \left [  b_{\nu_n -\Delta \nu^\iota_n,\iota-1}(y_n) - b_{\nu_{n}-\Delta \nu^\iota_n+1,\iota-1}(y_n) \right ]  \\
+  && +  \frac{1}{\iota \Delta y_n} \left [(y_n-y_{\nu_n - \left \lceil \iota/2 \right \rceil}) b_{\nu_n-\Delta \nu^\iota_n,\iota-1} ^{(1)}(y_n)
+  + (y_{\nu_n+\left \lfloor \iota/2 \right \rfloor +1}-y_n) b_{\nu_{n}-\Delta \nu^\iota_n+1,\iota-1}^{(1)}(y_n)  \right ]\nonumber
+\end{eqnarray}
+and ii) the unicity of their sum on the segment: 
+\begin{equation}
+\sum_{\nu_n=\nu_{nl}}^{\nu_{nr}} b_{\nu_n,\iota}(y_n) = 1 \ \ \textrm{for} \ \ y_n \in [y_{\nu_{nl}},y_{\nu_{nr}}],
+\end{equation}
+which assures the same continuous weight on the physical phenomenon throughout the space and time $\Omega$.
+Figure~\ref{fig:Bsplines} shows B-splines for 31 points with $\Delta y_n=1.0$ and their derivatives. We can observe that the discontinuities happenes only at nodes, with some complications at borders.
+\begin{figure}[h]
+  \includegraphics[width=0.9\textwidth]{./figures/Bsplines3.png}
+  \caption{B-spline functions for $\Delta y_n = 1.0$ with $\nu_{nl} = 0$ and $\nu_{nr} = 20$. From top to bottom, the leftmost column shows the 0th- to 3rd-order B-spline functions defined in Section~\ref{section:Bspline}. The subsequent columns display their first, second, and third derivatives, respectively. All functions—except the 0th-order ones—are continuous in their 0th-order derivative and vanish at their extremities, except for those associated with the domain boundaries.  }
+  \label{fig:Bsplines}
+\end{figure}
+
+\subsection{Integral of the product of polynomials and B-spline functions}
+As is discussed in the previous section, the integral in $\Omega$ that involves equation~\ref{eq:OPTgeneral} will be evaluated analytically with the aid of equation~\ref{eq:generalKernelIntegral} in our methodology, since the product of kernel functions $F$ is a polynomial in the vicinity of the node $\mathbf{y}_{\pmb{\nu}}$. Thus it is useful to precompute the integral with B-splines in 1-D domain as:
+\begin{equation}
+\int_{y_{nl}}^{y_{nr}} dy_n (y_n-y_{\nu_{n}})^\varrho b_{\nu_n,\iota}.
+\end{equation}
+
+
+
+\newpage
+% An extra wide table 
+\begin{landscape}
+  \small
+  \begin{tabular}{|c||c|c|c|c|c|c|c|c|c|c|c|}\hline
+  $\iota$ & $\nu_{nl}$ & $\nu_{nl}+1$ & $\nu_{nl}+2$ & $\nu_{nl}+3$ & $\nu_{nl}+4$ & middle &  $\nu_{nr}-4$ &  $\nu_{nr}-3$ & $\nu_{nr}-2$ & $\nu_{nr}-1$ & $\nu_{nr}$ \\ \hline \hline
+  0 & $\frac{\Delta y_n^{(\varrho+1)}}{\varrho +1}$ & $\cdots$ & $\cdots$  & $\cdots$  & $\cdots$  & $\cdots$  &  $\cdots$  &  $\cdots$  & $\cdots$  & $\frac{\Delta y_n^{(\varrho+1)}}{\varrho +1}$ & 0 \\ \hline
+  1 & $\frac{\Delta y_n^{(\varrho+1)}}{(\varrho+2)(\varrho +1)}$ & $\frac{(-\Delta y_n)^{(\varrho+1)}\Delta y_n^{(\varrho+2)}}{(\varrho+2)(\varrho +1)}$ & $\cdots$  & $\cdots$  & $\cdots$  & $\cdots$  &  $\cdots$  &  $\cdots$  & $\cdots$  & $\frac{(-\Delta y_n)^{(\varrho+1)}\Delta y_n^{(\varrho+1)}}{(\varrho+2)(\varrho +1)}$& $\frac{(-\Delta y_n)^{(\varrho+1)}}{(\varrho+2)(\varrho +1)}$ \\ \hline
+  2 & $\frac{[-2+2^{(\varrho+3)}] \Delta y_n^{(\varrho+1)}}{(\varrho+3)(\varrho+2)(\varrho+1)}$ & $\frac{[-3+2^{(\varrho+3)}+(-1)^{(\varrho+3)}] \Delta y_n^{(\varrho+1)}}{(\varrho+3)(\varrho+2)(\varrho+1)}$ & $\cdots$  & $\cdots$  & $\cdots$  & $\cdots$  &  $\cdots$  &  $\cdots$  & $\frac{[-3+2^{(\varrho+3)}+(-1)^{(\varrho+3)}] \Delta y_n^{(\varrho+1)}}{(\varrho+3)(\varrho+2)(\varrho+1)}$  &  $\frac{[-2 - (-1)^{(\varrho+3)}+3+\varrho+3+5\varrho/2+\varrho^2/2]\Delta y_n^{(\varrho+1)}}{(\varrho+3)(\varrho+2)(\varrho+1)}$ & $\frac{(-\Delta y_n)^{(\varrho+2)}}{(\varrho+2)(\varrho +1)}$ \\ \hline
+  %Quantity in Thousands & 35  &  25  & 23 & 33 & 43  & 52 & 64 & 75 & 86  & 94  & 122  \\ \hline 
+  \end{tabular}
+  \end{landscape}
+  \newpage
+
+  %(-(2//1)*(Δx^(3 + N)) + (2Δx)^(3 + N)) / ((2 + N)*(1 + N)*(3 + N)*(Δx^2))
+  %complete_B_polys[2,3] = (-(3//1)*(Δx^(3 + N)) + (2Δx)^(3 + N) - ((-Δx)^(3 + N))) / ((2 + N)*(1 + N)*(3 + N)*(Δx^2))
+  %complete_B_polys[20,3]=(-(2//1)*(Δx^(3 + N)) - ((-Δx)^(3 + N)) + (3//1)*(Δx^(2 + N))*Δx + N*(Δx^(2 + N))*Δx + (3//1)*(Δx^(1 + N))*(Δx^2) + (5//2)*N*(Δx^(1 + N))*(Δx^2) + (1//2)*(N^2)*(Δx^(1 + N))*(Δx^2)) / ((2 + N)*(1 + N)*(3 + N)*(Δx^2))

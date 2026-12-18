@@ -3,7 +3,8 @@
 Teaching example (lesson of Friday 11 Dec 2026): how to go from public data to a 3-D
 wave simulation with a true-topography free surface in flexOPT, how it compares with
 SPECFEM3D, and where the frequency domain / waveform inversion stands.
-Claude-authored; nothing in `src/` was changed.
+Claude-authored. `src/` was changed once, with Nobu's OK: the velocity sponge (see below).
+Student handoff: `HANDOFF.md` and the PDF guide `guide/asama_flexOPT_guide.pdf`.
 
 ## How to run
 
@@ -94,8 +95,11 @@ but not run.
 ### 7. `freq` — visco-elastic frequency domain and a first FWI step (stages/freq.jl)
 
 * **Visco-elastic time marching is still in progress in flexOPT.** For a small box the
-  frequency domain gives it directly: A(ω) = K0 + c(ω) K1 − ω² M + iω Mg with constant Q
-  (Qμ = 80, Qκ = 1000), c(ω) = (2/π) ln(ω/ω_ref) + i; OPT3 recipe of dev/japanTrench.
+  frequency domain gives it directly: A(ω) = K0 + c(ω) K1 − ω² M + iω Mg; here
+  Qμ = 80, Qκ = 1000 with c(ω) = (2/π) ln(ω/ω_ref) + i (one choice of the frequency dependence, not a
+  restriction: another law only changes how K0, K1 are combined per ω); OPT3 recipe of dev/japanTrench.
+  Nobu (10 Dec): also a good way to handle the low frequencies, where the incoming wavefronts of many
+  phases are simple (few injection parameters, far from cycle skipping).
 * Buried cube ±3.5 km around 8 km depth (dx 500 m, model C), 6 sponge cells on all faces;
   two anomalies (−15 % Vs "melt?", +8 % Vs); 9 vertical point forces on the top face,
   64 + 64 receivers on the top and bottom faces; 0.5, 0.75, 1 Hz.
@@ -166,3 +170,15 @@ but not run.
 * On this Mac, saving a PNG into the Documents folder sometimes fails with
   `SystemError: close: Operation timed out` (file sync); rerunning the step fixes it
   (everything before the figure is cached).
+
+## Injection prediction from 4 Hi-net stations (`injection`, 10–11 Dec 2026)
+
+Data: model C (with NIED), true bent incoming wave θ = (A 1.4, ts 0.6 s, px 0.035, py −0.040 s/km, a 0.45, b −0.25 s).
+Fit in the smooth model B, window t ≤ 17.8 s at the 4 Hi-net sensors (3 components), Gauss–Newton, plane
+wave (ts, px, py): after 4 iterations A 1.42, ts 0.59 s, p (0.028, −0.042) s/km; window misfit 0.60 → 0.046.
+Whole-trace misfit vs true data: Hi-net 0.77 → 0.30, **40 line receivers not used in the fit 0.75 → 0.35**.
+px is the least constrained (trade-off with the bend). The residual is the bend (≤ 0.4 s at the box edge) and
+the NIED coda, which is what the local inversion should explain. Decisions: the bent fit (5 delays) was dropped
+(the analytic test showed 4 stations cannot constrain it) and the model-C predictions were skipped for time
+(`ASAMA_INJ_VARIANTS=plane ASAMA_INJ_SKIPC=1`); marches took 5–40 min each on the loaded Mac, 2.4 h for the plane fit.
+Figures in `outputs/injection_tiny/`; see §9–11 of the guide.

@@ -1,0 +1,1 @@
+julia --project=. helpers/cmame/exactDelta1/gtExactTable.jl >  2>&1  81.59s user 3.37s system 101% cpu 1:24.02 total

@@ -1,0 +1,186 @@
+%% Copyright 2007-2025 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.3 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.3 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+%% Template article for Elsevier's document class `elsarticle'
+%% with numbered style bibliographic references
+%% SP 2008/03/01
+%% $Id: elsarticle-template-num.tex 272 2025-01-09 17:36:26Z rishi $
+%%
+\documentclass[preprint,12pt]{elsarticle}
+
+%% Use the option review to obtain double line spacing
+%% \documentclass[authoryear,preprint,review,12pt]{elsarticle}
+
+%% Use the options 1p,twocolumn; 3p; 3p,twocolumn; 5p; or 5p,twocolumn
+%% for a journal layout:
+%% \documentclass[final,1p,times]{elsarticle}
+%% \documentclass[final,1p,times,twocolumn]{elsarticle}
+%% \documentclass[final,3p,times]{elsarticle}
+%% \documentclass[final,3p,times,twocolumn]{elsarticle}
+%% \documentclass[final,5p,times]{elsarticle}
+%% \documentclass[final,5p,times,twocolumn]{elsarticle}
+
+%% For including figures, graphicx.sty has been loaded in
+%% elsarticle.cls. If you prefer to use the old commands
+%% please give \usepackage{epsfig}
+
+%% The amssymb package provides various useful mathematical symbols
+\usepackage{amssymb}
+\usepackage{color}
+\usepackage{lscape}
+%% The amsmath package provides various useful equation environments.
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{url,array,booktabs,graphicx,rotating}
+\providecommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+%\usepackage[style=numeric,sorting=none,compress=true]{biblatex}
+%% The amsthm package provides extended theorem environments
+%% \usepackage{amsthm}
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+%% \usepackage{lineno}
+
+\newcommand{\diff}[2][]{
+  d  #2\mspace{-8mu}^{^{{\tiny #1}}} 
+}
+
+\journal{Computer Methods in Applied Mechanics and Engineering}
+
+\begin{document}
+
+\begin{frontmatter}
+
+%% Title, authors and addresses
+
+%% use the tnoteref command within \title for footnotes;
+%% use the tnotetext command for theassociated footnote;
+%% use the fnref command within \author or \affiliation for footnotes;
+%% use the fntext command for theassociated footnote;
+%% use the corref command within \author for corresponding author footnotes;
+%% use the cortext command for theassociated footnote;
+%% use the ead command for the email address,
+%% and the form \ead[url] for the home page:
+%% \title{Title\tnoteref{label1}}
+%% \tnotetext[label1]{}
+%% \author{Name\corref{cor1}\fnref{label2}}
+%% \ead{email address}
+%% \ead[url]{home page}
+%% \fntext[label2]{}
+%% \cortext[cor1]{}
+%% \affiliation{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%% \fntext[label3]{}
+
+\title{Optimally accurate operators for partial differential equations}
+
+%% use optional labels to link authors explicitly to addresses:
+%% \author[label1,label2]{}
+%% \affiliation[label1]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%%
+%% \affiliation[label2]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+
+\author[label1,label2]{Nobuaki Fuji} %% Author name
+\author[label3,label4]{Thibault Duretz} %% Author name
+%% Author affiliation
+
+
+\affiliation[label1]{organization={Université Paris Cité, Institut de physique du globe de Paris, CNRS},%Department and Organization
+            %addressline={}, 
+            city={Paris},
+            postcode={F-75005}, 
+            %state={},
+            country={France}}
+
+\affiliation[label2]{organization={Institut universitaire de France},%Department and Organization
+            %addressline={}, 
+            city={Paris},
+            %postcode={}, 
+            %state={},
+            country={France}}
+\affiliation[label3]{organization={Institut für Geowissenschaften, Goethe-Universität Frankfurt},%Department and Organization
+            %addressline={}, 
+            city={Frankfurt},
+            %postcode={}, 
+            %state={},
+            country={Germany}}
+\affiliation[label4]{organization={School of Engineering, HES-SO Valais-Wallis, HES-SO University of Applied Sciences and Arts Western Switzerland},%Department and Organization
+            %addressline={}, 
+            city={Sion},
+            %postcode={}, 
+            %state={},
+            country={Switzerland}}
+
+%% Abstract
+\begin{abstract}
+Optimally accurate operators, introduced by Geller and Takeuchi for seismic waves, are compact and markedly more accurate than conventional ones. Their application has remained confined to a few types of partial differential equations, because each was derived by hand from an error analysis in which mass and stiffness errors compensate. Their extension to heterogeneous media has been addressed by ad hoc averaging, with potential impact on the resulting accuracy.
+We show that these operators form a finite-element method that is not of Galerkin type: the weak form is evaluated against locally supported test functions, but the field and the coefficients are reconstructed around each node by a Taylor expansion of the nodal values, and only the outer divergence of the flux is transferred to the test function, so that natural boundary conditions are incorporated directly. This yields an algorithm that derives the operator of any linear partial differential equation, in any dimension and for heterogeneous coefficients. Operators built once on a dimensionless grid reproduce, in exact rational arithmetic, the published operators of Geller and Takeuchi.
+Since the test function no longer expands the field, it becomes a design variable. The truncation error depends on it only through a few moments: higher-degree B-splines do not help, whereas a mixture of two hat functions with closed-form positive weights gains two orders for variable coefficients, and for first-order equations a hat centred between two nodes gives a second-order two-point operator.
+Examples for the Poisson, acoustic and elastic equations and a spherically symmetric Earth confirm the predicted orders, with errors up to four orders of magnitude smaller than with the box test function at equal stencil width. A free surface represented by cut cells on a regular grid matches spectral-element references within 0.7\% (flat) and 2.5\% (Gaussian hill) in raw waveforms.
+\end{abstract}
+%TODO-NOBU: check the CMAME abstract limit (Elsevier usual: 250 words); cost vs SPECFEM2D deliberately left out of the abstract
+
+%%Graphical abstract
+\begin{graphicalabstract}
+%\includegraphics{./OPT.png}
+\includegraphics[width=\textwidth]{figures/fig_hill3D.png}
+\end{graphicalabstract}
+
+%%Research highlights (<= 85 characters each)
+\begin{highlights}
+\item Optimally accurate operators derived automatically for any linear PDE
+\item Natural weak form with a local Taylor reconstruction, not a Galerkin expansion
+\item Recovers the Geller--Takeuchi operators exactly, as rational fractions
+\item Mixed hat test functions gain two orders in heterogeneous media
+\item Cut cells handle a free surface on a regular grid without meshing
+\end{highlights}
+
+%% Keywords
+\begin{keyword}
+    optimally accurate operators \sep compact  \sep numerical errors \sep seismology \sep geodynamics
+%% keywords here, in the form: keyword \sep keyword
+%% PACS codes here, in the form: \PACS code \sep code
+%% MSC codes here, in the form: \MSC code \sep code
+%% or \MSC[2008] code \sep code (2000 is the default)
+\end{keyword}
+
+\end{frontmatter}
+% ===== v2 draft (16 Dec 2026): new abstract and highlights =====
+\input{intro_v2}
+\input{theory_v2}
+\input{test_functions_v2}
+\input{numerical_v2}
+\input{discussion_conclusion_v2}
+\appendix
+\input{appendix_GT_v2}
+\input{appendix_flexOPT}
+\bibliographystyle{elsarticle-num}
+\bibliography{bibliography,refs_v2}
+\end{document}

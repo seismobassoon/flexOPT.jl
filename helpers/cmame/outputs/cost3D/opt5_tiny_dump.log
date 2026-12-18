@@ -1,0 +1,91 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+279.757858 seconds (2.80 G allocations: 104.865 GiB, 2.65% gc time, 1.82% compilation time: <1% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT5: flat3D (θ = 0.0°, φ = 30.0°)  [--tiny]
+  model (9, 9, 21), whole (15, 15, 24) (0.01 M nodes, 0.02 M unknowns), Δx = 500 m, Δt = 0.00481 s
+  volume operator built (cache disabled)
+  volume operator: 4.6 s, nnz A 4.9 M, L 9.8 M, R 4.9 M
+  geometry 6 s: 450 cut nodes (225 solid), 225 void merged, 450 extended, 0 pinned
+selfCheck = (A = 7.113539762704008e-14, L = 7.310627334296966e-14, R = 6.607723557777497e-14)
+  computing cut-cell rows for 450 nodes ...
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_bba30bf0.jld2 does not exist. Producing it now...
+┌ Warning: stopping: blow-up
+│   nstep = 92
+│   amp = 1.6100393681680804e8
+└ @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:387
+ERROR: LoadError: propagation stopped early (blow-up) for flat3D
+Stacktrace:
+  [1] error(s::String)
+    @ Base ./error.jl:44
+  [2] run3D(case::String)
+    @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:401
+  [3] #40
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:436 [inlined]
+  [4] produce_or_load(f::var"#40#41"{String}, config::Dict{String, Any}, path::String; suffix::String, prefix::String, tag::Bool, gitpath::String, loadfile::Bool, storepatch::Bool, force::Bool, verbose::Bool, wsave_kwargs::@NamedTuple{}, wload_kwargs::@NamedTuple{}, filename::flexOPT.commonBatchs.var"#myProduceOrLoad##0#myProduceOrLoad##1"{String, Dict{String, Any}}, kwargs::@Kwargs{})
+    @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:108
+  [5] produce_or_load
+    @ ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:65 [inlined]
+  [6] myProduceOrLoad(functionName::var"#40#41"{String}, paramDict::Dict{String, Any}, directoryName::String, prefixName::String)
+    @ flexOPT.commonBatchs ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/batchFiles/batchDrWatson.jl:52
+  [7] top-level scope
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:436
+  [8] include(mod::Module, _path::String)
+    @ Base ./Base.jl:306
+  [9] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:317
+ [10] _start()
+    @ Base ./client.jl:550
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:432
+  cut-cell rows 267 s (1313280 L entries Cerjan-weighted)
+  memory before installing rows: 13.9 GB (max RSS)
+  Ar dumped to /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/numericRecipe/data/Ar_opt5_tiny.jld2
+  condensed system: 4725 material nodes (0 s); predictor 0 s, worst block condition 1.00e+00
+  sparse products: csr, 8 threads, set up in 0.7 s
+  step     6 / 125  t = 0.03 s  max|u| 1.33e-14  solver it 2 res 2.3e-03  (1 s, ETA 15 s)
+  step    12 / 125  t = 0.06 s  max|u| 5.82e-14  solver it 2 res 7.1e-04  (1 s, ETA 8 s)
+  step    18 / 125  t = 0.09 s  max|u| 1.51e-13  solver it 2 res 3.8e-04  (1 s, ETA 5 s)
+  step    24 / 125  t = 0.12 s  max|u| 3.15e-13  solver it 2 res 2.6e-04  (1 s, ETA 4 s)
+  step    30 / 125  t = 0.14 s  max|u| 5.90e-13  solver it 2 res 2.1e-04  (1 s, ETA 3 s)
+  step    36 / 125  t = 0.17 s  max|u| 1.04e-12  solver it 2 res 1.9e-04  (1 s, ETA 2 s)
+  step    42 / 125  t = 0.20 s  max|u| 1.77e-12  solver it 2 res 3.0e-03  (1 s, ETA 2 s)
+  step    48 / 125  t = 0.23 s  max|u| 1.01e-11  solver it 2 res 7.4e-01  (1 s, ETA 2 s)
+  step    54 / 125  t = 0.26 s  max|u| 4.21e-09  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    60 / 125  t = 0.29 s  max|u| 1.75e-06  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    66 / 125  t = 0.32 s  max|u| 7.26e-04  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    72 / 125  t = 0.35 s  max|u| 3.01e-01  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    78 / 125  t = 0.38 s  max|u| 1.25e+02  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    84 / 125  t = 0.40 s  max|u| 5.20e+04  solver it 2 res 1.6e+01  (1 s, ETA 1 s)
+  step    90 / 125  t = 0.43 s  max|u| 2.16e+07  solver it 2 res 1.6e+01  (1 s, ETA 0 s)

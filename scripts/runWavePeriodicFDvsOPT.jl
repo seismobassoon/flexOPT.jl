@@ -28,7 +28,9 @@ using .FamousEquationBenchmarkMatrix
 
 const WAVE_EQUATIONS = EQUATIONS
 const FIELD_WAVE = (2.0, 1.0, 1.0)
-const BASE = (rho=2.0, mu=3.0, lambda=4.0, velocity=2.0, kappa=2.5)
+# CMAME_LAMBDA (17 Dec 2026): λ of the elastic benchmarks; λ = -μ = -3 removes the mixed
+# derivative (coefficient λ+μ) for the ∂x∂z diagnostic of the CMAME paper
+const BASE = (rho=2.0, mu=3.0, lambda=parse(Float64, get(ENV, "CMAME_LAMBDA", "4.0")), velocity=2.0, kappa=2.5)
 const CFL_RUN = 0.18
 const SCHEMA_VERSION = "wave_periodic_fd_opt_v3_form_audited"
 const BENCHMARK_FORM = Symbol(lowercase(get(ENV, "FLEXOPT_WAVE_FORM", "weak")))
@@ -147,6 +149,9 @@ end
 # though it is not a physical material variable.  Such placeholders must be
 # assigned one when Γ is evaluated.
 function evaluate_coefficient(recipe, mapping)
+    # affine recipes (default since 17 Dec 2026): constant + Σ weight·variable
+    recipe isa flexOPT.AffineCoefficientRecipe &&
+        return recipe.constant + sum((w * get(mapping, v, 1.0) for (w, v) in zip(recipe.weights, recipe.vars)); init=0.0)
     if hasproperty(recipe, :vars)
         isempty(recipe.vars) && return recipe.constant
         return recipe.f([get(mapping, variable, 1.0)

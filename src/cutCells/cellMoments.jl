@@ -181,11 +181,21 @@ function CutCellGeometry(ls0::CutLevelSet{N}; maxDegree::Int=4, tolerance::Float
             push!(cutCells, c)
         end
     end
-    cutMoments = Vector{Array{Float64,N}}(undef, length(cutCells))
-    Threads.@threads for i in eachindex(cutCells)
-        c = cutCells[i]
-        cutMoments[i] = cellMoments([ls.φ[c + k] for k in corners], maxDegree)
+    # 18 Dec 2026: cells with the same corner values have the same moments (a plane or a layer
+    # cuts every cell of a level identically): computed once per distinct pattern
+    key(c) = Tuple(ls.φ[c + k] for k in corners)
+    patterns = Dict{Any,Int}(); which = Vector{Int}(undef, length(cutCells)); reps = CartesianIndex{N}[]
+    for (i, c) in enumerate(cutCells)
+        which[i] = get!(patterns, key(c)) do
+            push!(reps, c); length(reps)
+        end
     end
+    unique = Vector{Array{Float64,N}}(undef, length(reps))
+    Threads.@threads for i in eachindex(reps)
+        c = reps[i]
+        unique[i] = cellMoments([ls.φ[c + k] for k in corners], maxDegree)
+    end
+    cutMoments = [copy(unique[which[i]]) for i in eachindex(cutCells)]
     for (c, m) in zip(cutCells, cutMoments)
         f = m[1]
         fraction[c] = f

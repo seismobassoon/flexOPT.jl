@@ -1,0 +1,1 @@
+julia --project=. helpers/cmame/exactDelta1/recipeSnapshot.jl before >  2>&1  97.42s user 3.88s system 99% cpu 1:41.69 total
