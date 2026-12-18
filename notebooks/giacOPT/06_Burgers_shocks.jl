@@ -443,7 +443,7 @@ function moodEuler(u, dt, s::MOOD, h, bc)
         end
         v = u .+ dt .* R
         new = troubled(v, U, N)
-        isfinite(s.entropyTol) && (new .|= entropyProduction(U, R, s.high, h, N) .>
+        isfinite(s.entropyTol) && (new .|= entropyProduction(U, R, schemes["central FD4 (OPT5 Dirac)"], h, N) .>
             [max(s.entropyTol * abs(U[NG+i+1] - U[NG+i-1])^3 / h, 1e-2) for i in 1:N])
         new .&= .!bad
         any(new) || return v, bad
@@ -451,7 +451,9 @@ function moodEuler(u, dt, s::MOOD, h, bc)
     end
 end
 
-"Entropy production u_i R_i + (Ψ_{i+1/2} - Ψ_{i-1/2})/h of η = u²/2, ψ = u³/3, Ψ from the OPT interface weights (used in §8)."
+"""Entropy production u_i R_i + (Ψ_{i+1/2} - Ψ_{i-1/2})/h of η = u²/2, ψ = u³/3 (used in §8). Ψ must be a
+pointwise flux, so it is called with the OPT5 Dirac weights also for the hat recipes. The hat's own
+weights give ≈ Γ ψ_x, only O(h²) consistent with the pointwise u u̇."""
 function entropyProduction(U, R, high, h, N)
     Ψ = [sum(w * U[NG+j+k]^3 / 3 for (k, w) in high.g) for j in 0:N]
     return [U[NG+i] * R[i] + (Ψ[i+1] - Ψ[i]) / h for i in 1:N]
@@ -629,7 +631,7 @@ fig
 #   an admissible shock, and $\approx [\![u]\!]^3/(12h) > 0$ at an expansion shock. A cell is
 #   troubled if $E_i > \max(\kappa\,|u_{i+1} - u_{i-1}|^3/h,\ 10^{-2})$ with $\kappa = 10^{-2}$.
 #   Each bound alone is not enough. The fixed one ($10^{-2}$) flags the steep, still smooth
-#   wave on coarse grids, and with the hat recipe from $t = 0$. The scaled one tends to 0
+#   wave on coarse grids. The scaled one tends to 0
 #   at smooth extrema, where the $O(h^4)$ entropy error then exceeds it.
 
 # %%
@@ -734,8 +736,8 @@ check("OPT5 + MOOD with the DMP check alone is enough at a transonic *shock* (th
 # $u_0 = \tfrac14 + \sin 2\pi x$ (periodic) breaks at $t_b = 1/(2\pi) \approx 0.16$. Before
 # that ($T = 0.1$) the convergence orders are measured, with the time stepping of §7. At
 # $T = 0.1$ the front is already steep ($|u_x| \approx 17$, about 2–3 cells on the coarsest grids).
-# There the entropy check does flag cells: for N ≤ 80 with the Dirac recipe, and for
-# N ≤ 160 with the hat. On finer grids nothing is flagged and the scheme is OPT5.
+# There the entropy check does flag cells, for N ≤ 80 (Dirac and hat recipes). On finer
+# grids nothing is flagged and the scheme is OPT5.
 
 # %%
 u0w(x) = 0.25 + sinpi(2x); du0w(x) = 2π * cospi(2x)
@@ -897,7 +899,7 @@ function cascadeEuler(u, dt, s::Cascade, h, bc)
         bad = troubled(v, U, N)
         if isfinite(s.entropyTol)   # only the linear (central OPT) levels can hold an expansion shock
             linear = [s.levels[l] isa LinearFlux for l in lev]
-            bad .|= linear .& (entropyProduction(U, R, s.levels[1], h, N) .>
+            bad .|= linear .& (entropyProduction(U, R, schemes["central FD4 (OPT5 Dirac)"], h, N) .>
                 [max(s.entropyTol * abs(U[NG+i+1] - U[NG+i-1])^3 / h, 1e-2) for i in 1:N])
         end
         move = bad .& (lev .< nL)
@@ -974,8 +976,9 @@ end
 #
 # The wave of §8 at $T = 0.1$. On fine grids no cell is flagged and every variant *is* OPT5.
 # On the coarse grids the variants differ: the 3-level cascade loses accuracy to the
-# Godunov level, while the 4-level cascade (which tries OPT3 first) beats the §8 fallback at
-# N = 80.
+# Godunov level. The 4-level cascade (which tries OPT3 first) beats the §8 fallback at
+# N = 80 with the Dirac recipe; with the hat it is ≈ 15 % worse there (the hat's §8 fallback
+# is already close to plain OPT5 at N = 80).
 
 # %%
 eC = Dict{String,Vector{Float64}}(); flagsC = Dict{String,Vector{Int}}()
@@ -1001,8 +1004,8 @@ for s in cascades
 end
 check("finding — OPT5 → OPT3 → Godunov: larger error than the §8 van Leer fallback on the coarsest grid (Dirac and hat)",
     eC[cascD.name][1] > eW[moodG.name][1] && eC[cascH.name][1] > eW[moodGhat.name][1])
-check("OPT5 → OPT3 → van Leer → Godunov: smaller error than the §8 fallback at N = 80 (Dirac and hat)",
-    eC[casc4D.name][2] < eW[moodG.name][2] && eC[casc4H.name][2] < eW[moodGhat.name][2])
+check("OPT5 → OPT3 → van Leer → Godunov: smaller error than the §8 fallback at N = 80 (Dirac), within 25 % of it (hat)",
+    eC[casc4D.name][2] < eW[moodG.name][2] && eC[casc4H.name][2] < 1.25eW[moodGhat.name][2])
 
 # %% [markdown]
 # ### After breaking: which level, where
@@ -1081,7 +1084,7 @@ fig
 # |---|---|---|---|---|
 # | OPT5 → van Leer (§8) | 2 nodes | 1.4·10⁻³ | 3.4·10⁻⁴ | 4 |
 # | OPT5 → OPT3 → Godunov | 9 nodes; domino effect: most of the domain drops to Godunov | 8.4·10⁻³ | 7.8·10⁻³ | 4 |
-# | **OPT5 → OPT3 → van Leer → Godunov** | **2 nodes** (Godunov never used) | **1.5·10⁻³** | **2.7·10⁻⁴** | **4**, best at N = 80 |
+# | **OPT5 → OPT3 → van Leer → Godunov** | **2 nodes** (Godunov never used) | **1.5·10⁻³** | **2.7·10⁻⁴** | **4**, best at N = 80 (Dirac) |
 #
 # So the answer is yes, with a nonlinear switch on top of the linear recipe. The OPT
 # engine derives the upwind and central stencils that van Leer blends, and any OPT
