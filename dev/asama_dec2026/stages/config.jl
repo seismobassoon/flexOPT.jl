@@ -90,7 +90,7 @@ SPECFEM = (element=parse(Float64, get(ENV, "ASAMA_SF_ELEMENT", asamaCase == "tin
 
 # ---------------------------------------------------------------- frequency domain (step `freq`)
 # A small buried cube under the summit (no free surface): the place where a sparse LU
-# per frequency is affordable today. Constant-Q (viscoelastic) moduli, two anomalies,
+# per frequency is affordable today. Visco-elastic moduli (Q), two anomalies,
 # 9 sources on top, receivers on the top and bottom faces; one full-waveform gradient.
 # Same for both cases (the model is model C resampled on its own 500 m grid).
 FREQ = (dx=500.0, half=3.5e3, centreDepth=8e3,        # physical cube: ±3.5 km around 8 km below sea level

@@ -9,6 +9,7 @@
 #   compare   flexOPT vs SPECFEM3D, raw wiggles at the Hi-net stations (ZNE) and on lines
 #   freq      frequency domain (constant Q) in a small buried cube with two anomalies,
 #             one LU per frequency, misfit and one full-waveform-inversion gradient
+#   injection predict the injected (teleseismic) wavefield from 4 Hi-net stations in a smooth model
 #
 # From a terminal, in the repository root (FLEXOPT_CPU_RECIPE=1: Float64 recipes, as dev/cutCells):
 #   julia --project=. -t auto dev/asama_dec2026/run.jl model tiny
@@ -18,6 +19,7 @@
 #   julia --project=. -t auto dev/asama_dec2026/run.jl specfem tiny
 #   julia --project=. -t auto dev/asama_dec2026/run.jl compare tiny
 #   FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/asama_dec2026/run.jl freq tiny
+#   FLEXOPT_CPU_RECIPE=1 julia --project=. -t auto dev/asama_dec2026/run.jl injection tiny
 # From a REPL (fastest):
 #   include("dev/asama_dec2026/run.jl")      # default: model tiny
 #   asama("stations", "tiny")
@@ -33,7 +35,7 @@ asamaArgs = let a = collect(String, @isdefined(DEV_ARGS) ? DEV_ARGS : ARGS)
     isnothing(k) ? a : a[1:k-1]
 end
 DEV = parseDevArgs(asamaArgs;
-    steps=["model", "stations", "cutcells", "wave", "specfem", "compare", "freq"], defaultStep="model",
+    steps=["model", "stations", "cutcells", "wave", "specfem", "compare", "freq", "injection"], defaultStep="model",
     cases=["tiny", "fine"], defaultCases=["tiny"])
 length(DEV.cases) == 1 || error("give one case at a time (tiny | fine)")
 DEV_OUTPUT_DIR[] = joinpath(@__DIR__, "outputs")
@@ -75,5 +77,8 @@ for step in DEV.steps
         include(joinpath(ASAMA_STAGES, "compare.jl"))
     elseif step == "freq"
         @time "freq" include(joinpath(ASAMA_STAGES, "freq.jl"))
+    elseif step == "injection"
+        include(joinpath(ASAMA_STAGES, "stations.jl"))
+        @time "injection" include(joinpath(ASAMA_STAGES, "injection.jl"))
     end
 end
