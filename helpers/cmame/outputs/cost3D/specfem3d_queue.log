@@ -1,0 +1,6 @@
+[23:19:38] el=1000 nproc=1,1
+  FAILED
+[23:33:47] el=500 nproc=4,2
+[00:15:13] el=1000 nproc=4,2
+  FAILED
+[00:15:19] queue done

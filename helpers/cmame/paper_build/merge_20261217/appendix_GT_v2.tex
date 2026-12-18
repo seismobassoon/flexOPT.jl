@@ -1,0 +1,113 @@
+% =====================================================================
+% appendix_GT_v2.tex -- DRAFT (Claude, 13 Dec 2026): replaces the section
+% "Symbolic example: 1D SH wave equation in frequency domain" (main.tex l.186-429),
+% its GT subsection (l.430-538) and Appendix "Intuitive derivation" (app1).
+% =====================================================================
+\section{Relation to the operators of Geller and Takeuchi}
+\label{app:GT}
+\subsection{One-dimensional SH equation in flux form}
+We consider the frequency-domain SH equation in a one-dimensional medium:
+\begin{equation}
+  \rho\,\omega^2 u + \partial_x\!\left(\mathfrak{G}\,\partial_x u\right) = -f \quad\textrm{in}\ \ ]x_{\nu_l},x_{\nu_r}[,
+  \qquad \mathfrak{G}\,\partial_x u = 0 \quad\textrm{at}\ \ x\in\{x_{\nu_l},x_{\nu_r}\},
+  \label{eq:1DSHhomoFreq}
+\end{equation}
+with $\rho$ the density and $\mathfrak{G}$ the rigidity. In the notation of equation~\ref{eq:fluxForm}, $M=K=1$, $\mathcal{S}=\{x\}$, $\mathcal{T}=\emptyset$, and:
+\begin{equation}
+  \Phi(u)=\mathfrak{G}\,\partial_x u, \qquad R(u)=\rho\,\omega^2 u, \qquad \mathcal{F}f=-f.
+\end{equation}
+The frequency enters only through the coefficient of $R$, and the free-surface condition is the natural boundary condition $\Phi\,\xi=0$. The recipe is built once on the dimensionless grid $\Delta=1$ (Section~\ref{sec:nondim}) with \texttt{makeOPTsemiSymbolic}, for the hat test function and three nodes, and scaled by equation~\ref{eq:nondimCoefficients}. Building it directly with a symbolic $\Delta x$ would require the pseudo-inverse of a Taylor matrix whose columns carry different powers of $\Delta x$, which is not invariant under a change of units; the dimensionless construction avoids this difficulty.
+
+\subsection{Homogeneous interior stencils of GT95 and GT98}
+\label{sec:GT-symbolic-comparison}
+
+The relation to the original optimally accurate operators can be stated
+particularly simply for a homogeneous medium and an interior node.  Let
+\begin{equation}
+  \mathbf{s}=(1,10,1), \qquad \mathbf{d}=(1,-2,1),
+  \label{eq:GT-smoothing-second-vectors}
+\end{equation}
+where the entries are ordered by the offsets $-1,0,1$.  The frequency-domain
+operator of Geller and Takeuchi (1995, their equation 3.31)~\cite{Geller_1995} can then be written
+\begin{equation}
+ A^{95}_{\nu,\nu+j}
+ = \frac{\rho\omega^2\Delta x}{12}s_j
+   +\frac{\mathfrak{G}}{\Delta x}d_j,
+ \qquad j\in\{-1,0,1\}.
+ \label{eq:GT95-symbolic-stencil}
+\end{equation}
+Thus its diagonal coefficient is
+$5\rho\omega^2\Delta x/6-2\mathfrak{G}/\Delta x$, and either off-diagonal
+coefficient is
+$\rho\omega^2\Delta x/12+\mathfrak{G}/\Delta x$.  These are exactly the coefficients obtained with \texttt{makeOPTsemiSymbolic} for the hat test function and three nodes.  The equality concerns the
+homogeneous interior stencil; the boundary rows are not included in this
+statement and follow from the clipped test function at the boundary (natural boundary condition).
+
+For the one-dimensional time-domain construction of Geller and Takeuchi
+(1998)~\cite{Geller_1998}, the same two vectors occur as a tensor product.  With $j$ denoting a
+space offset and $k$ a time offset, their Eq.~(18), in the sign convention
+used by the present implementation, is
+\begin{equation}
+ L^{98}_{j k}
+ = \frac{\rho}{12\Delta t^2}s_jd_k
+   -\frac{\mathfrak{G}}{12\Delta x^2}d_js_k,
+ \qquad j,k\in\{-1,0,1\}.
+ \label{eq:GT98-symbolic-stencil}
+\end{equation}
+Equation~\ref{eq:GT98-symbolic-stencil} makes the connection between the two
+papers explicit: the GT95 mass smoothing and stiffness second difference are
+retained, while the time-domain operator also smooths each term in the
+coordinate transverse to its second derivative.  Equivalently, for temporal
+phase $\theta=\omega\Delta t$, the two temporal symbols are
+\begin{equation}
+ \widehat d(\theta)=-4\sin^2(\theta/2),\qquad
+ \widehat s(\theta)=10+2\cos\theta.
+ \label{eq:GT98-temporal-symbols}
+\end{equation}
+The 1998 stencil is therefore not merely a higher-order spatial finite difference. It is, however, not a recipe in which the errors of the two terms are balanced against each other either, as the error analysis of GT95 and GT98 would suggest: each term, the mass and the stiffness, is obtained from its own optimally accurate operator, with its own smoothing in the transverse coordinate, independently of the error of the other term. The coupling between space and time is a consequence of the tensor-product structure of the weak form, not of a cancellation between terms.
+
+The coefficients are sufficiently simple to compare directly rather than only
+through the compact notation above.  In
+flexOPT, both published forms are obtained from the same weak-form machinery
+using a linear hat test function and three nodes in each active coordinate.
+At unit grid spacing the two GT95 vectors are, explicitly:
+\begin{equation}
+ \frac{\mathbf{s}}{12}=\left(\frac{1}{12},\frac{5}{6},\frac{1}{12}\right),
+ \qquad \mathbf{d}=(1,-2,1).
+ \label{eq:GT95-explicit-values}
+\end{equation}
+For GT98 we set $\Delta x=\Delta t=\rho=\mathfrak{G}=1$ and separate the
+density and rigidity contributions in
+Table~\ref{tab:GTexact}.  Symmetry-related offsets are
+grouped, but every independent coefficient of the $3\times3$ stencil is
+retained.
+\input{figures/table_GT_exact}
+
+\begin{sloppypar}
+The comparison is also executable rather than only visual.  The script
+\texttt{scripts/\allowbreak{}compareTakeuchiGeller\allowbreak{}Recette.jl} substitutes $\rho$ and
+$\mathfrak{G}$ separately, compares every coefficient by its coordinate
+offset, and finally compares their linear combination.  In the current
+regression test, all nine coefficients of Eq.~\ref{eq:GT98-symbolic-stencil}
+agree with the generated recipe to round-off precision (maximum absolute
+difference $1.6\times10^{-15}$ for the separated material contributions and
+$1.0\times10^{-15}$ for their combination at unit grid spacing).  This is a
+coefficient-level identity, not a comparison of two propagated waveforms. The same script compares the two-dimensional scalar operators of Takeuchi and Geller (2000, equations 23--25) \cite{Takeuchi_Geller_2000_FD}, with the same agreement ($|\Delta c|_{\max}\le 2\times10^{-15}$). The two-dimensional P-SV operator of the same paper uses a three-point support on the diagonal blocks and a four-point support for the mixed derivative of the off-diagonal blocks (their equation 54), whereas a flexOPT recipe has a single spatial support for the whole system; this comparison is left for future work. With the exact rational mode of \texttt{makeOPTsemiSymbolic} at $\Delta=1$, all these coefficients are obtained as exact fractions (Table~\ref{tab:GTexact}).
+\end{sloppypar}
+
+The identity with GT98 and TG2000 holds without supplementary Taylor orders ($\mathbf{D}_+=\emptyset$ in equation~\ref{eq:hierarchicalTaylorInverse}). With two supplementary orders, the additional Taylor terms ($x^2t$, $xt^2$, $x^2t^2$, \dots) are fitted in the least-squares sense and change the coefficients (e.g.\ $361/4350$ instead of $1/12$ and $1814/2175$ instead of $5/6$), whereas the GT95 coefficients are unchanged. In our tests (one and two dimensions, homogeneous and heterogeneous, time marching over five periods), these supplementary orders changed the errors by less than $1\%$; all operators in this paper are therefore built without them.
+
+\subsection{Boundary rows: the nodal approximation of GT95}
+The interior rows coincide, but the boundary rows of GT95 differ from those obtained from the weak form. With the hat test function $\phi_m$ and the natural boundary condition, our recipe gives at the free end:
+\begin{equation}
+  A_{00}=\rho\,\omega^2\frac{\Delta x}{3}-\frac{\mathfrak{G}}{\Delta x}, \qquad
+  A_{01}=\rho\,\omega^2\frac{\Delta x}{6}+\frac{\mathfrak{G}}{\Delta x},
+\end{equation}
+and the interior rows of equation~\ref{eq:GT95-symbolic-stencil}. Instead of evaluating the continuity of $u$ along $x$, GT95 approximated the integrand of their equation (3.13) by its value at each node $v_n$. This is equivalent to a truncated, zeroth-order assumption for every partial derivative on the support of $\phi_n$:
+\begin{equation}
+  u^{(i)}(x) = v_n^{(i)} \quad \textrm{for} \quad x\in[\max(0,(n-1)\Delta x),\min(L,(n+1)\Delta x)].
+\end{equation}
+The resulting ``exact'' values of the weak form, against which the operator is optimised, are themselves truncated: at the boundary, half of the nodal mass $\rho\omega^2\Delta x/2$ is assigned to $v_0$, and the terms in $\Delta x^2 v^{(3)}_0$ and $\Delta x^3 v^{(4)}_0$ generated by the stiffness are not matched. The discrepancy of the boundary rows comes from this nodal evaluation of the integral, not from the operator itself; in our formulation the integrals are evaluated with the Taylor reconstruction of $u$ over the whole support of the test function, so that interior and boundary rows follow from the same rule.
+
+\subsection{Heterogeneous media}
+GT95 and GT98, and the later studies that use their operators, give the coefficients for a locally homogeneous medium; heterogeneity is introduced by ad hoc averages of $\rho$ and $\mathfrak{G}$ (or $C_{ijkl}$) over the stencil, which are not derived from the weak form and differ between publications. These operators therefore have no definite truncation order in a heterogeneous medium, and we do not compare them with ours there: the comparison would depend on the averaging chosen rather than on the method. In our formulation, the coefficients are reconstructed with the field (equation~\ref{eq:coefficientReconstruction}) and the order for a variable coefficient follows from the moment conditions of Section~\ref{sec:moments}. \todo{after 16 Dec: P-SV (GT98 2-D/3-D elastic) coefficient comparison with makeOPTsemiSymbolic.}

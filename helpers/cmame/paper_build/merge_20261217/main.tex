@@ -1,0 +1,1080 @@
+%% Copyright 2007-2025 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.3 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.3 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+%% Template article for Elsevier's document class `elsarticle'
+%% with numbered style bibliographic references
+%% SP 2008/03/01
+%% $Id: elsarticle-template-num.tex 272 2025-01-09 17:36:26Z rishi $
+%%
+\documentclass[preprint,12pt]{elsarticle}
+
+%% Use the option review to obtain double line spacing
+%% \documentclass[authoryear,preprint,review,12pt]{elsarticle}
+
+%% Use the options 1p,twocolumn; 3p; 3p,twocolumn; 5p; or 5p,twocolumn
+%% for a journal layout:
+%% \documentclass[final,1p,times]{elsarticle}
+%% \documentclass[final,1p,times,twocolumn]{elsarticle}
+%% \documentclass[final,3p,times]{elsarticle}
+%% \documentclass[final,3p,times,twocolumn]{elsarticle}
+%% \documentclass[final,5p,times]{elsarticle}
+%% \documentclass[final,5p,times,twocolumn]{elsarticle}
+
+%% For including figures, graphicx.sty has been loaded in
+%% elsarticle.cls. If you prefer to use the old commands
+%% please give \usepackage{epsfig}
+
+%% The amssymb package provides various useful mathematical symbols
+\usepackage{amssymb}
+\usepackage{color}
+\usepackage{lscape}
+%% The amsmath package provides various useful equation environments.
+\usepackage{amsmath}
+\usepackage{hyperref}
+%\usepackage[style=numeric,sorting=none,compress=true]{biblatex}
+%% The amsthm package provides extended theorem environments
+%% \usepackage{amsthm}
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+%% \usepackage{lineno}
+
+\newcommand{\diff}[2][]{
+  d  #2\mspace{-8mu}^{^{{\tiny #1}}} 
+}
+
+\journal{Computer Methods in Applied Mechanics and Engineering}
+
+\begin{document}
+
+\begin{frontmatter}
+
+%% Title, authors and addresses
+
+%% use the tnoteref command within \title for footnotes;
+%% use the tnotetext command for theassociated footnote;
+%% use the fnref command within \author or \affiliation for footnotes;
+%% use the fntext command for theassociated footnote;
+%% use the corref command within \author for corresponding author footnotes;
+%% use the cortext command for theassociated footnote;
+%% use the ead command for the email address,
+%% and the form \ead[url] for the home page:
+%% \title{Title\tnoteref{label1}}
+%% \tnotetext[label1]{}
+%% \author{Name\corref{cor1}\fnref{label2}}
+%% \ead{email address}
+%% \ead[url]{home page}
+%% \fntext[label2]{}
+%% \cortext[cor1]{}
+%% \affiliation{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%% \fntext[label3]{}
+
+\title{Optimally accurate operators for partial differential equations}
+
+%% use optional labels to link authors explicitly to addresses:
+%% \author[label1,label2]{}
+%% \affiliation[label1]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%%
+%% \affiliation[label2]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+
+\author[label1,label2]{Nobuaki Fuji} %% Author name
+\author[label3,label4]{Thibault Duretz} %% Author name
+%% Author affiliation
+
+
+\affiliation[label1]{organization={Université Paris Cité, Institut de physique du globe de Paris, CNRS},%Department and Organization
+            %addressline={}, 
+            city={Paris},
+            postcode={F-75005}, 
+            %state={},
+            country={France}}
+
+\affiliation[label2]{organization={Institut universitaire de France},%Department and Organization
+            %addressline={}, 
+            city={Paris},
+            %postcode={}, 
+            %state={},
+            country={France}}
+\affiliation[label3]{organization={Institut für Geowissenschaften, Goethe-Universität Frankfurt},%Department and Organization
+            %addressline={}, 
+            city={Frankfurt},
+            %postcode={}, 
+            %state={},
+            country={Germany}}
+\affiliation[label4]{organization={CNRS, Géosciences Rennes UMR 6118, University Rennes},%Department and Organization
+            %addressline={}, 
+            city={Rennes},
+            %postcode={}, 
+            %state={},
+            country={France}}
+
+%% Abstract
+\begin{abstract}
+%% Text of abstract
+In this contribution, we generalize the concept of \textit{optimally accurate operators} proposed and used in a series of studies on the simulation of seismic wave propagation, particularly based on Geller \& Takeuchi (1995).
+Although these operators have been mathematically and numerically proven to be more accurate than conventional methods, the theory was specifically developed for the equations of motion in linear elastic continuous media. Furthermore, the original theory requires compensation for errors from each term due to truncation at low orders during the error estimation, which has limited its application to other types of physics described by partial differential equations.
+
+Here, we present a new method that can automatically derive numerical operators for arbitrary partial differential equations. These operators, which involve a small number of nodes in time and space (compact operators), are more accurate than conventional ones. Our method evaluates the weak formulation of the equations of motion, developed with the aid of Taylor expansions.
+
+We establish the link between our method and the classic optimally accurate operators, showing that they produce identical coefficients in homogeneous media. Finally, we perform a benchmark test for the 1D Poisson problem across various heterogeneous media. The benchmarks demonstrate the superiority of our method compared to conventional operators, even when using a set of linear B-spline test functions (three-point hat functions). However, the convergence rate can depend on the wavelength of the material property: when the material property has the same wavelength as that of the field, the convergence rate is $O(4)$, whereas it can be less efficient $O(2)$ for other models.
+\end{abstract}
+
+%%Graphical abstract
+\begin{graphicalabstract}
+\includegraphics{./OPT.png}
+\end{graphicalabstract}
+
+%%Research highlights
+\begin{highlights}
+\item Optimally accurate operators (compact operators) can be obtained automatically for an arbitrary partial differential equation
+\item With a compact hat function as a trial function (3 points), optimally accurate operators show a significant improvement in accuracy with respect to the 3-point and 4-point finite-difference method,
+ but the convergence rate can depend on the nature of input models.
+\end{highlights}
+
+%% Keywords
+\begin{keyword}
+    optimally accurate operators \sep compact  \sep numerical errors \sep seismology \sep geodynamics
+%% keywords here, in the form: keyword \sep keyword
+%% PACS codes here, in the form: \PACS code \sep code
+%% MSC codes here, in the form: \MSC code \sep code
+%% or \MSC[2008] code \sep code (2000 is the default)
+\end{keyword}
+
+\end{frontmatter}
+
+%% Add \usepackage{lineno} before \begin{document} and uncomment 
+%% following line to enable line numbers
+%% \linenumbers
+
+%% main text
+%%
+
+%% Use \section commands to start a section
+\include{intro}
+
+\include{theory}
+\include{Bspline}
+
+\section{Symbolic example: 1D SH wave equation in frequency domain}
+%\textcolor{red}{J'ai essayé de prendre en compte $\partial \mathfrak{G}$ mais symboliquement c'est trop chiant !  Bon, as of 26/03, j'ai pu regarder ce coeffs mais ça donnait zéro !}
+Since the theory above is quite abstract, we will show a concrete example for the 1D SH wave equation in frequency domain, to discuss our proposed method, compared to the original works on the optimally accurate operators, and their relations to other methods.
+The specific form of equations~\ref{eq:strongForm}~and~\ref{eq:boundaryConditionStrongForm} are given by setting $M=1$, $N=1$, $y_1=x$, $\Omega=[x_{\nu_l} , x_{\nu_r} ]$ and $\partial \Omega = \{ x_{\nu_l} \} \cup \{x_{\nu_r}\}$, with material coefficients replaced by $\alpha_{00}=\rho \omega^2$, $\alpha_{11}=\mathfrak{G}$, $\alpha_{02}=\mathfrak{G}$, $\beta_{01}=\mathfrak{G}$, $\gamma_{00}=-1$, otherwise zero,  and $\rho$ material density, $\omega$ angular order (constant through $\forall x$), $\mathfrak{G}$ shear modulus, we have:
+\begin{equation}
+\mathcal{L}= \rho \omega^2 +(\partial_x \mathfrak{G}) \partial_x + \mathfrak{G} \partial_x^2, \ \ \mathcal{B}=\mathfrak{G} \partial_x, \ \ \mathcal{F}=-1,
+\end{equation}
+which ends up with the following governing equation:
+\begin{equation}
+  \rho \omega^2 u(x) +  \frac{\partial}{\partial x} \left [ \mathfrak{G}\frac{\partial}{\partial x}u (x) \right ]= -f(x) \ \ \textrm{for} \ \ x \in [x_{\nu_l} , x_{\nu_r}],
+  \label{eq:1DSHhomoFreq}
+\end{equation}
+with a natural (free-surface) boundary condition:
+\begin{equation}
+  \mathfrak{G} \frac{\partial}{\partial x}u (x)= 0 \ \ \textrm{for} \ \ x \in \{ x_{\nu_l} \} \cup \{x_{\nu_r}\}.
+  \label{eq:1DSHhomoFreqBC}
+\end{equation}
+%\textcolor{red}{flip-flop l-n ok till here!}
+
+The modelling matrix $\mathbf{A}$ of equation~\ref{eq:OPTmatrix} can be written as:
+\begin{eqnarray}
+  A_{\nu \nu^\prime} &=& 
+  \sum_{\eta^\prime} \sum_{n^\prime=0,1} \sum_{n=0,1,2} \sum_{l^\prime\ge n^\prime} \sum_{l \ge n} \nonumber \\
+ && C_{\eta^\prime}^{({l}^\prime)}C_{\nu^\prime-\nu}^{(l)}
+  \alpha_{n^\prime n}[{\nu}+{\eta}^\prime]  
+  \int_{x_{\nu l}}^{x_{\nu r}} dx W_{{\nu}}(x) \frac{(x-x_\nu)^{l^\prime-n^\prime + l - n}}{(l^\prime-n^\prime)!(l-n)!}  \\
+  && +  C_{{\eta}}^{({l}^\prime)}C_{{\nu^\prime-\nu}}^{({l})} \beta_{{n^\prime n}}[{\nu}+{\eta}^\prime] 
+  \left [ W_{{\nu}}(x_{\nu_l}) \frac{(x_{\nu_l}-x_\nu)^{l^\prime-n^\prime + l - n}}{(l^\prime-n^\prime)!(l-n)!} 
+  +W_{{\nu}}(x_{\nu_r}) \frac{(x_{\nu_r}-x_\nu)^{l^\prime-n^\prime + l - n}}{(l^\prime-n^\prime)!(l-n)!}  \right ] .\nonumber
+  \label{eq:OPTmatrixelement1DseismoFreq}
+\end{eqnarray}
+Here in 1D case, we can estimate the inverse of Taylor expansion coefficients $C_{\eta}^{(l)}$ symbolically.
+If we use three points to compute up to $l-n=4$ or $l^\prime-n^\prime=4$ and set $\eta=\{0,1,2\}$ for $\nu_l<\nu<\nu_r$, we have to inverse this ill-posed matrix:
+\begin{equation}
+  \mathbf{T}=\left [ 
+    \begin{array}{ccccc}
+      1 & \Delta x & \frac{1}{2}\Delta x^2 & \frac{1}{6}\Delta x^3 & \frac{1}{24}\Delta x^4 \\
+      1 & 0 & 0 & 0 & 0 \\
+      1 & -\Delta x & \frac{1}{2}\Delta x^2 & -\frac{1}{6}\Delta x^3 & \frac{1}{24}\Delta x^4 \end{array}
+    \right ].
+\end{equation}
+Here we use the general inverse:
+\begin{equation}
+\mathbf{T}^\dagger = \mathbf{T}^T(\mathbf{T} \mathbf{T}^T)^{-1} .
+\end{equation}
+\if0
+Then we have the following coefficients:
+\renewcommand{\arraystretch}{2}
+\begin{equation}
+\left [ 
+  \begin{array}{ccc}
+    C_{0}^{(0)} & C_{1}^{(0)} & C_{2}^{(0)} \\
+    C_{0}^{(1)} & C_{1}^{(1)} & C_{2}^{(1)} \\
+    C_{0}^{(2)} & C_{1}^{(2)} & C_{2}^{(2)} \\
+  \end{array}
+  \right ]
+  =
+  \left [ 
+  \begin{array}{ccc}
+    1 & 0& 0 \\
+     -\frac{3}{2 \Delta x}&\frac{2}{\Delta x} & -\frac{1}{2\Delta x}  \\
+     \frac{1}{\Delta x^2}& -\frac{2}{\Delta x^2} & \frac{1}{\Delta x^2}  \\
+  \end{array}
+  \right ]
+\end{equation}
+\fi
+%whereas   $\eta=\{-1,0,1 \}$ for $\nu_l<\nu <\nu_r$ :
+obtaining:
+\begin{eqnarray}
+  \left [ 
+    \begin{array}{ccc}
+      C_{-1}^{(0)} & C_{0}^{(0)} & C_{1}^{(0)} \\
+      C_{-1}^{(1)} & C_{0}^{(1)} & C_{1}^{(1)} \\
+      C_{-1}^{(2)} & C_{0}^{(2)} & C_{1}^{(2)} \\
+      C_{-1}^{(3)} & C_{0}^{(3)} & C_{1}^{(3)} \\
+      C_{-1}^{(4)} & C_{0}^{(4)} & C_{1}^{(4)} 
+    \end{array}
+    \right ]
+    &=&
+    \left [ 
+      \begin{array}{ccc}
+        0 & 1& 0 \\
+        -\frac{1}{2\Delta x +\frac{1}{18}\Delta x^5} & 0 & \frac{1}{2\Delta x +\frac{1}{18}\Delta x^5}  \\
+        \frac{1}{\Delta x^2 + \frac{1}{144}\Delta x^6}& -\frac{2}{\Delta x^2 + \frac{1}{144}\Delta x^6} & \frac{1}{\Delta x^2 + \frac{1}{144}\Delta x^6}\\
+        - \frac{\Delta x}{12 + \frac{1}{3}\Delta x^4} &0 & \frac{\Delta x}{12 + \frac{1}{3}\Delta x^4} \\
+       \frac{1}{12+\frac{1}{12}\Delta x^4} & -\frac{2}{12+\frac{1}{12}\Delta x^4} & \frac{1}{12+\frac{1}{12}\Delta x^4}
+      \end{array}
+      \right ]  \nonumber \\
+    &\simeq&
+    \left [ 
+      \begin{array}{ccc}
+        0 & 1& 0 \\
+        -\frac{1}{2\Delta x} & 0 & \frac{1}{2\Delta x} \\
+        \frac{1}{\Delta x^2} & -\frac{2}{\Delta x^2} & \frac{1}{\Delta x^2} \\
+       - \frac{\Delta x}{12 } &0 & \frac{\Delta x}{12} \\
+        \frac{1}{12} & -\frac{1}{6} & \frac{1}{12}
+      \end{array}
+      \right ] .
+      \label{eq:Cleta_approx}
+  \end{eqnarray}
+We can derive these coefficients for the $\nu=\nu_l$.
+
+
+  \if0
+and $\eta=\{-2,-1,0\}$ for $\nu=\nu_r$,
+
+\begin{equation}
+  \left [ 
+    \begin{array}{ccc}
+      C_{-2}^{(0)} & C_{-1}^{(0)} & C_{0}^{(0)} \\
+      C_{-2}^{(1)} & C_{-1}^{(1)} & C_{0}^{(1)} \\
+      C_{-2}^{(2)} & C_{-1}^{(2)} & C_{0}^{(2)} \\
+    \end{array}
+    \right ]
+    =
+    \left [ 
+    \begin{array}{ccc}
+      0 & 0& 1 \\
+      \frac{1}{2\Delta x} & -\frac{2}{\Delta x} & \frac{3}{2 \Delta x} \\
+      \frac{1}{\Delta x^2} & -\frac{2}{\Delta x^2} & \frac{1}{\Delta x^2} \\
+    \end{array}
+    \right ].
+  \end{equation}
+\fi
+Meanwhile, we set the test function as the first-order B-spline basis functions:
+\begin{equation}
+  W_\nu(x) = b_{\nu,1}(x),
+\end{equation}
+which is discontinuous only at the first derivation 
+and from the properties of the B-spline basis functions and equation~\ref{eq:generalKernelIntegral}, we have:
+\begin{eqnarray}
+&&\int_{x_{\nu_l}}^{x_{\nu_r}} dx b_{\nu,1}(x) \frac{(x-x_\nu)^{l^\prime-n^\prime + l - n}}{(l^\prime-n^\prime)!(l-n)!}  \nonumber \\
+&=& \left . -b^{(1)}_{\nu,1} (x) \frac{(x-x_\nu)^{l^\prime-n^\prime + l - n+2}}{(l^\prime-n^\prime + l - n+2)(l^\prime-n^\prime + l - n+1)(l^\prime-n^\prime)!(l-n)!}\right |_\textrm{discons}
+\nonumber \\
+&=&
+\begin{cases}
+  \frac{\Delta x^{l^\prime-n^\prime + l - n+1}}{(l^\prime-n^\prime + l - n+2)(l^\prime-n^\prime + l - n+1)(l^\prime-n^\prime)!(l-n)!} &\textrm{for} \  \ \nu=\nu_l , \nu_r\\
+  \frac{\Delta x^{l^\prime-n^\prime + l - n+1} -(-\Delta x)^{l^\prime-n^\prime + l - n+1}}{(l^\prime-n^\prime + l - n+2)(l^\prime-n^\prime + l - n+1)(l^\prime-n^\prime)!(l-n)!} &\textrm{for} \ \ \nu_l<\nu<\nu_r \\
+  \end{cases}
+\end{eqnarray}
+Taking all the above into account using the approximated version of the inverse of Taylor coefficients (equation~\ref{eq:Cleta_approx}), we can derive an expression for the matrix element $A_{\nu \nu^\prime}$ in equation~\ref{eq:OPTmatrixelement1DseismoFreq} which can be applied to the 1D SH wave equation in frequency domain, for $\nu_l<\nu<\nu_r$ up to $l^\prime \le 4$ and $n \le 4$:
+\begin{eqnarray}
+  A_{\nu (\nu\pm 1)} &=& 
+%\frac{\frac{1}{30} {\Delta}x^{5} u_+ \alpha_{1,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{30} {\Delta}x^{5} u_+ \alpha_{1,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{30} {\Delta}x^{5} u_- \alpha_{1,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_- \alpha_{1,1}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+ %\frac{\frac{1}{6} {\Delta}x^{3} u_+ \alpha_{1,3}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+%+ \frac{\frac{1}{6} {\Delta}x^{3} u_- \alpha_{1,1}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} + \frac{\frac{1}{12} {\Delta}x^{3} u_- \alpha_{1,1}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+%+ \frac{\frac{1}{30} {\Delta}x^{5} u_- \alpha_{1,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_+ \alpha_{1,3}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+%+ \frac{\frac{1}{15} {\Delta}x^{5} u_0 \alpha_{1,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{3} {\Delta}x^{3} u_0 \alpha_{1,2}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+%+ \frac{ - \frac{1}{15} {\Delta}x^{5} u_0 \alpha_{1,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{\frac{1}{6} {\Delta}x^{3} u_0 \alpha_{1,2}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+ \frac{\rho_{\nu \pm 1}\omega^2 {\Delta}x }{12}  \left [ \frac{1}{(1+ \frac{1}{144} {\Delta}x^{4})}\right ] \nonumber \\
+&& +
+ \frac{\mathfrak{G}_{\nu \pm 1}}{\Delta x} \left [
+    \frac{1}{1 + \frac{1}{144} {\Delta}x^{4}} 
+ % +\frac{ - \frac{1}{6} {\Delta}x^{3} }{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{ - 2 u_0 {\Delta}x \alpha_{3,2}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+  %+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_- \alpha_{3,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{{\Delta}x^{3} u_- \alpha_{3,1}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{{\Delta}x^{5} u_- \alpha_{3,1}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{5} u_- \alpha_{3,1}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{3} u_- \alpha_{3,1}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{ - {\Delta}x^{5} u_0 \alpha_{3,2}}{15 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{{\Delta}x^{5} u_0 \alpha_{3,2}}{15 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %%+ \frac{ - {\Delta}x^{3} }{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{{\Delta}x^{5} }{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{5} }{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  + \frac{ {\Delta}x^{4} }{12(12 + \frac{1}{12} {\Delta}x^{4})} 
+  + \frac{{\Delta}x^{4} }{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{\frac{1}{6} {\Delta}x^{3} }{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_0 \alpha_{3,2}}{12 + \frac{1}{12} {\Delta}x^{4}} 
+  %+ \frac{\frac{1}{3} {\Delta}x^{3} u_0 \alpha_{3,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{ - \frac{1}{3} {\Delta}x^{3} u_0 \alpha_{3,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{\frac{1}{12} {\Delta}x^{3} u_- \alpha_{3,1}}{12 + \frac{1}{12} {\Delta}x^{4}} 
+  %+ \frac{\frac{1}{6} {\Delta}x^{3} u_- \alpha_{3,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}}
+   %+ \frac{u_- {\Delta}x \alpha_{3,1}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}}
+   \right ] \nonumber \\
+   &\simeq&
+   \frac{\rho_{\nu \pm 1}\omega^2 {\Delta}x }{12} + \frac{\mathfrak{G}_{\nu \pm 1}}{\Delta x}
+%+ u_0 {\Delta}x \alpha_{1,2}
+\label{eq:seismo1DSHOPT}
+\end{eqnarray}
+\begin{eqnarray}
+  A_{\nu \nu} &=&
+   %\frac{\frac{1}{30} {\Delta}x^{5} u_+ \alpha_{1,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{30} {\Delta}x^{5} u_+ \alpha_{1,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{30} {\Delta}x^{5} u_- \alpha_{1,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_- \alpha_{1,1}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+%+ \frac{\frac{1}{6} {\Delta}x^{3} u_+ \alpha_{1,3}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+%+ \frac{\frac{1}{6} {\Delta}x^{3} u_- \alpha_{1,1}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} + \frac{\frac{1}{12} {\Delta}x^{3} u_- \alpha_{1,1}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+%+ \frac{\frac{1}{30} {\Delta}x^{5} u_- \alpha_{1,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_+ \alpha_{1,3}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} 
+% \frac{\frac{1}{15} {\Delta}x^{5} u_0 \alpha_{1,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%-\frac{  \frac{1}{6} {\Delta}x^{3} u_0 \alpha_{1,2}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+%+ \frac{ - \frac{1}{15} {\Delta}x^{5} u_0 \alpha_{1,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+%+ \frac{\frac{1}{6} {\Delta}x^{3} u_0 \alpha_{1,2}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+%+ \frac{\frac{1}{12} {\Delta}x^{3} u_+ \alpha_{1,3}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+ \rho_{\nu}\omega^2{\Delta}x \left [ 1- \frac{1}{6(1+ \frac{1}{144} {\Delta}x^{4})} \right ] 
+ \nonumber \\
+  %\frac{ - \frac{1}{6} {\Delta}x^{3} u_+ \alpha_{3,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{u_+ {\Delta}x \alpha_{3,3}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}} 
+  &&
+  -\frac{ 2 \mathfrak{G}_\nu  }{{\Delta}x} \left [ \frac{1}{ (1+ \frac{1}{144} {\Delta}x^{4})} 
+  %+ \frac{ - \frac{1}{6} {\Delta}x^{3} u_- \alpha_{3,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{{\Delta}x^{3} u_- \alpha_{3,1}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{{\Delta}x^{5} u_- \alpha_{3,1}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{5} u_- \alpha_{3,1}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{3} u_- \alpha_{3,1}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{ - {\Delta}x^{5} u_0 \alpha_{3,2}}{15 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{{\Delta}x^{5} u_0 \alpha_{3,2}}{15 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{3} u_+ \alpha_{3,3}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{{\Delta}x^{5} u_+ \alpha_{3,3}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{ - {\Delta}x^{5} u_+ \alpha_{3,3}}{30 \left( 12 + \frac{1}{12} {\Delta}x^{4} \right) \left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)} 
+  %+ \frac{{\Delta}x^{3} u_+ \alpha_{3,3}}{6 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} 
+  %+ \frac{\frac{1}{6} {\Delta}x^{3} u_+ \alpha_{3,3}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  + \frac{ {\Delta}x^{4} }{12(12 + \frac{1}{12} {\Delta}x^{4})} 
+  %+ \frac{\frac{1}{3} {\Delta}x^{3} u_0 \alpha_{3,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{ - \frac{1}{3} {\Delta}x^{3} u_0 \alpha_{3,2}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}} 
+  %+ \frac{\frac{1}{12} {\Delta}x^{3} u_- \alpha_{3,1}}{12 + \frac{1}{12} {\Delta}x^{4}} 
+  %+ \frac{\frac{1}{12} {\Delta}x^{3} u_+ \alpha_{3,3}}{12 + \frac{1}{12} {\Delta}x^{4}} 
+  %+ \frac{\frac{1}{6} {\Delta}x^{3} u_- \alpha_{3,1}}{\left( {\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6} \right)^{2}}
+   %+ \frac{u_- {\Delta}x \alpha_{3,1}}{{\Delta}x^{2} + \frac{1}{144} {\Delta}x^{6}}
+   \right ] \nonumber \\
+   &\simeq&
+    \frac{5}{6}\rho_{\nu}\omega^2{\Delta}x - \frac{ 2 \mathfrak{G}_\nu  }{{\Delta}x}
+  \end{eqnarray}
+
+
+
+
+As shown in Appendix~\ref{app1}, removing the higher-order reconstruction
+terms recovers the interior operator of Geller and Takeuchi (1995).
+
+\if0
+$$ \begin{equation}
+\frac{ - u_+ {\Delta}x \alpha^0_{2}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} + \frac{ - u_- {\Delta}x \alpha^0_{2}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} + \frac{{\Delta}x^{3} u_- \alpha^0_{2}}{12 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} + \frac{ - {\Delta}x^{3} u_- \alpha^0_{2}}{12 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} + \frac{ - {\Delta}x^{3} u_+ \alpha^0_{2}}{12 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} + \frac{{\Delta}x^{3} u_+ \alpha^0_{2}}{12 \left( \frac{12}{{\Delta}x} + \frac{1}{3} {\Delta}x^{3} \right) \left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)} + \frac{u_- {\Delta}x \alpha^0_{2}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}} + \frac{u_+ {\Delta}x \alpha^0_{2}}{\left( 2 {\Delta}x + \frac{1}{18} {\Delta}x^{5} \right)^{2}}
+\end{equation}
+ $$
+\fi
+
+\subsection{Symbolic correspondence with the operators of Geller and Takeuchi (1995, 1998)}
+\label{sec:GT-symbolic-comparison}
+
+The relation to the original optimally accurate operators can be stated
+particularly simply for a homogeneous medium and an interior node.  Let
+\begin{equation}
+  \mathbf{s}=(1,10,1), \qquad \mathbf{d}=(1,-2,1),
+  \label{eq:GT-smoothing-second-vectors}
+\end{equation}
+where the entries are ordered by the offsets $-1,0,1$.  The frequency-domain
+operator of Geller and Takeuchi (1995)~\cite{Geller_1995} can then be written
+\begin{equation}
+ A^{95}_{\nu,\nu+j}
+ = \frac{\rho\omega^2\Delta x}{12}s_j
+   +\frac{\mathfrak{G}}{\Delta x}d_j,
+ \qquad j\in\{-1,0,1\}.
+ \label{eq:GT95-symbolic-stencil}
+\end{equation}
+Thus its diagonal coefficient is
+$5\rho\omega^2\Delta x/6-2\mathfrak{G}/\Delta x$, and either off-diagonal
+coefficient is
+$\rho\omega^2\Delta x/12+\mathfrak{G}/\Delta x$.  These are exactly the
+leading terms of the coefficients derived above.  The equality concerns the
+homogeneous interior stencil; the boundary rows are not included in this
+statement and are discussed separately in Appendix~\ref{app1}.
+
+For the one-dimensional time-domain construction of Geller and Takeuchi
+(1998)~\cite{Geller_1998}, the same two vectors occur as a tensor product.  With $j$ denoting a
+space offset and $k$ a time offset, their Eq.~(18), in the sign convention
+used by the present implementation, is
+\begin{equation}
+ L^{98}_{j k}
+ = \frac{\rho}{12\Delta t^2}s_jd_k
+   -\frac{\mathfrak{G}}{12\Delta x^2}d_js_k,
+ \qquad j,k\in\{-1,0,1\}.
+ \label{eq:GT98-symbolic-stencil}
+\end{equation}
+Equation~\ref{eq:GT98-symbolic-stencil} makes the connection between the two
+papers explicit: the GT95 mass smoothing and stiffness second difference are
+retained, while the time-domain operator also smooths each term in the
+coordinate transverse to its second derivative.  Equivalently, for temporal
+phase $\theta=\omega\Delta t$, the two temporal symbols are
+\begin{equation}
+ \widehat d(\theta)=-4\sin^2(\theta/2),\qquad
+ \widehat s(\theta)=10+2\cos\theta.
+ \label{eq:GT98-temporal-symbols}
+\end{equation}
+This also shows why the 1998 stencil should not be described merely as a
+higher-order spatial finite difference: its accuracy results from the coupled
+space--time recipe.
+
+The coefficients are sufficiently simple to compare directly rather than only
+through the compact notation above.  In
+flexOPT, both published forms are obtained from the same weak-form machinery
+using a linear hat test function and three nodes in each active coordinate.
+For Eq.~\ref{eq:GT98-symbolic-stencil}, the published operator is the direct
+recipe (\texttt{supplementaryOrder=0}); positive supplementary order defines
+a different reconstructed operator and must not be used when claiming exact
+identity with GT98.  At unit grid spacing the two GT95 vectors are, explicitly,
+\begin{equation}
+ \begin{split}
+ \frac{\mathbf{s}}{12}
+ &=\left(\frac{1}{12},\frac{5}{6},\frac{1}{12}\right),
+ \qquad \mathbf{d}=(1,-2,1),\\
+ \frac{\mathbf{s}}{12}
+ &\simeq(0.083333333333,0.833333333333,0.083333333333).
+ \end{split}
+ \label{eq:GT95-explicit-values}
+\end{equation}
+For GT98 we set $\Delta x=\Delta t=\rho=\mathfrak{G}=1$ and separate the
+density and rigidity contributions in
+Table~\ref{tab:GT98-coefficient-comparison}.  Symmetry-related offsets are
+grouped, but every independent coefficient of the $3\times3$ stencil is
+retained.
+\begin{table}[htbp]
+\centering
+\caption{Coefficient-level comparison with GT98 Eq.~(18) for unit grid
+spacing and unit material coefficients.  The offset is $(j,k)$, with space
+first and time second.  The last column is the largest absolute difference
+within each symmetry class.}
+\label{tab:GT98-coefficient-comparison}
+\footnotesize
+\begin{tabular}{lllll}
+\hline
+Term & Offsets $(j,k)$ & GT98 exact & flexOPT & $|\Delta c|_{\max}$ \\
+\hline
+$\rho$ & $(\pm1,\pm1)$ & $1/12$ & $0.083333333333$ & $5.3\,10^{-16}$ \\
+$\rho$ & $(\pm1,0)$ & $-1/6$ & $-0.166666666667$ & $1.1\,10^{-15}$ \\
+$\rho$ & $(0,\pm1)$ & $5/6$ & $0.833333333333$ & $5.6\,10^{-16}$ \\
+$\rho$ & $(0,0)$ & $-5/3$ & $-1.666666666667$ & $1.3\,10^{-15}$ \\
+$\mathfrak{G}$ & $(\pm1,\pm1)$ & $-1/12$ & $-0.083333333333$ & $6.2\,10^{-16}$ \\
+$\mathfrak{G}$ & $(\pm1,0)$ & $-5/6$ & $-0.833333333333$ & $3.3\,10^{-16}$ \\
+$\mathfrak{G}$ & $(0,\pm1)$ & $1/6$ & $0.166666666667$ & $1.0\,10^{-15}$ \\
+$\mathfrak{G}$ & $(0,0)$ & $5/3$ & $1.666666666667$ & $1.6\,10^{-15}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The comparison is also executable rather than only visual.  The script
+\texttt{scripts/compareTakeuchiGellerRecette.jl} substitutes $\rho$ and
+$\mathfrak{G}$ separately, compares every coefficient by its coordinate
+offset, and finally compares their linear combination.  In the current
+regression test, all nine coefficients of Eq.~\ref{eq:GT98-symbolic-stencil}
+agree with the generated recipe to round-off precision (maximum absolute
+difference $1.6\times10^{-15}$ for the separated material contributions and
+$1.0\times10^{-15}$ for their combination at unit grid spacing).  This is a
+coefficient-level identity, not a comparison of two propagated waveforms.
+
+
+\section{Numerical validation across elliptic and seismic equations}
+\label{sec:numerical-validation}
+
+We evaluate the operators on periodic manufactured solutions so that the
+interior accuracy is not obscured by a particular boundary closure.  For each
+grid spacing, the complete recipe is reconstructed using the physical values
+of $\Delta x$ and, for time-dependent equations, $\Delta t$; no operator
+constructed at a reference spacing is subsequently rescaled.  The right-hand
+side redistribution $\boldsymbol{\Gamma}$ is applied in every residual.
+
+The comparison includes the one- and two-dimensional variable-coefficient
+Poisson equations, the one-dimensional SH equation in the frequency and time
+domains, the two-dimensional acoustic and isotropic elastic equations, and the
+three-dimensional isotropic elastic equation.  Conventional finite-difference
+operators and optimally accurate operators use three, four, or five spatial
+points.  Time-dependent comparisons initially retain three time points so that
+the influence of the spatial operator can be isolated.
+
+All results reported here use the single-centre Taylor reconstruction of
+Section~\ref{section:taylorCentre}.  For an odd number of stencil points,
+$\pmb{\mu}$ coincides with the central node.  For an even number of points, it
+lies at the geometric midpoint between the two central nodes.
+
+For a periodic domain of length $2\pi$, the manufactured field is a plane wave
+with wave vector $\pmb{k}_u$.  A heterogeneous scalar material coefficient is
+written in the form
+\begin{equation}
+  \kappa(\pmb{x}) = \kappa_0
+  \left[1+a_\kappa\cos(\pmb{k}_\kappa\!\cdot\!\pmb{x}+\phi_\kappa)\right],
+  \label{eq:numerical-kappa-model}
+\end{equation}
+and the density and elastic moduli are varied analogously.  We consider a
+homogeneous model, $|\pmb{k}_\kappa|=|\pmb{k}_u|$, a material wavelength three
+times shorter than the field wavelength, and phase-shifted material models.
+For elastic equations, density-only, stiffness-only, and mutually phase-shifted
+variations are also examined.
+
+For every scheme we report the absolute root-mean-square PDE residual
+\begin{equation}
+  \epsilon_{\mathrm{abs}} =
+  \operatorname{RMS}\left[
+  \frac{\mathbf{A}\mathbf{u}-\boldsymbol{\Gamma}\mathbf{f}}
+       {\sum |\boldsymbol{\Gamma}|}\right],
+  \label{eq:absolute-numerical-residual}
+\end{equation}
+its value relative to the root-mean-square manufactured forcing, and the
+observed convergence rate between successive grids.  The figures include
+$O(\Delta x)$, $O(\Delta x^2)$, $O(\Delta x^4)$, and $O(\Delta x^6)$ guides.
+Recipe-construction time and repeated operator-application time are reported
+separately, because the former can be cached whereas the latter controls the
+cost of a propagation or inversion.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_poisson_convergence.png}
+  \caption{Convergence and absolute residuals for the one- and
+  two-dimensional Poisson equations in homogeneous and heterogeneous material
+  models.  FD3 and FD5 are compared with the corresponding three- and
+  five-point OPT recipes and the ordinary-hat, supplementary-order-zero OPT5
+  variant.}
+  \label{fig:periodic-poisson-convergence}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_poisson_orders.png}
+  \caption{Observed orders for the Poisson benchmarks, fitted between
+  successive grid spacings.  Rows separate homogeneous, same-wave,
+  phase-shifted, and shorter-material-wavelength cases.}
+  \label{fig:periodic-poisson-orders}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_seismic_homogeneous.png}
+  \caption{Periodic manufactured-solution convergence for the one-dimensional
+  frequency- and time-domain SH equations and the two-dimensional acoustic and
+  isotropic elastic equations in homogeneous media.  Absolute residuals use
+  the same complete source redistribution $\boldsymbol{\Gamma}$ as the
+  operator.}
+  \label{fig:periodic-seismic-homogeneous}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_seismic_samewave.png}
+  \caption{The same seismic comparison when field and material have the same
+  wavelength and zero relative phase.}
+  \label{fig:periodic-seismic-samewave}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_seismic_shortmaterial.png}
+  \caption{The same seismic comparison for material variations shorter than
+  the manufactured field wavelength.}
+  \label{fig:periodic-seismic-shortmaterial}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_accuracy_cost.png}
+  \caption{Poisson recipe-construction time (top) and repeated residual
+  evaluation cost as a function of the number of spatial nodes (bottom).
+  Construction is paid once and can be cached; the lower panels measure the
+  cost relevant to repeated forward or inverse applications.}
+  \label{fig:periodic-accuracy-cost}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_fields_1d.png}
+  \caption{Example one-dimensional manufactured SH field and heterogeneous
+  material variables, together with the fields reconstructed by the selected
+  OPT recipes.}
+  \label{fig:periodic-fields-1d}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/periodic_fields_2d.png}
+  \caption{Two-dimensional acoustic manufactured field and material model,
+  compared with OPT3 and OPT5 reconstructions and their pointwise residuals.}
+  \label{fig:periodic-fields-2d}
+\end{figure}
+
+\input{mixedTestFunctions}
+
+\clearpage
+
+\section{Discussion and Conclusion}
+\label{sec:discussion}
+In this paper, we were able to decipher the theory behind optimally accurate operators.
+As discussed more explicitly in the following appendix, the \textit{classical} theory from GT95
+truncated too early in the evaluation of the bilinear form involving the product between the test function and the Taylor-expanded field.
+We demonstrated the similarity between the operators derived from our new theory and those of GT95,
+and we performed a numerical benchmark against conventional finite-difference schemes.
+Since the GT95 operator for this term is rather “conventional”, as shown in the previous section,
+GT95 (and all subsequent studies based on homogeneous media) using simple symbolic expressions
+will not be able to reproduce our results.
+
+ It has been shown in \cite{Abide2020Dec} that schemes based on implicit staggered flux discretisation can deliver high-order solutions of the variable-coefficient Poisson equation. In our study, the derived operators do not yet allow to obtain 
+$O(4)$ accuracy for arbitrary spatio-temporal variations of the material coefficient. The next step will be to assess higher-order B-spline functions and to determine whether error convergence can be improved in all cases.
+In addition, the detailed treatment of boundary conditions will need to be carefully treated.
+
+\paragraph{Multi-centre expansions}
+A natural generalisation of the single-centre Taylor expansion
+(equation~\ref{eq:compactTaylor}) is to expand the field about several centres
+$\pmb{\mu}$, either by blending the local series with weighting functions
+$Y_{\pmb{\mu}}$ (a partition of unity, e.g.\ B-splines) or by using a
+multipoint (Hermite-type) expansion $u=\sum_k Q^k P_k$ with
+$Q(\mathbf{y})=\prod_j(\mathbf{y}-\mathbf{a}_j)$.
+We tested the former and found no benefit; the reason is structural.
+Once truncated, any such expansion that reproduces polynomials up to a given degree
+spans the same space as a single-centre Taylor polynomial of the same degree.
+Because the expansion coefficients are not data but are reconstructed from the
+nodal values of the stencil (equation~\ref{eq:inverseTaylor}), the resulting
+polynomial, and hence $A_{ji\pmb{\nu}\pmb{\nu}^\prime}$, does not depend on
+the choice of basis whenever this reconstruction is square.
+When it is not (more coefficients than nodes, as with overlapping local series),
+the operator reflects the regularisation of an underdetermined inversion
+(equation~\ref{eq:hierarchicalTaylorInverse}) rather than the expansion itself,
+and the weighting functions add an $O(\Delta y^{p_Y+1})$ error, $p_Y$ being the
+order of $Y_{\pmb{\mu}}$, which lacks the structure exploited by the
+cancellation of the leading error terms.
+The only genuinely new freedom, the shape of the remainder (which for the
+multipoint form vanishes at all centres), amounts to choosing which error
+moments are cancelled. This is achieved more directly through the choice of
+the test functions $W_{\pmb{\nu}}$ (Section~\ref{sec:mixedW}).
+
+\section{Acknowledgements}
+
+This project marks the first phase of the MuseSeLFiE project led by N. Fuji, funded by the Institut Universitaire de France (IUF),
+aiming to develop a flexible community code.
+During the summer workshop CLEEDI 2023 in Foix, T. Duretz encouraged the use of Julia programming, prompting NF to start working with it.
+When NF sought to automate the generation of numerical operators, the idea for the present theory emerged.
+The project progressed rapidly during two $\partial$GPU4GEO hackathons held in the Black Forest.
+
+\appendix
+\section{Intuitive derivation of the optimally accurate operators and its relation to the original paper of GT95}
+\label{app1}
+
+Here in this appendix, we show an intuitive derivation of the optimally accurate operators for the 1D homogeneous SH wave equation in the frequency domain and 2D Laplacian operator. Since GT95 did not mention the derivation of the optimally accurate operators, we provide a simple derivation of the optimally accurate operators for the 1D homogeneous SH wave equation in the frequency domain and 2D Laplacian operator. Note that the notations are not the same as that of the main text, for the sake of simplicity for those who are familiar with these problems.
+
+\subsection{Hat-function based 1D homogeneous SH elastodynamic equation in frequency domain}
+Let us begin with the equation of motion of 1D homogeneous SH wave propagation in frequency domain:
+\begin{equation}
+  \rho \omega^2 u(x) + \mathfrak{G} \frac{\partial^2}{\partial x^2}u (x)= -f(x) \ \ \textrm{for} \ \ x \in [0,L],
+  %\label{eq:1DSHhomoFreq}
+\end{equation}
+with a natural (free-surface) boundary condition:
+\begin{equation}
+  \mathfrak{G} \frac{\partial}{\partial x}u (x)= 0 \ \ \textrm{for} \ \ x \in \{0\} \cup \{ L \},
+  %\label{eq:1DSHhomoFreqBC}
+\end{equation}
+where $\rho$ is the density, $\mathfrak{G}$ is the rigidity, $u$ is the displacement and $f$ the force. 
+If we use a set of linear spline test functions $\{ \phi_m(x) \}$ for $m=0,1, \cdots, M$:
+\begin{equation}
+  \phi_m(x) =
+  \begin{cases}
+  \frac{x-(m-1)\Delta x}{\Delta x} &\textrm{for} \  \ x \in [(m-1) \Delta x , m\Delta x ]\cap [0,L] \\
+  \frac{-x+(m+1)\Delta x}{\Delta x} & \textrm{for} \ \ x \in ]m \Delta x , (m+1)\Delta x]\cap [0,L] \\
+  0 & \textrm{otherwise} 
+  \end{cases}
+  %\label{eq:testfunctionIn1D}
+\end{equation}
+with $\Delta x = L/M$.
+This set of test functions is continuous and differentiable. The first derivatives are:
+\begin{equation}
+  \phi_m^{(1)}(x)=
+  \begin{cases}
+  \frac{1}{\Delta x} &\textrm{for} \  \ x \in ](m-1) \Delta x , m\Delta x [\cap [0,L] \\
+  -\frac{1}{\Delta x} & \textrm{for} \ \ x \in ]m \Delta x , (m+1)\Delta x[\cap [0,L] \\
+  0 & \textrm{otherwise} 
+  \end{cases}
+\end{equation}
+thus discontinuous 
+and the second derivatives are:
+\begin{equation}
+  \phi_m^{(2)}(x)=0 \ \ \textrm{for} \ \ x \in [0,L].
+\end{equation}
+Note that the superscript in parentheses denotes the number of partial derivation with respect to $x$ throughout this section.
+The choice of the test functions is per se arbitrary but in order to maintain the continuity of the trial function (the partial differential equation to be solved),
+
+\subsubsection{Galerkin method}
+The Galerkin method expands the field $u$ in terms of summation of the basis functions $\phi_m$ (the same set as that of the test functions):
+\begin{equation}
+  u(x)=\sum_{n=0}^M c_n \phi_n(x).
+\end{equation}
+Since the operator is linear, taking the line integral of the equation of motion (equation~\ref{eq:1DSHhomoFreq}) and the boundary condition (equation~\ref{eq:1DSHhomoFreqBC}), multiplied by the test (and basis) function $\phi_m$ over the domain $[0,L]$, substituting $u$ by the expansion above, we obtain the following linear system:
+\begin{eqnarray}
+  &&\sum_{n=0}^M c_n \left [ \rho \omega^2 \int_0^L dx \phi_m(x) \phi_n(x) + \mathfrak{G} \int_0^L dx \phi_m(x) \phi^{(2)}_n(x) -\phi_m (L)\mathfrak{G} \phi^{(1)}_n(L)+\phi_m (0)\mathfrak{G} \phi^{(1)}_n(0)\right ] \nonumber \\
+  &=& \sum_{n=0}^M c_n \left [ \rho \omega^2 \int_0^L dx \phi_m(x) \phi_n(x) - \mathfrak{G} \int_0^L dx \phi_m^{(1)} \phi^{(1)}_n (x)\right ] \nonumber \\
+  &=& \int_0^L dx \phi_m(x) f(x).
+\end{eqnarray}
+If we write this in matrix form:
+\begin{equation}
+  \mathbf{G} \mathbf{c} = -\mathbf{g},
+\end{equation}
+with
+\begin{eqnarray}
+  G_{00}=G_{MM} &=& \rho \omega^2 \frac{ \Delta x}{3} - \frac{\mathfrak{G}}{\Delta x}\\
+  G_{01}=G_{M(M-1)} &=&  \rho \omega^2 \frac{\Delta x}{6} + \frac{\mathfrak{G}}{\Delta x} \\ 
+  G_{mm}&=&  \rho \omega^2 \frac{2 \Delta x}{3} - \frac{2\mathfrak{G}}{\Delta x}\\
+  G_{m(m\pm 1)} &=& \rho \omega^2 \frac{\Delta x}{6} + \frac{\mathfrak{G}}{\Delta x} \\
+  G_{mn} &=& 0 \ \ \textrm{otherwise}.
+  \label{eq:1DSHhomoFreq_GalerkinOperator}
+\end{eqnarray}
+We can observe the same operator for $\mathfrak{G} u^{(2)}$ in $G_{m(m\pm 1)}$ and $G_{mm}$ as that of the second-order three-point finite difference operator.
+
+%\textcolor{red}{small plot analogous to GT95 and say that they found this phenomenon first.}
+\subsubsection{`Generalised' way of optimal operator derivation}
+We are interested in finding a linear operator $\mathbf{A}$ that can approximate:
+\begin{equation}
+  \sum_n A_{mn} v_n \sim \int_0^L dx \phi_m(x) \left [ \rho \omega^2 u(x) + \mathfrak{G} \frac{\partial^2}{\partial x^2}u (x) \right ] + \left [ \phi_m(0) \mathfrak{G} \frac{\partial}{\partial x}u (0) \right ]+ \left [ \phi_m(L) \mathfrak{G} \frac{\partial}{\partial x}u (L) \right ]
+  \label{eq:1DSHhomoFreq_aim}
+\end{equation}
+with a discretized set of displacement:
+\begin{equation}
+  v_n=u(n\Delta x)
+\end{equation}
+and the excitation term:
+\begin{equation}
+  g_m= -\int_0^L dx \phi_m (x) f(x)
+\end{equation}
+in order to construct a linear system:
+\begin{equation}
+  \mathbf{A} \mathbf{v} = \mathbf{g}.
+\end{equation}
+
+Suppose that $u$ is continuous on $[0,L]$.
+Since the $\phi_m(x)$ is localised around $x=m\Delta x$ it is natural to propose a Taylor expansion of $u$ in the vicinity of $x=m\Delta x$ as follows:
+\begin{equation}
+  u(x)= \sum_{l=0}^\infty \frac{1}{l!} (x-m \Delta x)^l u^{(l)} (m\Delta x) 
+  \label{eq:taylorlocal}
+\end{equation}
+where the superscript in the parenthesis denotes the number of partial derivation with respect to $x$:
+\begin{equation}
+  u^{(l)} (x) = \frac{\partial^l}{\partial x^l}u (x).
+\end{equation}
+For the sake of convenience we denote the partial derivatives $u^{(l)}$ on the nodes as:
+\begin{equation}
+  v^{(l)}_m=u^{(l)}(m\Delta x)
+\end{equation}
+This localised polynomial (equation~\ref{eq:taylorlocal}) is  derivable:
+\begin{equation}
+  u^{(l)}(x) = \sum_{l^\prime=l}^\infty \frac{1}{(l^\prime-l)!} (x-m \Delta x)^{l^\prime-l} u^{(l^\prime)} (m\Delta x) 
+\end{equation}
+and continuous (i.e. integrable) with a set of antiderivatives (with the constant to be zero):
+\begin{equation}
+  u^{(-l)}(x) = \sum_{l^\prime=\min(0,l)}^\infty \frac{1}{(l^\prime+l)!} (x-m \Delta x)^{l^\prime+l} u^{(l^\prime)} (m\Delta x).
+\end{equation}
+
+
+We evaluate equation~\ref{eq:1DSHhomoFreq_aim}.
+\begin{eqnarray}
+  &&\int_0^L dx \phi_m(x) \left \{ \textrm{l.h.s. of eq. of motion} \right \} \nonumber \\
+  &=& \left . \phi_m(x) \left \{ \textrm{l.h.s. of eq. of motion} \right \}^{(-1)} \right |^L_0
+  - \left . \phi_m^{(1)} \left \{ \textrm{l.h.s. of eq. of motion} \right \}^{(-2)} \right |_\textrm{discons}
+  \nonumber \\
+  &=&
+  \begin{cases}
+   \displaystyle \dfrac{1}{\Delta x} \left [\rho \omega^2 \sum_{l=0}^\infty \dfrac{\Delta x^{l+2}} {(l+2)!}v^{(l)}_0
+     +  \mathfrak{G} \sum_{l=2}^\infty \dfrac{\Delta x^l}{l!} v^{(l)}_0 \right ]&\textrm{for} \ \ m=0 \\ \\
+    \displaystyle \frac{2}{\Delta x} \left [ \rho \omega^2 \sum_{l^\prime = 0}^\infty \frac{\Delta x^{2l^\prime+2}}{(2l^\prime+2)!} v^{(2l^\prime)}_m + \mathfrak{G} \sum_{l^\prime=1}^\infty \frac{\Delta x^{2l^\prime}}{(2l^\prime)!} v^{(2l^\prime)}_m \right ]&\textrm{for}\ \ m=1,\cdots, M-1 \\ \\
+    \displaystyle \dfrac{1}{\Delta x} \left [\rho \omega^2 \sum_{l=0}^\infty \dfrac{\Delta x^{l+2}} {(l+2)!}v^{(l)}_M
+      +  \mathfrak{G} \sum_{l=2}^\infty \dfrac{\Delta x^l}{l!} v^{(l)}_M \right ]&\textrm{for} \ \ m=M \\
+  \end{cases} 
+  \label{eq:lhs_of_eq_of_motion_1DSHhomoFreq}
+\end{eqnarray}
+The left hand side of the equation of motion (denoted as ``l.h.s. of eq. of motion'') is the integrand of the first term of the right-hand side of equation~\ref{eq:1DSHhomoFreq_aim} and the first development is obtained by integrating by parts, knowing that $\phi_m^{(0)}$ is continuous and $\phi_m^{(2)}$ is zero everywhere. Taking the boundary conditions into account, the following should be satisfied:
+\begin{eqnarray}
+  && \sum_n A_{mn} v_n \nonumber \\
+  &\simeq&
+  \begin{cases}
+    \displaystyle \rho \omega^2 \left [  \frac{\Delta x}{2} v^{(0)}_0+ \frac{\Delta x^2}{6}v^{(1)}_0 + \frac{\Delta x^3}{24} v^{(2)}_0 \right ] +\mathfrak{G} 
+    \left [ v^{(1)}_0+  \frac{\Delta x}{2} v^{(2)}_0+ \frac{\Delta x^2}{6}v^{(3)}_0 + \frac{\Delta x^3}{24} v^{(4)}_0 \right ] , \  m=0 \\
+    \displaystyle \rho \omega^2 \left [  \Delta x v^{(0)}_m + \frac{\Delta x^3}{12}v^{(2)}_m + \frac{\Delta x^5}{360} v^{(4)}_m \right ] 
+    + \mathfrak{G}\left [  \Delta x v^{(2)}_m + \frac{\Delta x^3}{12}v^{(4)}_m + \frac{\Delta x^5}{360} v^{(6)}_m \right ] ,\  m=1,\cdots, M-1 \\
+    \displaystyle \rho \omega^2 \left [  \frac{\Delta x}{2} v^{(0)}_M+ \frac{\Delta x^2}{6}v^{(1)}_M + \frac{\Delta x^3}{24} v^{(2)}_M \right ] 
+    +\mathfrak{G} 
+    \left [ v^{(1)}_M+  \frac{\Delta x}{2} v^{(2)}_M+ \frac{\Delta x^2}{6}v^{(3)}_M + \frac{\Delta x^3}{24} v^{(4)}_M \right ] ,\  m=M \\
+  \end{cases} \nonumber \\
+  &\simeq&
+  \begin{cases}
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_0 
+    +\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_0  
+    + \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_0 + \cdots, \  m=0 \\
+    \displaystyle \rho \omega^2 \Delta x v^{(0)}_m + \left ( \rho \omega^2 \frac{\Delta x^3}{12} + \mathfrak{G} \Delta x \right ) v^{(2)}_m +
+    \left ( \rho \omega^2 \frac{\Delta x^5}{360} + \mathfrak{G} \frac{\Delta x^3}{12} \right ) v^{(4)}_m +
+    \cdots, \  m=1,\cdots, M-1 \\
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_M 
+    +\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_M  
+    + \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_M + \cdots, \  m=M \\
+  \end{cases}
+  \label{eq:algebra_for_1DSHhomoFreq}
+\end{eqnarray}
+We then use the Taylor expansion for the displacement $v_{m\pm 1}$:
+\begin{equation}
+  v_{m\pm 1} = v_m \pm \Delta x v^{(1)}_m + \frac{\Delta x^2}{2} v^{(2)}_m \pm \frac{\Delta x^3}{6} v^{(3)}_m + \cdots
+\end{equation}
+and thus we have:
+\begin{eqnarray}
+  &&\sum_n A_{mn} v_n \nonumber \\
+  &=& \sum_{l=0}^\infty \frac{v_m^{(l)}}{l!} \sum_{n=m-1}^{m+1} A_{mn} \left (n-m \right )^l \Delta x^l\nonumber \\
+  &=& \frac{v_m^{(0)}}{0!} \left [ A_{m(m-1)}+ A_{mm} + A_{m(m+1)} \right ]  \nonumber \\
+  &+& \frac{v_m^{(1)}}{1!} \left [ -A_{m(m-1)}+ A_{m(m+1)} \right ] \Delta x \nonumber \\
+  &+& \frac{v_m^{(2)}}{2!} \left [ A_{m(m-1)}+A_{m(m+1)} \right ] \Delta x^2 + \cdots .
+  \label{eq:Av_summation3points}
+\end{eqnarray}
+By solving equation~\ref{eq:algebra_for_1DSHhomoFreq} for $v_m^{(0-2)}$, we obtain the following linear operator:
+\begin{eqnarray}
+  A_{00}=A_{MM} &=& \rho \omega^2 \frac{ \Delta x}{3} - \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{01}=A_{M(M-1)} &=&  \rho \omega^2 \frac{\Delta x}{6} + \frac{\mathfrak{G}}{\Delta x}\nonumber  \\ 
+  A_{mm}&=&  \rho \omega^2 \frac{5 \Delta x}{6} - \frac{2\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{m(m\pm 1)} &=& \rho \omega^2 \frac{\Delta x}{12} + \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{mn} &=& 0 \ \ \textrm{otherwise}.
+  \label{eq:1DSHhomoFreq_operator}
+\end{eqnarray}
+If one does not require the matrix to be tridiagonal, the boundary operator can have three non-zero elements as well:
+\begin{eqnarray}
+  A_{00}=A_{MM} &=& \rho \omega^2 \frac{ 19 \Delta x}{24} - \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{01}=A_{M(M-1)} &=&  \rho \omega^2 \frac{\Delta x}{4} + \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{02}=A_{M(M-2)} &=& - \rho \omega^2 \frac{\Delta x}{24}.
+\end{eqnarray}
+\textcolor{black}{Stepping further, we just need to store the expression (equation~\ref{eq:algebra_for_1DSHhomoFreq}) up to $v_m^{(0-2)}$, substituting them by the Taylor expansion of $v_{m\pm 1}$ and solving the linear system for $v_{m\pm 1}$ without constructing $A$ explicitly.}
+
+\subsubsection{Comparison with GT95 operators}
+The obtained operator for a SH wave propagation in a homogeneous media in frequency domain (equation~\ref{eq:1DSHhomoFreq_operator}) is the same for $A_{mn}$ in the middle with the modified operator proposed by GT95 for the 1D SH wave propagation in frequency domain, except for the operator on the boundaries.
+This is due to the evaluation of the integral of equation~\ref{eq:lhs_of_eq_of_motion_1DSHhomoFreq} in GT95 and this study. Here we show that the evaluation of the integral in GT95 is less accurate, which results in this small discrepancy.
+
+Instead of evaluating the continuity of $u$ along $x$, GT95 approximated the integrand in eq. (3.13) by its value at each node $v_n$ to evaluate the integral of the left hand side of equation~\ref{eq:lhs_of_eq_of_motion_1DSHhomoFreq}. 
+This is equivalent to make a somehow truncated zeroth order assumption for $i$th partial derivative:
+\begin{equation}
+  u^{(i)}(x)=
+    v_n^{(i)}\ \ \textrm{for} \ \ x \in [\max(0,(n-1)\Delta x), \min(L, (n+1)\Delta x)].
+\end{equation}
+Hence we have:
+\begin{equation}
+  \left \{ \rho \omega^2 u + \mathfrak{G} u^{(2)}\right \}^{(-2)}=
+    \displaystyle \rho \omega^2\frac{v_n^{(0)} x^2}{2} + \mathfrak{G} \frac{v_n^{(2)}x^2}{2} \ \ \textrm{for} \ \ x \in [\max(0,(n-1)\Delta x), \min(L, (n+1)\Delta x)]
+\end{equation}
+which leads to:
+\begin{eqnarray}
+  &&\int_0^L dx \phi_m(x) \left \{ \textrm{l.h.s. of eq. of motion} \right \} + \left [ \phi_m(0) \mathfrak{G} \frac{\partial}{\partial x}u (0) \right ]+ \left [ \phi_m(L) \mathfrak{G} \frac{\partial}{\partial x}u (L) \right ]\nonumber \\
+  &=& 
+  - \left . \phi_m^{(1)} \left \{ \textrm{l.h.s. of eq. of motion} \right \}^{(-2)} \right |^{x=\min(L, (m+1)\Delta x)}_{x=\max(0,(m-1)\Delta x)} + \left [ \phi_m(0) \mathfrak{G} \frac{\partial}{\partial x}u (0) \right ]+ \left [ \phi_m(L) \mathfrak{G} \frac{\partial}{\partial x}u (L) \right ]\nonumber \\
+  \nonumber \\
+  &\simeq&
+  \begin{cases}
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_0 + \mathfrak{G} v^{(1)}_0  + \mathfrak{G} \frac{\Delta x}{2}v^{(2)}_0
+    %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_0  
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_0 + \cdots, 
+    ,\  m=0 \\
+    \displaystyle \rho \omega^2 \Delta x v^{(0)}_m  + \mathfrak{G} \Delta x  v^{(2)}_m 
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{12} + \mathfrak{G} \Delta x \right ) v^{(2)}_m +
+    %\left ( \rho \omega^2 \frac{\Delta x^5}{360} + \mathfrak{G} \frac{\Delta x^3}{12} \right ) v^{(4)}_m +
+    %\cdots, 
+    ,\  m=1,\cdots, M-1 \\
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_M + \mathfrak{G} v^{(1)}_M  +\mathfrak{G} \frac{\Delta x}{2}v^{(2)}_M
+    %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_M  
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_M + \cdots,
+    , \  m=M \\
+  \end{cases}
+  \label{eq:lhs_of_eq_of_motion_1DSHhomoFreqGT95}
+\end{eqnarray}
+This `desired exact value' should be then compared to equation~\ref{eq:Av_summation3points}. At first sight, the comparison up to the second order $v_m^{(0-2)}$ will give us the following operator:
+\begin{eqnarray}
+    A^{unmod}_{00}=A_{MM} &=& \rho \omega^2 \frac{ \Delta x}{2} - \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+    A^{unmod}_{01}=A_{M(M-1)} &=&    \frac{\mathfrak{G}}{\Delta x} \nonumber \\ 
+    A^{unmod}_{mm}&=&  \rho \omega^2 \Delta x - \frac{2\mathfrak{G}}{\Delta x}\nonumber \\
+    A^{unmod}_{m(m\pm 1)} &=&  \frac{\mathfrak{G}}{\Delta x} \nonumber \\
+    A^{unmod}_{mn} &=& 0 \ \ \textrm{otherwise}.
+    \label{eq:1DSHhomoFreq_operatorGTunmodified}
+\end{eqnarray}
+However, the terms related to $\mathfrak{G}$ (stiffness matrix) should generate the higher order terms:
+\begin{eqnarray}
+ \sum_n A^{unmod}_{mn} v_n &=&
+ \begin{cases}
+  \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_0 + \mathfrak{G} v^{(1)}_0  + \mathfrak{G} \frac{\Delta x}{2}v^{(2)}_0
+  + \mathfrak{G} \frac{\Delta x^2}{6} v^{(3)}_0 + \mathfrak{G} \frac{\Delta x^3}{24} v^{(4)}_0 + \cdots
+  %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_0  
+  %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_0 + \cdots, 
+  ,\  m=0 \\
+  \displaystyle \rho \omega^2 \Delta x v^{(0)}_m  + \mathfrak{G} \Delta x  v^{(2)}_m + \mathfrak{G} \frac{\Delta x^3}{12} v^{(4)}_m + \cdots
+  %+ \left ( \rho \omega^2 \frac{\Delta x^3}{12} + \mathfrak{G} \Delta x \right ) v^{(2)}_m +
+  %\left ( \rho \omega^2 \frac{\Delta x^5}{360} + \mathfrak{G} \frac{\Delta x^3}{12} \right ) v^{(4)}_m +
+  %\cdots, 
+  ,\  m=1,\cdots, M-1 \\
+  \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_M + \mathfrak{G} v^{(1)}_M  +\mathfrak{G} \frac{\Delta x}{2}v^{(2)}_M
+  + \mathfrak{G} \frac{\Delta x^2}{6} v^{(3)}_M + \mathfrak{G} \frac{\Delta x^3}{24} v^{(4)}_M + \cdots
+  %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_M  
+  %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_M + \cdots,
+  , \  m=M \\
+\end{cases}.
+\label{eq:Avcontribution_unmodifiedGT95}
+\end{eqnarray}
+GT95 then propose to use a physical property (`normal mode of the system'):
+\begin{equation}
+  \rho \omega u^{(2)}(x) + \mathfrak{G} u^{(4)}(x) =0 \ \ \textrm{for} \ \ x \in [0,L].
+  \label{eq:1DSHhomoFreq_normalmode}
+\end{equation}
+We reorganise `desired exact value' by adding this property:
+\begin{eqnarray}
+  &&\int_0^L dx \phi_m(x) \left \{ \textrm{l.h.s. of eq. of motion} \right \} + \left [ \phi_m(0) \mathfrak{G} \frac{\partial}{\partial x}u (0) \right ]+ \left [ \phi_m(L) \mathfrak{G} \frac{\partial}{\partial x}u (L) \right ]\nonumber \\
+  &\simeq&
+  \begin{cases}
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_0 + \mathfrak{G} v^{(1)}_0  + \mathfrak{G} \frac{\Delta x}{2}v^{(2)}_0
+    + \rho \omega^2 \frac{\Delta x^3}{24} v^{(2)}_0 + \mathfrak{G} \frac{\Delta x^3}{24} v^{(4)}_0 
+    %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_0  
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_0 + \cdots, 
+    ,\  m=0 \\
+    \displaystyle \rho \omega^2 \Delta x v^{(0)}_m  + \mathfrak{G} \Delta x  v^{(2)}_m 
+    + \rho \omega^2 \frac{\Delta x^3}{12} v^{(2)}_m + \mathfrak{G} \frac{\Delta x^3}{12} v^{(4)}_m 
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{12} + \mathfrak{G} \Delta x \right ) v^{(2)}_m +
+    %\left ( \rho \omega^2 \frac{\Delta x^5}{360} + \mathfrak{G} \frac{\Delta x^3}{12} \right ) v^{(4)}_m +
+    %\cdots, 
+    ,\  m=1,\cdots, M-1 \\
+    \displaystyle \rho \omega^2   \frac{\Delta x}{2} v^{(0)}_M + \mathfrak{G} v^{(1)}_M  +\mathfrak{G} \frac{\Delta x}{2}v^{(2)}_M
+    + \rho \omega^2 \frac{\Delta x^3}{24} v^{(2)}_M + \mathfrak{G} \frac{\Delta x^3}{24} v^{(4)}_M 
+    %+\left (\rho \omega^2 \frac{\Delta x^2}{6}+ \mathfrak{G} \right )v^{(1)}_M  
+    %+ \left ( \rho \omega^2 \frac{\Delta x^3}{24} + \mathfrak{G} \frac{\Delta x}{2}\right )v^{(2)}_M + \cdots,
+    , \  m=M \\
+  \end{cases}
+  \label{eq:lhs_of_eq_of_motion_1DSHhomoFreqGT95modified}
+\end{eqnarray}
+\begin{eqnarray}
+  A_{00}^{GT95} =A_{MM}^{GT95}&=& \rho \omega^2 \frac{ 5\Delta x}{12} - \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{01}^{GT95} =A_{M(M-1)}^{GT95}&=&  \rho \omega^2 \frac{\Delta x}{12} + \frac{\mathfrak{G}}{\Delta x} \nonumber  \\ 
+  A_{mm}^{GT95}&=&  \rho \omega^2 \frac{5 \Delta x}{6} - \frac{2\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{m(m\pm 1)}^{GT95} &=& \rho \omega^2 \frac{\Delta x}{12} + \frac{\mathfrak{G}}{\Delta x}\nonumber \\
+  A_{mn}^{GT95} &=& 0 \ \ \textrm{otherwise}.
+  \label{eq:1DSHhomoFreq_operatorGT95}
+\end{eqnarray}
+No explicit derivation of this operator is given in the original GT95 paper, but this is how we can `modify' it if one follows the logic of GT95. However, the `physical' requirements (equation~\ref{eq:1DSHhomoFreq_normalmode}) are not trivial to apply for any other type of physics (viscoelasticity, gravity, etc.). This is one of the reason why the optimally accurate operators have not been widely used.
+
+Except for $A_{00}, A_{01},A_{MM}, A_{M(M-1)}$, GT95 operators are identical to our proposed operator (equation~\ref{eq:1DSHhomoFreq_operator}) by coincidence.
+The ignorance of the variation of the field variable and its derivatives along the space in GT95 requires less accurate desired value for $\sum_n A_{mn}u_n$ than the one in this study.
+
+\if0
+\subsubsection{Choice of the test functions vs. the number of points}
+\textcolor{red}{TITI: ça c'est hônnetement super drôle !!! }
+Since the idea of the original optimally accurate operators is strongly related to Galerkin method, the number of non-zero elements in $\mathbf{A}$ is governed essentially by the test functions and hence the identical basis functions. However, as we show previously, we can derive optimally accurate operators by reconstructing the binlinear integral operators (`desired values' of the integral of the governing equation multiplied by the test functions) using a limited number of points around a `node'. 
+If one uses Dirac's delta functions, the `desired value' becomes the value on the node: the exploration of coefficients for nearby points is then equivalent to the exploration for the finite-difference operators based on Taylor expansion.
+Here we use hat functions that has three nodes but it is no more necessary that we use three non-zero points to express the `desired value' of the bilinear integral, which is already observed in this example for the boundary operators which can be described with three non-zero elements instead of two. 
+The number of non-zero elements in operator is no more related to the test functions themselves but to the required precision.
+
+The superiority of using B-spline functions over Dirac's delta function is trivial: locally supported continuous functions can `see' the continuous field while Dirac's delta function focuses only on the node. The sum of B-spline functions is always a unity (=1) and thus the weights on the continuity is homogeneous. However, \textcolor{red}{the choice of the degree of B-spline functions is not trivial and should depend on the physics observed.} 
+
+\subsubsection{Special derivation for linear operators}
+Since the operator (equation~\ref{eq:1DSHhomoFreq}) is linear, we can derive the operator more directly, which resembles the derivation of Galerkin method operators. Using the Taylor expansion expressions that we developed above, we can evaluate the right hand side of equation~\ref{eq:1Ddiffusion_aim} and the left hand side should be given by equation~\ref{eq:Av_summation3points}. For $m \in [1,M-1]$, we have:
+\begin{eqnarray}
+  && \int_0^L dx \phi_m(x) \left [ \rho \omega^2 u(x) + \mathfrak{G} \frac{\partial^2}{\partial x^2} u(x) \right ] \nonumber \\
+  &=& \sum_{l=0}^\infty \frac{v_m^{(l)}}{l!} \int_0^L dx \phi_m(x) \left [ \rho \omega^2 \left (x - m \Delta x \right )^l  + l(l-1)\mathfrak{G} \left (x - m \Delta x \right )^{l-2} \right ] \nonumber \\
+  &=& -\sum_{l=0}^\infty \frac{v_m^{(l)}}{l!}  \left [ \phi_m^{(1)}(x)\rho \omega^2 \frac{(x-m\Delta x)^{l+2}}{(l+2)(l+1)} + \phi_m^{(1)}(x) \mathfrak{G} (x-m\Delta x)^l \right ]_{x=(m-1)\Delta x}^{x=(m+1)\Delta x}  \nonumber \\
+  &=& \frac{v_m^{(0)}}{0!} \rho \omega^2 \Delta x +  \frac{v_m^{(1)}}{1!} 0 \cdot \Delta x + \frac{v_m^{(2)}}{2!} \left [ \frac{\rho \omega^2 \Delta x}{6} + \frac{2 \mathfrak{G}}{\Delta x} \right ] \Delta x^2 + \cdots
+\end{eqnarray}
+The development from the second to the third line is obtained by integrating by parts as equation~\ref{eq:lhs_of_eq_of_motion_1DSHhomoFreq}.
+Comparing the coefficients for $v_m^{(0-2)}$, we obtain the same operator as the one derived in the previous section. The difference is the treatment of the operator applied to the field $u$. If the operator is linear, we can apply the linear differential operator directly to the Taylor expansion of $u$, which is simpler than the generalised way of optimal operator derivation in the previous section. However, we cannot define the basis functions as we can in Galerkin method, and this is the reason why within this method each component $A_{mn}$ cannot be obtained straightforwardly, but through the comparison of the lowest order terms of the Taylor expansion of the field variable at $x=x_m$.
+
+
+\fi
+%% For citations use: 
+%%       \cite{<label>} ==> [1]
+
+%%
+%Example citation, See \cite{lamport94}.
+
+%% If you have bib database file and want bibtex to generate the
+%% bibitems, please use
+%%
+%%  \bibliographystyle{elsarticle-num} 
+%%  \bibliography{<your bibdatabase>}
+
+%% else use the following coding to input the bibitems directly in the
+%% TeX file.
+
+%% Refer following link for more details about bibliography and citations.
+%% https://en.wikibooks.org/wiki/LaTeX/Bibliography_Management
+\bibliographystyle{elsarticle-num} 
+\bibliography{./bibliography.bib}
+\if0
+\begin{thebibliography}{00}
+
+%% For numbered reference style
+%% \bibitem{label}
+%% Text of bibliographic item
+
+\bibitem{lamport94}
+  Leslie Lamport,
+  \textit{\LaTeX: a document preparation system},
+  Addison Wesley, Massachusetts,
+  2nd edition,
+  1994.
+
+\end{thebibliography}
+\fi
+\end{document}
+
+\endinput
+%%
+%% End of file `elsarticle-template-num.tex'.

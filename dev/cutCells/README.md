@@ -327,3 +327,20 @@ covers recipe, models, grid, Cerjan and the content of `src/` (except `src/cutCe
 any edit there rebuilds it. `FLEXOPT_OPERATOR_CACHE=0` disables the cache, `=redo` rebuilds
 it. `bash dev/cutCells/checkOperatorCache.sh flat3D` checks that the traces with and
 without the cache are bit-identical (see `src/numSolvers/operatorCache.jl`).
+
+## Cut-cell rows once per configuration (17 Dec 2026, owner's idea)
+
+The rows of a cut node depend only on how the surface cuts the cells of its support (the cell
+moments) and on the material at its stencil points; rows and columns are written relative to the
+node. `cutRowsDedup.jl` groups the cut nodes by (moments of the support cells, material, mask of the
+stencil points inside the grid), computes the rows of one node per group with the src functions
+unchanged, and translates them to the others. `FLEXOPT_ROWS_DEDUP=1` (default) in run3D.jl;
+`FLEXOPT_ROWS_CHECK=1` compares with the cached node-by-node rows.
+* --tiny OPT5: 450 nodes → 210 configurations, rows identical (max |Δ| = 0).
+* flat3D OPT5 500 m, first version (edge nodes not grouped): 5618 → 818 configurations, rows
+  identical (max |Δ| = 0), 461 s instead of 3161 s; with the edge nodes grouped (in-grid mask in the
+  key): 5618 → 50 configurations, rows identical (max |Δ| = 0), **53 s instead of 3161 s** (60×).
+  (The check run itself holds three copies of the rows and was stopped at 64 GB after the check.)
+* Next (owner): a "quasi-symbolic" cut-cell recipe — the rows are linear in the cell moments, and
+  the moments are polynomials of the intersections of the surface with the cell edges; the map
+  moments → coefficients can be precomputed once (geometry-independent) and shipped with the recipe.

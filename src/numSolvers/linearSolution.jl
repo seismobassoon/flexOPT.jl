@@ -63,7 +63,76 @@ function _split_operator_columns(op, NField, NpointsSpace, activeTimePoints, spa
     return sparse(rows, cols, vals, nEq, nCol)
 end
 
-function _replace_sparse_rows(matrix, replacements::Dict{Int,<:Any})
+# Dec 2026 (memory of the 3-D OPT5 cut cells): rows replaced/zeroed column by column in CSC,
+# without findnz/sparse(I,J,V) (those needed ~5× the nnz of the matrix: 73 GB peak for flat3D
+# OPT5 at 500 m). Same result as the triplet versions kept below as `_replace_sparse_rows_triplets`
+# (duplicates summed, zero replacement values dropped, stored entries of kept rows unchanged).
+function _replace_sparse_rows(matrix::SparseMatrixCSC{Tv,Ti}, replacements::Dict{Int,<:Any}) where {Tv,Ti}
+    m, n = size(matrix)
+    replaced = falses(m)
+    added = [Tuple{Ti,Tv}[] for _ in 1:n]
+    for (row, entries) in replacements
+        replaced[row] = true
+        for (col, value) in entries
+            iszero(value) && continue
+            push!(added[col], (Ti(row), Tv(value)))
+        end
+    end
+    for j in 1:n                                  # sorted by row, duplicates summed
+        isempty(added[j]) && continue
+        v = sort!(added[j]; by=first)
+        k = 1
+        for i in 2:length(v)
+            if v[i][1] == v[k][1]
+                v[k] = (v[k][1], v[k][2] + v[i][2])
+            else
+                k += 1; v[k] = v[i]
+            end
+        end
+        resize!(v, k)
+    end
+    return _merge_sparse_columns(matrix, replaced, added)
+end
+
+_zero_sparse_rows(matrix::SparseMatrixCSC{Tv,Ti}, rows_to_zero) where {Tv,Ti} =
+    _merge_sparse_columns(matrix, (z = falses(size(matrix, 1)); z[collect(rows_to_zero)] .= true; z),
+        [Tuple{Ti,Tv}[] for _ in 1:size(matrix, 2)])
+
+"Entries of `matrix` whose row is not `dropped`, merged with the sorted `added[j]` of each column."
+function _merge_sparse_columns(matrix::SparseMatrixCSC{Tv,Ti}, dropped::AbstractVector{Bool},
+                               added::Vector{Vector{Tuple{Ti,Tv}}}) where {Tv,Ti}
+    m, n = size(matrix)
+    rv, nz, cp = rowvals(matrix), nonzeros(matrix), matrix.colptr
+    colptr = Vector{Ti}(undef, n + 1)
+    colptr[1] = 1
+    for j in 1:n
+        c = length(added[j])
+        @inbounds for k in cp[j]:cp[j+1]-1
+            dropped[rv[k]] || (c += 1)
+        end
+        colptr[j+1] = colptr[j] + c
+    end
+    rowval = Vector{Ti}(undef, colptr[end] - 1)
+    nzval = Vector{Tv}(undef, colptr[end] - 1)
+    Threads.@threads for j in 1:n
+        out = colptr[j]
+        a = added[j]; ia = 1
+        @inbounds for k in cp[j]:cp[j+1]-1
+            r = rv[k]
+            dropped[r] && continue
+            while ia <= length(a) && a[ia][1] < r
+                rowval[out] = a[ia][1]; nzval[out] = a[ia][2]; out += 1; ia += 1
+            end
+            rowval[out] = r; nzval[out] = nz[k]; out += 1
+        end
+        @inbounds while ia <= length(a)
+            rowval[out] = a[ia][1]; nzval[out] = a[ia][2]; out += 1; ia += 1
+        end
+    end
+    return SparseMatrixCSC(m, n, colptr, rowval, nzval)
+end
+
+function _replace_sparse_rows_triplets(matrix, replacements::Dict{Int,<:Any})
     I, J, V = findnz(matrix)
     replaced = Set(keys(replacements))
     keep = [!(row in replaced) for row in I]
@@ -77,7 +146,7 @@ function _replace_sparse_rows(matrix, replacements::Dict{Int,<:Any})
     sparse(rows, cols, vals, size(matrix)...)
 end
 
-function _zero_sparse_rows(matrix, rows_to_zero)
+function _zero_sparse_rows_triplets(matrix, rows_to_zero)
     I, J, V = findnz(matrix)
     removed = Set(rows_to_zero)
     keep = [!(row in removed) for row in I]

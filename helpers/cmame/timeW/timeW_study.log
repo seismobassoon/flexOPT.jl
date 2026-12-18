@@ -1,0 +1,108 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+1-D advection W space=box time=box   (rows: t−1, t, t+1; columns x−1, x, x+1)
+   ∂t part     Rational{BigInt}[-1//3, -4//3, -1//3]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//3, 4//3, 1//3]
+   c ∂x part   Rational{BigInt}[-1//3, 0, 1//3]  Rational{BigInt}[-4//3, 0, 4//3]  Rational{BigInt}[-1//3, 0, 1//3]
+1-D advection W space=box time=hat   (rows: t−1, t, t+1; columns x−1, x, x+1)
+   ∂t part     Rational{BigInt}[-1//6, -2//3, -1//6]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//6, 2//3, 1//6]
+   c ∂x part   Rational{BigInt}[-1//12, 0, 1//12]  Rational{BigInt}[-5//6, 0, 5//6]  Rational{BigInt}[-1//12, 0, 1//12]
+1-D advection W space=hat time=box   (rows: t−1, t, t+1; columns x−1, x, x+1)
+   ∂t part     Rational{BigInt}[-1//12, -5//6, -1//12]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//12, 5//6, 1//12]
+   c ∂x part   Rational{BigInt}[-1//6, 0, 1//6]  Rational{BigInt}[-2//3, 0, 2//3]  Rational{BigInt}[-1//6, 0, 1//6]
+1-D advection W space=hat time=hat   (rows: t−1, t, t+1; columns x−1, x, x+1)
+   ∂t part     Rational{BigInt}[-1//24, -5//12, -1//24]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//24, 5//12, 1//24]
+   c ∂x part   Rational{BigInt}[-1//24, 0, 1//24]  Rational{BigInt}[-5//12, 0, 5//12]  Rational{BigInt}[-1//24, 0, 1//24]
+telegraph W space=hat time=hat
+   ∂t² part    Rational{BigInt}[1//12, 5//6, 1//12]  Rational{BigInt}[-1//6, -5//3, -1//6]  Rational{BigInt}[1//12, 5//6, 1//12]
+   γ ∂t part   Rational{BigInt}[-1//24, -5//12, -1//24]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//24, 5//12, 1//24]
+   −c² ∂x² partRational{BigInt}[-1//12, 1//6, -1//12]  Rational{BigInt}[-5//6, 5//3, -5//6]  Rational{BigInt}[-1//12, 1//6, -1//12]
+telegraph W space=hat time=box
+   ∂t² part    Rational{BigInt}[1//6, 5//3, 1//6]  Rational{BigInt}[-1//3, -10//3, -1//3]  Rational{BigInt}[1//6, 5//3, 1//6]
+   γ ∂t part   Rational{BigInt}[-1//12, -5//6, -1//12]  Rational{BigInt}[0, 0, 0]  Rational{BigInt}[1//12, 5//6, 1//12]
+   −c² ∂x² partRational{BigInt}[-1//3, 2//3, -1//3]  Rational{BigInt}[-4//3, 8//3, -4//3]  Rational{BigInt}[-1//3, 2//3, -1//3]
+A  1-D advection  W space hat time hat  ppw   4  error 1.042e+00
+A  1-D advection  W space hat time box  ppw   4  error 1.028e+00
+A  1-D advection  W space box time hat  ppw   4  error 4.044e-01
+A  1-D advection  W space box time box  ppw   4  error 8.186e-01
+A  1-D advection  W space hat time hat  ppw   5  error 1.097e+00
+A  1-D advection  W space hat time box  ppw   5  error 1.077e+00
+A  1-D advection  W space box time hat  ppw   5  error 4.748e-01
+A  1-D advection  W space box time box  ppw   5  error 6.571e-01
+A  1-D advection  W space hat time hat  ppw   6  error 1.222e+00
+A  1-D advection  W space hat time box  ppw   6  error 1.145e+00
+A  1-D advection  W space box time hat  ppw   6  error 5.592e-01
+A  1-D advection  W space box time box  ppw   6  error 3.690e-01
+A  1-D advection  W space hat time hat  ppw   8  error 1.260e+00
+A  1-D advection  W space hat time box  ppw   8  error 1.276e+00
+A  1-D advection  W space box time hat  ppw   8  error 4.349e-01
+A  1-D advection  W space box time box  ppw   8  error 1.246e-01
+A  1-D advection  W space hat time hat  ppw  10  error 9.625e-01
+A  1-D advection  W space hat time box  ppw  10  error 1.127e+00
+A  1-D advection  W space box time hat  ppw  10  error 2.947e-01
+A  1-D advection  W space box time box  ppw  10  error 4.977e-02
+A  1-D advection  W space hat time hat  ppw  12  error 7.021e-01
+A  1-D advection  W space hat time box  ppw  12  error 9.004e-01
+A  1-D advection  W space box time hat  ppw  12  error 2.214e-01
+A  1-D advection  W space box time box  ppw  12  error 2.260e-02
+A  1-D advection  W space hat time hat  ppw  16  error 4.155e-01
+A  1-D advection  W space hat time box  ppw  16  error 5.331e-01
+A  1-D advection  W space box time hat  ppw  16  error 1.277e-01
+A  1-D advection  W space box time box  ppw  16  error 7.166e-03
+A  1-D advection  W space hat time hat  ppw  24  error 1.811e-01
+A  1-D advection  W space hat time box  ppw  24  error 2.410e-01
+A  1-D advection  W space box time hat  ppw  24  error 5.859e-02
+A  1-D advection  W space box time box  ppw  24  error 1.395e-03
+A  1-D advection  W space hat time hat  ppw  32  error 1.018e-01
+A  1-D advection  W space hat time box  ppw  32  error 1.352e-01
+A  1-D advection  W space box time hat  ppw  32  error 3.325e-02
+A  1-D advection  W space box time box  ppw  32  error 4.373e-04
+A  1-D advection  W space hat time hat  ppw  48  error 4.486e-02
+A  1-D advection  W space hat time box  ppw  48  error 5.969e-02
+A  1-D advection  W space box time hat  ppw  48  error 1.483e-02
+A  1-D advection  W space box time box  ppw  48  error 8.621e-05
+A  1-D advection  W space hat time hat  ppw  64  error 2.520e-02
+A  1-D advection  W space hat time box  ppw  64  error 3.359e-02
+A  1-D advection  W space box time hat  ppw  64  error 8.351e-03
+A  1-D advection  W space box time box  ppw  64  error 2.728e-05
+B  2-D advection 30°  W hat (space and time)  ppw   4  error 1.251e+00
+B  2-D advection 30°  W box (space and time)  ppw   4  error 5.041e-01
+B  2-D advection 30°  W hat (space and time)  ppw   6  error 8.409e-01
+B  2-D advection 30°  W box (space and time)  ppw   6  error 9.369e-02
+B  2-D advection 30°  W hat (space and time)  ppw   8  error 4.763e-01
+B  2-D advection 30°  W box (space and time)  ppw   8  error 2.725e-02
+B  2-D advection 30°  W hat (space and time)  ppw  12  error 2.011e-01
+B  2-D advection 30°  W box (space and time)  ppw  12  error 5.047e-03
+B  2-D advection 30°  W hat (space and time)  ppw  16  error 1.106e-01
+B  2-D advection 30°  W box (space and time)  ppw  16  error 1.561e-03
+B  2-D advection 30°  W hat (space and time)  ppw  24  error 4.811e-02
+B  2-D advection 30°  W box (space and time)  ppw  24  error 3.039e-04
+C  telegraph ζ = 0.0  ppw   6  hat 9.258e-02  box 3.802e-01  best β = 0.00: 9.258e-02
+C  telegraph ζ = 0.0  ppw   8  hat 2.772e-02  box 2.081e-01  best β = 0.00: 2.772e-02
+C  telegraph ζ = 0.0  ppw  12  hat 5.476e-03  box 8.382e-02  best β = 0.00: 5.476e-03
+C  telegraph ζ = 0.0  ppw  16  hat 1.765e-03  box 4.595e-02  best β = 0.00: 1.765e-03
+C  telegraph ζ = 0.0  ppw  24  hat 3.467e-04  box 2.026e-02  best β = 0.00: 3.467e-04
+C  telegraph ζ = 0.0  ppw  32  hat 1.091e-04  box 1.130e-02  best β = 0.00: 1.091e-04
+C  telegraph ζ = 0.1  ppw   6  hat 1.106e-01  box 4.055e-01  best β = 0.00: 1.106e-01
+C  telegraph ζ = 0.1  ppw   8  hat 4.185e-02  box 2.201e-01  best β = 0.00: 4.185e-02
+C  telegraph ζ = 0.1  ppw  12  hat 1.483e-02  box 8.727e-02  best β = 0.00: 1.483e-02
+C  telegraph ζ = 0.1  ppw  16  hat 8.380e-03  box 4.849e-02  best β = 0.00: 8.380e-03
+C  telegraph ζ = 0.1  ppw  24  hat 3.754e-03  box 2.058e-02  best β = 0.00: 3.754e-03
+C  telegraph ζ = 0.1  ppw  32  hat 2.127e-03  box 1.150e-02  best β = 0.00: 2.127e-03
+C  telegraph ζ = 0.3  ppw   6  hat 1.852e-01  box 5.330e-01  best β = 0.00: 1.852e-01
+C  telegraph ζ = 0.3  ppw   8  hat 9.381e-02  box 2.220e-01  best β = 0.00: 9.381e-02
+C  telegraph ζ = 0.3  ppw  12  hat 4.503e-02  box 9.087e-02  best β = 0.15: 4.288e-02
+C  telegraph ζ = 0.3  ppw  16  hat 2.594e-02  box 4.930e-02  best β = 0.10: 2.505e-02
+C  telegraph ζ = 0.3  ppw  24  hat 1.174e-02  box 2.130e-02  best β = 0.15: 1.132e-02
+C  telegraph ζ = 0.3  ppw  32  hat 6.673e-03  box 1.196e-02  best β = 0.15: 6.392e-03
+C  telegraph ζ = 1.0  ppw   6  hat 5.738e-03  box 6.764e-03  best β = 0.00: 5.738e-03
+C  telegraph ζ = 1.0  ppw   8  hat 2.947e-03  box 3.569e-03  best β = 0.00: 2.947e-03
+C  telegraph ζ = 1.0  ppw  12  hat 1.183e-03  box 1.476e-03  best β = 0.00: 1.183e-03
+C  telegraph ζ = 1.0  ppw  16  hat 6.285e-04  box 7.970e-04  best β = 0.00: 6.285e-04
+C  telegraph ζ = 1.0  ppw  24  hat 2.623e-04  box 3.388e-04  best β = 0.00: 2.623e-04
+C  telegraph ζ = 1.0  ppw  32  hat 1.426e-04  box 1.861e-04  best β = 0.00: 1.426e-04
+C  telegraph ζ = 3.0  ppw   6  hat 6.604e-02  box 6.521e-02  best β = 1.00: 6.521e-02
+C  telegraph ζ = 3.0  ppw   8  hat 2.289e-02  box 2.281e-02  best β = 1.00: 2.281e-02
+C  telegraph ζ = 3.0  ppw  12  hat 6.551e-03  box 6.605e-03  best β = 0.00: 6.551e-03
+C  telegraph ζ = 3.0  ppw  16  hat 2.999e-03  box 3.046e-03  best β = 0.00: 2.999e-03
+C  telegraph ζ = 3.0  ppw  24  hat 1.092e-03  box 1.118e-03  best β = 0.00: 1.092e-03
+C  telegraph ζ = 3.0  ppw  32  hat 5.569e-04  box 5.729e-04  best β = 0.00: 5.569e-04

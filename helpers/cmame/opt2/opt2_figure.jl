@@ -19,11 +19,11 @@ set_theme!(Theme(fontsize=FS, font="Helvetica",
           patchsize=(14, 6), rowgap=0, padding=(2, 2, 2, 2))))
 
 const STYLE = Dict(
-    "FD2"          => (color=colorant"#000000", ls=:dashdot, marker=:rect,      label="FD2 (box, 2 pts)"),
+    "FD2"          => (color=colorant"#000000", ls=:dashdot, marker=:rect,      label="OPT2 box"),
     "OPT2-nu"      => (color=colorant"#D55E00", ls=:dot,     marker=:xcross,    label="OPT2, W on ν (clipped, current)"),
     "OPT2-nu-full" => (color=colorant"#CC79A7", ls=:dash,    marker=:diamond,   label="OPT2, W on ν (full hat)"),
     "OPT2-mu"      => (color=colorant"#0072B2", ls=:solid,   marker=:circle,    label="OPT2, W on ν+½"),
-    "FD3"          => (color=colorant"#7f7f7f", ls=:dash,    marker=:rect,      label="FD3 (box, 3 pts)"),
+    "FD3"          => (color=colorant"#7f7f7f", ls=:dash,    marker=:rect,      label="OPT3 box"),
     "OPT3"         => (color=colorant"#009E73", ls=:solid,   marker=:utriangle, label="OPT3"),
 )
 const ORDER = ["FD2", "OPT2-nu", "OPT2-nu-full", "OPT2-mu", "FD3", "OPT3"]
@@ -93,14 +93,14 @@ RECIPE = Dict(   # homogeneous u' = f, from recipes.log (exact, Δ = 1): A on of
     "FD3" => ("box \$[\\nu-1,\\nu+1]\$", "\$(-1,0,1)\$", "\$(\\tfrac13,\\tfrac43,\\tfrac13)\$"),
     "OPT3" => ("hat on \$\\nu\$", "\$(-\\tfrac12,0,\\tfrac12)\$", "\$(\\tfrac1{12},\\tfrac56,\\tfrac1{12})\$"),
 )
-PLAIN = Dict("FD2" => ["FD2", "box [nu,nu+1]", "(-1,1)", "(1/2,1/2)"],
+PLAIN = Dict("FD2" => ["OPT2 box", "box [nu,nu+1]", "(-1,1)", "(1/2,1/2)"],
     "OPT2-nu" => ["OPT2-nu", "hat on nu clipped to stencil", "(1/2,1/2)", "(1/3,1/6)"],
     "OPT2-nu-full" => ["OPT2-nu-full", "hat on nu full support", "(-1,1)", "(1,0)"],
     "OPT2-mu" => ["OPT2-mu", "hat on nu+1/2", "(-1,1)", "(1/2,1/2)"],
-    "FD3" => ["FD3", "box [nu-1,nu+1]", "(-1,0,1)", "(1/3,4/3,1/3)"],
+    "FD3" => ["OPT3 box", "box [nu-1,nu+1]", "(-1,0,1)", "(1/3,4/3,1/3)"],
     "OPT3" => ["OPT3", "hat on nu", "(-1/2,0,1/2)", "(1/12,5/6,1/12)"])
-NAME = Dict("FD2" => "FD2", "OPT2-nu" => "OPT2\$_\\nu\$", "OPT2-nu-full" => "OPT2\$_\\nu^{\\rm full}\$",
-    "OPT2-mu" => "OPT2\$_{\\nu+1/2}\$", "FD3" => "FD3", "OPT3" => "OPT3")
+NAME = Dict("FD2" => "OPT2 box", "OPT2-nu" => "OPT2\$_\\nu\$", "OPT2-nu-full" => "OPT2\$_\\nu^{\\rm full}\$",
+    "OPT2-mu" => "OPT2\$_{\\nu+1/2}\$", "FD3" => "OPT3 box", "OPT3" => "OPT3")
 getv(case, s, N, col) = pf(only(filter(d -> d["case"] == case && d["scheme"] == s && d["N"] == string(N), res))[col])
 order(case, s) = (e1 = getv(case, s, 256, "solution_error_max"); e2 = getv(case, s, 1024, "solution_error_max");
     e2 > 0.5 ? NaN : log2(e1 / e2) / 2)

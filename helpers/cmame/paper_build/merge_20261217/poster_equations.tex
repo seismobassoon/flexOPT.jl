@@ -1,0 +1,118 @@
+\documentclass[border=4pt]{standalone}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\newcommand{\diff}[2][]{
+  d  #2\mspace{-8mu}^{^{{\tiny #1}}} 
+}
+
+\begin{document}
+
+\if0
+\begin{minipage}{0.95\linewidth}
+\[
+\rho \frac{\partial^2 u}{\partial t^2}- \mu \frac{\partial^2 u}{\partial x^2} 
+\]
+\[
+\mathbf{L} \mathbf{u}
+=
+\left(
+\frac{\rho}{\Delta t^2} \mathbf{M}
+-
+\frac{\mu}{\Delta x^2} \mathbf{K}
+\right)
+\odot \mathbf{U},
+\]
+%
+%where \(\odot\) denotes element-wise multiplication followed by summation over the stencil, with
+%
+\[
+\mathbf{M}
+=
+\frac{1}{12}
+\begin{pmatrix}
+1 & 10 & 1 \\
+-2 & -20 & -2 \\
+1 & 10 & 1
+\end{pmatrix},
+\qquad
+\mathbf{K}
+=
+\frac{1}{12}
+\begin{pmatrix}
+1 & -2 & 1 \\
+10 & -20 & 10 \\
+1 & -2 & 1
+\end{pmatrix},
+\]
+%
+and
+%
+\[
+\mathbf{U} =
+\begin{pmatrix}
+u_{i-1}^{n+1} & u_i^{n+1} & u_{i+1}^{n+1} \\
+u_{i-1}^{n}   & u_i^{n}   & u_{i+1}^{n} \\
+u_{i-1}^{n-1} & u_i^{n-1} & u_{i+1}^{n-1}
+\end{pmatrix}.
+\]
+
+%
+\[
+\mathbf{M}_{\mathrm{FD}}
+=
+\begin{pmatrix}
+0 & 1 & 0 \\
+0 & -2 & 0 \\
+0 & 1 & 0
+\end{pmatrix},
+\qquad
+\mathbf{K}_{\mathrm{FD}}
+=
+\begin{pmatrix}
+0 & 0 & 0 \\
+1 & -2 & 1 \\
+0 & 0 & 0
+\end{pmatrix}.
+\]
+
+\end{minipage}
+\clearpage
+\fi
+\begin{minipage}{0.95\linewidth}
+\[
+ \mathcal{L}_{ji} u_i = \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N}\sum_{\mathbf{n}\in \mathbb{Z}^N} \left [\partial^{\mathbf{n}^\prime}_{\mathbf{y}}\alpha_{\mathbf{n}^\prime \mathbf{n}ji} \right ] \partial^{\mathbf{n}}_{\mathbf{y}} u_i  \ \mathrm{for} \  \mathbf{y} \in \Omega
+\]
+\[
+\int_\Omega d\mathbf{y}^N  W_{\pmb{\nu}} (\mathbf{y})
+ \mathcal{L}_{ji} u_i 
+\]
+\[
+\psi^{(\mathbf{n})}(\mathbf{y}) = \sum_{\pmb{\mu}}\sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}_{\ge 0}} \psi^{(\mathbf{l})}[\mathbf{y}_{\pmb{\mu}}]Y_{\pmb{\mu}} (\mathbf{y}) K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\mu}})
+\]
+\[
+K_\mathbf{l} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}}) = \frac{\left( y_1 - y_{\nu_1} \right)^{l_1} \left( y_2 - y_{\nu 2} \right)^{l_2} \cdots \left( y_N - y_{\nu_N} \right)^{l_N}}{l_1!l_2!\cdots l_N!}
+\]
+\[
+\mathbf{Av}
+\]
+
+\[
+v_{i\pmb{\nu}^\prime} = u_i[\pmb{\nu}^\prime]
+\]
+
+\[
+\frac{\partial }{\partial x}\left (\kappa \frac{\partial T}{\partial x} \right ) = f
+\]
+
+\begin{eqnarray}
+  &&A_{ji\pmb{\nu} \pmb{\nu}^\prime} \nonumber \\
+  &=& 
+  \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{\pmb{\mu}\in \mathbf{L}(\pmb{\nu})}\sum_{\pmb{\eta}^\prime\in \mathbf{L}(\pmb{\nu})-\pmb{\mu}^\prime} \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} 
+  \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} \nonumber \\
+  &&\left \{ C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime}^{(\mathbf{l}^\prime)}C_{\pmb{\nu}^\prime-\pmb{\nu};\pmb{\mu}}^{(\mathbf{l})}  \alpha_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime + \pmb{\eta}^\prime]   \times \right .\nonumber \\
+ &&
+ \left . \ \ \ \int_\Omega \diff[N]{\mathbf{y}} \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime} Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})  
+   \right  \} \nonumber \\
+  \end{eqnarray}
+\end{minipage}
+\end{document}

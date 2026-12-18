@@ -32,7 +32,7 @@ t_definitions = @elapsed include(joinpath(flexopt_root, "dev", "cutCells", "tilt
 # (0.2/(2√2) ≈ 0.0707). Several values run one after the other in this process (the first
 # one carries the JIT); a blow-up is logged and the scan goes on (stops after 2 blow-ups).
 const CFLS = haskey(ENV, "CMAME_CFL") ? parse.(Float64, split(ENV["CMAME_CFL"], ",")) : [NaN]
-const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)"
+const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)" * (get(ENV, "FLEXOPT_PREDICTOR", "centre") == "centre" ? "" : "_near9s$(get(ENV, "FLEXOPT_P27_SWEEPS", "1"))")
 
 t_recipe_uncached = NaN
 if get(ENV, "CMAME_UNCACHED_RECIPE", "0") == "1"
@@ -55,7 +55,7 @@ for cfl in CFLS
     end
     x, z = caseGrid(case, dxTilt)
     out = (; case, scheme=CUT_SCHEME, cfl=TP.vp * dtTilt / dxTilt, geometry=CUT_GEOMETRY, march=TILT_MARCH,
-        corrections=TILT_K, dx=dxTilt, dt=dtTilt,
+        corrections=TILT_K, predictor=get(ENV, "FLEXOPT_PREDICTOR", "centre"), dx=dxTilt, dt=dtTilt,
         steps=ceil(Int, TP.duration / dtTilt), nx=length(x), nz=length(z),
         dof=2 * length(x) * length(z),
         julia_threads=Threads.nthreads(), blas_threads=BLAS.get_num_threads(),
@@ -67,6 +67,6 @@ for cfl in CFLS
     println(out)
     dir = joinpath(@__DIR__, "outputs", "cost")
     mkpath(dir)
-    jldsave(joinpath(dir, "flex_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))_t$(Threads.nthreads())$(MARCH_TAG)$(cflTag).jld2");
+    jldsave(joinpath(dir, "flex_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))_t$(Threads.nthreads())$(MARCH_TAG)$(cflTag)$(CUT_GEOMETRY == "cut" ? "" : "_" * CUT_GEOMETRY).jld2");
         timing=out, times=result["times"], traces=result["traces"])
 end
