@@ -1,0 +1,33 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_adbc74f6.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_adbc74f6.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_dec2b600.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_dec2b600.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_799379c0.jld2 does not exist. Producing it now...
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_799379c0.jld2 saved.
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+1DpoissonHetero_FD3 ok
+1DpoissonHetero_FD5 ok
+1DpoissonHetero_OPT3 ok
+1DpoissonHetero_OPT5 ok
+1DpoissonHetero_OPT7 ok
+1DsismoFreqHetero_FD3 ok
+1DsismoFreqHetero_FD5 ok
+1DsismoFreqHetero_OPT3 ok
+1DsismoFreqHetero_OPT5 ok
+1DsismoFreqHetero_OPT7 ok
+1DpoissonHetero_OPT5part(1,) ok
+1DpoissonHetero_OPT5part(2,) ok
+1DpoissonHetero_OPT7part(1,) ok
+1DpoissonHetero_OPT7part(2,) ok
+1DsismoFreqHetero_OPT5part(1,) ok
+1DsismoFreqHetero_OPT5part(2,) ok
+1DsismoFreqHetero_OPT7part(1,) ok
+1DsismoFreqHetero_OPT7part(2,) ok
+2DacousticTime_OPT3 ok
+1DsismoFreqHomo_so0 ok
+1DsismoFreqHomo_so2 ok
+1DsismoTimeHomo_so0 ok
+1DsismoTimeHomo_so2 ok
+2DacousticHomoTime_so0 ok
