@@ -76,13 +76,31 @@ function prepareSpecfem3DCase(case, dir)
             @printf(io, "%.6f\n", zs(xmin + i * SF3.element, ymin + j * SF3.element))
         end
     end
+    layered = case == "layer3D"
+    # layer3D: a second, flat interface at -GL3.depth (mesh boundary), layers meshed separately
+    nzL = layered ? ceil(Int, GL3.depth / SF3.element) : 0
+    nzH = layered ? ceil(Int, (-GL3.depth - zbottom) / SF3.element) : nz
+    layered && (nz = nzH + nzL)
+    if layered
+        open(joinpath(mesh, "interface_layer.dat"), "w") do io
+            for j in 0:nex, i in 0:nex
+                @printf(io, "%.6f\n", -GL3.depth)
+            end
+        end
+    end
     open(joinpath(mesh, "interfaces.dat"), "w") do io
-        println(io, "# number of interfaces\n 1")
-        println(io, "# SUPPRESS_UTM_PROJECTION NXI NETA LONG_MIN LAT_MIN SPACING_XI SPACING_ETA")
-        @printf(io, " .true. %d %d %s %s %s %s\n", nip, nip, fd(xmin), fd(ymin), fd(SF3.element), fd(SF3.element))
-        println(io, " interface_top.dat")
-        println(io, "# number of spectral elements in the vertical direction, layer 1")
-        println(io, " ", nz)
+        println(io, "# number of interfaces\n ", layered ? 2 : 1)
+        for fname in (layered ? ("interface_layer.dat", "interface_top.dat") : ("interface_top.dat",))
+            println(io, "# SUPPRESS_UTM_PROJECTION NXI NETA LONG_MIN LAT_MIN SPACING_XI SPACING_ETA")
+            @printf(io, " .true. %d %d %s %s %s %s\n", nip, nip, fd(xmin), fd(ymin), fd(SF3.element), fd(SF3.element))
+            println(io, " ", fname)
+        end
+        println(io, "# number of spectral elements in the vertical direction, layer 1 (bottom)")
+        println(io, " ", nzH)
+        if layered
+            println(io, "# layer 2 (top)")
+            println(io, " ", nzL)
+        end
     end
     meshPar = """
     LATITUDE_MIN                    = $(fd(ymin))
@@ -110,11 +128,17 @@ function prepareSpecfem3DCase(case, dir)
     THICKNESS_OF_X_PML              = 0.d0
     THICKNESS_OF_Y_PML              = 0.d0
     THICKNESS_OF_Z_PML              = 0.d0
-    NMATERIALS                      = 1
+    NMATERIALS                      = $(layered ? 2 : 1)
     1  $(GC3.rho)  $(GC3.vp)  $(GC3.vs)  9999.  9999.  0  2
+    """ * (layered ? """
+    2  $(GL3.rho)  $(GL3.vp)  $(GL3.vs)  9999.  9999.  0  2
+    NREGIONS                        = 2
+    1  $nex  1  $nex  1  $nzH  1
+    1  $nex  1  $nex  $(nzH + 1)  $nz  2
+    """ : """
     NREGIONS                        = 1
     1  $nex  1  $nex  1  $nz  1
-    """
+    """)
     write(joinpath(mesh, "Mesh_Par_file"), meshPar)
 
     par = read(joinpath(root, "DATA", "Par_file"), String)

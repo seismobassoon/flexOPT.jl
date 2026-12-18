@@ -60,13 +60,18 @@
 | tilt10 | flexOPT OPT3 cut-cell | lumped2 | 0.600 | Δx = 500 m | 108936 | 180 | 8 | 25.6 | 1.9 | 28.5 | 4.40 | 20.01 % | 9.38 % |
 | tilt10 | flexOPT OPT5 cut-cell | lumped2 | 0.300 | Δx = 500 m | 108936 | 360 | 8 | 44.4 | 9.8 | 54.9 | 7.82 | 2.79 % | 3.21 % |
 | tilt10 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 500 m | 108936 | 180 | 8 | 40.2 | 3.8 | 44.7 | 7.83 | 2.83 % | 3.33 % |
+| tilt10 | flexOPT OPT5 staircase | lumped2 | 0.600 | Δx = 500 m | 108936 | 180 | 8 | 108.8 | 10.5 | 120.7 | 6.46 | 13.97 % | 30.67 % |
 | tilt20 | SPECFEM2D (NGLL 5) | explicit | – | element 2.0 km | 98610.0 | 1528.0 | 1 | – | 5.7 | – | – | 1.77 % | 0.94 % |
 | tilt20 | flexOPT OPT3 cut-cell | lumped2 | 0.300 | Δx = 500 m | 134708 | 360 | 8 | 42.1 | 10.5 | 53.3 | 5.16 | 17.36 % | 8.37 % |
 | tilt20 | flexOPT OPT3 cut-cell | lumped2 | 0.600 | Δx = 500 m | 134708 | 180 | 8 | 35.1 | 4.0 | 39.7 | 5.16 | 17.48 % | 8.38 % |
 | tilt20 | flexOPT OPT5 cut-cell | lumped2 | 0.300 | Δx = 500 m | 134708 | 360 | 8 | 105.0 | 17.2 | 123.2 | 8.14 | 3.88 % | 3.16 % |
 | tilt20 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 500 m | 134708 | 180 | 8 | 100.9 | 7.5 | 109.4 | 11.22 | 3.81 % | 3.22 % |
+| tilt20 | flexOPT OPT5 staircase | lumped2 | 0.600 | Δx = 500 m | 134708 | 180 | 8 | 107.9 | 10.6 | 119.6 | 7.12 | 17.06 % | 28.80 % |
 | tilt30 | SPECFEM2D (NGLL 5) | explicit | – | element 2.0 km | 108410.0 | 1528.0 | 1 | – | 5.9 | – | – | 1.78 % | 0.69 % |
 | tilt30 | flexOPT OPT3 cut-cell | lumped2 | 0.300 | Δx = 500 m | 153066 | 360 | 8 | 43.9 | 11.5 | 56.5 | 5.57 | 14.22 % | 10.47 % |
 | tilt30 | flexOPT OPT3 cut-cell | lumped2 | 0.600 | Δx = 500 m | 153066 | 180 | 8 | 36.7 | 4.3 | 42.1 | 5.57 | 14.29 % | 10.49 % |
 | tilt30 | flexOPT OPT5 cut-cell | lumped2 | 0.300 | Δx = 500 m | 153066 | 360 | 8 | 108.5 | 20.8 | 130.3 | 9.05 | 3.73 % | 9.96 % |
 | tilt30 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 500 m | 153066 | 180 | 8 | 101.3 | 8.7 | 110.9 | 9.06 | 3.63 % | 10.58 % |
+| tilt30 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 375 m | 271600 | 240 | 8 | 56.8 | 14.4 | 71.8 | 11.47 | 1.49 % | 3.16 % |
+| tilt30 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 250 m | 604476 | 360 | 8 | 195.0 | 77.9 | 273.6 | 24.84 | 0.82 % | 1.10 % |
+| tilt30 | flexOPT OPT5 staircase | lumped2 | 0.600 | Δx = 500 m | 153066 | 180 | 8 | 57.3 | 9.5 | 67.9 | 8.17 | 17.41 % | 31.96 % |

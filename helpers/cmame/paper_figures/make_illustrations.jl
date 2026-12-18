@@ -198,11 +198,11 @@ function fig_spherical1D_illustration()
             yticks=0:30:180, xticks=0:600:2400, yticklabelsvisible=j == 1, limits=(0, tmax, 0, 180))
         t = A[comp].t; keep = t .<= tmax
         amax = [maximum(abs, A[comp].traces[keep, i]) for i in eachindex(θ)]
-        # one gain PER TRACE (max of the reference trace -> 4.5°), the same factor for both codes:
+        # one gain PER TRACE (max of the reference trace -> 8°, neighbours may overlap), the same factor for both codes:
         # amplitudes between codes stay raw, only the decay with distance is taken out
         for i in eachindex(θ)
-            gsc = 4.5 / amax[i]
-            lines!(ax, t[keep], θ[i] .+ gsc .* A[comp].traces[keep, i]; color=C_REF, linewidth=1.1)
+            gsc = 8.0 / amax[i]
+            lines!(ax, t[keep], θ[i] .+ gsc .* A[comp].traces[keep, i]; color=C_REF, linewidth=0.8)
             lines!(ax, B[comp].t[keep], θ[i] .+ gsc .* B[comp].traces[keep, i]; color=C_OPT5, linewidth=0.45)
         end
         text!(ax, 40, 175; text=comp, fontsize=FS, font=:bold, align=(:left, :top))

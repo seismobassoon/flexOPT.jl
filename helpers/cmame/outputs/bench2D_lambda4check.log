@@ -1,0 +1,95 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[22:07:27] bench2D start; stages ["conv"]; equations ["2DsismoTimeIsoHeteroForce"]; sizes [8, 12, 16, 24, 32, 48]
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_71f249b4.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_71f249b4.jld2 saved.
+[22:07:54] 2DsismoTimeIsoHeteroForce FD3 n=8 recipe 26.9 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_c56d5aed.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_c56d5aed.jld2 saved.
+[22:08:07] 2DsismoTimeIsoHeteroForce FD3 n=12 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_b654c467.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_b654c467.jld2 saved.
+[22:08:13] 2DsismoTimeIsoHeteroForce FD3 n=16 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_1336c834.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_1336c834.jld2 saved.
+[22:08:24] 2DsismoTimeIsoHeteroForce FD3 n=24 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_a78929e3.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_a78929e3.jld2 saved.
+[22:08:35] 2DsismoTimeIsoHeteroForce FD3 n=32 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_e1ec4e57.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_e1ec4e57.jld2 saved.
+[22:08:46] 2DsismoTimeIsoHeteroForce FD3 n=48 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_8aa339cb.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_8aa339cb.jld2 saved.
+[22:08:59] 2DsismoTimeIsoHeteroForce OPT3 n=8 recipe 4.5 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_5735b708.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_5735b708.jld2 saved.
+[22:09:06] 2DsismoTimeIsoHeteroForce OPT3 n=12 recipe 2.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_70e9e3ff.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_70e9e3ff.jld2 saved.
+[22:09:10] 2DsismoTimeIsoHeteroForce OPT3 n=16 recipe 2.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_8671a8da.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_8671a8da.jld2 saved.
+[22:09:17] 2DsismoTimeIsoHeteroForce OPT3 n=24 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_21362195.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_21362195.jld2 saved.
+[22:09:23] 2DsismoTimeIsoHeteroForce OPT3 n=32 recipe 2.2 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_90f4f30a.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_90f4f30a.jld2 saved.
+[22:09:30] 2DsismoTimeIsoHeteroForce OPT3 n=48 recipe 2.3 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_9d431e2f.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_9d431e2f.jld2 saved.
+[22:09:39] 2DsismoTimeIsoHeteroForce OPT5 n=8 recipe 4.9 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_d510c441.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_d510c441.jld2 saved.
+[22:10:07] 2DsismoTimeIsoHeteroForce OPT5 n=12 recipe 4.7 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_4c18816e.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_4c18816e.jld2 saved.
+[22:10:22] 2DsismoTimeIsoHeteroForce OPT5 n=16 recipe 4.8 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_9eb39df8.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_9eb39df8.jld2 saved.
+[22:10:50] 2DsismoTimeIsoHeteroForce OPT5 n=24 recipe 4.6 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_329ec03c.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_329ec03c.jld2 saved.
+[22:11:17] 2DsismoTimeIsoHeteroForce OPT5 n=32 recipe 4.8 s  ok
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_593b3d7b.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/taylorCoefInv/taylorCoefInv_593b3d7b.jld2 saved.
+[22:11:45] 2DsismoTimeIsoHeteroForce OPT5 n=48 recipe 4.6 s  ok
+[22:12:09] stage conv finished in 281.8 s
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU

@@ -1,0 +1,28 @@
+[07:33:39] flat3D OPT3 dx=500 cfl=0.5 
+[07:38:18] flat3D OPT3 dx=375 cfl=0.5 
+[07:40:27] flat3D OPT5 dx=500 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[07:48:19] flat3D OPT5 dx=375 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[07:55:28] flat3D OPT3 dx=250 cfl=0.5 
+[07:57:49] layer3D OPT3 dx=500 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[07:59:57] layer3D OPT3 dx=375 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[08:02:02] layer3D OPT5 dx=500 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[08:09:49] layer3D OPT5 dx=375 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[08:16:48] queue done
+[08:17:33] (rows recomputed) flat3D OPT3 dx=500 cfl=0.5 
+[08:19:42] (rows recomputed) flat3D OPT3 dx=375 cfl=0.5 
+[08:22:00] (rows recomputed) flat3D OPT5 dx=375 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[08:22:56] rows queue stopped (march sync change)
+[08:43:30] (rows recomputed) flat3D OPT3 dx=500 cfl=0.5 
+[08:46:06] (rows recomputed) flat3D OPT3 dx=375 cfl=0.5 
+[08:48:36] (rows recomputed) flat3D OPT3 dx=250 cfl=0.5 
+[08:50:59] (rows recomputed) flat3D OPT5 dx=500 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[08:58:55] (rows recomputed) flat3D OPT5 dx=375 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[09:08:04] (rows recomputed) layer3D OPT3 dx=500 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[09:10:32] (rows recomputed) layer3D OPT3 dx=375 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[09:13:26] (rows recomputed) layer3D OPT5 dx=500 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+  FAILED
+[09:14:08] (rows recomputed) layer3D OPT5 dx=375 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[09:20:42] stopped: final re-run with the device initialisation timed apart
+[09:20:42] (rows recomputed) flat3D OPT3 dx=500 cfl=0.5 
+[09:22:57] (rows recomputed) flat3D OPT3 dx=375 cfl=0.5 
+[09:25:16] (rows recomputed) flat3D OPT3 dx=250 cfl=0.5 

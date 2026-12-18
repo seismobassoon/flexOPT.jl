@@ -15,6 +15,33 @@
 # (history layout (space..., field, output_time)).
 
 using SparseArrays, LinearAlgebra, Printf
+# 18 Dec 2026 (owner: "OPT5 en 2D ... 9 points non zéro"): ENV FLEXOPT_PREDICTOR=near (near9 in 2-D,
+# near27 in 3-D, as dev/cutCells/run3D.jl) keeps each row of A_r on the 3^d points around its node
+# (entries further away moved to the nearest of them, so the row sums are kept) and applies it by
+# FLEXOPT_P27_SWEEPS (default 1) block-Jacobi sweeps from the lumped-centre guess;
+# ENV FLEXOPT_DUMP_AR=<file> saves A_r for dev/numericRecipe/predictor.jl.
+const LUMPED_PREDICTOR = get(ENV, "FLEXOPT_PREDICTOR", "centre") in ("near", "near9", "near27") ? "near" : "centre"
+const LUMPED_SWEEPS = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "1"))
+
+"Entries of each row of A moved to the nearest of the 3^d points around its node; true diagonal blocks."
+function nearPredictor(A::SparseMatrixCSC, NF::Int, NP::Int, idx::Vector{<:Tuple})
+    pos = Dict(idx[k] => k for k in eachindex(idx))
+    I_, J_, V_ = Int[], Int[], Float64[]
+    D = zeros(NF, NF, NP)
+    rv, nz = rowvals(A), nonzeros(A)
+    for c in 1:size(A, 2)
+        q = (c - 1) % NP + 1; f = (c - 1) ÷ NP + 1
+        for k in nzrange(A, c)
+            r = rv[k]; p = (r - 1) ÷ NF + 1
+            q == p && (D[(r - 1) % NF + 1, f, p] += nz[k])
+            t = get(pos, idx[p] .+ clamp.(idx[q] .- idx[p], -1, 1), p)
+            push!(I_, r); push!(J_, t + NP * (f - 1)); push!(V_, nz[k])
+        end
+    end
+    Dinv = similar(D)
+    for p in 1:NP; Dinv[:, :, p] .= inv(D[:, :, p]); end
+    sparse(I_, J_, V_, size(A)...), (npoints=NP, nfield=NF, inverse_blocks=Dinv)
+end
 
 "Inverse lumped-future blocks of a condensed matrix (rows point-major, unknowns field-major)."
 function lumpedBlocks(A::SparseMatrixCSC, NF::Int, NP::Int)
@@ -66,7 +93,18 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
         Lr = system.L_known[rowsS, :]
         Rr = system.R_force[rowsS, :]
         P = lumpedBlocks(Ar, NF, Ns)
+        solidIdx = [Tuple(CartesianIndices(shape)[p]) for p in solidPts]
+        if LUMPED_PREDICTOR == "near"
+            Pn, Dn = nearPredictor(Ar, NF, Ns, solidIdx)
+            tmpN = zeros(Ns * NF); resN = zeros(Ns * NF)
+        end
     end
+    if get(ENV, "FLEXOPT_DUMP_AR", "") != ""
+        JLD2.jldsave(ENV["FLEXOPT_DUMP_AR"]; Ar, NF, Ns, solidIdx, Nwhole=Tuple(shape))
+        println("  Ar dumped to ", ENV["FLEXOPT_DUMP_AR"])
+    end
+    LUMPED_PREDICTOR == "near" && @printf("  near predictor: %d points, nnz %.0f per row (A_r %.0f), %d Jacobi sweeps\n",
+        3^length(shape), nnz(Pn) / size(Ar, 1), nnz(Ar) / size(Ar, 1), LUMPED_SWEEPS)
     verbose && @printf("  condensed lumped march: %d material nodes of %d, worst block condition %.2e, %d corrections, setup %.1f s\n",
         Ns, NP, P.worstCondition, corrections, setup)
 
@@ -100,6 +138,13 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
             tA += @elapsed mul!(r, Ar, ur)
             r .= rhs .- r
             flexOPT.applyLumpedFuturePredictor!(y, P, r)
+            if LUMPED_PREDICTOR == "near"
+                for _ in 1:LUMPED_SWEEPS
+                    tA += @elapsed mul!(resN, Pn, y)
+                    resN .= r .- resN
+                    flexOPT.applyLumpedFuturePredictor!(tmpN, Dn, resN); y .+= tmpN
+                end
+            end
             ur .+= y
         end
         if residual_stride > 0 && (step % residual_stride == 0 || step == Nt)

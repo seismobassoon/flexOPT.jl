@@ -1,0 +1,60 @@
+\section{Mixed test functions}
+\label{sec:mixedW}
+
+The test function $W_{\pmb{\nu}}$ enters the operator (equation~\ref{eq:OPTgeneral}) only through the integrals $\int_\Omega W_{\pmb{\nu}} K K$. Since the weak form is linear in $W_{\pmb{\nu}}$, any combination of admissible test functions,
+\begin{equation}
+  W_{\pmb{\nu}} = \sum_i w_i\, W^{(i)}_{\pmb{\nu}}, \qquad \int_\Omega W^{(i)}_{\pmb{\nu}}\,\diff[N]{\mathbf{y}} = 1, \qquad \sum_i w_i = 1,
+  \label{eq:mixedW}
+\end{equation}
+yields an operator that is the same combination of the operators built from each $W^{(i)}_{\pmb{\nu}}$, without any additional symbolic work. In this section we show that the weights $w_i$ are not free parameters: they are fixed by the truncation error of the scheme, and we give them in closed form.
+
+\subsection{Truncation error and moments of the test function}
+We consider the one-dimensional divergence-form operator $(\kappa T^\prime)^\prime = f$ on a centred stencil of $P$ points ($P$ odd), with the local coordinate $s=(y-y_{\nu})/\Delta y$ and nodes $s_j \in \{-\tfrac{P-1}{2},\dots,\tfrac{P-1}{2}\}$. With the single-centre reconstruction of Section~\ref{section:taylorCentre} and an exact degree $P-1$, the reconstruction uses all nodal values, so that the field, the coefficient and the source are replaced by their Lagrange interpolants $\tilde T$, $\tilde\kappa$ and $\tilde f$ on the stencil. Integrating the natural weak form back by parts, the local residual reads
+\begin{equation}
+  \tau = \int W\, g \,\diff{s}, \qquad g(s) = \frac{1}{\Delta y^2}\left(\tilde\kappa\, \tilde T^\prime\right)^\prime - \tilde f ,
+\end{equation}
+where $g$ is a polynomial in $s$. The residual therefore depends on $W$ only through its normalised moments $M_m=\int W s^m \diff{s}$; for a symmetric $W$ the odd moments vanish. Taking $\kappa=s^a/a!$ and $T=s^b/b!$ isolates the contribution of order $\Delta y^{a+b-2}$, and the scheme is of order $q_0$ if and only if these contributions vanish for all $a+b-2<q_0$. These conditions are linear in the moments, hence linear in the weights $w_i$ of equation~\ref{eq:mixedW}.
+
+Let $\omega(s)=\prod_j (s-s_j)$ be the nodal polynomial of the stencil. Interpolation is exact up to degree $P-1$, so the first non-vanishing contributions appear at order $q=P-1$, and only for three pairs $(a,b)$: for $2\le a\le P-1$ both $\kappa$ and $T$ have degree at most $P-1$ and $f$ has degree $P-1$, so that $g\equiv 0$. Using the interpolation remainders $s^{P+1}/(P+1)!-\tilde T = s\,\omega/(P+1)!$ (symmetric nodes) and $s^P/P! - \widetilde{(s^P/P!)} = \omega/P!$, the three remaining contributions are
+\begin{eqnarray}
+  (a,b)=(0,P+1):&& \tau \propto \int W\, (s\,\omega)^{\prime\prime}\,\diff{s}, \label{eq:condConstKappa}\\
+  (a,b)=(P,1):&& \tau \propto \int W\, \omega^{\prime}\,\diff{s}, \label{eq:condVarKappa}\\
+  (a,b)=(1,P):&& \tau \propto \int W\, (s\,\omega^{\prime})^{\prime}\,\diff{s}. \label{eq:condVarKappa2}
+\end{eqnarray}
+Equation~\ref{eq:condConstKappa} is the only condition for a constant coefficient; equations~\ref{eq:condVarKappa} and~\ref{eq:condVarKappa2} appear as soon as $\kappa$ varies.
+
+\subsection{Hat functions with knots on the nodes}
+Let $h_a$ be the normalised hat function with knots $\{-a,0,a\}$, $a$ a positive integer not larger than $(P-1)/2$. Its second derivative is a combination of Dirac masses at the knots, so that for any smooth $\varphi$
+\begin{equation}
+  \int h_a\, \varphi^{\prime\prime}\,\diff{s} = \frac{\varphi(a)-2\varphi(0)+\varphi(-a)}{a^2}.
+\end{equation}
+With $\varphi=s\,\omega$, which vanishes at every node, condition~\ref{eq:condConstKappa} is satisfied by \textit{every} such hat: this is why the hat test function already reaches the optimal order for a constant coefficient. For the variable-coefficient conditions, integration by parts gives, with $\Omega(a)=\int_0^a \omega\,\diff{s}$ and $\omega(\pm a)=0$,
+\begin{equation}
+  \int h_a\,\omega^\prime\,\diff{s} = \frac{2\,\Omega(a)}{a^2}, \qquad
+  \int h_a\,(s\,\omega^\prime)^\prime\,\diff{s} = -\frac{2\,\Omega(a)}{a^2},
+\end{equation}
+so that conditions~\ref{eq:condVarKappa} and~\ref{eq:condVarKappa2} coincide. Since $\Omega(a)\neq 0$, a single hat cannot satisfy them, and its order drops by two once $\kappa$ varies. A mixture $W=\sum_a w_a h_a$ satisfies all three conditions if and only if
+\begin{equation}
+  \sum_a w_a\,\frac{\Omega(a)}{a^2} = 0 , \qquad \sum_a w_a = 1 .
+  \label{eq:weightCondition}
+\end{equation}
+In words, the weights are chosen so that the test function does not see the derivative of the nodal polynomial, which is the shape of the leading interpolation error of the coefficient. With the two hats $h_1$ and $h_2$, the solution is unique:
+\begin{equation}
+  w_1 = \frac{\Omega(2)}{\Omega(2)-4\,\Omega(1)}, \qquad w_2 = \frac{-4\,\Omega(1)}{\Omega(2)-4\,\Omega(1)} .
+  \label{eq:mixedWeights}
+\end{equation}
+For $P=5$, $\omega=s(s^2-1)(s^2-4)$, $\Omega(1)=11/12$ and $\Omega(2)=-4/3$, hence $W=\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$. For $P=7$, $\Omega(1)=-191/24$ and $\Omega(2)=20/3$, hence $W=\tfrac{40}{231}h_1+\tfrac{191}{231}h_2$. In both cases the next odd-order contribution vanishes by symmetry, so the order increases by two: from $\Delta y^{P-1}$ to $\Delta y^{P+1}$. For $P=3$ only $h_1$ has its knots on the stencil and $\Omega(1)=-1/4\neq0$, so no improvement is possible, in agreement with the exhaustive moment analysis (no $W$ improves the second-order accuracy of the three-point stencil once $\kappa$ varies).
+
+Two properties of equation~\ref{eq:mixedWeights} are worth noting. First, the weights follow from the stencil alone: they do not depend on $\Delta y$, on the coefficient or on the equation, and they are exact rationals. Second, because $\omega$ changes sign between consecutive nodes, $\Omega(1)$ and $\Omega(2)$ have opposite signs for $P=5$ and $7$, so both weights are positive. The mixed test function remains non-negative, i.e.\ a genuine local average; this differs from Richardson-type extrapolation, which combines operators of different widths with weights of opposite signs.
+
+A mass or reaction term $\rho\,\omega_f^2 T$ (e.g.\ the SH equation in the frequency domain) adds contributions starting at $\Delta y^{P+1}$ for any symmetric $W$, so it does not limit the order gained by the mixture. All the conditions above were also verified in exact rational arithmetic by enumerating the moment conditions for $q\le P+1$.
+
+\subsection{Numerical verification}
+Figure~\ref{fig:mixedW1D} compares, for the periodic one-dimensional Poisson problem of Section~\ref{sec:numerical-validation}, the residual obtained with $h_1$, $h_2$ and the mixture of equation~\ref{eq:mixedWeights}. For a homogeneous medium all test functions converge at the same rate, as predicted by condition~\ref{eq:condConstKappa}. When the coefficient varies, the hats converge as $\Delta y^{4}$ ($P=5$) and $\Delta y^{6}$ ($P=7$), whereas the mixtures converge as $\Delta y^{6}$ and $\Delta y^{8}$, respectively. In two dimensions, the tensor product of the one-dimensional mixtures shows the same gain numerically; a proof for non-separable coefficients is beyond the scope of this paper.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{figures/mixed_test_function_1D.png}
+  \caption{Normalised residual of the periodic one-dimensional Poisson problem as a function of the number of nodes $n$, for the five material scenarios, with $P=3$, $5$ and $7$ points. Dashed: hat $h_1$; dotted: hat $h_2$; solid: mixture of equation~\ref{eq:mixedWeights} ($\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$ for $P=5$, $\tfrac{40}{231}h_1+\tfrac{191}{231}h_2$ for $P=7$).}
+  \label{fig:mixedW1D}
+\end{figure}

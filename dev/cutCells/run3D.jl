@@ -35,6 +35,30 @@ include(joinpath(@__DIR__, "env.jl"))
 include(joinpath(@__DIR__, "geometryCases3D.jl"))
 using StaticArrays, SparseArrays, LinearAlgebra, Printf, JLD2, DrWatson
 using .flexOPT: CerjanBoundarySpec, BoundaryConditionSet
+# 18 Dec 2026: ENV FLEXOPT_MATRIX_FREE=1 -> the volume operator is never assembled
+# (dev/matrixFree3D/mfOperator.jl); FLEXOPT_MF_CHECK=1 -> usual path + comparison of the
+# matrix-free products with the assembled ones
+const MF3D = get(ENV, "FLEXOPT_MATRIX_FREE", "0") == "1"
+const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
+# 18 Dec 2026 (owner: OK): the Cerjan padding is a VELOCITY sponge (CerjanBoundarySpec kind=:velocity,
+# applied by src's marchers, which this script does not use). FLEXOPT_SPONGE = velocity (default):
+# u^{n+1} ← u^n + G (u^{n+1} − u^n) on the padding nodes after every step (G = exp(−d·dist²), as
+# flexOPT.velocitySponge), no weight in any row. FLEXOPT_SPONGE = rows: the runs before 18 Dec (weights
+# exp(−d·dist²) on the past-time columns of the cut rows only, i.e. practically no absorption).
+const SPONGE3D = get(ENV, "FLEXOPT_SPONGE", "velocity")
+SPONGE3D in ("velocity", "rows") || error("FLEXOPT_SPONGE = velocity | rows")
+include(joinpath(@__DIR__, "..", "matrixFree3D", "mfOperator.jl"))
+# 18 Dec 2026: ENV FLEXOPT_GPU = cpu | metal | cuda -> lumped march on a KernelAbstractions device
+# (dev/matrixFree3D/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
+const MFGPU3D = get(ENV, "FLEXOPT_GPU", "")
+const MFGPU_FLOAT3D = get(ENV, "FLEXOPT_GPU_FLOAT", MFGPU3D == "metal" ? "32" : "64")
+include(joinpath(@__DIR__, "..", "matrixFree3D", "mfDevice.jl"))
+if MFGPU3D == "metal"
+    using Metal
+elseif MFGPU3D == "cuda"
+    using CUDA
+end
+mfBackend(name) = name == "metal" ? Metal.MetalBackend() : name == "cuda" ? CUDA.CUDABackend() : KA.CPU()
 
 const RUN3D_VERSION = "v1-2026-11-26"
 SMALL3D = "--small" in ARGS
@@ -56,11 +80,22 @@ MARCH3D = get(ENV, "FLEXOPT_MARCH", "bicgstab")
 CFL3D = parse(Float64, get(ENV, "CMAME_CFL", "NaN"))
 MARCH3D in ("bicgstab", "lumped") || error("FLEXOPT_MARCH must be bicgstab or lumped")
 CORRECTIONS3D = parse(Int, get(ENV, "FLEXOPT_CORRECTIONS", "1"))
+# predictor of the lumped march (17 Dec 2026, owner's idea): centre (row sums lumped to the node,
+# default) | near27: every entry of a row moved to the nearest of the 27 points around the node
+# (row sums kept), inverted approximately by FLEXOPT_P27_SWEEPS block-Jacobi sweeps started from
+# the centre guess. OPT5 3-D tiny: ρ(I - QA) = 1.23 (centre, diverges), 0.56 / 0.40 (near27, 1 / 2
+# sweeps), 0.13 (near27 exact inverse); dev/numericRecipe/predictor.jl.
+PREDICTOR3D = get(ENV, "FLEXOPT_PREDICTOR", "centre")
+PREDICTOR3D in ("centre", "near27") || error("FLEXOPT_PREDICTOR must be centre or near27")
+P27SWEEPS3D = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "2"))
+ROWS_DEDUP3D = get(ENV, "FLEXOPT_ROWS_DEDUP", "1") == "1"
+include(joinpath(@__DIR__, "cutRowsDedup.jl"))
 #   FLEXOPT_GUESS=extrap (default): start from x = 2u^n - u^(n-1), so the corrections act on the
 #   second time difference (Takeuchi & Geller 2000 idea); = pb: start from x = P b (Dec. 1 first test).
 GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
 GUESS3D in ("extrap", "pb") || error("FLEXOPT_GUESS must be extrap or pb")
 MARCH_LABEL3D = MARCH3D == "bicgstab" ? "bicgstab" : GUESS3D == "pb" ? "lumped$(CORRECTIONS3D)" : "lumpedX$(CORRECTIONS3D)"
+PREDICTOR3D == "near27" && MARCH3D == "lumped" && (MARCH_LABEL3D *= "_near27s$(P27SWEEPS3D)")
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
 optParameters3D = Dict{String,Any}(
@@ -125,6 +160,42 @@ function predictorBlocks(A::SparseMatrixCSC, NF::Int, NP::Int, diagonalPoints::B
 end
 
 """
+    near27Predictor(A, NF, NP, points, shape) -> (P27, D)
+
+P27: the entries of each row of `A` (rows point-major, columns field-major) moved to the nearest
+of the 27 points around the row's node (offset clamped to ±1 per axis; the node itself if that
+point is not an unknown), so that the row sums are kept; D: the true 3×3 diagonal blocks.
+"""
+function near27Predictor(A::SparseMatrixCSC, NF::Int, NP::Int, points::Vector{Int}, shape)
+    CI = CartesianIndices(Tuple(shape))
+    ijk = [Tuple(CI[p]) for p in points]
+    pos = Dict(ijk[k] => k for k in eachindex(ijk))
+    I_, J_, V_ = Int[], Int[], Float64[]
+    rv, nz = rowvals(A), nonzeros(A)
+    for c in 1:size(A, 2)
+        q = (c - 1) % NP + 1; f = (c - 1) ÷ NP + 1
+        for k in nzrange(A, c)
+            r = rv[k]; p = (r - 1) ÷ NF + 1
+            o = clamp.(ijk[q] .- ijk[p], -1, 1)
+            t = get(pos, ijk[p] .+ o, p)
+            push!(I_, r); push!(J_, t + NP * (f - 1)); push!(V_, nz[k])
+        end
+    end
+    P27 = sparse(I_, J_, V_, size(A)...)
+    return P27, predictorBlocks(A, NF, NP, trues(NP))
+end
+
+"Q r ≈ P27⁻¹ r: centre (lumped) guess, then `sweeps` block-Jacobi sweeps with the true diagonal blocks."
+function applyNear27!(y, r, centre, P27op, D, sweeps, tmp, res)
+    flexOPT.applyLumpedFuturePredictor!(y, centre, r)
+    for _ in 1:sweeps
+        mul!(res, P27op, y); res .= r .- res
+        flexOPT.applyLumpedFuturePredictor!(tmp, D, res); y .+= tmp
+    end
+    return y
+end
+
+"""
     bicgstabLumped!(x, A, b, P, w; tol, maxit)
 
 Right-preconditioned BiCGStab for A x = b, preconditioner = the lumped-future blocks P
@@ -167,18 +238,39 @@ end
 Lumped predictor x = P b (or, with `guess=true`, the initial x as given), then k Richardson corrections x += P (b - A x) (k products A x).
 With `monitor`, one extra product gives the relative residual of the accepted x (else NaN).
 """
+_applyQ!(y, P, r) = P isa Function ? P(y, r) : flexOPT.applyLumpedFuturePredictor!(y, P, r)
+
 function richardsonLumped!(x, A, b, P, w, k; monitor=false, guess=false)
     if !guess        # else x already holds the initial guess (e.g. 2u^n - u^(n-1))
-        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+        tP = time_ns(); _applyQ!(x, P, b); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
     end
     for _ in 1:k
         mul!(w.r, A, x); w.r .= b .- w.r
-        tP = time_ns(); flexOPT.applyLumpedFuturePredictor!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
+        tP = time_ns(); _applyQ!(w.y, P, w.r); PREDICTOR_SECONDS[] += (time_ns() - tP) / 1e9
         x .+= w.y
     end
     monitor || return k, NaN
     mul!(w.r, A, x); w.r .= b .- w.r
     return k, norm(w.r) / max(norm(b), eps())
+end
+
+# 18 Dec 2026: ENV FLEXOPT_REC_INTERP=cubic -> receivers by tensor Lagrange cubic interpolation
+# (64 nodes) instead of trilinear: off-node receivers (Δx = 375 m) otherwise add an O(Δx²) error
+const REC_INTERP3D = get(ENV, "FLEXOPT_REC_INTERP", "linear")
+"Tensor Lagrange cubic weights and the 64 whole-grid nodes around p."
+function tricubic(xw, yw, zw, p)
+    h = xw[2] - xw[1]
+    f = ((p[1] - xw[1]) / h, (p[2] - yw[1]) / h, (p[3] - zw[1]) / h)
+    i0 = floor.(Int, f) .+ 1
+    a = f .- (i0 .- 1)
+    lag(t) = (s = (-1.0, 0.0, 1.0, 2.0); [prod((t - s[m]) / (s[k] - s[m]) for m in 1:4 if m != k) for k in 1:4])
+    wx, wy, wz = lag(a[1]), lag(a[2]), lag(a[3])
+    nodes = CartesianIndex{3}[]; w = Float64[]
+    for di in 1:4, dj in 1:4, dk in 1:4
+        push!(nodes, CartesianIndex(i0[1] + di - 2, i0[2] + dj - 2, i0[3] + dk - 2))
+        push!(w, wx[di] * wy[dj] * wz[dk])
+    end
+    nodes, w
 end
 
 "Trilinear weights and the 8 whole-grid nodes around p."
@@ -208,9 +300,17 @@ function run3D(case)
 
     # material (homogeneous, scaled), operators with Cerjan padding
     scale2 = (dt / dx)^2
-    mk(v, n) = fill(v, n)
-    models = [mk(1.0, Nmodel), mk((GC3.vp^2 - 2GC3.vs^2) * scale2, Nmodel), mk(GC3.vs^2 * scale2, Nmodel)]
-    modelsWhole = [mk(1.0, Nwhole), mk((GC3.vp^2 - 2GC3.vs^2) * scale2, Nwhole), mk(GC3.vs^2 * scale2, Nwhole)]
+    # ρ relative to GC3.rho (the source scaling uses GC3.rho: the source is in the half-space),
+    # λ/ρ0 and μ/ρ0 scaled by (Δt/Δx)²; layered for layer3D (case3DMaterial), else homogeneous
+    # (layer3D: moduli averaged over the cell of the node, case3DModuli)
+    function mk(zs, n)
+        mods = [case3DModuli(case, zs[k], dx) for k in 1:n[3]]
+        col(v) = repeat(reshape(v, 1, 1, :), n[1], n[2], 1)
+        [col([m[1] / GC3.rho for m in mods]), col([m[2] / GC3.rho * scale2 for m in mods]),
+         col([m[3] / GC3.rho * scale2 for m in mods])]
+    end
+    models = mk(g.z, Nmodel)
+    modelsWhole = mk(g.zw, Nwhole)
     damping = 3.0 / P^2
     cerjan = CerjanBoundarySpec((P, P, P), (P, P, 0); damping=damping)
     timeMarching = recipe3D["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching
@@ -220,7 +320,8 @@ function run3D(case)
     # by both geometries and by reruns on the same grid (src/numSolvers/operatorCache.jl)
     opKey = flexOPT.volumeOperatorKey(optParameters3D, models; shape=Nwhole, Δ=family.Δ, cerjan=cerjan,
         modelName=family.modelName, representation="matrixfree")
-    volume, opInfo = flexOPT.cachedVolumeOperator(opKey; label="cutcells3d_$(CUT_SCHEME)_$(case)") do
+    volume, opInfo = MF3D ? (mfPreparedStub(Nwhole), (loaded=false, seconds=0.0, file="")) :
+        flexOPT.cachedVolumeOperator(opKey; label="cutcells3d_$(CUT_SCHEME)_$(case)") do
         prepareLinearSystem(numericalOperatorConstruction(Dict{String,Any}(
             "optRec" => recipe3D, "modelFam" => family, "absorbingBoundaries" => nothing,
             "maskedRegionInSpace" => nothing,
@@ -228,11 +329,11 @@ function run3D(case)
             "representation" => "matrixfree"))["numOperators"])
     end
     tBuild = opInfo.seconds
-    println(opInfo.loaded ? "  volume operator loaded from cache: $(opInfo.file)" :
+    MF3D ? println("  matrix-free: no volume operator") : println(opInfo.loaded ? "  volume operator loaded from cache: $(opInfo.file)" :
         "  volume operator built" * (isempty(opInfo.file) ? " (cache disabled)" : " and cached: $(opInfo.file)"))
     volume.spaceShape == Nwhole || error("operator grid $(volume.spaceShape) differs from $Nwhole")
     NP, NF = volume.NpointsSpace, volume.NField
-    @printf("  volume operator: %.1f s, nnz A %.1f M, L %.1f M, R %.1f M\n", tBuild,
+    MF3D || @printf("  volume operator: %.1f s, nnz A %.1f M, L %.1f M, R %.1f M\n", tBuild,
         nnz(volume.A_unknown) / 1e6, nnz(volume.L_known) / 1e6, nnz(volume.R_force) / 1e6)
 
     # geometry on the whole grid
@@ -252,15 +353,49 @@ function run3D(case)
     # self-check at the source node, cut rows, Cerjan weights on their past-time columns
     srcWhole = CartesianIndex(argmin(abs.(g.xw .- case3DSource(case)[1])), argmin(abs.(g.yw .- case3DSource(case)[2])),
         argmin(abs.(g.zw .- case3DSource(case)[3])))
-    selfCheck = flexOPT.cutCellSelfCheck(scheme3D, volume, modelsWhole, srcWhole)
+    selfCheck = MF3D ? Dict(:A => 0.0) : flexOPT.cutCellSelfCheck(scheme3D, volume, modelsWhole, srcWhole)
     @show selfCheck
     maximum(values(selfCheck)) < selfCheckTolerance(recipe3D) || error("cut-cell rows of an uncut node differ from the volume rows: $selfCheck")
     println("  computing cut-cell rows for $(length(cut)) nodes ..."); flush(stdout)
-    tRows = @elapsed rows = flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+    # cut-cell rows cached on disk (flat3D OPT5 at 500 m: 53 min)
+    rowsKey = commonBatchs.hash_parameters(Dict{String,Any}("case" => case, "scheme" => CUT_SCHEME,
+        "geometry" => CUT_GEOMETRY, "dx" => dx, "dt" => dt, "whole" => collect(Nwhole), "nCut" => length(cut),
+        "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding))
+    rowsFile = datadir("dev/cutCells", "rows3D_$(rowsKey).jld2")
+    # FLEXOPT_ROWS_DEDUP=1 (default): rows computed once per cut configuration (cutRowsDedup.jl);
+    # FLEXOPT_ROWS_CHECK=1: compare them with the cached rows of the node-by-node computation
+    computeRows() = ROWS_DEDUP3D ? cutCellRowsDedup(scheme3D, geom, cut, modelsWhole, volume) :
+        flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+    if get(ENV, "FLEXOPT_ROWS_CHECK", "") == "1" && isfile(rowsFile)
+        ref = JLD2.load(rowsFile, "rows")
+        tNew = @elapsed new = computeRows()
+        worst = 0.0; scale = 0.0; same = true
+        for key in (:A, :L, :R)
+            a, b = getproperty(ref, key), getproperty(new, key)
+            same &= Set(keys(a)) == Set(keys(b))
+            for (row, ea) in a
+                da = Dict{Int,Float64}(); for (c, v) in ea; da[c] = get(da, c, 0.0) + v; end
+                db = Dict{Int,Float64}(); for (c, v) in get(b, row, []); db[c] = get(db, c, 0.0) + v; end
+                for c in union(keys(da), keys(db))
+                    worst = max(worst, abs(get(da, c, 0.0) - get(db, c, 0.0))); scale = max(scale, abs(get(da, c, 0.0)))
+                end
+            end
+        end
+        @printf("  ROWS CHECK: same rows %s, max |Δ| %.3e (max entry %.3e), %.0f s vs cached\n", same, worst, scale, tNew)
+        flush(stdout)
+    end
+    # FLEXOPT_ROWS_CACHE=0: recompute the rows (construction times) even if they are on disk
+    tRows = @elapsed rows = if isfile(rowsFile) && get(ENV, "FLEXOPT_ROWS_CACHE", "1") == "1"
+        println("  cut-cell rows loaded from ", rowsFile); JLD2.load(rowsFile, "rows")
+    else
+        r = computeRows()
+        mkpath(dirname(rowsFile)); JLD2.jldsave(rowsFile; rows=r); r
+    end
+    rowsRaw = (MF3D || MFCHECK3D) ? deepcopy(rows) : nothing     # matrix-free: unweighted L (weights on the known field)
     CIw = CartesianIndices(Nwhole)
     one3, Nm = CartesianIndex(1, 1, 1), CartesianIndex(Nmodel)
     nWeighted = 0
-    for (row, entries) in rows.L
+    SPONGE3D == "rows" && for (row, entries) in rows.L
         for k in eachindex(entries)
             col, v = entries[k]
             Im = CIw[(col - 1) % NP + 1] - padLower
@@ -269,49 +404,162 @@ function run3D(case)
         end
     end
     @printf("  cut-cell rows %.0f s (%d L entries Cerjan-weighted)\n", tRows, nWeighted)
-    @printf("  memory before installing rows: %.1f GB (max RSS)\n", Sys.maxrss() / 1e9)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
-    volume = nothing; rows = nothing
-    GC.gc()
+    if MF3D || MFCHECK3D
+        GC.gc()
+        tMF = @elapsed begin
+            stubMF = mfPreparedStub(Nwhole)
+            stMF, levelOfMF = mfStencils(scheme3D, modelsWhole, Nwhole, stubMF)
+            solidPtsMF, EMF = mfCondensation(solid, aggregation, Nwhole, NF)
+            wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
+            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF)
+            mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
+        end
+        @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
+        flush(stdout)
+    end
+    if MF3D
+        LIw = LinearIndices(Nwhole)
+        solidPts = solidPtsMF; Ns = length(solidPts); E = EMF
+        rowsS = Int[]
+        predictor = mfCentre
+        marchPredictor = predictor
+        if MARCH3D == "lumped" && PREDICTOR3D == "near27"
+            P27op = flexOPT.fastSpMV(mfP27, "csr")
+            tmp27 = zeros(Ns * NF); res27 = zeros(Ns * NF)
+            marchPredictor = (y, r) -> applyNear27!(y, r, predictor, P27op, mfD27, P27SWEEPS3D, tmp27, res27)
+            @printf("  near27 predictor (matrix-free set-up): nnz %.0f per row, %d Jacobi sweeps\n", nnz(mfP27) / (Ns * NF), P27SWEEPS3D)
+        end
+        ArOp, LrOp = MFAr(mfOp), MFLr(mfOp)
+        spmv = "matrixfree"
+        system = stubMF; rows = nothing; rowsRaw = nothing; GC.gc()
+        @printf("  condensed system (matrix-free): %d material nodes, worst block condition %.2e\n", Ns, predictor.worstCondition)
+    else
+        @printf("  memory before installing rows: %.1f GB (max RSS)\n", Sys.maxrss() / 1e9)
+        # one stage at a time, the previous matrices freed before the next (17 Dec 2026: 73 GB peak at 500 m)
+        GC.gc(true)
+        @printf("  before installing: live %.1f GB (volume A+L+R %.1f GB)\n", Base.gc_live_bytes() / 1e9,
+            12 * (nnz(volume.A_unknown) + nnz(volume.L_known) + nnz(volume.R_force)) / 1e9); flush(stdout)
+        if get(ENV, "FLEXOPT_MEM_PROBE", "") == "1"     # 18 Dec 2026: where the live memory sits
+            for (name, obj) in (("recipe3D", recipe3D), ("scheme3D", scheme3D), ("volume", volume), ("geom", geom),
+                    ("rows", rows), ("aggregation", aggregation), ("modelsWhole", modelsWhole))
+                @printf("  MEM %-12s %8.2f GB\n", name, Base.summarysize(obj) / 1e9); flush(stdout)
+            end
+            for f in fieldnames(typeof(volume))
+                sz = Base.summarysize(getfield(volume, f)); sz > 1e8 && @printf("  MEM volume.%-20s %8.2f GB\n", f, sz / 1e9)
+            end
+            for f in fieldnames(typeof(geom))
+                sz = Base.summarysize(getfield(geom, f)); sz > 1e8 && @printf("  MEM geom.%-22s %8.2f GB\n", f, sz / 1e9)
+            end
+        end
+        system = flexOPT.installRows(volume, rows); volume = nothing; rows = nothing; GC.gc()
+        @printf("  rows installed: live %.1f GB\n", Base.gc_live_bytes() / 1e9); flush(stdout)
+        system = flexOPT.applyAggregation(system, aggregation); GC.gc()
+        isempty(farVoid) || (system = flexOPT.pinRows(system, farVoid); GC.gc())
+        @printf("  aggregation applied: live %.1f GB, max RSS %.1f GB\n", Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
 
-    # condensation of the void constraints: u = E u_r, u_r = unknowns of the material nodes;
-    # extended void nodes u_v = Σ w u_J (J material), far void u = 0
-    LIw = LinearIndices(Nwhole)
-    solidPts = [LIw[I] for I in CartesianIndices(Nwhole) if solid[I]]
-    Ns = length(solidPts)
-    reduced = zeros(Int, NP); reduced[solidPts] .= 1:Ns
-    Ei, Ej, Ev = Int[], Int[], Float64[]
-    for f in 1:NF, (k, p) in enumerate(solidPts)
-        push!(Ei, p + (f - 1) * NP); push!(Ej, k + (f - 1) * Ns); push!(Ev, 1.0)
-    end
-    for a in aggregation, f in 1:NF, (J, w) in a.extension
-        kJ = reduced[LIw[J]]
-        kJ > 0 || error("extension of $(a.node) reads a void node $J")
-        push!(Ei, LIw[a.node] + (f - 1) * NP); push!(Ej, kJ + (f - 1) * Ns); push!(Ev, w)
-    end
-    E = sparse(Ei, Ej, Ev, NP * NF, Ns * NF)
-    rowsS = [(p - 1) * NF + e for p in solidPts for e in 1:NF]
-    tCond = @elapsed begin
-        Ar = system.A_unknown[rowsS, :] * E
-        Lr = system.L_known[rowsS, :]
-    end
-    tPred = @elapsed predictor = predictorBlocks(Ar, NF, Ns, falses(Ns))
-    @printf("  condensed system: %d material nodes (%.0f s); predictor %.0f s, worst block condition %.2e\n",
-        Ns, tCond, tPred, predictor.worstCondition)
+        # condensation of the void constraints: u = E u_r, u_r = unknowns of the material nodes;
+        # extended void nodes u_v = Σ w u_J (J material), far void u = 0
+        LIw = LinearIndices(Nwhole)
+        solidPts = [LIw[I] for I in CartesianIndices(Nwhole) if solid[I]]
+        Ns = length(solidPts)
+        reduced = zeros(Int, NP); reduced[solidPts] .= 1:Ns
+        Ei, Ej, Ev = Int[], Int[], Float64[]
+        for f in 1:NF, (k, p) in enumerate(solidPts)
+            push!(Ei, p + (f - 1) * NP); push!(Ej, k + (f - 1) * Ns); push!(Ev, 1.0)
+        end
+        for a in aggregation, f in 1:NF, (J, w) in a.extension
+            kJ = reduced[LIw[J]]
+            kJ > 0 || error("extension of $(a.node) reads a void node $J")
+            push!(Ei, LIw[a.node] + (f - 1) * NP); push!(Ej, kJ + (f - 1) * Ns); push!(Ev, w)
+        end
+        E = sparse(Ei, Ej, Ev, NP * NF, Ns * NF)
+        rowsS = [(p - 1) * NF + e for p in solidPts for e in 1:NF]
+        tCond = @elapsed begin
+            Ar = system.A_unknown[rowsS, :] * E
+            Lr = system.L_known[rowsS, :]
+        end
+        if get(ENV, "FLEXOPT_DUMP_AR", "") != ""        # condensed system for offline predictor studies
+            solidIdx = [Tuple(CartesianIndices(Nwhole)[p]) for p in solidPts]
+            JLD2.jldsave(ENV["FLEXOPT_DUMP_AR"]; Ar, NF, Ns, solidIdx, Nwhole=Tuple(Nwhole))
+            println("  Ar dumped to ", ENV["FLEXOPT_DUMP_AR"])
+        end
+        tPred = @elapsed predictor = predictorBlocks(Ar, NF, Ns, falses(Ns))
+        @printf("  condensed system: %d material nodes (%.0f s); predictor %.0f s, worst block condition %.2e\n",
+            Ns, tCond, tPred, predictor.worstCondition)
 
-    # sparse products of the march (perf step 2, src/numSolvers/stencilOperator.jl):
-    # FLEXOPT_SPMV=csr (default, threaded) | csc (SparseArrays, 1 thread) | stencil (threaded, 27/125 pts)
-    spmv = flexOPT.spmvKind()
-    stencilRadius = CUT_SCHEME == "OPT5" ? 2 : 1
-    tSpmv = @elapsed begin
-        ArOp = flexOPT.fastSpMV(Ar, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=solidPts)
-        LrOp = flexOPT.fastSpMV(Lr, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=1:NP)
-    end
-    if spmv != "csc"
-        Ar = nothing; Lr = nothing; GC.gc()
-        info = ArOp isa flexOPT.StencilOperator ? @sprintf(" (Ar: %d stencil points, %d CSR rows)",
-            flexOPT.nRegularPoints(ArOp), flexOPT.nIrregularRows(ArOp)) : ""
-        @printf("  sparse products: %s, %d threads, set up in %.1f s%s\n", spmv, Threads.nthreads(), tSpmv, info)
+        marchPredictor = predictor
+        if MARCH3D == "lumped" && PREDICTOR3D == "near27"
+            tP27 = @elapsed begin
+                P27, D27 = near27Predictor(Ar, NF, Ns, solidPts, Nwhole)
+                P27op = flexOPT.fastSpMV(P27, flexOPT.spmvKind() == "stencil" ? "csr" : flexOPT.spmvKind())
+                tmp27 = zeros(size(Ar, 1)); res27 = zeros(size(Ar, 1))
+                marchPredictor = (y, r) -> applyNear27!(y, r, predictor, P27op, D27, P27SWEEPS3D, tmp27, res27)
+            end
+            @printf("  near27 predictor: nnz %.0f per row, %d Jacobi sweeps (%.1f s)\n", nnz(P27) / size(Ar, 1), P27SWEEPS3D, tP27)
+        end
+
+        if MFCHECK3D        # matrix-free products vs the assembled ones (same random vectors)
+            xr = randn(Ns * NF); kk = randn(NP * NF * 2)
+            y1 = Ar * xr; y2 = zeros(Ns * NF); mul!(y2, MFAr(mfOp), xr)
+            @printf("  MF CHECK A_r: rel. diff %.2e\n", norm(y1 - y2) / norm(y1))
+            y1 = Lr * kk; mul!(y2, MFLr(mfOp), kk)
+            @printf("  MF CHECK L_r: rel. diff %.2e\n", norm(y1 - y2) / norm(y1))
+            inside = repeat(mfOp.wC .== 1.0, NF * 2)
+            for (lab, msk) in (("inside", inside), ("padding", .!inside)), t in 1:2
+                kt = zeros(NP * NF * 2); rng = (t - 1) * NP * NF + 1:t * NP * NF
+                kt[rng] .= (kk .* msk)[rng]
+                y1 = Lr * kt; mul!(y2, MFLr(mfOp), kt)
+                @printf("  MF CHECK L_r columns %s level %d: rel. diff %.2e (|y| %.2e)\n", lab, t, norm(y1 - y2) / norm(y1), norm(y1))
+            end
+            LIc = LinearIndices(Nwhole); ic, jc, kc = cld.(Nwhole, 2)
+            for (lab, pts) in (("x line", [CartesianIndex(i, jc, kc) for i in 1:Nwhole[1]]),
+                               ("z line", [CartesianIndex(ic, jc, k) for k in 1:Nwhole[3]]))
+                ws = Float64[]
+                for G in pts
+                    j = LIc[G]; e1 = zeros(NP * NF * 2); e1[j + NP * NF] = 1.0
+                    y1 = Lr * e1; mul!(y2, MFLr(mfOp), e1)
+                    i = argmax(abs.(y2)); push!(ws, y2[i] == 0 ? NaN : y1[i] / y2[i] * mfOp.wC[j])
+                end
+                println("  MF CHECK assembled weight, $lab: ", round.(ws; sigdigits=4))
+                println("  MF CHECK my weight,        $lab: ", round.([mfOp.wC[LIc[G]] for G in pts]; sigdigits=4))
+            end
+            println("  MF CHECK padLower $(padLower), Nmodel $(Nmodel), whole $(Nwhole), damping $(damping)")
+            let G = CartesianIndex(2, jc, kc), j = LinearIndices(Nwhole)[G], e1 = zeros(NP * NF * 2)
+                e1[j + NP * NF] = 1.0; y1 = Lr * e1; mul!(y2, MFLr(mfOp), e1)
+                CIc = CartesianIndices(Nwhole)
+                for i in eachindex(y2)
+                    (y2[i] == 0 && y1[i] == 0) && continue
+                    P_ = CIc[solidPts[(i - 1) ÷ NF + 1]]
+                    abs(y2[i]) > 1e-3 * maximum(abs, y2) || continue
+                    @printf("  MF CHECK col %s row %s e%d: assembled %.4e mine/w %.4e ratio %.4f\n", Tuple(G), Tuple(P_), (i - 1) % NF + 1,
+                        y1[i], y2[i] / mfOp.wC[j], y1[i] / (y2[i] / mfOp.wC[j]))
+                end
+            end
+            mul!(y2, MFLr(mfOp), kk, -2.0, 0.0); y2 .+= 3 .* y1; mul!(y2, MFLr(mfOp), kk, 2.0, 1.0)
+            @printf("  MF CHECK L_r (α, β): rel. diff %.2e\n", norm(3 .* y1 - y2) / norm(y1))
+            @printf("  MF CHECK centre blocks: max diff %.2e\n", maximum(abs.(predictor.inverse_blocks .- mfCentre.inverse_blocks)))
+            if PREDICTOR3D == "near27"
+                P27c, D27c = near27Predictor(Ar, NF, Ns, solidPts, Nwhole)
+                @printf("  MF CHECK near27: P27 max diff %.2e, D blocks %.2e\n", maximum(abs.(P27c - mfP27)),
+                    maximum(abs.(D27c.inverse_blocks .- mfD27.inverse_blocks)))
+            end
+            flush(stdout)
+        end
+        # sparse products of the march (perf step 2, src/numSolvers/stencilOperator.jl):
+        # FLEXOPT_SPMV=csr (default, threaded) | csc (SparseArrays, 1 thread) | stencil (threaded, 27/125 pts)
+        spmv = flexOPT.spmvKind()
+        stencilRadius = CUT_SCHEME == "OPT5" ? 2 : 1
+        tSpmv = @elapsed begin
+            ArOp = flexOPT.fastSpMV(Ar, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=solidPts)
+            LrOp = flexOPT.fastSpMV(Lr, spmv; shape=Nwhole, NE=NF, radius=stencilRadius, rowPoints=solidPts, colPoints=1:NP)
+        end
+        if spmv != "csc"
+            Ar = nothing; Lr = nothing; GC.gc()
+            info = ArOp isa flexOPT.StencilOperator ? @sprintf(" (Ar: %d stencil points, %d CSR rows)",
+                flexOPT.nRegularPoints(ArOp), flexOPT.nIrregularRows(ArOp)) : ""
+            @printf("  sparse products: %s, %d threads, set up in %.1f s%s\n", spmv, Threads.nthreads(), tSpmv, info)
+        end
+
     end
 
     # source: Gaussian weights (model-box nodes) → whole grid, 9 force columns per node
@@ -328,7 +576,11 @@ function run3D(case)
             push!(srcVals, w * n[c])
         end
     end
-    Rsrc = system.R_force[rowsS, srcCols]
+    Rsrc = MF3D ? mfSourceMatrix(mfOp, irrRMF, srcCols, stubMF) : system.R_force[rowsS, srcCols]
+    if MFCHECK3D
+        @printf("  MF CHECK source: max diff %.2e (max %.2e)\n", maximum(abs.(Rsrc - mfSourceMatrix(mfOp, irrRMF, srcCols, stubMF))),
+            maximum(abs.(Rsrc)))
+    end
     system = nothing; GC.gc()
     sourceScale = GC3.force * dt^2 / (GC3.rho * dx^3)
     slotOf = repeat(repeat(1:3, inner=3), length(specs))     # s for each column (c fastest)
@@ -337,7 +589,7 @@ function run3D(case)
     receivers = case3DReceivers(case)
     recNodes = Dict{String,Tuple{Vector{Int},Vector{Float64}}}()
     for line in (:deep, :shallow), (ir, p) in enumerate(receivers[line])
-        nodes, w = trilinear(g.xw, g.yw, g.zw, p.r)
+        nodes, w = REC_INTERP3D == "cubic" ? tricubic(g.xw, g.yw, g.zw, p.r) : trilinear(g.xw, g.yw, g.zw, p.r)
         if !all(I -> checkbounds(Bool, solid, I), nodes)
             (TINY3D || SMALL3D) || error("receiver $line $ir outside the grid")
             continue                                   # test sizes: receivers off the small box are skipped
@@ -350,56 +602,81 @@ function run3D(case)
     steps = ceil(Int, size3D.duration / dt)
     known = zeros(NP, NF, 2)
     nr = Ns * NF
-    ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF)
+    ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF); urPrev = zeros(nr)
+    # velocity sponge on the condensed unknowns (field-major: k + Ns (f − 1))
+    spongeR = let sp = flexOPT.velocitySponge(cerjan, Tuple(Nwhole))
+        red = zeros(Int, NP); red[solidPts] .= 1:Ns
+        keep = [i for i in eachindex(sp.idx) if red[sp.idx[i]] > 0]
+        SPONGE3D == "velocity" ? (idx=red[sp.idx[keep]], G=sp.G[keep]) : (idx=Int[], G=Float64[])
+    end
+    @printf("  sponge: %s, %d condensed padding nodes\n", SPONGE3D, length(spongeR.idx))
     work = (r=zeros(nr), rhat=zeros(nr), p=zeros(nr), v=zeros(nr), s=zeros(nr), t=zeros(nr), y=zeros(nr), z=zeros(nr))
     fvals = zeros(length(srcCols))
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
     iters = zeros(Int, steps); resid = zeros(steps)
-    ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
-    tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
-    t0 = time(); stopped = false; lastStep = steps
-    for nstep in 1:steps
-        for q in eachindex(fvals)
-            fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
+    if MFGPU3D != ""
+        (MF3D && MARCH3D == "lumped" && GUESS3D == "extrap") || error("FLEXOPT_GPU needs FLEXOPT_MATRIX_FREE=1 and the lumped march")
+        gpuT = MFGPU_FLOAT3D == "32" ? Float32 : Float64
+        gpuBackend = mfBackend(MFGPU3D)
+        @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
+        gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
+            corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
+            sponge=spongeR)
+        rec = gpu.rec; marchTime = gpu.marchTime
+        @printf("  march %.1f s on %s (%s), device set-up %.1f s (+ initialisation %.1f s)\n", marchTime, MFGPU3D, gpuT,
+            gpu.setupTime, gpu.initTime)
+    else
+        ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
+        tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
+        t0 = time(); stopped = false; lastStep = steps
+        for nstep in 1:steps
+            for q in eachindex(fvals)
+                fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
+            end
+            tRhs += @elapsed begin
+                mul!(rhs, LrT, vec(known), -1.0, 0.0)
+                mul!(rhs, Rsrc, fvals, 1.0, 1.0)
+            end
+            tS = time_ns()
+            urPrev .= ur
+            if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
+                work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
+            end
+            used, rel = MARCH3D == "bicgstab" ?
+                bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
+                richardsonLumped!(ur, ArT, rhs, marchPredictor, work, CORRECTIONS3D;
+                    monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
+            tSolve += (time_ns() - tS) / 1e9
+            iters[nstep] = used; resid[nstep] = rel
+            @inbounds for f in 1:NF, (q, k) in enumerate(spongeR.idx)
+                j = k + (f - 1) * Ns
+                ur[j] = urPrev[j] + spongeR.G[q] * (ur[j] - urPrev[j])
+            end
+            mul!(u, E, ur)
+            amp = maximum(abs, u)
+            if !isfinite(amp) || amp > 1e8
+                @warn "stopping: blow-up" nstep amp
+                stopped = true; lastStep = nstep - 1; break
+            end
+            known[:, :, 1] .= @view known[:, :, 2]
+            known[:, :, 2] .= reshape(u, NP, NF)
+            for (key, (lps, w)) in recNodes, c in 1:3
+                rec[key][c, nstep+1] = sum(w[q] * u[lps[q] + (c - 1) * NP] for q in eachindex(lps))
+            end
+            if nstep % max(1, steps ÷ 20) == 0
+                el = time() - t0
+                @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  solver it %d res %.1e  (%.0f s, ETA %.0f s)\n",
+                    nstep, steps, nstep * dt, amp, used, resid[nstep], el, el / nstep * (steps - nstep))
+            end
         end
-        tRhs += @elapsed begin
-            mul!(rhs, LrT, vec(known), -1.0, 0.0)
-            mul!(rhs, Rsrc, fvals, 1.0, 1.0)
-        end
-        tS = time_ns()
-        if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
-            work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
-        end
-        used, rel = MARCH3D == "bicgstab" ?
-            bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
-            richardsonLumped!(ur, ArT, rhs, predictor, work, CORRECTIONS3D;
-                monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
-        tSolve += (time_ns() - tS) / 1e9
-        iters[nstep] = used; resid[nstep] = rel
-        mul!(u, E, ur)
-        amp = maximum(abs, u)
-        if !isfinite(amp) || amp > 1e8
-            @warn "stopping: blow-up" nstep amp
-            stopped = true; lastStep = nstep - 1; break
-        end
-        known[:, :, 1] .= @view known[:, :, 2]
-        known[:, :, 2] .= reshape(u, NP, NF)
-        for (key, (lps, w)) in recNodes, c in 1:3
-            rec[key][c, nstep+1] = sum(w[q] * u[lps[q] + (c - 1) * NP] for q in eachindex(lps))
-        end
-        if nstep % max(1, steps ÷ 20) == 0
-            el = time() - t0
-            @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  solver it %d res %.1e  (%.0f s, ETA %.0f s)\n",
-                nstep, steps, nstep * dt, amp, used, resid[nstep], el, el / nstep * (steps - nstep))
-        end
+        stopped && error("propagation stopped early (blow-up) for $case")
+        marchTime = time() - t0
+        @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor %.1f s, vectors %.1f s]\n",
+            marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), PREDICTOR_SECONDS[],
+            tSolve - ArT.seconds - PREDICTOR_SECONDS[])
+        @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
+            tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     end
-    stopped && error("propagation stopped early (blow-up) for $case")
-    marchTime = time() - t0
-    @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor %.1f s, vectors %.1f s]\n",
-        marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), PREDICTOR_SECONDS[],
-        tSolve - ArT.seconds - PREDICTOR_SECONDS[])
-    @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
-        tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     traces = Dict{String,Any}()
     for line in (:deep, :shallow), (ir, p) in enumerate(receivers[line])
         haskey(rec, "$(line)_$(ir)") || continue
@@ -412,7 +689,12 @@ function run3D(case)
         "nExtended" => length(aggregation) - nMerged, "solverIterations" => iters, "solverResiduals" => resid,
         "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
-        "steps" => steps, "threads" => Threads.nthreads())
+        "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
+        "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D, "sponge" => SPONGE3D,
+        "mfSetupTime" => (MF3D ? tMF : 0.0) + (MFGPU3D != "" ? gpu.setupTime : 0.0),
+        "deviceInitTime" => MFGPU3D != "" ? gpu.initTime : 0.0,
+        "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
+            "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : "") : "point")
 end
 
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,
@@ -420,7 +702,12 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
-    (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...)
+    (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
+    (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
+    (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : ())...,
+    (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(MFGPU_FLOAT3D)",) : ())...,
+    (MF3D ? ("operator" => MF_CERJAN_VOLUME ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
+    (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 
 results3D = Dict{String,Any}()

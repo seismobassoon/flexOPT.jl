@@ -20,8 +20,11 @@ const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 Pkg.activate(ROOT)
 using JLD2, Statistics, Printf
 include(joinpath(ROOT, "dev", "cutCells", "geometryCases3D.jl"))
+# ENV CMAME_CASE3D = flat3D (default) | layer3D (17 Dec 2026: low-velocity layer, runLayer3DQueue.sh)
+const CASE = get(ENV, "CMAME_CASE3D", "flat3D")
+const TABTAG = CASE == "flat3D" ? "" : "_$(CASE)"
 "compare3D.jl windowEnd: image source in the inner faces of flexOPT's box, Ricker onset."
-function windowEnd(key; case="flat3D")
+function windowEnd(key; case=CASE)
     g = case3DGrid(case)
     s = case3DSource(case)
     line, i = split(key, "_")
@@ -66,14 +69,14 @@ function lineErrors(times, traces, ref; tEnd=6.0)
     out
 end
 
-specFile(el, np) = joinpath(REFS, "specfem3d_flat3D_el$(el)m" * (np > 1 ? "_np$(np)" : "") * ".jld2")
+specFile(el, np) = joinpath(REFS, "specfem3d_$(CASE)_el$(el)m" * (np > 1 ? "_np$(np)" : "") * ".jld2")
 function specRef(el, np)
     f = specFile(el, np)
     isfile(f) || return nothing
     d = load(f)
     (times=d["times"], traces=d["traces"], seconds=get(d, "seconds", NaN))
 end
-specDir(el, np) = joinpath(ROOT, "data", "specfem3d_benchmarks", "cutcells3d_flat3D_el$(el)m" * (np > 1 ? "_np$(np)" : ""))
+specDir(el, np) = joinpath(ROOT, "data", "specfem3d_benchmarks", "cutcells3d_$(CASE)_el$(el)m" * (np > 1 ? "_np$(np)" : ""))
 function specInfo(el, np)
     out = joinpath(specDir(el, np), "OUTPUT_FILES")
     s = isfile(joinpath(out, "output_solver.txt")) ? read(joinpath(out, "output_solver.txt"), String) : ""
@@ -95,38 +98,50 @@ function timeLog(file)
 end
 
 function main()
-    ref = specRef(500, 8)
+    REFEL = parse(Int, get(ENV, "CMAME_REF_EL", "500")); REFNP = REFEL == 500 ? 8 : 1   # preliminary checks
+    ref = specRef(REFEL, REFNP)
     ref === nothing && error("no SPECFEM3D reference $(specFile(500, 8))")
     println("comparison windows (s): ", join([@sprintf("%s %.2f", k, windowEnd(k)) for k in sort(collect(keys(ref.traces)))], ", "))
     rows = NamedTuple[]
     for f in filter(f -> startswith(f, "run3D_") && endswith(f, ".jld2"), readdir(RUNS))
         d = load(joinpath(RUNS, f))
         d = haskey(d, "traces") ? d : first(values(d))
-        (d isa AbstractDict && haskey(d, "volumeTime") && get(d, "case", "") == "flat3D") || continue
+        (d isa AbstractDict && haskey(d, "volumeTime") && get(d, "case", "") == CASE) || continue
+        prod(d["wholeShape"]) < 50_000 && continue        # --tiny / --small test boxes
+        # 18 Dec 2026: matrix-free runs before the velocity sponge (no absorption) are superseded
+        get(d, "matrixFree", false) && get(d, "sponge", "rows") != "velocity" && continue
         dx = d["dx"]; dt = d["dt"]; cfl = 6000 * dt / dx
-        lg = joinpath(OUT, @sprintf("flex_dx%d_cfl%s.log", round(Int, dx), string(round(cfl; digits=3))))
+        # 17 Dec 2026: OPT5 runs (near27 predictor) store "scheme"; the first one did not (file name)
+        scheme = get(d, "scheme", f == "run3D_2e50d9e0.jld2" ? "OPT5" : "OPT3")
+        prefix = scheme == "OPT5" ? "opt5" : "flex"
+        lg = CASE == "flat3D" ? joinpath(OUT, @sprintf("%s_dx%d_cfl%s%s.log", prefix, round(Int, dx), string(round(cfl; digits=3)),
+                get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : "")) :
+            joinpath(OUT, @sprintf("%s_%s_dx%d_cfl%s%s%s.log", CASE, scheme, round(Int, dx), string(round(cfl; digits=3)),
+                get(d, "material", "point") == "cellAverage" ? "_avg" : get(d, "material", "point") == "cellAverageHarmonic" ? "_harm" : "",
+                get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : ""))
         isfile(lg) || (lg = joinpath(OUT, "flex_dx$(round(Int, dx))_cfl$(cfl).log"))
         tl = timeLog(lg)
         amp = maximum(abs, d["traces"]["deep_3"].un)
         e = isfinite(amp) && amp < 1e3 ? lineErrors(d["times"], d["traces"], ref) : Dict("deep" => Inf, "shallow" => Inf)
         n = prod(d["wholeShape"])
-        push!(rows, (; code="flexOPT OPT3 cut-cell", resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
+        push!(rows, (; code="flexOPT $(scheme) cut-cell" * (CASE == "layer3D" ? Dict("point" => " (point material)", "cellAverage" => "", "cellAverageHarmonic" => " (harmonic)")[get(d, "material", "point")] : "") *
+                (get(d, "matrixFree", false) ? " [matrix-free" * (get(d, "device", "") == "" ? "" : "/" * d["device"]) * "]" : ""), resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
             dof=3n, steps=d["steps"], threads=d["threads"],
-            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"], march_s=d["marchTime"],
+            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"] + get(d, "mfSetupTime", 0.0), march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
             total_s=tl.wall, maxrss_GB=tl.rss, err_deep=e["deep"], err_shallow=e["shallow"], file=f))
     end
     for (el, np) in ((2000, 1), (1000, 1), (1000, 8), (500, 8))
         r = specRef(el, np)
         r === nothing && continue
         info = specInfo(el, np)
-        e = (el, np) == (500, 8) ? Dict("deep" => 0.0, "shallow" => 0.0) : lineErrors(r.times, r.traces, ref)
+        e = (el, np) == (REFEL, REFNP) ? Dict("deep" => 0.0, "shallow" => 0.0) : lineErrors(r.times, r.traces, ref)
         push!(rows, (; code="SPECFEM3D (NGLL 5)", resolution="element $(el / 1000) km", h_m=el / 4, cfl=NaN,
             dof=3 * info.npts, steps=info.nstep, threads=np, prep_s=r.seconds - info.loop, march_s=info.loop,
             total_s=r.seconds, maxrss_GB=NaN, err_deep=e["deep"], err_shallow=e["shallow"], file=basename(specFile(el, np))))
     end
     sort!(rows; by=r -> (r.code, -r.h_m, r.threads, r.cfl))
     names = collect(keys(first(rows)))
-    open(joinpath(OUT, "cost3D_table.csv"), "w") do io
+    open(joinpath(OUT, "cost3D_table$(TABTAG).csv"), "w") do io
         println(io, join(names, ","))
         foreach(r -> println(io, join([string(getproperty(r, k)) for k in names], ",")), rows)
     end
@@ -140,7 +155,7 @@ function main()
             "$(f1(r.prep_s)) | $(f1(r.march_s)) | $(f1(r.total_s)) | $(isfinite(r.maxrss_GB) ? @sprintf("%.2f", r.maxrss_GB) : "–") | ",
             "$(pct(r.err_deep)) | $(pct(r.err_shallow)) |")
     end
-    write(joinpath(OUT, "cost3D_table.md"), String(take!(io)))
-    print(read(joinpath(OUT, "cost3D_table.md"), String))
+    write(joinpath(OUT, "cost3D_table$(TABTAG).md"), String(take!(io)))
+    print(read(joinpath(OUT, "cost3D_table$(TABTAG).md"), String))
 end
 main()

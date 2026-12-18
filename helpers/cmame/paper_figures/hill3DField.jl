@@ -80,7 +80,9 @@ function runHill3D()
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(Nwhole) if !solid[I] && !(I in cutSet) && !(I in extended)]
     @printf("  geometry %.0f s: %d cut nodes\n", tGeom, length(cut))
-    tRows = @elapsed rows = flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
+    # rows once per cut configuration, translated (dev/cutCells/cutRowsDedup.jl, 17 Dec 2026)
+    tRows = @elapsed rows = ROWS_DEDUP3D ? cutCellRowsDedup(scheme3D, geom, cut, modelsWhole, volume) :
+        flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
     CIw = CartesianIndices(Nwhole)
     one3, Nm = CartesianIndex(1, 1, 1), CartesianIndex(Nmodel)
     for (row, entries) in rows.L

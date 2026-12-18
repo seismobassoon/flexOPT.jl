@@ -19,7 +19,7 @@ include(joinpath(@__DIR__, "cmame_common.jl"))
 
 const QUICK = get(ENV, "CMAME_QUICK", "0") == "1"
 const STAGES = tf_list("CMAME_STAGES", "conv,cfl")
-const TAG = QUICK ? "_quick" : ""
+const TAG = (QUICK ? "_quick" : "") * get(ENV, "CMAME_TAG", "")   # e.g. _lambdaMinusMu
 
 const SCHEMES_2D = [
     cm_scheme("FD3", 3, :FD),

@@ -1,0 +1,23 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+spherical1Delastic dev run: (step = "p8t", steps = ["p8t"], cases = String[], redo = Set{String}(), full = false, reload = false)
+VERSION = v"1.12.6"
+Threads.nthreads() = 1
+Base.active_project() = "/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/Project.toml"
+devs = Metal.devices() = Metal.MTL.MTLDeviceInstance[Metal.MTL.MTLDeviceInstance (object of type AGXG13XDevice)]
+→ Using Metal backend (1 device(s))
+Selected backend type: MetalBackend
+
+================ p8t ================
+p8t: 1 thread(s)
+DSMconv  h =  20.0 km  threads 1   systems    0.00 s   spectra    14.55 s
+DSMconv  h =  10.0 km  threads 1   systems    0.01 s   spectra    22.96 s
+DSMconv  h =   5.0 km  threads 1   systems    0.01 s   spectra    41.02 s
+OPT3     h =  20.0 km  threads 1   systems    3.90 s   spectra    14.72 s
+OPT3     h =  10.0 km  threads 1   systems    0.53 s   spectra    22.91 s
+OPT3     h =   5.0 km  threads 1   systems    0.74 s   spectra    40.73 s
+OPT5     h =  20.0 km  threads 1   systems    5.68 s   spectra    20.54 s
+OPT5     h =  10.0 km  threads 1   systems    2.68 s   spectra    32.18 s
+OPT5     h =   5.0 km  threads 1   systems    3.78 s   spectra    58.99 s
+OPT5     h =   2.5 km  threads 1   systems    6.13 s   spectra   114.90 s
+-> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/spherical1Delastic/outputs/p8/timing_ours_banded.csv
+p8t: 440.897150 seconds (591.85 M allocations: 44.704 GiB, 1.74% gc time, 6.97% compilation time: 4% of which was recompilation)
