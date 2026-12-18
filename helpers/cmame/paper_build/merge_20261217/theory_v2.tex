@@ -33,7 +33,7 @@ Note that an indicator function of the single point $\{\mathbf{x}\}$ would not d
 
 
 \subsubsection{Locally Cartesian coordinates}
-Throughout this paper we assume that $\mathbf{y}$ is locally Cartesian, in the domain related to space and/or time, (as is the case for spherical harmonics for example):
+Throughout this paper we assume that $\mathbf{y}$ is locally Cartesian, in the domain related to space and/or time:
 \begin{equation}
 \frac{\partial}{\partial y_n} \mathbf{y} = \mathbf{e}_n \ \ \ \textrm{for} \ \ \ n \in \{ 1,2,\cdots,N \}, \forall \mathbf{y} \in \Omega,
 \label{eq:localCartesian}
@@ -47,7 +47,7 @@ In order to simplify the expression of partial derivatives of any function $\psi
 \begin{equation}
 \psi^{(\mathbf{n})}(\mathbf{y})= \psi^{(n_1,n_2,\cdots,n_N)}(\mathbf{y}) \triangleq \partial_{\mathbf{y}}^{\mathbf{n}} \psi(\mathbf{y})= \frac{\partial ^{n_1+n_2+\cdots+n_N}}{\partial y_1^{n_1} \partial y_2^{n_2} \cdots \partial y_N^{n_N}} \psi(\mathbf{y}) \ \ \  \textrm{for} \ \ \  \mathbf{n} \in \mathbb{Z}^N_{\ge 0},
 \end{equation}
-while we define the partial antiderivatives (primitive), if they exist, as:
+where the multi-index $\mathbf{n}=(n_1,\dots,n_N)$ is a vector of non-negative integers (hence the bold face, as for all multi-indices in this paper), while we define the partial antiderivatives (primitive), if they exist, as:
 \begin{eqnarray}
 &&\psi^{(\mathbf{n}-\mathbf{m})}(\mathbf{y})= \psi^{(n_1-m_1,n_2-m_2,\cdots,n_N-m_N)}(\mathbf{y}) \triangleq \partial_{\mathbf{y}}^{\mathbf{n}-\mathbf{m}}\psi(\mathbf{y})\nonumber \\
 &=& \underbrace{\int dy_1 \cdots \int dy_1}_{m_1 \ \textrm{times}} 
@@ -89,7 +89,7 @@ Here $\pmb{\Phi}$ is the flux, an $M\times|\mathcal{S}|$ matrix with one row per
 The coefficients $\phi$, $r$ and $\gamma$ are functions defined in $\Omega$, related to material properties such as density, elastic moduli or conductivity. We call them \textit{constant} or \textit{variable material coefficients}; in seismology, the corresponding media are called homogeneous and heterogeneous.
 Frequency or wavenumbers obtained by a Fourier transform are not coordinates of $\Omega$: the frequency is a parameter, and a transformed derivative becomes a multiplication (e.g.\ $\partial_{t}\to \mathrm{i}\omega$ or $\partial_{y_1}\to \mathrm{i}k_1$) that enters $\pmb{\phi}_{\mathbf{m}ji}$ or $r_{\mathbf{m}ji}$, so that only the remaining spatial coordinates belong to $\mathcal{S}$; $\mathcal{T}=\emptyset$ for static and frequency-domain problems.
 In equation~\ref{eq:fluxForm}, the outer spatial divergence $\nabla_{\mathcal{S}}\cdot$ plays a distinguished role: it is the only derivative that will be transferred to the test function (Section~\ref{sec:weakFormTest}). All the other derivatives, including the time derivatives and the inner derivatives $\partial^{\mathbf{m}}_{\mathbf{y}}$ in $\pmb{\Phi}_j$, remain on the field and will be handled by the Taylor reconstruction below.
-Any linear operator can be written in this form, if necessary with $\pmb{\Phi}_j=\mathbf{0}$; the relevant choice is the conservation form of the physics, in which $\pmb{\Phi}_j\cdot\pmb{\xi}$ is the normal flux ($\pmb{\xi}$ being the outward unit normal) prescribed on the boundary. For instance, the steady heat (Poisson) equation $\nabla_{\mathcal{S}}\cdot(\chi\,\nabla_{\mathcal{S}}T)=f$, with $T$ the temperature and $\chi$ the thermal conductivity, has $\pmb{\Phi}=\chi\,\nabla_{\mathcal{S}}T$ and $R=0$. The elastic wave equation $\rho\,\partial_t^2u_j-\nabla_{\mathcal{S}}\cdot\pmb{\sigma}_j=f_j$, with $\rho$ the density, $\pmb{\sigma}_j$ the $j$-th row of the stress tensor, $\sigma_{jl}=c_{jlkn}\,\partial^{\mathbf{e}_n}_{\mathbf{y}}u_k$ and $c_{jlkn}$ the elastic tensor, has $\pmb{\Phi}=-\pmb{\sigma}$ (row by row, $\pmb{\Phi}_j=-\pmb{\sigma}_j$) and $R_j=\rho\,\partial_t^2u_j$, the natural boundary condition being the prescribed traction $\pmb{\sigma}_j\cdot\pmb{\xi}$.
+Any linear operator can be written in this form, if necessary with $\pmb{\Phi}_j=\mathbf{0}$; the relevant choice is the conservation form of the physics, in which $\pmb{\Phi}_j\cdot\pmb{\xi}$ is the normal flux ($\pmb{\xi}$ being the outward unit normal) prescribed on the boundary. For instance, the steady heat (Poisson) equation $-\nabla_{\mathcal{S}}\cdot(\chi\,\nabla_{\mathcal{S}}T)=f$, with $T$ the temperature and $\chi$ the thermal conductivity, has the heat flux of Fourier's law, $\pmb{\Phi}=-\chi\,\nabla_{\mathcal{S}}T$, and $R=0$. The elastic wave equation $\rho\,\partial_t^2u_j-\nabla_{\mathcal{S}}\cdot\pmb{\sigma}_j=f_j$, with $\rho$ the density, $\pmb{\sigma}_j$ the $j$-th row of the stress tensor, $\sigma_{jl}=c_{jlkn}\,\partial^{\mathbf{e}_n}_{\mathbf{y}}u_k$ and $c_{jlkn}$ the elastic tensor, has $\pmb{\Phi}=-\pmb{\sigma}$ (row by row, $\pmb{\Phi}_j=-\pmb{\sigma}_j$) and $R_j=\rho\,\partial_t^2u_j$, the natural boundary condition being the prescribed traction $\pmb{\sigma}_j\cdot\pmb{\xi}$.
 Note that the coefficients enter equation~\ref{eq:fluxForm} without derivative; expanding $\nabla_{\mathcal{S}}\cdot\pmb{\Phi}_j$ would produce $\nabla_{\mathcal{S}}\,\pmb{\phi}_{\mathbf{m}ji}$, which is not defined across a material discontinuity.
 
 \subsubsection{Discretisation and Taylor expansion}
@@ -352,7 +352,7 @@ and the external source term (the boundary load of equation~\ref{eq:naturalWeakF
 \label{eq:sourceGalerkin}
 \end{equation}
 Locally, $\phi$, $r$ and $\gamma$ can be nearly constant or expanded with a small number of Taylor terms, so that it is useful to prepare kernels such as $\langle W_{\pmb{\nu}}, W^{(\mathbf{n})}_{\pmb{\nu}^\prime}\rangle$.
-However, the incompleteness of the basis function set $W_{\pmb{\nu}^\prime}$ in equation~\ref{eq:expansion} will lead to numerical errors  that the series of studies on the optimally accurate operators proposed to modify. In fact, all the studies that propose modified operators for specific cases in seismology verify the optimal accuracy based on Taylor expansion, but the derivation of operators has been rather hidden. 
+The incompleteness of the basis $W_{\pmb{\nu}^\prime}$ in equation~\ref{eq:expansion} leads to numerical errors, which the optimally accurate operators were designed to cancel. 
 A great success of spectral element methods in seismology is due to the number of freedom that completes the wave propagation phenomenon with high-order Lagrangian polynomials, an aftermath of which is the less sparse matrix system to be solved. 
 \if0
 \int_\Omega \diff[N]{\mathbf{y}} W(\mathbf{y}) \left [ \mathcal{L}_{ji} u_i (\mathbf{y}) \right ] + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}}  W(\mathbf{y})\left [ \mathcal{B}_{ji} u_i (\mathbf{y}) \right ] 
@@ -402,7 +402,7 @@ with the forward modelling operator:
 \end{eqnarray}
 with the same source term as equation~\ref{eq:sourceGalerkin}.
 Here we have written the expansion of a general derivative $\partial^{\mathbf{m}}_{\mathbf{y}}$ directly; in practice, higher derivatives are obtained by applying first-derivative operators of this type successively. In the original method, the derivative is moreover evaluated in the distributional sense, i.e.\ $\mathbf{K}$ is computed after an integration by parts that moves the derivative onto $B_{\pmb{\nu}^{\prime\prime}\mathbf{m}}$, which allows discontinuous basis functions; for smooth basis functions and vanishing boundary terms, both definitions coincide. Note also that the unknowns $\mathbf{b}$ are expansion coefficients, which coincide with nodal values only for interpolatory basis functions.
-For variable material coefficients and source terms, we can develop other sets of basis functions to evaluate the matrix elements above but here in this paper, it is not the main focus and the reader can refer to the original paper for more details.
+For variable material coefficients and source terms, we can develop other sets of basis functions to evaluate the matrix elements above but here in this paper, it is not the main focus and the reader can refer to the original papers~\cite{Masson_2022,Masson_2023} for more details.
 As was also the case with the Galerkin method, the assumption of the completeness of the predefined basis functions (equation~\ref{eq:DFDMexpansion}) seems to be the main limitation of the distributional finite difference method. 
 A careful tuning of basis functions (fourth-order functions in the series of pioneer studies by Y. Masson and his collaborators) is a key to success, and the method has been reported to compare favourably with spectral-element methods for seismic wave propagation~\cite{Masson_2022}.
 Even though theoretically they can extend this method for time-marching scheme, for the moment the application of the distributional finite difference method is limited to the spatial discretisation, using distributional staggered grids.
@@ -490,9 +490,8 @@ The source operator $\pmb{\Gamma}$ is not the identity: the source is redistribu
 Two remarks connect this form to the weighted residual~\ref{eq:weakFormInt}.
 First, for a node whose test function vanishes on $\partial\Omega$ and a coefficient smooth in its support, the integration by parts is exact for the reconstructed polynomials, so that equation~\ref{eq:OPTmatrixElement} coincides with the operator obtained by expanding $\nabla_{\mathcal{S}}\cdot\pmb{\Phi}_j$ and reconstructing $\pmb{\phi}_{\mathbf{m}ji}$ and $\nabla_{\mathcal{S}}\,\pmb{\phi}_{\mathbf{m}ji}$ with consistent orders.  %TODO-NOBU: check numerically in makeOPTrecette that interior rows coincide
 The two forms differ only near boundaries and material discontinuities, which is precisely where the flux form is needed.
-Second, the flux form requires $\nabla_{\mathcal{S}}W_{\pmb{\nu}}$; the Dirac test functions of equation~\ref{eq:deltaTestFunction}, which give the finite-difference method, must therefore be used with the weighted residual~\ref{eq:weakFormInt} instead.
+Second, the flux form requires $\nabla_{\mathcal{S}}W_{\pmb{\nu}}$, so that the Dirac test functions must be used with the weighted residual~\ref{eq:weakFormInt} instead.
 The inverse of Taylor expansion $C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}$ and $C_{\pmb{\nu}^\prime - \pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}$ depend only on the stencil and on $\Delta\mathbf{y}$; they can be evaluated in advance, symbolically or numerically.
-Since the inverse of symbolic matrix is costly for multi dimensions, we derive these coefficients numerically in the real applications.
 
 Moreover, the inverse of Taylor expansion to obtain the derivatives (equation~\ref{eq:inverseTaylor}) should be as compact as the number of nodes concerned ($\mathbf{y}_{\pmb{\nu}^\prime}$).
 
@@ -517,6 +516,7 @@ If $W_{\pmb{\nu}}$ is differentiable $k_1,\cdots,k_N=\mathbf{k}$ times for $\mat
   =\sum_{\mathbf{i}=\mathbf{0}}^{\mathbf{k}-\mathbf{1}} (-1)^{\mathbf{i}^T \mathbf{1}} \left .  W_{\pmb{\nu}}^{(\mathbf{i})} F^{(-\mathbf{i}-\mathbf{1})}  \right |^{\mathbf{y}=\textrm{discon right}}_{\mathbf{y}=\textrm{discon left}}.
   \label{eq2:generalKernelIntegral}
 \end{equation} 
+This repeated integration by parts, after which only the terms at the boundaries and at the discontinuities remain, is the continuous counterpart of the summation-by-parts property of finite-difference operators, whose boundary terms are imposed weakly by simultaneous approximation terms (SBP-SAT)~\cite{Svard_2014,DelReyFernandez_2014}; here, the boundary terms are integrated exactly for the reconstructed polynomials.
 Since the product of kernel functions $F$ is a polynomial function, the antiderivative of $F$ is a polynomial function, which can be computed easily.
 
 
@@ -526,7 +526,7 @@ We do not develop more in general this expression but we will show several concr
 Equation~\ref{eq:OPTgeneral} can be solved for $u_i$ iteratively, which does not require a matrix inversion, which we propose in our new method but in order to compare our operators to the \textit{classical} optimally accurate operators,
 we will show the matrix form of the equation~\ref{eq:OPTgeneral} at the same time.
 
-If we use the Dirac distributions of equation~\ref{eq:deltaTestFunction} as the test functions in the weighted residual~\ref{eq:weakFormInt}, only the terms $\mathbf{l}^\prime=\mathbf{0}$ and $\mathbf{l}=\mathbf{m}$ survive, which leads to the finite-difference method.
+With the Dirac test functions, only the terms $\mathbf{l}^\prime=\mathbf{0}$ and $\mathbf{l}=\mathbf{m}$ survive (the finite-difference method).
 As we already discussed earlier, we can propose another set of kernel functions that have a centre in the middle point of the interval between the nodes, in order to mimic the staggered-grid scheme, 
 as the distributional finite difference method does. %\textcolor{red}{Maybe it's feasible, since staggered can be realised by using 3 points with a 0 at the middle point, using 0-th order B-spline functions.}
 However, in this contribution, we will not further discuss this point but the reorganisation of the formulation is straightforward.
