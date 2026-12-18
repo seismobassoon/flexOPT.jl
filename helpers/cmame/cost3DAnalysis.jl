@@ -113,16 +113,18 @@ function main()
         scheme = get(d, "scheme", f == "run3D_2e50d9e0.jld2" ? "OPT5" : "OPT3")
         prefix = scheme == "OPT5" ? "opt5" : "flex"
         lg = CASE == "flat3D" ? joinpath(OUT, @sprintf("%s_dx%d_cfl%s.log", prefix, round(Int, dx), string(round(cfl; digits=3)))) :
-            joinpath(OUT, @sprintf("%s_%s_dx%d_cfl%s%s.log", CASE, scheme, round(Int, dx), string(round(cfl; digits=3)),
-                get(d, "material", "point") == "cellAverage" ? "_avg" : get(d, "material", "point") == "cellAverageHarmonic" ? "_harm" : ""))
+            joinpath(OUT, @sprintf("%s_%s_dx%d_cfl%s%s%s.log", CASE, scheme, round(Int, dx), string(round(cfl; digits=3)),
+                get(d, "material", "point") == "cellAverage" ? "_avg" : get(d, "material", "point") == "cellAverageHarmonic" ? "_harm" : "",
+                get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : ""))
         isfile(lg) || (lg = joinpath(OUT, "flex_dx$(round(Int, dx))_cfl$(cfl).log"))
         tl = timeLog(lg)
         amp = maximum(abs, d["traces"]["deep_3"].un)
         e = isfinite(amp) && amp < 1e3 ? lineErrors(d["times"], d["traces"], ref) : Dict("deep" => Inf, "shallow" => Inf)
         n = prod(d["wholeShape"])
-        push!(rows, (; code="flexOPT $(scheme) cut-cell" * (CASE == "layer3D" ? Dict("point" => " (point material)", "cellAverage" => "", "cellAverageHarmonic" => " (harmonic)")[get(d, "material", "point")] : ""), resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
+        push!(rows, (; code="flexOPT $(scheme) cut-cell" * (CASE == "layer3D" ? Dict("point" => " (point material)", "cellAverage" => "", "cellAverageHarmonic" => " (harmonic)")[get(d, "material", "point")] : "") *
+                (get(d, "matrixFree", false) ? " [matrix-free" * (get(d, "device", "") == "" ? "" : "/" * d["device"]) * "]" : ""), resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
             dof=3n, steps=d["steps"], threads=d["threads"],
-            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"], march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
+            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"] + get(d, "mfSetupTime", 0.0), march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
             total_s=tl.wall, maxrss_GB=tl.rss, err_deep=e["deep"], err_shallow=e["shallow"], file=f))
     end
     for (el, np) in ((2000, 1), (1000, 1), (1000, 8), (500, 8))

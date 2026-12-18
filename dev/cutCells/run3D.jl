@@ -668,7 +668,8 @@ function run3D(case)
         "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
         "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
-        "predictor" => PREDICTOR3D, "matrixFree" => MF3D,
+        "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D,
+        "mfSetupTime" => (MF3D ? tMF : 0.0) + (MFGPU3D != "" ? gpu.setupTime : 0.0),
         "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
             "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : "") : "point")
 end

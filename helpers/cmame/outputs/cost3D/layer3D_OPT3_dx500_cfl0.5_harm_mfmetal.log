@@ -1,0 +1,95 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 54.861312 seconds (408.14 M allocations: 16.173 GiB, 3.02% gc time, 29.60% compilation time: 62% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT3: layer3D (θ = 0.0°, φ = 30.0°)
+  model (33, 33, 32), whole (53, 53, 42) (0.12 M nodes, 0.35 M unknowns), Δx = 500 m, Δt = 0.04167 s
+  matrix-free: no volume operator
+  geometry 10 s: 2809 cut nodes (2809 solid), 0 void merged, 2809 extended, 5618 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 2809 nodes ...
+  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_e6bdb45c.jld2
+  cut-cell rows 1 s (2138112 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 42 z levels -> 7 distinct rows (4.4 s)
+  matrix-free operator: 109551 material nodes, 2809 irregular (cut / aggregated), 10713 near the grid edges
+  matrix-free set-up 8.6 s, live 1.4 GB, max RSS 3.9 GB
+  condensed system (matrix-free): 109551 material nodes, worst block condition 1.02e+00
+  device march: metal, Float32
+  step     7 / 144  max|u| 8.26e-12  (3.8 s)
+  step    14 / 144  max|u| 7.04e-10  (3.9 s)
+  step    21 / 144  max|u| 2.84e-08  (3.9 s)
+  step    28 / 144  max|u| 5.29e-07  (3.9 s)
+  step    35 / 144  max|u| 4.33e-06  (4.0 s)
+  step    42 / 144  max|u| 1.35e-05  (4.0 s)
+  step    49 / 144  max|u| 7.49e-06  (4.0 s)
+  step    56 / 144  max|u| 2.69e-05  (4.1 s)
+  step    63 / 144  max|u| 2.21e-05  (4.1 s)
+  step    70 / 144  max|u| 9.00e-06  (4.1 s)
+  step    77 / 144  max|u| 1.08e-05  (4.2 s)
+  step    84 / 144  max|u| 4.94e-06  (4.2 s)
+  step    91 / 144  max|u| 3.83e-06  (4.3 s)
+  step    98 / 144  max|u| 4.04e-06  (4.3 s)
+  step   105 / 144  max|u| 3.53e-06  (4.3 s)
+  step   112 / 144  max|u| 3.98e-06  (4.4 s)
+  step   119 / 144  max|u| 3.81e-06  (4.4 s)
+  step   126 / 144  max|u| 4.00e-06  (4.4 s)
+  step   133 / 144  max|u| 3.86e-06  (4.4 s)
+  step   140 / 144  max|u| 3.88e-06  (4.5 s)
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_0debe16a.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_0debe16a.jld2 saved.
+  march 4.5 s on metal (Float32), device set-up 14.5 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.000 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_0debe16a.jld2
+  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)
+      134.52 real       211.72 user         5.46 sys
+          3894460416  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              455606  page reclaims
+                6833  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 394  voluntary context switches
+               57031  involuntary context switches
+       1866075553859  instructions retired
+        509163826830  cycles elapsed
+          3089568208  peak memory footprint

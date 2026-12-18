@@ -19,3 +19,8 @@
 [02:03:38] flexOPT OPT5 dx=500 cfl=0.3 harmonic near27
 [02:32:21] OPT5 harmonic done
 [03:12:28] queue2 done
+[06:26:36] flexOPT OPT3 dx=500 cfl=0.5 harmonic matrix-free metal cubic-rec 
+[06:28:50] flexOPT OPT3 dx=375 cfl=0.5 harmonic matrix-free metal cubic-rec 
+[06:31:49] flexOPT OPT5 dx=500 cfl=0.3 harmonic matrix-free metal cubic-rec FLEXOPT_PREDICTOR=near27
+[06:40:38] flexOPT OPT5 dx=375 cfl=0.3 harmonic matrix-free metal cubic-rec FLEXOPT_PREDICTOR=near27
+[06:56:20] matrix-free queue done

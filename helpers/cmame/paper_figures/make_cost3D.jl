@@ -34,7 +34,9 @@ table = let lines = readlines(joinpath(ROOT, "helpers", "cmame", "outputs", "cos
 end
 num(r, k) = parse(Float64, r[k])
 # layer3D: the runs with the Backus (harmonic) average of the moduli over the cell of each node
-keepMat(r) = CASE == "layer3D" ? occursin("(harmonic)", r["code"]) : !occursin("(", r["code"])
+# 18 Dec 2026: layer3D redone with the matrix-free operators and the march on the GPU (Metal, Float32)
+keepMat(r) = CASE == "layer3D" ? occursin("(harmonic) [matrix-free/metal]", r["code"]) : !occursin("(", r["code"]) && !occursin("[", r["code"])
+const DEVLAB = CASE == "layer3D" ? "matrix-free, GPU march" : "8 threads"
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
 flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && keepMat(r) && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
 # 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
@@ -50,15 +52,16 @@ const GREEN = colorant"#009E73"
 fig = Figure(size=(W2, 0.75W2))
 for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (s)"), ("march_s", "time-marching wall time (s)")))
     ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab, ylabel=j == 1 ? "rel. L2 error" : "")
-    scatterlines!(ax, [num(r, col) for r in flexRows], err.(flexRows); color=GREEN, marker=:circle,
-        label="flexOPT OPT3 cut-cell, 8 threads")
+    scatterlines!(ax, [col == "total_s" ? tot(r) : num(r, col) for r in flexRows], err.(flexRows); color=GREEN, marker=:circle,
+        label="flexOPT OPT3 cut-cell, $(DEVLAB)")
     for r in flexRows
-        text!(ax, num(r, col), err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
+        text!(ax, col == "total_s" ? tot(r) : num(r, col), err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
     end
-    for r in opt5Rows
+    o5 = sort(opt5Rows; by=r -> -num(r, "h_m"))
+    scatterlines!(ax, [col == "total_s" ? tot(r) : num(r, col) for r in o5], err.(o5); color=ORANGE, marker=:diamond,
+        markersize=7, label="flexOPT OPT5 cut-cell, $(DEVLAB)")
+    for r in o5
         x = col == "total_s" ? tot(r) : num(r, col)
-        scatter!(ax, [x], [err(r)]; color=ORANGE, marker=:diamond, markersize=7,
-            label="flexOPT OPT5 cut-cell, 8 threads")
         text!(ax, x, err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
     end
     scatterlines!(ax, [num(r, col) for r in specRows], err.(specRows); color=:gray35, marker=:rect,
@@ -69,8 +72,10 @@ for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (
     end
     ref = only(filter(r -> r["resolution"] == "element 0.5 km", table))
     vlines!(ax, [num(ref, col)]; color=:black, linestyle=:dash, linewidth=0.8, label="reference SPECFEM3D 0.5 km, 8 MPI")
-    j == 2 && Legend(fig[0, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2)
-    j == 1 && xlims!(ax, 60, 8e3)
+    j == 2 && Legend(fig[0, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2, framevisible=false)
+    j == 1 && xlims!(ax, CASE == "layer3D" ? 60 : 60, 8e3)
+    # 18 Dec 2026: layer3D flexOPT runs are matrix-free with the march on the GPU (fast: OPT3 500 m in 38 s)
+    CASE == "layer3D" && xlims!(ax, j == 1 ? 20 : 2, 1.5e4)
     letter!(fig, (1, j), 'a' + j - 1)
 end
 
@@ -105,8 +110,9 @@ for (j, line) in enumerate(("deep", "shallow"))
                 linestyle=k == 1 ? :dash : :solid,
                 label=i == 1 ? "flexOPT OPT3 $(round(Int, num(r, "h_m"))) m" : nothing)
         end
-        for (r, d) in opt5
+        for (k, (r, d)) in enumerate(sort(opt5; by=t -> -num(t[1], "h_m")))
             lines!(ax, d["times"], i .- gain .* d["traces"][key].un; color=ORANGE, linewidth=0.9,
+                linestyle=k == 1 && length(opt5) > 1 ? :dash : :solid,
                 label=i == 1 ? "flexOPT OPT5 $(round(Int, num(r, "h_m"))) m" : nothing)
         end
         scatter!(ax, [windowEnd(key)], [i]; marker=:vline, markersize=8, color=:gray30)
