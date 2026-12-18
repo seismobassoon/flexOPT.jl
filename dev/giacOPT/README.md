@@ -1,0 +1,111 @@
+# dev/giacOPT — the OPT recipe engine with Giac.jl instead of Symbolics.jl
+
+Prototype, Claude-authored (18 Dec 2026), asked by T. Duretz. **src/ is not modified**:
+everything lives here, in its own environment (`dev/giacOPT/Project.toml`, Giac.jl 0.14).
+
+## Why
+
+In `src/motorsOPT`, Symbolics.jl is used for (i) reading the PDE (`naturalWeakForm`,
+`PDECoefFinder`), (ii) the 1-D moment integrals (`WYYKKIntegralPureSymbolic`:
+symbolic antiderivatives, then Float64), (iii) optionally the final `Num` recipe. The
+Taylor inverse and the contraction are numerical, partly because of the limitations of
+Symbolics (slow symbolic inverse, no exact rationals by default, expression-tree
+fragility: `Dx(Dy(u))` ≠ `Dy(Dx(u))`, coefficient extraction with `unique()` to avoid
+double counting of products such as `c*κ`).
+
+## What GiacOPT does (lib/GiacOPT.jl)
+
+Paper equations (CMAME_v2_2026-12-17b) → code:
+
+| step | paper | GiacOPT | exact? |
+|---|---|---|---|
+| PDE input | eq. 10 (flux form) | `FluxPDE`: Φ_js and R_j as Giac strings (`equations.jl`) | — |
+| coefficients ϕ_m, r_m | eq. 10, 37 | `coefficientOf`: u_i := K_m in the text, evaluate at the centre (∂^m' K_m(0) = δ). The outer divergence is never expanded, so no ∇ϕ term | Giac |
+| Taylor inverse C⋆ | eq. 23–29 | `hierarchicalInverse`: port of src `exactHierarchicalTaylorPseudoInverse`; exact pseudo-inverse via rref rank factorisation (`gpinv`, Giac has no `pinv`) | Giac, rational |
+| test functions W | Sec. 3, eq. 38 | `bspline` (Cox–de Boor), `hat`, `dirac` (finite differences), `mixture` (weights may be **symbols**, e.g. `["1-w","w"]`) | Giac |
+| reconstruction domains | Sec. 2.1.5, 2.3 | `Segment1D(a, b, nodes)`: the support of W split into parts, each reconstructed from its own local stencil (P1/Q1 elements → Galerkin; one clipped segment → boundary row); `nu` places W on any stencil node | — |
+| moments ⟨W^(δ), K_p' K_p⟩ | eq. 54, 60 | `moments1D` from exact antiderivatives (separable per coordinate) | Giac, rational |
+| contraction w = C M Cᵀ | eq. 57 | Julia `Rational{BigInt}` matrices (pure numbers), one per combination of segments and of test-function components; the symbolic component coefficients cᵢ(w) enter only the final assembly, so A, Γ are polynomial in w | rational |
+| A, Γ | eq. 57–58 | Giac expressions in the nodal material symbols (`rho_2_1`, …) | Giac |
+
+Same conventions as src: nodes 1..P, ν = (P-1)÷2+1 (time P-1), single centre μ = μ' =
+(P+1)/2, orders 0..P-1+supplementaryOrder, D0 = total degree ≤ min(P_d-1),
+`:hierarchical_constrained`, Δ = 1 (dimensionless, paper eq. 30–31). Materials that do
+not depend on a coordinate are collapsed to index 1 along it (as `varMmaker`).
+
+## Running
+
+```sh
+# reference recipes from src (root environment, Symbolics, exactRational=true):
+julia --project=. dev/giacOPT/reference.jl            # -> outputs/ref_<case>.txt
+#   if the root manifest is out of sync: GIACOPT_REF_ENV=<instantiated copy of the root env>
+# Giac recipes + exact comparison with the reference:
+julia --project=dev/giacOPT dev/giacOPT/run.jl [case ...]
+julia --project=dev/giacOPT dev/giacOPT/run.jl show elastic2D_OPT3   # print A and Γ
+```
+
+Cases (`cases.jl`): GT95 (+ supp 2), GT98, TG2000, 1-D Poisson hetero OPT3 (+ supp 2) /
+OPT5, 1-D SH freq hetero OPT3, 1-D SH time hetero OPT5 (supp 2), 2-D P-SV hetero OPT3.
+The comparison is exact (`==` on Rational{BigInt}) at two deterministic sets of nodal
+material values.
+
+## Status (18 Dec 2026)
+
+`run.jl` vs `reference.jl` (src, Julia 1.12.7), all ten cases agree:
+
+| case | src reference | Giac | result |
+|---|---|---|---|
+| GT95, GT95_s2, GT98, TG2000 | exactRational | 0.1–1.6 s | identical (12/12/36/108 coefficients) |
+| poisson1D OPT3, OPT3_s2, OPT5 | exactRational | < 0.1 s | identical |
+| SHfreq1D_OPT3 | exactRational | < 0.1 s | identical |
+| SHtime1D_OPT5_s2 | **Float64** (exactRational fails, see below) | 0.2 s | agree to 1.6e-14 |
+| elastic2D_OPT3 (P-SV hetero, 3×3×3) | exactRational, 15 s | 0.5 s | identical (432 coefficients) |
+
+Exact Giac recipes, larger 2-D P-SV: 3×3×3 supp 2: 4.9 s; 5×5×3 supp 0: 7.9 s;
+5×5×3 supp 2: 48 s (85 % in the Rational{BigInt} contraction + assembly, not optimised).
+
+**Finding (src, exactRational):** the moment integrals leave Symbolics as Float64 and
+are rebuilt as fractions by `exactRationalFromFloat` (denominator ≤ 1e5). With OPT5
+and supplementaryOrder 2 (Taylor orders up to 6) one integral is 8.768e-7, whose
+denominator exceeds 1e5: the reconstruction gives 1/1 140 467 and src stops with an
+error. Giac integrates exactly,
+so there is no such ceiling.
+
+**Environment note:** on Julia 1.13 the root environment does not load (Symbolics not
+installed from the manifest; DIVAnd fails to precompile: "cannot define function
+include"). The reference was run with Julia 1.12.7 and an instantiated *copy* of
+Project.toml + Manifest-v1.12.toml (`GIACOPT_REF_ENV=<copy> julia +1.12.7 ...`); the
+tracked manifests were not touched.
+
+## Notebooks (notebooks/giacOPT/, executed, outputs saved)
+
+Sources are the percent-format `.jl` files next to them (`python3 jl2ipynb.py *.jl`,
+then `jupyter nbconvert --execute --inplace`, kernel julia-1.13). Every claim is an
+exact check (✓/✗) and each notebook ends with an assertion.
+
+| notebook | shows | checks |
+|---|---|---|
+| `01_FDM_from_Dirac` | Dirac W → central FD of orders 2/4/6 for u'' and u' (vs Vandermonde weights), variable-κ collocation, leapfrog (Dirac × Dirac), truncation orders | 14/14 |
+| `02_GT95_GT98_TG2000` | published GT95, GT98, TG2000 operators exactly; FD / P1 Galerkin / OPT from one engine, OPT mass = (FD + FEM)/2; dispersion O(θ²) vs O(θ⁴); space–time GT98 O(θ⁴) for any Courant number | 12/12 |
+| `03_Galerkin_FEM` | P1 segments = P1 Galerkin (variable ρ, μ) and Q1 = bilinear FEM (variable κ), vs independent shape-function assembly; nodal exactness of P1 with exact load | 9/9 |
+| `04_SBP_SAT` | P1 boundary rows → 2nd-order narrow SBP operator (A = −M symmetric NSD, H = row sums of Γ, D2 = textbook in every row), natural BC = SAT (τ = 1), OPT-P1 (lumped) system = SBP-SAT system; convergence; OPT3 boundary rows are not SBP | 15/15 |
+| `05_mixture_weight_symbolic` | recipe symbolic in w; h⁴ error = (11 − 15w)(k₁t₅ − k₅t₁)/720 for generic κ, T → w = 11/15; OPT7 → 191/231; equal to src's moment theory; periodic convergence order 4 (hat) vs 6 (w = 11/15) | 14/14 |
+
+Two things learnt on the way (both in the notebooks): Galerkin needs the flux form (with
+the strong form μu'' a P1 reconstruction has no second derivative and the stiffness
+vanishes); P1 rows with the interpolated source Γf are 2nd order even for constant κ,
+the nodal exactness of 1-D FEM requires the exact load ⟨φ, f⟩.
+
+## Open questions / next steps
+
+* Not ported: multi-centre μ / Y_μ (frozen in src), `nuGeometryMode=:all`, clipped
+  supports (`testIntegrationBounds`, cut cells), hierarchical / half-shifted test
+  functions, `:weak_operator_optimized` (weighted + ridge, not exact by construction),
+  strong-form material derivatives (n' ≠ 0, absent from the flux form on purpose).
+* Symbolic knots (as opposed to symbolic weights) are not supported: the components of
+  W must be numeric piecewise polynomials.
+* The boundary rows with the OPT3 (quadratic, one-sided) reconstruction are not SBP
+  (Γ and, for variable κ, A are not symmetric; notebook 4); P1 boundary rows are.
+* Symbolic Δ (closed forms in h) would only need `taylorMatrix`/`moments1D` in Giac;
+  not done since the owner's decision is Δ = 1 (dev/numericRecipe/README.md).
+* Whether to bring Giac into src/ is Nobuaki Fuji's decision (CLAUDE.md).
