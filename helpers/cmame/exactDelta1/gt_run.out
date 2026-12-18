@@ -1,0 +1,72 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fc15f374.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fc15f374.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e905b9fb.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_e905b9fb.jld2 saved.
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fe051b70.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/kind-brahmagupta-968a23/data/taylorCoefInv/taylorCoefInv_fe051b70.jld2 saved.
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+GT95   1DsismoFreqHomo      supplementaryOrder=0  exact 22.1s float 3.7s  mass==paper:true stiffness==paper:true  max|exact-float|=2.22e-15
+    (-1,)          mass 1//12      (paper 1//12   )   stiffness 1//1       (paper 1//1)
+    (0,)           mass 5//6       (paper 5//6    )   stiffness -2//1      (paper -2//1)
+    (1,)           mass 1//12      (paper 1//12   )   stiffness 1//1       (paper 1//1)
+GT95   1DsismoFreqHomo      supplementaryOrder=2  exact 0.3s float 0.3s  mass==paper:true stiffness==paper:true  max|exact-float|=2.22e-15
+    (-1,)          mass 1//12      (paper 1//12   )   stiffness 1//1       (paper 1//1)
+    (0,)           mass 5//6       (paper 5//6    )   stiffness -2//1      (paper -2//1)
+    (1,)           mass 1//12      (paper 1//12   )   stiffness 1//1       (paper 1//1)
+GT98   1DsismoTimeHomo      supplementaryOrder=0  exact 5.7s float 0.8s  mass==paper:true stiffness==paper:true  max|exact-float|=1.67e-15
+    (-1, -1)       mass 1//12      (paper 1//12   )   stiffness -1//12     (paper -1//12)
+    (-1, 0)        mass -1//6      (paper -1//6   )   stiffness -5//6      (paper -5//6)
+    (-1, 1)        mass 1//12      (paper 1//12   )   stiffness -1//12     (paper -1//12)
+    (0, -1)        mass 5//6       (paper 5//6    )   stiffness 1//6       (paper 1//6)
+    (0, 0)         mass -5//3      (paper -5//3   )   stiffness 5//3       (paper 5//3)
+    (0, 1)         mass 5//6       (paper 5//6    )   stiffness 1//6       (paper 1//6)
+    (1, -1)        mass 1//12      (paper 1//12   )   stiffness -1//12     (paper -1//12)
+    (1, 0)         mass -1//6      (paper -1//6   )   stiffness -5//6      (paper -5//6)
+    (1, 1)         mass 1//12      (paper 1//12   )   stiffness -1//12     (paper -1//12)
+GT98   1DsismoTimeHomo      supplementaryOrder=2  exact 0.6s float 1.0s  mass==paper:false stiffness==paper:false  max|exact-float|=1.78e-15
+    (-1, -1)       mass 361//4350  (paper 1//12   )   stiffness -361//4350 (paper -1//12)
+    (-1, 0)        mass -361//2175 (paper -1//6   )   stiffness -1814//2175 (paper -5//6)
+    (-1, 1)        mass 361//4350  (paper 1//12   )   stiffness -361//4350 (paper -1//12)
+    (0, -1)        mass 1814//2175 (paper 5//6    )   stiffness 361//2175  (paper 1//6)
+    (0, 0)         mass -3628//2175 (paper -5//3   )   stiffness 3628//2175 (paper 5//3)
+    (0, 1)         mass 1814//2175 (paper 5//6    )   stiffness 361//2175  (paper 1//6)
+    (1, -1)        mass 361//4350  (paper 1//12   )   stiffness -361//4350 (paper -1//12)
+    (1, 0)         mass -361//2175 (paper -1//6   )   stiffness -1814//2175 (paper -5//6)
+    (1, 1)         mass 361//4350  (paper 1//12   )   stiffness -361//4350 (paper -1//12)
+TG2000 2DacousticHomoTime   supplementaryOrder=0  exact 10.3s float 0.7s  mass==paper:true stiffness==paper:true  max|exact-float|=2.00e-15
+    (-1, -1, -1)   mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (-1, -1, 0)    mass -1//72     (paper -1//72  )   stiffness -5//36     (paper -5//36)
+    (-1, -1, 1)    mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (-1, 0, -1)    mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (-1, 0, 0)     mass -5//36     (paper -5//36  )   stiffness -5//9      (paper -5//9)
+    (-1, 0, 1)     mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (-1, 1, -1)    mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (-1, 1, 0)     mass -1//72     (paper -1//72  )   stiffness -5//36     (paper -5//36)
+    (-1, 1, 1)     mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (0, -1, -1)    mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (0, -1, 0)     mass -5//36     (paper -5//36  )   stiffness -5//9      (paper -5//9)
+    (0, -1, 1)     mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (0, 0, -1)     mass 25//36     (paper 25//36  )   stiffness 5//18      (paper 5//18)
+    (0, 0, 0)      mass -25//18    (paper -25//18 )   stiffness 25//9      (paper 25//9)
+    (0, 0, 1)      mass 25//36     (paper 25//36  )   stiffness 5//18      (paper 5//18)
+    (0, 1, -1)     mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (0, 1, 0)      mass -5//36     (paper -5//36  )   stiffness -5//9      (paper -5//9)
+    (0, 1, 1)      mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (1, -1, -1)    mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (1, -1, 0)     mass -1//72     (paper -1//72  )   stiffness -5//36     (paper -5//36)
+    (1, -1, 1)     mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (1, 0, -1)     mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (1, 0, 0)      mass -5//36     (paper -5//36  )   stiffness -5//9      (paper -5//9)
+    (1, 0, 1)      mass 5//72      (paper 5//72   )   stiffness -1//18     (paper -1//18)
+    (1, 1, -1)     mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+    (1, 1, 0)      mass -1//72     (paper -1//72  )   stiffness -5//36     (paper -5//36)
+    (1, 1, 1)      mass 1//144     (paper 1//144  )   stiffness -1//72     (paper -1//72)
+wrote helpers/cmame/paper_figures/table_GT_exact.tex
