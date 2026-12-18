@@ -46,7 +46,8 @@ NIED coverage), `model_depth_slices` (Vp, Vs, NIED mask at 5–70 km),
 point between the sea floor and sea level is air: no water cell exists, the
 step1 sections show air down to the sea floor, and the circle on `model_map`
 is sea level stepping through the cells (land < 2 km is hidden at 5 km).
-Fix (src, not done): test air only for `alt > max(topography, 0)`.
+Fixed in src on 2026-12-17 (water tested first). step1_model.jl turns the water cells back into
+air when `OCEAN_LOAD = :top_density`, so step2/3 see the same model as before.
 
 For step2 this is what "ocean as a burden" needs: the rock top of an oceanic
 column is the sea floor and carries the free surface. `ocean_load.jl` reads the
