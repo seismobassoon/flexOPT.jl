@@ -1,0 +1,21 @@
+[23:40:22] flexOPT OPT3 dx=500 cfl=0.5 
+[23:44:56] specfem el=1000 np=1,1
+[00:02:35] specfem el=500 np=4,2
+  FAILED
+[00:25:10] flexOPT OPT3 dx=375 cfl=0.5 
+[00:29:19] flexOPT OPT5 dx=500 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[00:54:05] queue done
+[00:54:10] flexOPT OPT3 dx=500 cfl=0.5 cell-averaged 
+[00:59:49] flexOPT OPT3 dx=375 cfl=0.5 cell-averaged 
+[01:08:04] flexOPT OPT5 dx=500 cfl=0.3 cell-averaged FLEXOPT_PREDICTOR=near27
+[01:36:36] specfem el=500 np=4,2
+[01:40:54] flexOPT OPT3 dx=500 cfl=0.5 harmonic 
+  FAILED
+[01:44:11] flexOPT OPT3 dx=375 cfl=0.5 harmonic 
+[01:46:05] harmonic queue restarted (crash: signal 4 in malloc during GC, recipe set-up)
+[01:46:05] flexOPT OPT3 dx=500 cfl=0.5 harmonic 
+[01:52:47] flexOPT OPT3 dx=375 cfl=0.5 harmonic 
+[02:03:35] harmonic done
+[02:03:38] flexOPT OPT5 dx=500 cfl=0.3 harmonic near27
+[02:32:21] OPT5 harmonic done
+[03:12:28] queue2 done

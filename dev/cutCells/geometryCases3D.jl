@@ -38,8 +38,33 @@ function gc3Ricker(t)
 end
 
 const CASES3D = ("flat3D", "oblique10", "oblique20")
-case3DTheta(case) = case == "flat3D" ? 0.0 : case == "oblique10" ? 10.0 :
+case3DTheta(case) = case in ("flat3D", "layer3D") ? 0.0 : case == "oblique10" ? 10.0 :
     case == "oblique20" ? 20.0 : error("unknown 3-D case $case")
+
+# layer3D (17 Dec 2026, owner: 3-D benchmark with heterogeneity and the free surface): flat3D with a
+# low-velocity layer of thickness GL3.depth over the half-space of GC3 (source in the half-space,
+# receivers in the layer). The interface is a mesh boundary for SPECFEM3D; flexOPT samples the
+# material at the nodes (a node exactly on the interface takes the half-space).
+const GL3 = (depth=4e3, vp=4800.0, vs=2771.0, rho=2500.0)
+"Material (vp, vs, ρ) at height z (m, z ≤ 0 in the solid) for a 3-D case."
+case3DMaterial(case, z) = (case == "layer3D" && z > -GL3.depth) ? (GL3.vp, GL3.vs, GL3.rho) :
+    (GC3.vp, GC3.vs, GC3.rho)
+"""Moduli (ρ, λ, μ) of the node at height z, averaged over the cell [z - dx/2, z + dx/2] (volume
+fraction of the layer, arithmetic mean of ρ, λ and μ); equal to the point values when the cell
+does not contain the interface. ENV FLEXOPT_MATERIAL_POINT=1: point values (node on the interface
+-> half-space)."""
+function case3DModuli(case, z, dx)
+    mod(m) = (m[3], m[3] * (m[1]^2 - 2m[2]^2), m[3] * m[2]^2)
+    (case != "layer3D" || get(ENV, "FLEXOPT_MATERIAL_POINT", "0") == "1") && return mod(case3DMaterial(case, z))
+    f = clamp((z + dx / 2 + GL3.depth) / dx, 0.0, 1.0)          # fraction of the cell above -GL3.depth
+    mL, mH = mod((GL3.vp, GL3.vs, GL3.rho)), mod((GC3.vp, GC3.vs, GC3.rho))
+    # ENV FLEXOPT_MATERIAL_AVG = arithmetic (default) | harmonic: ρ arithmetic, μ and M = λ + 2μ
+    # harmonic (Backus average of a horizontal interface: stresses continuous across it)
+    get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" || return f .* mL .+ (1 - f) .* mH
+    hm(a, b) = 1 / (f / a + (1 - f) / b)
+    μ = hm(mL[3], mH[3]); M = hm(mL[2] + 2mL[3], mH[2] + 2mH[3])
+    (f * mL[1] + (1 - f) * mH[1], M - 2μ, μ)
+end
 case3DAzimuth(case) = GC3.azimuth
 
 "Unit outward normal of the free surface."

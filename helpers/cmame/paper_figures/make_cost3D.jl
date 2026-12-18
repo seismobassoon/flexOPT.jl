@@ -24,17 +24,22 @@ set_theme!(Theme(fontsize=FS, font="Helvetica",
 letter!(fig, pos, s) = Label(fig[pos..., TopLeft()], "($s)"; fontsize=FS + 1, font=:bold,
     padding=(0, 4, 2, 0), halign=:left)
 include(joinpath(ROOT, "dev", "cutCells", "geometryCases3D.jl"))
+# ENV CMAME_CASE3D = flat3D (default, fig_cost3D) | layer3D (fig_cost3D_layer3D)
+const CASE = get(ENV, "CMAME_CASE3D", "flat3D")
+const TABTAG = CASE == "flat3D" ? "" : "_$(CASE)"
 
-table = let lines = readlines(joinpath(ROOT, "helpers", "cmame", "outputs", "cost3D", "cost3D_table.csv"))
+table = let lines = readlines(joinpath(ROOT, "helpers", "cmame", "outputs", "cost3D", "cost3D_table$(TABTAG).csv"))
     hdr = split(lines[1], ",")
     [Dict(zip(hdr, split(l, ","))) for l in lines[2:end]]
 end
 num(r, k) = parse(Float64, r[k])
+# layer3D: the runs with the Backus (harmonic) average of the moduli over the cell of each node
+keepMat(r) = CASE == "layer3D" ? occursin("(harmonic)", r["code"]) : !occursin("(", r["code"])
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
-flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
+flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && keepMat(r) && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
 # 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
 # once per configuration (dev/cutCells/cutRowsDedup.jl)
-opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5"), table)
+opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5") && keepMat(r), table)
 # flexOPT: construction (volume operator, cut-cell geometry and rows) + march, without loading/compilation of the
 # code and the dimensionless recipe (once per equation and scheme); SPECFEM3D: whole run (mesher + solver)
 tot(r) = startswith(r["code"], "flexOPT") ? num(r, "prep_s") + num(r, "march_s") : num(r, "total_s")
@@ -70,15 +75,15 @@ for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (
 end
 
 # wiggles of u_n (raw: one gain per trace, the same for every code; reference peak printed at the right)
-refD = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_flat3D_el500m_np8.jld2"))
-sp2 = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_flat3D_el2000m.jld2"))
+refD = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_$(CASE)_el500m_np8.jld2"))
+sp2 = load(joinpath(ROOT, "dev", "cutCells", "outputs", "references", "specfem3d_$(CASE)_el2000m.jld2"))
 loadRun(f) = (d = load(joinpath(ROOT, "data", "dev", "cutCells", f)); haskey(d, "traces") ? d : first(values(d)))
 flex = [(r, loadRun(r["file"])) for r in flexRows]
 opt5 = [(r, loadRun(r["file"])) for r in opt5Rows]
 function windowEnd(key)
-    g = case3DGrid("flat3D"); s = case3DSource("flat3D")
+    g = case3DGrid(CASE); s = case3DSource(CASE)
     line, i = split(key, "_")
-    r = case3DReceivers("flat3D")[Symbol(line)][parse(Int, i)].r
+    r = case3DReceivers(CASE)[Symbol(line)][parse(Int, i)].r
     mirrors = [[2g.x[1] - r[1], r[2], r[3]], [2g.x[end] - r[1], r[2], r[3]],
                [r[1], 2g.y[1] - r[2], r[3]], [r[1], 2g.y[end] - r[2], r[3]], [r[1], r[2], 2g.z[1] - r[3]]]
     min(GC3.duration, minimum(sqrt(sum(abs2, m .- s)) for m in mirrors) / GC3.vp + gc3Delay() - 1 / gc3Frequency())
@@ -112,6 +117,6 @@ for (j, line) in enumerate(("deep", "shallow"))
 end
 rowsize!(fig.layout, 2, Relative(0.55))
 rowgap!(fig.layout, 6); colgap!(fig.layout, 10)
-save(joinpath(HERE, "fig_cost3D.pdf"), fig; pt_per_unit=1)
-save(joinpath(HERE, "fig_cost3D.png"), fig; px_per_unit=600 / 72)
-println("saved fig_cost3D")
+save(joinpath(HERE, "fig_cost3D$(TABTAG).pdf"), fig; pt_per_unit=1)
+save(joinpath(HERE, "fig_cost3D$(TABTAG).png"), fig; px_per_unit=600 / 72)
+println("saved fig_cost3D$(TABTAG)")

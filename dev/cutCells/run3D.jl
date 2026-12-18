@@ -257,9 +257,17 @@ function run3D(case)
 
     # material (homogeneous, scaled), operators with Cerjan padding
     scale2 = (dt / dx)^2
-    mk(v, n) = fill(v, n)
-    models = [mk(1.0, Nmodel), mk((GC3.vp^2 - 2GC3.vs^2) * scale2, Nmodel), mk(GC3.vs^2 * scale2, Nmodel)]
-    modelsWhole = [mk(1.0, Nwhole), mk((GC3.vp^2 - 2GC3.vs^2) * scale2, Nwhole), mk(GC3.vs^2 * scale2, Nwhole)]
+    # ρ relative to GC3.rho (the source scaling uses GC3.rho: the source is in the half-space),
+    # λ/ρ0 and μ/ρ0 scaled by (Δt/Δx)²; layered for layer3D (case3DMaterial), else homogeneous
+    # (layer3D: moduli averaged over the cell of the node, case3DModuli)
+    function mk(zs, n)
+        mods = [case3DModuli(case, zs[k], dx) for k in 1:n[3]]
+        col(v) = repeat(reshape(v, 1, 1, :), n[1], n[2], 1)
+        [col([m[1] / GC3.rho for m in mods]), col([m[2] / GC3.rho * scale2 for m in mods]),
+         col([m[3] / GC3.rho * scale2 for m in mods])]
+    end
+    models = mk(g.z, Nmodel)
+    modelsWhole = mk(g.zw, Nwhole)
     damping = 3.0 / P^2
     cerjan = CerjanBoundarySpec((P, P, P), (P, P, 0); damping=damping)
     timeMarching = recipe3D["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching
@@ -516,7 +524,9 @@ function run3D(case)
         "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
         "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
-        "predictor" => PREDICTOR3D)
+        "predictor" => PREDICTOR3D,
+        "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
+            "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : "") : "point")
 end
 
 params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" => CUT_SCHEME,
@@ -524,7 +534,8 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
-    (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...)
+    (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
+    (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 
 results3D = Dict{String,Any}()
