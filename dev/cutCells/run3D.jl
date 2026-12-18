@@ -41,6 +41,17 @@ using .flexOPT: CerjanBoundarySpec, BoundaryConditionSet
 const MF3D = get(ENV, "FLEXOPT_MATRIX_FREE", "0") == "1"
 const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
 include(joinpath(@__DIR__, "..", "matrixFree3D", "mfOperator.jl"))
+# 18 Dec 2026: ENV FLEXOPT_GPU = cpu | metal | cuda -> lumped march on a KernelAbstractions device
+# (dev/matrixFree3D/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
+const MFGPU3D = get(ENV, "FLEXOPT_GPU", "")
+const MFGPU_FLOAT3D = get(ENV, "FLEXOPT_GPU_FLOAT", MFGPU3D == "metal" ? "32" : "64")
+include(joinpath(@__DIR__, "..", "matrixFree3D", "mfDevice.jl"))
+if MFGPU3D == "metal"
+    using Metal
+elseif MFGPU3D == "cuda"
+    using CUDA
+end
+mfBackend(name) = name == "metal" ? Metal.MetalBackend() : name == "cuda" ? CUDA.CUDABackend() : KA.CPU()
 
 const RUN3D_VERSION = "v1-2026-11-26"
 SMALL3D = "--small" in ARGS
@@ -588,51 +599,62 @@ function run3D(case)
     fvals = zeros(length(srcCols))
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
     iters = zeros(Int, steps); resid = zeros(steps)
-    ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
-    tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
-    t0 = time(); stopped = false; lastStep = steps
-    for nstep in 1:steps
-        for q in eachindex(fvals)
-            fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
+    if MFGPU3D != ""
+        (MF3D && MARCH3D == "lumped" && GUESS3D == "extrap") || error("FLEXOPT_GPU needs FLEXOPT_MATRIX_FREE=1 and the lumped march")
+        gpuT = MFGPU_FLOAT3D == "32" ? Float32 : Float64
+        gpuBackend = mfBackend(MFGPU3D)
+        @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
+        gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
+            corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT)
+        rec = gpu.rec; marchTime = gpu.marchTime
+        @printf("  march %.1f s on %s (%s), device set-up %.1f s\n", marchTime, MFGPU3D, gpuT, gpu.setupTime)
+    else
+        ArT, LrT = TimedOp(ArOp), TimedOp(LrOp)
+        tSolve = 0.0; tRhs = 0.0; PREDICTOR_SECONDS[] = 0.0
+        t0 = time(); stopped = false; lastStep = steps
+        for nstep in 1:steps
+            for q in eachindex(fvals)
+                fvals[q] = sourceScale * srcVals[q] * gc3Ricker((nstep - 3 + slotOf[q]) * dt)
+            end
+            tRhs += @elapsed begin
+                mul!(rhs, LrT, vec(known), -1.0, 0.0)
+                mul!(rhs, Rsrc, fvals, 1.0, 1.0)
+            end
+            tS = time_ns()
+            if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
+                work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
+            end
+            used, rel = MARCH3D == "bicgstab" ?
+                bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
+                richardsonLumped!(ur, ArT, rhs, marchPredictor, work, CORRECTIONS3D;
+                    monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
+            tSolve += (time_ns() - tS) / 1e9
+            iters[nstep] = used; resid[nstep] = rel
+            mul!(u, E, ur)
+            amp = maximum(abs, u)
+            if !isfinite(amp) || amp > 1e8
+                @warn "stopping: blow-up" nstep amp
+                stopped = true; lastStep = nstep - 1; break
+            end
+            known[:, :, 1] .= @view known[:, :, 2]
+            known[:, :, 2] .= reshape(u, NP, NF)
+            for (key, (lps, w)) in recNodes, c in 1:3
+                rec[key][c, nstep+1] = sum(w[q] * u[lps[q] + (c - 1) * NP] for q in eachindex(lps))
+            end
+            if nstep % max(1, steps ÷ 20) == 0
+                el = time() - t0
+                @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  solver it %d res %.1e  (%.0f s, ETA %.0f s)\n",
+                    nstep, steps, nstep * dt, amp, used, resid[nstep], el, el / nstep * (steps - nstep))
+            end
         end
-        tRhs += @elapsed begin
-            mul!(rhs, LrT, vec(known), -1.0, 0.0)
-            mul!(rhs, Rsrc, fvals, 1.0, 1.0)
-        end
-        tS = time_ns()
-        if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
-            work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
-        end
-        used, rel = MARCH3D == "bicgstab" ?
-            bicgstabLumped!(ur, ArT, rhs, predictor, work; tol=pc3D.tolerance, maxit=pc3D.maxIterations) :
-            richardsonLumped!(ur, ArT, rhs, marchPredictor, work, CORRECTIONS3D;
-                monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
-        tSolve += (time_ns() - tS) / 1e9
-        iters[nstep] = used; resid[nstep] = rel
-        mul!(u, E, ur)
-        amp = maximum(abs, u)
-        if !isfinite(amp) || amp > 1e8
-            @warn "stopping: blow-up" nstep amp
-            stopped = true; lastStep = nstep - 1; break
-        end
-        known[:, :, 1] .= @view known[:, :, 2]
-        known[:, :, 2] .= reshape(u, NP, NF)
-        for (key, (lps, w)) in recNodes, c in 1:3
-            rec[key][c, nstep+1] = sum(w[q] * u[lps[q] + (c - 1) * NP] for q in eachindex(lps))
-        end
-        if nstep % max(1, steps ÷ 20) == 0
-            el = time() - t0
-            @printf("  step %5d / %d  t = %.2f s  max|u| %.2e  solver it %d res %.1e  (%.0f s, ETA %.0f s)\n",
-                nstep, steps, nstep * dt, amp, used, resid[nstep], el, el / nstep * (steps - nstep))
-        end
+        stopped && error("propagation stopped early (blow-up) for $case")
+        marchTime = time() - t0
+        @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor %.1f s, vectors %.1f s]\n",
+            marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), PREDICTOR_SECONDS[],
+            tSolve - ArT.seconds - PREDICTOR_SECONDS[])
+        @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
+            tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     end
-    stopped && error("propagation stopped early (blow-up) for $case")
-    marchTime = time() - t0
-    @printf("  march %.1f s = BiCGStab %.1f s [Ar products %.1f s (%d, %.2f ms each), predictor %.1f s, vectors %.1f s]\n",
-        marchTime, tSolve, ArT.seconds, ArT.calls, 1e3 * ArT.seconds / max(ArT.calls, 1), PREDICTOR_SECONDS[],
-        tSolve - ArT.seconds - PREDICTOR_SECONDS[])
-    @printf("        + right-hand side %.1f s [Lr products %.1f s (%.2f ms each)] + rest of the step %.1f s\n",
-        tRhs, LrT.seconds, 1e3 * LrT.seconds / max(LrT.calls, 1), marchTime - tSolve - tRhs)
     traces = Dict{String,Any}()
     for line in (:deep, :shallow), (ir, p) in enumerate(receivers[line])
         haskey(rec, "$(line)_$(ir)") || continue
@@ -658,6 +680,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
+    (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(MFGPU_FLOAT3D)",) : ())...,
     (MF3D ? ("operator" => MF_CERJAN_VOLUME ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
     (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")

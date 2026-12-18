@@ -29,3 +29,27 @@ first return from the model box faces, so the published errors are not affected.
 
 **Open.** Geometry (CutCellGeometry) time; the predictor products (near27, sparse) now cost as
 much as the A_r products; a GPU version of the stencil loop.
+
+## Device march (mfDevice.jl, 18 Dec 2026 night)
+`FLEXOPT_GPU = cpu | metal | cuda` (with `FLEXOPT_MATRIX_FREE=1`, lumped march, extrapolated
+start), `FLEXOPT_GPU_FLOAT = 32 | 64` (Metal: 32 only). The whole march runs on the device:
+stencil kernel (A_r, L_r: one thread per material node, 125 points × 3 × 3 per level), CSR kernel
+(E, cut/aggregated rows, near27, source, receivers), 3×3 block kernel (predictors). Per step only
+the source values go up and the 54 receiver values come back.
+* tiny OPT5: KA CPU backend Float64 = threaded CPU march to 2e-15; Metal Float32: 3e-6.
+* flat3D OPT5 500 m: Metal Float32 march 12.6 s (CPU 8 threads 29 s), traces 2.4e-5 from Float64.
+
+**For CSCS (GH200, CUDA).** Add CUDA.jl to the environment there (`] add CUDA`; not in this
+Project.toml, untested here), run with `FLEXOPT_GPU=cuda FLEXOPT_GPU_FLOAT=64`. Indices are Int32
+(fine up to ~3.5e8 grid points). Still on the host: geometry, cut rows, stencils, predictors
+set-up (construction); one GPU, no MPI. Next: near27 as a 27-point stencil (it is CSR now),
+shared-memory tiling of the stencil kernel, domain decomposition for several GPUs.
+
+**Cerjan (explained).** `CerjanBoundarySpec(...; kind=:velocity)` (run3D.jl) puts no weight in the
+operator: src/numSolvers applies a velocity sponge in its own marchers (`prepared.sponge`),
+which the march of run3D.jl (assembled or matrix-free) never calls; run3D.jl weights only the
+cut rows. So the 3-D runs have no absorbing layer (published errors unaffected: windows end before
+the first return). Fix in dev/: apply `applyVelocitySponge!` after each step and drop the cut-row
+weights — to do.
+* flat3D OPT5 375 m (tricubic receivers): Metal Float32 march 23.7 s (CPU 8 threads 42 s), traces
+  1.6e-5 from Float64, errors vs SPECFEM3D unchanged (0.37 / 0.25 %), peak memory 18 GB.
