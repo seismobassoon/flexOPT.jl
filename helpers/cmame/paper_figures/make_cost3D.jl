@@ -35,8 +35,9 @@ end
 num(r, k) = parse(Float64, r[k])
 # layer3D: the runs with the Backus (harmonic) average of the moduli over the cell of each node
 # 18 Dec 2026: layer3D redone with the matrix-free operators and the march on the GPU (Metal, Float32)
-keepMat(r) = CASE == "layer3D" ? occursin("(harmonic) [matrix-free/metal]", r["code"]) : !occursin("(", r["code"]) && !occursin("[", r["code"])
-const DEVLAB = CASE == "layer3D" ? "matrix-free, GPU march" : "8 threads"
+# 18 Dec 2026 (morning): flat3D too, with the velocity sponge (cost3DAnalysis drops the older matrix-free runs)
+keepMat(r) = occursin("[matrix-free/metal]", r["code"]) && (CASE == "layer3D" ? occursin("(harmonic)", r["code"]) : !occursin("(", r["code"]))
+const DEVLAB = "matrix-free, GPU march"
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
 flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && keepMat(r) && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
 # 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
@@ -73,9 +74,8 @@ for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (
     ref = only(filter(r -> r["resolution"] == "element 0.5 km", table))
     vlines!(ax, [num(ref, col)]; color=:black, linestyle=:dash, linewidth=0.8, label="reference SPECFEM3D 0.5 km, 8 MPI")
     j == 2 && Legend(fig[0, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2, framevisible=false)
-    j == 1 && xlims!(ax, CASE == "layer3D" ? 60 : 60, 8e3)
     # 18 Dec 2026: layer3D flexOPT runs are matrix-free with the march on the GPU (fast: OPT3 500 m in 38 s)
-    CASE == "layer3D" && xlims!(ax, j == 1 ? 20 : 2, 1.5e4)
+    xlims!(ax, j == 1 ? 15 : 2, 1.5e4)
     letter!(fig, (1, j), 'a' + j - 1)
 end
 

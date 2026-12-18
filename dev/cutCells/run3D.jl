@@ -40,6 +40,13 @@ using .flexOPT: CerjanBoundarySpec, BoundaryConditionSet
 # matrix-free products with the assembled ones
 const MF3D = get(ENV, "FLEXOPT_MATRIX_FREE", "0") == "1"
 const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
+# 18 Dec 2026 (owner: OK): the Cerjan padding is a VELOCITY sponge (CerjanBoundarySpec kind=:velocity,
+# applied by src's marchers, which this script does not use). FLEXOPT_SPONGE = velocity (default):
+# u^{n+1} ← u^n + G (u^{n+1} − u^n) on the padding nodes after every step (G = exp(−d·dist²), as
+# flexOPT.velocitySponge), no weight in any row. FLEXOPT_SPONGE = rows: the runs before 18 Dec (weights
+# exp(−d·dist²) on the past-time columns of the cut rows only, i.e. practically no absorption).
+const SPONGE3D = get(ENV, "FLEXOPT_SPONGE", "velocity")
+SPONGE3D in ("velocity", "rows") || error("FLEXOPT_SPONGE = velocity | rows")
 include(joinpath(@__DIR__, "..", "matrixFree3D", "mfOperator.jl"))
 # 18 Dec 2026: ENV FLEXOPT_GPU = cpu | metal | cuda -> lumped march on a KernelAbstractions device
 # (dev/matrixFree3D/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
@@ -377,7 +384,8 @@ function run3D(case)
         @printf("  ROWS CHECK: same rows %s, max |Δ| %.3e (max entry %.3e), %.0f s vs cached\n", same, worst, scale, tNew)
         flush(stdout)
     end
-    tRows = @elapsed rows = if isfile(rowsFile)
+    # FLEXOPT_ROWS_CACHE=0: recompute the rows (construction times) even if they are on disk
+    tRows = @elapsed rows = if isfile(rowsFile) && get(ENV, "FLEXOPT_ROWS_CACHE", "1") == "1"
         println("  cut-cell rows loaded from ", rowsFile); JLD2.load(rowsFile, "rows")
     else
         r = computeRows()
@@ -387,7 +395,7 @@ function run3D(case)
     CIw = CartesianIndices(Nwhole)
     one3, Nm = CartesianIndex(1, 1, 1), CartesianIndex(Nmodel)
     nWeighted = 0
-    for (row, entries) in rows.L
+    SPONGE3D == "rows" && for (row, entries) in rows.L
         for k in eachindex(entries)
             col, v = entries[k]
             Im = CIw[(col - 1) % NP + 1] - padLower
@@ -402,7 +410,7 @@ function run3D(case)
             stubMF = mfPreparedStub(Nwhole)
             stMF, levelOfMF = mfStencils(scheme3D, modelsWhole, Nwhole, stubMF)
             solidPtsMF, EMF = mfCondensation(solid, aggregation, Nwhole, NF)
-            wCMF = mfCerjanWeights(Nwhole, padLower, Nmodel, damping)
+            wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
             mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF)
             mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
         end
@@ -594,7 +602,14 @@ function run3D(case)
     steps = ceil(Int, size3D.duration / dt)
     known = zeros(NP, NF, 2)
     nr = Ns * NF
-    ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF)
+    ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); u = zeros(NP * NF); urPrev = zeros(nr)
+    # velocity sponge on the condensed unknowns (field-major: k + Ns (f − 1))
+    spongeR = let sp = flexOPT.velocitySponge(cerjan, Tuple(Nwhole))
+        red = zeros(Int, NP); red[solidPts] .= 1:Ns
+        keep = [i for i in eachindex(sp.idx) if red[sp.idx[i]] > 0]
+        SPONGE3D == "velocity" ? (idx=red[sp.idx[keep]], G=sp.G[keep]) : (idx=Int[], G=Float64[])
+    end
+    @printf("  sponge: %s, %d condensed padding nodes\n", SPONGE3D, length(spongeR.idx))
     work = (r=zeros(nr), rhat=zeros(nr), p=zeros(nr), v=zeros(nr), s=zeros(nr), t=zeros(nr), y=zeros(nr), z=zeros(nr))
     fvals = zeros(length(srcCols))
     rec = Dict(k => zeros(3, steps + 1) for k in keys(recNodes))
@@ -605,7 +620,8 @@ function run3D(case)
         gpuBackend = mfBackend(MFGPU3D)
         @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
         gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
-            corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT)
+            corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
+            sponge=spongeR)
         rec = gpu.rec; marchTime = gpu.marchTime
         @printf("  march %.1f s on %s (%s), device set-up %.1f s\n", marchTime, MFGPU3D, gpuT, gpu.setupTime)
     else
@@ -621,6 +637,7 @@ function run3D(case)
                 mul!(rhs, Rsrc, fvals, 1.0, 1.0)
             end
             tS = time_ns()
+            urPrev .= ur
             if MARCH3D == "lumped" && GUESS3D == "extrap"     # ur ← 2u^n - u^(n-1), urm1 ← u^n
                 work.p .= ur; ur .= 2 .* ur .- urm1; urm1 .= work.p
             end
@@ -630,6 +647,10 @@ function run3D(case)
                     monitor=nstep % max(1, steps ÷ 20) == 0, guess=GUESS3D == "extrap")
             tSolve += (time_ns() - tS) / 1e9
             iters[nstep] = used; resid[nstep] = rel
+            @inbounds for f in 1:NF, (q, k) in enumerate(spongeR.idx)
+                j = k + (f - 1) * Ns
+                ur[j] = urPrev[j] + spongeR.G[q] * (ur[j] - urPrev[j])
+            end
             mul!(u, E, ur)
             amp = maximum(abs, u)
             if !isfinite(amp) || amp > 1e8
@@ -668,7 +689,7 @@ function run3D(case)
         "marchTime" => marchTime, "rowsTime" => tRows, "spmv" => spmv, "wholeShape" => Nwhole,
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
         "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
-        "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D,
+        "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D, "sponge" => SPONGE3D,
         "mfSetupTime" => (MF3D ? tMF : 0.0) + (MFGPU3D != "" ? gpu.setupTime : 0.0),
         "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
             "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : "") : "point")
@@ -681,6 +702,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
+    (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : ())...,
     (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(MFGPU_FLOAT3D)",) : ())...,
     (MF3D ? ("operator" => MF_CERJAN_VOLUME ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
     (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)

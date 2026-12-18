@@ -108,11 +108,14 @@ function main()
         d = haskey(d, "traces") ? d : first(values(d))
         (d isa AbstractDict && haskey(d, "volumeTime") && get(d, "case", "") == CASE) || continue
         prod(d["wholeShape"]) < 50_000 && continue        # --tiny / --small test boxes
+        # 18 Dec 2026: matrix-free runs before the velocity sponge (no absorption) are superseded
+        get(d, "matrixFree", false) && get(d, "sponge", "rows") != "velocity" && continue
         dx = d["dx"]; dt = d["dt"]; cfl = 6000 * dt / dx
         # 17 Dec 2026: OPT5 runs (near27 predictor) store "scheme"; the first one did not (file name)
         scheme = get(d, "scheme", f == "run3D_2e50d9e0.jld2" ? "OPT5" : "OPT3")
         prefix = scheme == "OPT5" ? "opt5" : "flex"
-        lg = CASE == "flat3D" ? joinpath(OUT, @sprintf("%s_dx%d_cfl%s.log", prefix, round(Int, dx), string(round(cfl; digits=3)))) :
+        lg = CASE == "flat3D" ? joinpath(OUT, @sprintf("%s_dx%d_cfl%s%s.log", prefix, round(Int, dx), string(round(cfl; digits=3)),
+                get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : "")) :
             joinpath(OUT, @sprintf("%s_%s_dx%d_cfl%s%s%s.log", CASE, scheme, round(Int, dx), string(round(cfl; digits=3)),
                 get(d, "material", "point") == "cellAverage" ? "_avg" : get(d, "material", "point") == "cellAverageHarmonic" ? "_harm" : "",
                 get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : ""))
