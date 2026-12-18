@@ -55,15 +55,18 @@ for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (
     ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab, ylabel=j == 1 ? "rel. L2 error" : "")
     scatterlines!(ax, [col == "total_s" ? tot(r) : num(r, col) for r in flexRows], err.(flexRows); color=GREEN, marker=:circle,
         label="flexOPT OPT3 cut-cell, $(DEVLAB)")
-    for r in flexRows
-        text!(ax, col == "total_s" ? tot(r) : num(r, col), err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
+    for (k, r) in enumerate(flexRows)
+        1 < k < length(flexRows) && continue
+        text!(ax, col == "total_s" ? tot(r) : num(r, col), err(r); text="$(round(Int, num(r, "h_m"))) m ", fontsize=FS - 1,
+            align=k == 1 ? (:right, :center) : (:left, :bottom))
     end
     o5 = sort(opt5Rows; by=r -> -num(r, "h_m"))
     scatterlines!(ax, [col == "total_s" ? tot(r) : num(r, col) for r in o5], err.(o5); color=ORANGE, marker=:diamond,
         markersize=7, label="flexOPT OPT5 cut-cell, $(DEVLAB)")
-    for r in o5
+    for (k, r) in enumerate(o5)
         x = col == "total_s" ? tot(r) : num(r, col)
-        text!(ax, x, err(r); text=" $(round(Int, num(r, "h_m"))) m", fontsize=FS - 1, align=(:left, :center))
+        text!(ax, x, err(r); text="$(round(Int, num(r, "h_m"))) m", fontsize=FS - 1,
+            align=k == 1 ? (:right, :top) : (:left, :bottom))
     end
     scatterlines!(ax, [num(r, col) for r in specRows], err.(specRows); color=:gray35, marker=:rect,
         label="SPECFEM3D (NGLL 5), 1 core")
@@ -75,7 +78,7 @@ for (j, (col, xlab)) in enumerate((("total_s", "construction + march wall time (
     vlines!(ax, [num(ref, col)]; color=:black, linestyle=:dash, linewidth=0.8, label="reference SPECFEM3D 0.5 km, 8 MPI")
     j == 2 && Legend(fig[0, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2, framevisible=false)
     # 18 Dec 2026: layer3D flexOPT runs are matrix-free with the march on the GPU (fast: OPT3 500 m in 38 s)
-    xlims!(ax, j == 1 ? 15 : 2, 1.5e4)
+    xlims!(ax, j == 1 ? 5 : 0.5, 1.5e4); ylims!(ax, 5e-6, 0.08)
     letter!(fig, (1, j), 'a' + j - 1)
 end
 
@@ -107,7 +110,7 @@ for (j, line) in enumerate(("deep", "shallow"))
             label=i == 1 ? "SPECFEM3D 2 km" : nothing)
         for (k, (r, d)) in enumerate(flex)
             lines!(ax, d["times"], i .- gain .* d["traces"][key].un; color=GREEN, linewidth=0.9,
-                linestyle=k == 1 ? :dash : :solid,
+                linestyle=k == length(flex) ? :solid : (k == 1 ? :dash : :dot),
                 label=i == 1 ? "flexOPT OPT3 $(round(Int, num(r, "h_m"))) m" : nothing)
         end
         for (k, (r, d)) in enumerate(sort(opt5; by=t -> -num(t[1], "h_m")))
@@ -118,7 +121,7 @@ for (j, line) in enumerate(("deep", "shallow"))
         scatter!(ax, [windowEnd(key)], [i]; marker=:vline, markersize=8, color=:gray30)
     end
     xlims!(ax, 0, GC3.duration)
-    j == 1 && Legend(fig[3, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=2)
+    j == 1 && Legend(fig[3, 1:2], ax; orientation=:horizontal, tellwidth=false, nbanks=3, framevisible=false)
     letter!(fig, (2, j), 'c' + j - 1)
 end
 rowsize!(fig.layout, 2, Relative(0.55))

@@ -1,0 +1,479 @@
+\section{Theory}
+In this section, we describe the general framework of optimally accurate operators for partial differential equations. We first introduce the notation and terminology, then we describe the discretisation and the Taylor expansion of the continuous field and material coefficients. We then introduce the B-spline basis functions, which are used to define the optimally accurate operators. Finally, we present the optimally accurate operators for partial differential equations. 
+In the following sections, we show the applications of the optimally accurate operators for the wave equation and the Poisson equation, with more concrete expressions. 
+The reader can skip to the examples if the generalised expression below is too abstract.
+\subsection{Preparatory notation and terminology}
+In this section we define the notation and terminology used in the following sections. We consider a linear or linearised partial differential equation of a strong formulation:
+\begin{equation}
+    \mathcal{L}_{ji} u_i (\mathbf{y}) - \mathcal{F}_{jk} f_k (\mathbf{y}) =0 \ \ \mathrm{for} \ \ (i,j) \in \{ 1,2,\cdots,M \} \times  \{ 1,2,\cdots,M \}, \ \ \mathbf{y} \in \Omega \subseteq \mathbb{R}^N,
+    \label{eq:strongForm}
+\end{equation}
+and boundary/initial conditions:
+\begin{equation}
+\mathcal{B}_{ji} u_i (\mathbf{y}) = 0 \ \ \mathrm{for}\ \ (i,j) \in \{ 1,2,\cdots,M \} \times \{ 1,2,\cdots,M \}, \ \ \mathbf{y} \in \partial \Omega \subseteq \mathbb{R}^{N-1},
+\label{eq:boundaryConditionStrongForm}
+\end{equation}
+with $u_i \in U$ the $i$-th component of unknown field with $U$ a real number or complex number space, $\mathcal{L}_{ji}$ and $\mathcal{B}_{ji}$ partial differential operators, with the $j$-th component of excitation, with a partial differential operator $\mathcal{F}_{jk}$ applied to a certain source term $f_k$. $M$ is the dimension of $u_i$, which are the independent components of the field.
+While there is no constrains on the form of $\mathcal{F}$, $\mathcal{L}$ should be a square-matrix $M\times M$operator, if the system requires a single unique solution.
+$u_i$ and $f_k$ are function of position $\mathbf{y}$ defined on the $N$-dimensional space-time domain  $\Omega$, i.e. $N$ is usually less than or equal to four, (or some other domains such as Fourier domains or spherical harmonic basis domains) and hence $\mathbf{y} \in \Omega \subseteq \mathbb{R}^N$. 
+
+Here we also define a indicator function in $N$ dimension which has the same sign as a delta function but no infinity value:
+\begin{equation}
+1_{\mathbf{x}} (\mathbf{y})  =
+\left \{ 
+  \begin{array}{l}
+    1 \ \textrm{if} \ \mathbf{y}=\mathbf{x} \\
+    0 \ \textrm{otherwise}
+  \end{array}
+\right .
+,
+\ \textrm{for} \ \mathbf{y}, \mathbf{x} \in \mathbb{R}^N .
+\end{equation}
+
+
+\subsubsection{Locally Cartesian coordinates}
+Throughout this paper we assume that $\mathbf{y}$ is locally Cartesian, in the domain related to space and/or time, (as is the case for spherical harmonics for example):
+\begin{equation}
+\frac{\partial}{\partial y_n} \mathbf{y} = \mathbf{e}_n \ \ \ \textrm{for} \ \ \ n \in \{ 1,2,\cdots,N \}, \forall \mathbf{y} \in \Omega,
+\label{eq:localCartesian}
+\end{equation}
+with $\mathbf{e}_{n}$ a unit vector in $n$-th direction.
+The components $i$ and $k$ can be the different types of measurements, such as three components of ground motion and six components of double couple sources in seismology, three-dimensional compornents of particle velocity and pressure field in fluid dynamics (or their dimension-reduced versions), respectively. The Einstein summation convention for repeated subscripts is implicitely used throughout this paper.
+
+
+
+\subsubsection{Partial derivatives and antiderivatives}
+In order to simplify the expression of partial derivatives of any function $\psi$ defined on $\Omega$, we define:
+\begin{equation}
+\psi^{(\mathbf{n})}(\mathbf{y})= \psi^{(n_1,n_2,\cdots,n_N)}(\mathbf{y}) \triangleq \partial_{\mathbf{y}}^{\mathbf{n}} \psi(\mathbf{y})= \frac{\partial ^{n_1+n_2+\cdots+n_N}}{\partial y_1^{n_1} \partial y_2^{n_2} \cdots \partial y_N^{n_N}} \psi(\mathbf{y}) \ \ \  \textrm{for} \ \ \  \mathbf{n} \in \mathbb{Z}^N_{\ge 0},
+\end{equation}
+while we define the partial antiderivatives (primitive), if they exist, as:
+\begin{eqnarray}
+&&\psi^{(\mathbf{n}-\mathbf{m})}(\mathbf{y})= \psi^{(n_1-m_1,n_2-m_2,\cdots,n_N-m_N)}(\mathbf{y}) \triangleq \partial_{\mathbf{y}}^{\mathbf{n}-\mathbf{m}}\psi(\mathbf{y})\nonumber \\
+&=& \underbrace{\int dy_1 \cdots \int dy_1}_{m_1 \ \textrm{times}} 
+\cdots
+\underbrace{\int dy_N \cdots \int dy_N}_{m_N \ \textrm{times}}
+\psi^{(n_1,n_2,\cdots,n_N)}(\mathbf{y})  \\
+&& \textrm{for} \ \ \  n_1,\cdots,n_N \in \mathbb{Z}_{\ge 0} \ \ \ \textrm{and} \ \ \ m_1,\cdots,m_N \in \mathbb{Z}_{\ge 0}.
+\end{eqnarray}
+We use these expressions to express the continuous field and material coefficients, using Taylor expansion polynomials, in the vicinity of a set of discretised points.
+It is important to extend the definition of the partial antiderivatives to negative integers with the antiderivatives, even though the analytical expression of the antiderivatives is not always possible, since some governing equations such as viscoelastic wave equations require a memory variable in time, which necessitates the time integral over the past history of the field.
+
+Likewise, due to the local Cartesian assumption~\ref{eq:localCartesian}, we allow us to use the partial derivatives and antiderivatives for a function $\psi(y_{n})$ of one component $y_{n^\prime}$ as:
+\begin{equation}
+  \psi^{(n)}(y_{n^\prime}) \triangleq \frac{\partial^n}{\partial y_{n^\prime}^n} \psi(y_{n^\prime}) \ \ \ \textrm{and} \ \ \ \psi^{(n-m)}(y_{n^\prime}) \triangleq \int dy_{n^\prime}^m \psi^{(n)}(y_{n^\prime}).
+\end{equation}
+
+\subsubsection{Analytical linear partial differential operators}
+If the partial differential operator $\mathcal{L}_{ji}$ is quasi-linear, we can write:
+\begin{eqnarray}
+  \mathcal{L}_{ji} &=& \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N}\sum_{\mathbf{n}\in \mathbb{Z}^N} \left [\partial^{\mathbf{n}^\prime}_{\mathbf{y}}\alpha_{\mathbf{n}^\prime \mathbf{n}ji} \right ] \partial^{\mathbf{n}}_{\mathbf{y}}  \\
+  &\triangleq& \sum_{n^\prime_1=-\infty}^\infty \cdots \sum_{n^\prime_N=-\infty}^\infty
+  \sum_{n_1=-\infty}^\infty \cdots \sum_{n_N=-\infty}^\infty
+  \frac{\partial ^{n^\prime_1+\cdots+n^\prime_N}}{\partial y_1^{n^\prime_1} \cdots \partial y_N^{n^\prime_N}}
+  \alpha_{n^\prime_1 \cdots n^\prime_N n_1 \cdots n_N ji}(\mathbf{y})
+\frac{\partial ^{n_1+\cdots+n_N}}{\partial y_1^{n_1}  \cdots \partial y_N^{n_N}}, \nonumber 
+\end{eqnarray}
+where the coefficients $\alpha$ are functions defined in the domain $\Omega$. 
+They are related to material properties like density, elastic moduli, viscosity, etc. We call $\alpha$ that are constant as \textit{constant material coefficient} and $\alpha$ that are functions of $\mathbf{y}$ as \textit{variable material coefficient}. 
+In some community such as seismology, constant coefficient media are called homogeneous whereas variable coefficient media are heterogeneous. 
+We allow the coefficients to be the derivatives and antiderivatives of the material coefficients, since the material coefficients can be coupled to the (anti)derivatives of the field, which can cause a product of the (anti)derivatives of the field and the (anti)derivatives of the material coefficients.
+The excitation operator $\mathcal{F}_{jk}$ and the boundary operator $\mathcal{B}_{ji}$ can be written in the same way as $\mathcal{L}_{ji}$:
+\begin{equation}
+  \mathcal{B}_{ji} = \sum_{\mathbf{n}^\prime\in \mathbb{Z}^N}\sum_{\mathbf{n}\in \mathbb{Z}^N}\left [\partial^{\mathbf{n}^\prime}_{\mathbf{y}}\beta_{\mathbf{n}^\prime\mathbf{n}ji} \right ] \partial^{\mathbf{n}}_{\mathbf{y}},
+\end{equation}
+and
+\begin{equation}
+  \mathcal{F}_{jk} = \sum_{\mathbf{n}^\prime\in \mathbb{Z}^N}\sum_{\mathbf{n}\in \mathbb{Z}^N}\left [\partial^{\mathbf{n}^\prime}_{\mathbf{y}}\gamma_{\mathbf{n}^\prime\mathbf{n}jk} \right ] \partial^{\mathbf{n}}_{\mathbf{y}}.
+\end{equation}
+
+
+\subsubsection{Discretisation and Taylor expansion}
+We evaluate any function $\psi$, such as the field $u_i$, the source term $f_k$ and the material coefficients $\alpha$, at a discretised nodet:
+\begin{equation}
+\mathbf{y}_{\pmb{\nu}} = \mathbf{y}_\mathbf{0}+ \sum_{n^\prime=1}^N  \nu_{n^\prime} \Delta y_{n^\prime} \mathbf{e}_{n^\prime}  \ \ \ \textrm{for} \ \ \ \pmb{\nu} \in \mathbf{O} \subset \mathbb{Z}^N,
+\end{equation}
+where $\mathbf{y}_\mathbf{0}$ the centre (or reference) of the coordinates. $\Delta y_{n^\prime}$ denotes the interval, constant for the simplicity throughout this paper, but it can be variable. $\mathbf{O}$ is the set of indices of the discretised points, with a total number of $|\mathbf{O}|$. For the sake of simplicity, we consider a `Cartesian box' where we have $\mathbf{O} = \{ \nu_{1l}, \nu_{1l}+1, \cdots, \nu_{1r}-1, \nu_{1r} \} \times \cdots \times \{ \nu_{Nl}, \nu_{Nl}+1, \cdots, \nu_{Nr}-1, \nu_{Nr} \} $ and thus $|\mathbf{O}|=(\nu_{1l}-\nu_{1r}+1)\cdots (\nu_{Nr}-\nu_{Nr}+1)$.
+
+%\textcolor{red}{BE CAREFUL, 23/03/2025, I am changing n and l!! Due to the incompatibility with $\alpha$, I start here and will put till where I changed}
+
+In order to simplify the expression of the function and their derivatives and antiderivatives, we use  $[ \ ]$ instead of $( \ )$ to denote the discretised values:
+\begin{equation}
+\psi[\pmb{\nu}] \triangleq \psi(\mathbf{y}_{\pmb{\nu}}) \ \ \ \textrm{and} \ \ \ \psi^{(\mathbf{l})}[{\pmb{\nu}}] \triangleq \psi^{(\mathbf{l})}(\mathbf{y}_{\pmb{\nu}}) \ \ \ \textrm{for} \ \ \ \mathbf{l} \in \mathbb{Z}^N.
+\end{equation}
+We then propose the Taylor expansion of the function $\psi$ around the point $\mathbf{y}_{\pmb{\nu}}$:
+\begin{eqnarray}
+\psi(\mathbf{y}) 
+&=& \sum_{l_1=0}^\infty \cdots \sum_{l_N=0}^\infty \frac{\left( y_1 - y_{\nu_1} \right)^{l_1} \cdots \left( y_N - y_{\nu_N} \right)^{l_N}}{l_1!\cdots l_N!} \psi^{(l_1,\cdots,l_N)}[\pmb{\nu}]\nonumber \\
+&=& \sum_{\mathbf{l}\in \mathbb{Z}^N_{\ge 0}} \psi^{(\mathbf{l})}[\pmb{\nu}] K_\mathbf{l} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}}) ,
+\label{eq:Taylor}
+\end{eqnarray}
+if we define the kernel function $K_\mathbf{l}$ as:
+\begin{equation}
+K_\mathbf{l} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}}) \triangleq \frac{\left( y_1 - y_{\nu_1} \right)^{l_1} \left( y_2 - y_{\nu 2} \right)^{l_2} \cdots \left( y_N - y_{\nu_N} \right)^{l_N}}{l_1!l_2!\cdots l_N!}.
+\end{equation}
+$\psi^{(\mathbf{l})}[\pmb{\nu}]$ being coefficients, we are able to approximate the function $\psi$ in the vicinity of the point $\mathbf{y}_{\pmb{\nu}}$ by using the truncated version of equation~\ref{eq:Taylor}, if needed.
+
+Since this localised polynomial expansion is derivable, we can evaluate the partial derivatives as follows:
+\begin{equation}
+ \psi^{(n_1, \cdots, n_N)}(\mathbf{y})=\sum_{l_1=n_1}^\infty \cdots \sum_{l_N=n_N}^\infty  \frac{\left( y_1 - y_{\nu_1} \right)^{l_1-n_1}  \cdots \left( y_N - y_{\nu_N} \right)^{l_N-n_N}}{(l_1-n_1)!\cdots(l_N-n_N)!} \psi^{(l_1,\cdots,l_N)}[\pmb{\nu}],
+ \label{eq:partialderivativesTaylor}
+\end{equation}
+with $n_1,\cdots,n_N$ positive integer or zero, for the time being.
+However, as equation~\ref{eq:partialderivativesTaylor} is continuous (and thus integrable), we can let $n_1, \cdots, n_N$ to be any integers, including negative values, and we can extend the expression for the mixed derivatives and antiderivatives as follows:
+%\begin{equation}
+%  \psi^{(\mathbf{l})}(\mathbf{y})=\sum_{n_1=\max(0,l_1)}^\infty \cdots \sum_{n_N=\max(0,l_N)}^\infty  \frac{\left( y_1 - y_{\nu_1} \right)^{n_1-l_1}  \cdots \left( y_N - y_{\nu_N} \right)^{n_N-l_N}}{(n_1-l_1)!\cdots(n_N-l_N)!} \psi^{(\mathbf{n})}[\pmb{\nu}].
+%\end{equation}
+%or
+\begin{equation}
+  \psi^{(\mathbf{n})}(\mathbf{y}) = \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}_{\ge 0}} \psi^{(\mathbf{l})}[\pmb{\nu}] K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}}) ,
+  \label{eq:compactTaylor}
+\end{equation}
+since we are able to propose antiderivative values of the function $\psi$ at the point $\mathbf{y}_{\pmb{\nu}}$ by setting the constant of integration to zero.
+
+\subsubsection{Interpolated Taylor expansion}
+\label{section:interpolatedTaylorExpansion}
+Since the Taylor expansion (equation~\ref{eq:compactTaylor}) is based on the one-point derivatives, the derivatives $\psi^{(\mathbf{l})}[{\pmb \nu}]$ suffer from its bias when the distance 
+$|\mathbf{y}-\mathbf{y}_{\pmb{\nu}}|$ becomes large. For this reason we propose to use weighting function to interpolate derivatives:
+\begin{equation}
+  \psi^{(\mathbf{n})}(\mathbf{y}) = \sum_{\pmb{\mu}}\sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}_{\ge 0}} Y_{\pmb{\mu}} (\mathbf{y})\psi^{(\mathbf{l})}[\pmb{\mu}] K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\mu}}) ,
+  \label{eq:compactTaylorWeighted}
+\end{equation}
+where $Y_{\pmb{\mu}}$ is a set of weighting functions, of which the sum has to be one at the point of interest $\pmb{y}$. If we use a set of indicator functions as $Y_{{\pmb{\mu}}}=1_{\mathbf{y}_{\pmb{\mu}}}$, the equation is simplified as equation~\ref{eq:compactTaylor}.
+
+
+
+
+\subsubsection{Evaluation of partial derivatives with node values}
+Equation~\ref{eq:Taylor} is used to evaluate the partial derivatives of the field and material coefficients at the discretised points.
+We first formally describe the values on the nodes around the point of interest $\mathbf{y}_{\pmb{\nu}}$ based on the partial derivatives measured at $\mathbf{y}_{\pmb{\nu}+\pmb{\mu}}$:
+\begin{equation}
+  \mathbf{y}_{\pmb{\nu}+\pmb{\mu}+\pmb{\eta}} = \mathbf{y}_{\pmb{\nu}+ \pmb{\mu}}  +\pmb{\eta} \odot \Delta \pmb{y} =\mathbf{y}_{\pmb{\nu}+ \pmb{\mu}}  + \sum_{l=1}^N  \eta_{l} \Delta y_{l} \mathbf{e}_{l}  \ \ \ \textrm{for} \ \ \ \pmb{\mu} \in 
+  \mathbf{L}(\pmb{\nu}) \ \ \ \textrm{and} \ \ \ \pmb{\eta} \in \mathbf{L}(\pmb{\nu})-\pmb{\mu},
+  \end{equation}
+where $\mathbf{L}(\pmb{\nu})+\pmb{\nu}$ is an ensemble of indices  of stencils \textit{available} ($\pmb{\nu}+\mathbf{L}(\pmb{\nu}) \subseteq \mathbf{O}$) to be taken into account in the vicinity of $\pmb{\nu}$ and $\odot$ denotes the Hadamard (piecewise) product.
+%It is also important to prepare the expression for the other points inside, in order to construct the interpolated Taylor expansion (equation~\ref{eq:compactTaylorWeighted}) using the same set of points:
+
+
+
+The total number of points $|\mathbf{L}(\pmb{\nu})|$ is \textit{NOT} necessarily equal to the largest degree of partial derivatives that we need to control. $\mathbf{L}(\pmb{\nu})$ varies as a funciton of $\pmb{\nu}$ due to the topography or discontinuities.
+We propose the Taylor expansion of the function $\psi$ around the point $\mathbf{y}_{\pmb{\nu}}$ using the truncated version of equation~\ref{eq:Taylor}.
+\begin{eqnarray}
+  \psi[ {\pmb{\nu}} +{\pmb{\mu}}+ {\pmb{\eta}}] 
+  %&\simeq& 
+  %\sum_{l_1=0}^{d_1} \cdots \sum_{l_N=0}^{d_N} \frac{\left( \eta_1 \Delta y_1 \right)^{l_1} \cdots \left( \eta_N \Delta y_N \right)^{l_N}}{n_1!\cdots l_N!} \psi^{(l_1,l_2,\cdots,l_N)}[\pmb{\nu} +{\pmb{\mu}}] \nonumber \\
+  &\simeq& \sum_{\mathbf{l}\in \mathbf{D}} \psi^{(\mathbf{l})}[\pmb{\nu}+\pmb{\mu}] K_{\mathbf{l}} (\pmb{\eta} \odot \Delta \pmb{y}) \nonumber \\
+  &&\ \ \ \textrm{for} \ \ \ \pmb{\mu} \in 
+  \mathbf{L}(\pmb{\nu}) \ \ \ \textrm{and} \ \ \ \pmb{\eta} \in \mathbf{L}(\pmb{\nu})-\pmb{\mu}
+  \label{eq:truncatedTaylor}
+  \end{eqnarray}
+  with $\mathbf{D}= \{0,\cdots, d_1 \} \times \cdots \{0,\cdots, d_N\}$ the desired degree of partial derivatives to be controlled.
+  When the number of elements in $\mathbf{D}$ is larger than the number of points to be considered $|\mathbf{L}(\pmb{\nu})|$ this equation is ill-posed, which we use the least-square method to solve the system of equations, by proposing the general inverse of this system of equations.
+The set of equation~\ref{eq:truncatedTaylor} can be expressed in a linear matrix equation for each $\pmb{\nu}$ and $\pmb{\mu}$:
+\begin{equation}
+  \pmb{\Psi}_{;\pmb{\mu},\pmb{\nu}}=\mathbf{T}_{;\pmb{\mu},\pmb{\nu}} \pmb{\Psi}^\prime_{;\pmb{\mu},\pmb{\nu}} \ \ \ \textrm{for} \ \ \ \pmb{\nu} \in \mathbf{O}, \pmb{\mu} \in \mathbf{L}(\pmb{\nu})
+\end{equation}
+with vector elements:
+\begin{equation}
+\Psi_{\pmb{\eta};\pmb{\mu},\pmb{\nu}} =  \psi[ {\pmb{\nu}} +{\pmb{\mu}}+ {\pmb{\eta}}] \ \ \ \textrm{for} \ \ \ \pmb{\nu} \in \mathbf{O}, \pmb{\mu} \in \mathbf{L}(\pmb{\nu}), \pmb{\eta} \in \mathbf{L}(\pmb{\nu}) -\pmb{\mu}
+\end{equation}
+and
+\begin{equation}
+  \Psi^\prime_{\mathbf{l};\pmb{\mu},\pmb{\nu}}= \psi^{(\mathbf{l})}[\pmb{\nu}+\pmb{\mu}]
+\end{equation}
+and elements of a matrix $\mathbf{T}$:
+\begin{equation}
+  T_{\pmb{\eta} \mathbf{l};\pmb{\mu},\pmb{\nu}} = K_{\mathbf{l}} (\pmb{\eta} \odot \Delta \pmb{y}).
+\end{equation}
+This matrix is in general not invertible due to the number of elements being $|\mathbf{L}(\pmb{\nu})| \times |\mathbf{D}|$.
+However, we can propose a pseudo inverse:
+\begin{equation}
+\mathbf{T}_{;\pmb{\mu},\pmb{\nu}}^\dagger = \mathbf{T}_{;\pmb{\mu},\pmb{\nu}}^T \left ( \mathbf{T}_{;\pmb{\mu},\pmb{\nu}}\mathbf{T}_{;\pmb{\mu},\pmb{\nu}}^T\right )^{-1}
+\end{equation}
+in order to obtain:
+\begin{equation}
+\tilde{\pmb{\Psi}}_{;\pmb{\mu},\pmb{\nu}} = \mathbf{T}_{;\pmb{\mu},\pmb{\nu}}^\dagger \pmb{\Psi}_{;\pmb{\mu},\pmb{\nu}}.
+\end{equation}
+We can thus obtain the values of the partial derivatives of the function $\psi$ at the points $\mathbf{y}_{\pmb{\nu}+{\pmb{\eta}}}$, yielding the approximation of the partials at $\pmb{\nu}+\pmb{\nu}$ with $\pmb{\nu}$ the point of interest:
+  \begin{equation}
+    \tilde{\psi}^{(\mathbf{l})}_{;\pmb{\mu},\pmb{\nu}} [\pmb{\nu}+\pmb{\mu}]\simeq \sum_{\pmb{\mu}+\pmb{\eta} \in \mathbf{L}(\pmb{\nu})} C_{\pmb{\mu}+\pmb{\eta};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}  \psi[ {\pmb{\nu}} +\pmb{\mu}+ {\pmb{\eta}}] 
+    \label{eq:inverseTaylor}
+  \end{equation}
+  with the coefficients to reconstruct $\mathbf{l}$-th partials at the point at $\pmb{\nu}+\pmb{\mu}$, distributed at $\pmb{\nu}+\pmb{\mu}+\pmb{\eta}$:
+  \begin{equation}
+    C_{\pmb{\mu}+\pmb{\eta};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}  \triangleq 
+    \left \{ 
+      \begin{array}{l}
+      T^\dagger_{\mathbf{l}\pmb{\eta};\pmb{\mu},\pmb{\nu}} \ \ \textrm{if} \ \ \mathbf{l} \in \mathbf{D},\pmb{\nu} \in \mathbf{O}, \pmb{\mu} \in \mathbf{L}(\pmb{\nu}), \pmb{\eta} \in \mathbf{L}(\pmb{\nu}) -\pmb{\mu} \\
+      0 \ \ \ \textrm{otherwise}
+      \end{array}
+      \right .
+  \end{equation}
+are the elements of the inverse of the matrix of the system of the equations~\ref{eq:truncatedTaylor}, which have only $\Delta \mathbf{y}$ dependence. We indicate the relative coordinates $\pmb{\mu}+\pmb{\eta}$ with respect to $\pmb{\nu}$ instead of $\pmb{\eta}$.
+Apart from the boundary regions in time and space, $L(\pmb{\nu})$ is constant: it is thus possible to store the expression fo these coefficients in a compact manner.
+Throughout this study, we developed a numerical code using Symbolics.jl \cite{Gowda_2021}, which we will present in another technical paper. Due to a slow computation of the inverse of symbolic matrix, these coefficients will be calculated numerically in the real applications, to construct the optimally accurate operators.
+If we use directly these results to solve the strong form of the partial differential equation~\ref{eq:strongForm}, truncated only up to the same order as $|\mathbf{L}(\pmb{\eta})|$, this method is equivalent to a finite-difference method.
+
+Note that we only discuss the collocated stencils in this paper, but the method can be extended to the non-collocated stencils, such as the staggered grid, by extending the expressions above to the different geometry.
+
+
+\subsection{Weak formulation and test functions}
+The strong form of the partial differential equation~\ref{eq:strongForm} is equivalent to the following equation:
+\begin{equation}
+\forall W \in U, \forall \mathbf{y} \in \Omega \Leftrightarrow W\left [ \mathcal{L}_{ji} u_i (\mathbf{y}) - \mathcal{F}_{jk} f_k (\mathbf{y}) \right ]  =0,
+\label{eq:weakForm}
+\end{equation} 
+and the boundary conditions:
+\begin{equation}
+  \forall W \in U, \forall \mathbf{y} \in \partial \Omega \Leftrightarrow W\left [ \mathcal{B}_{ji} u_i (\mathbf{y}) \right ]  =0.
+\end{equation}
+If we propose a bilinear form for a \textit{test} function $W\in U$ as follows:
+\begin{equation}
+  \int_\Omega \diff[N]{\mathbf{y}} W(\mathbf{y}) \left [ \mathcal{L}_{ji} u_i (\mathbf{y}) - \mathcal{F}_{jk} f_k (\mathbf{y}) \right ] 
+  + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}} W(\mathbf{y})\left [ \mathcal{B}_{ji} u_i (\mathbf{y}) \right ]  =0,
+  \label{eq:weakFormInt}
+\end{equation} 
+supposing that the boundary conditions are normalised to have the same dimensions as the volume integrals.
+In the discretised form with elements or points that are linked to nodes $\pmb{\nu} \in \mathbf{O}$, the number of unknowns is $M|\mathbf{O}|$, the number of components of $u_i$ times the number of collocated stencils, thus we need to construct a set of at least $|\mathbf{O}|$ test functions applied to approximate the requirement in equation~\ref{eq:weakForm}. 
+The choice of the test function set is unlimited but
+%The choice of the test function set is countless but in this contribution, we use localised functions and suppose that the global functions such as Fourier basis are not considered hereafter but they can be applied before the discretisation, i.e. during the partial differential equation formulation~\ref{eq:strongForm}.
+if we use a set of indicator functions collocated on the discretised nodes:
+\begin{equation}
+W_{\pmb{\nu}} (\mathbf{y})%= \delta (\mathbf{y}-\mathbf{y}_{\pmb{\nu}})
+=1_{\mathbf{y}_{\pmb{\nu}}} (\mathbf{y}),
+\label{eq:deltaTestFunction}
+\end{equation}
+the set of $|\mathbf{O}|$ equations~\ref{eq:weakFormInt} is equivalent to the finite-difference method. With this set of delta functions, we do not take into account the physical phenomenon that takes place between the discretised nodes.
+
+
+
+\subsection{Review I: Galerkin method -- most of the finite element methods}
+In order to take into account the contribution from the area between the nodes, the Galerkin method, the core of the most of the finite-element related discretisation methods \cite{Canuto_2006}, proposes to use a set of locally continuous non-zero functions:
+\begin{equation}
+  W_{\pmb{\nu}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}})\ne 0 \ \ \ \textrm{with} \ \ \ \exists R >0, |\mathbf{y}-\mathbf{y}_{\pmb{\nu}}| < R.
+\end{equation}
+If we can expand the field $u_i$ in terms of a summation of the same basis functions as the set of test functions:
+\begin{equation}
+  u_i(\mathbf{y}) = \sum_{\pmb{\nu}^\prime} c_{i\pmb{\nu}^\prime} W_{\pmb{\nu}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}^\prime}),
+  \label{eq:expansion}
+\end{equation}
+with $c_{i\pmb{\nu}^\prime}$ unknown constant coefficients. Due to the linearity of the operators $\mathcal{L}_{ji},\mathcal{B}_{jk},\mathcal{F}_{ji}$, equation~\ref{eq:weakFormInt} can be rewritten in a matrix form for a set of $W_{\pmb{\nu}}$ test functions, as follows:
+\begin{equation}
+\mathbf{Gc}=\mathbf{g}
+\end{equation}
+with the forward modelling operator:
+\begin{eqnarray}
+  G_{ji\pmb{\nu}\pmb{\nu}^\prime}&=& \int_\Omega \diff[N]{\mathbf{y}} W_{\pmb{\nu}} (\mathbf{y}) \mathcal{L}_{ji} W_{\pmb{\nu}^\prime} (\mathbf{y})  + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}}  W_{\pmb{\nu}} (\mathbf{y}) \mathcal{B}_{ji} W_{\pmb{\nu}^\prime} (\mathbf{y})  \\
+  &=& \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n}\in \mathbb{Z}^N} \left [\int_\Omega \diff[N]{\mathbf{y}} \alpha_{\mathbf{n}^\prime \mathbf{n}ji} W_{\pmb{\nu}}  W_{\pmb{\nu}^\prime}^{(\mathbf{n}^\prime + \mathbf{n})}   + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}} \beta_{\mathbf{n}^\prime \mathbf{n}ji} W_{\pmb{\nu}}  W_{\pmb{\nu}^\prime}^{(
+    \mathbf{n}^\prime + \mathbf{n}  )} \right ] \nonumber
+\end{eqnarray}
+and the external source term:
+\begin{equation}
+  g_{j\pmb{\nu}} = \int_\Omega \diff[N]{\mathbf{y}} W_{\pmb{\nu}} (\mathbf{y}) \mathcal{F}_{jk} f_k (\mathbf{y}).
+\label{eq:sourceGalerkin}
+\end{equation}
+Locally, $\alpha, \beta, \gamma$ can be nearly constant or extended with a small number of Tayloer expansion terms, which can thus interesting to prepare the set of convolution kernels such as $\int_\Omega \diff[N]{\mathbf{y}}W_{\pmb{\nu}} W^{(\mathbf{n})}_{\pmb{\nu}^\prime}$.
+However, the incompleteness of the basis function set $W_{\pmb{\nu}^\prime}$ in equation~\ref{eq:expansion} will lead to numerical errors  that the series of studies on the optimally accurate operators proposed to modify. In fact, all the studies that propose modified operators for specific cases in seismology verify the optimal accuracy based on Taylor expansion, but the derivation of operators has been rather hidden. 
+A great success of spectral element methods in seismology is due to the number of freedom that completes the wave propagation phenomenon with high-order Lagrangian polynomials, an aftermath of which is the less sparse matrix system to be solved. 
+\if0
+\int_\Omega \diff[N]{\mathbf{y}} W(\mathbf{y}) \left [ \mathcal{L}_{ji} u_i (\mathbf{y}) \right ] + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}}  W(\mathbf{y})\left [ \mathcal{B}_{ji} u_i (\mathbf{y}) \right ] 
+- \int_\Omega d^N\mathbf{y} W_{\pmb{\nu}} (\mathbf{y}) \mathcal{F}_{jk} f_k (\mathbf{y})
+\fi
+
+\subsection{Review II: Distributional finite difference method}
+Recently, in seismology the \textit{distributional finite difference method} is introduced \cite[e.g.][]{Masson_2022,Masson_2023,Masson_2024}, that benefits from different sets of (piecewise) test functions to control the accuracy of different degrees of partial derivatives.
+Here in this paper, we just show that the distributional finite difference method is one form of finite element methods, based on the weak formulation, and the optimally accurate operators that we will propose in the next section
+is related to this method but without a predefined set of basis functions (as $B_{\pmb{\nu}^\prime\mathbf{n}}$ defined below).
+
+If we were able to expand the partial derivatives of $u_i$, $f_k$ and $\alpha$ on different basis functions for each degree of partial derivatives, we could propose the following expansion for the field $u_i$:
+\begin{equation}
+u_i^{(\mathbf{n})}(\mathbf{y}) = \sum_{\pmb{\nu}^\prime} b_{i\pmb{\nu}^\prime\mathbf{n}} B_{\pmb{\nu}^\prime\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}^\prime}),
+\label{eq:DFDMexpansion}
+\end{equation}
+since there is a hope for staggered-grid scheme-like methods, that a set of basis functions $B_{\pmb{\nu}^\prime\mathbf{n}}$ different from $B_{\pmb{\nu}^\prime \mathbf{0}}$ should be constructed with a small number of nodes due to the anti-symmetry of the first-order partial derivatives, 
+i.e. the first-order partial derivatives at the middle point can be computed only with two points with the accuracy of $\mathcal{O}(|\Delta \mathbf{y}|^2/4)$, 
+while the collocated scheme needs at least three points (by muting the middle point) with the accuracy of $\mathcal{O}(|\Delta \mathbf{y}^2|)$.
+Hence, the distributional finite difference method seeks how to map the expansion coefficients $b_{i\pmb{\nu}^\prime \mathbf{n}}$, projected on the specific basis $B_{\pmb{\nu}^\prime\mathbf{n}}$, onto the basis functions $B_{\pmb{\nu}^\prime\mathbf{0}}$, 
+especially when those basis functions are \textit{staggered}. 
+
+In order to evaluate the expansion coefficients $b_{i\pmb{\nu}^\prime\mathbf{n}}$ and $b_{i\pmb{\nu}^\prime\mathbf{0}}$, one can evaluate the weighted residuals defined as the difference between the \textit{more accurate} approximation 
+$u_i^{(\mathbf{n})}$ (equation~\ref{eq:DFDMexpansion}) 
+and the \textit{pragmatic way of expression} $\tilde{u}_i^{(\mathbf{n})}$, which can be derived from equaion~\ref{eq:DFDMexpansion} setting $\mathbf{n}=\mathbf{0}$, as follows:
+\begin{eqnarray}
+0&\simeq&\int_\Omega \diff[N]{\mathbf{y}} B_{\pmb{\nu}^{\prime \prime} \mathbf{n}} \left ( u_i^{(\mathbf{n})}(\mathbf{y})-\tilde{u}_i^{(\mathbf{n})}(\mathbf{y})\right ) \nonumber \\
+&=& \sum_{\pmb{\nu}^{\prime}} \left [  \int_\Omega \diff[N]{\mathbf{y}} B_{\pmb{\nu}^{\prime \prime} \mathbf{n}} b_{i\pmb{\nu}^{\prime} \mathbf{n}} B_{\pmb{\nu}^{\prime}\mathbf{n}} 
+-\int_\Omega \diff[N]{\mathbf{y}} B_{\pmb{\nu}^{\prime \prime} \mathbf{n}} b_{i\pmb{\nu}^{\prime }\mathbf{0}} B_{\pmb{\nu}^{\prime }\mathbf{0}}^{(\mathbf{n})}  \right ].
+\end{eqnarray}
+If we propose a pair of matrices $\mathbf{M}^{(\mathbf{n})}$ and $\mathbf{K}^{(\mathbf{n})}$ as such:
+\begin{eqnarray}
+  M_{\pmb{\nu}^{\prime \prime}\pmb{\nu}^{\prime}}^{(\mathbf{n})} &=& \int_\Omega \diff[N]{\mathbf{y}} B_{\pmb{\nu}^{\prime \prime}\mathbf{n}} B_{\pmb{\nu}^\prime \mathbf{n}} \nonumber \\
+  K_{\pmb{\nu}^{\prime \prime}\pmb{\nu}^{\prime}}^{(\mathbf{n})} &=& \int_\Omega \diff[N]{\mathbf{y}} B_{\pmb{\nu}^{\prime \prime}\mathbf{n}} B_{\pmb{\nu}^\prime \mathbf{0}}^{(\mathbf{n})},
+\end{eqnarray}
+we can write the relation between the coefficients $b_{i\pmb{\nu}^{\prime}\mathbf{n}}$ and $b_{i\pmb{\nu}^{\prime}\mathbf{0}}$, which we represent $\mathbf{b}_{\mathbf{n}}$ and $\mathbf{b}$ as vectors repsectively, as:
+\begin{equation}
+\mathbf{b}_{\mathbf{n}} = \mathbf{M}^{(\mathbf{n})-1} \mathbf{K}^{(\mathbf{n})} \mathbf{b}.
+\end{equation}
+The matrix form of the weak form equation~\ref{eq:weakFormInt} can be rewritten as:
+\begin{equation}
+\mathbf{Hb}=\mathbf{g}
+\end{equation}
+with the forward modelling operator:
+\begin{eqnarray}
+&&H_{ji\pmb{\nu} \pmb{\nu}^\prime} \nonumber \\
+&=&  \sum_{\pmb{\nu}^{\prime \prime}}\sum_{\mathbf{n}^\prime \in \mathbb{Z}^N}\sum_{\mathbf{n}\in \mathbb{Z}^N}\left \{  \int_\Omega \diff[N]{\mathbf{y}} \alpha_{\mathbf{n}^\prime \mathbf{n}ji} W_{\pmb{\nu}}  B_{\pmb{\nu}^\prime\mathbf{0}} \left [ \mathbf{M}^{(\mathbf{n}^\prime +\mathbf{n})-1} \mathbf{K}^{(\mathbf{n}^\prime +\mathbf{n})} \right ]_{\pmb{\nu}^{\prime \prime}\pmb{\nu}^{\prime}} \right . \nonumber \\
+  &&  \left . \ \ + \int_{\partial \Omega} \diff[N-1]{\mathbf{y}} \beta_{\mathbf{n}^\prime \mathbf{n}ji} W_{\pmb{\nu}}  B_{\pmb{\nu}^\prime\mathbf{0}} \left [ \mathbf{M}^{(\mathbf{n}^\prime +\mathbf{n})-1} \mathbf{K}^{(\mathbf{n}^\prime +\mathbf{n})} \right ]_{\pmb{\nu}^{\prime \prime}\pmb{\nu}^{\prime}}  \right \}
+\end{eqnarray}
+with the same source term as equation~\ref{eq:sourceGalerkin}.
+For variable material coefficients and source terms, we can develop other sets of basis functions to evaluate the matrix elements above but here in this paper, it is not the main focus and the reader can refer to the original paper for more details.
+As was also the case with the Galerkin method, the assumption of the completeness of the predefined basis functions (equation~\ref{eq:DFDMexpansion}) seems to be the main limitation of the distributional finite difference method. 
+A careful tuning of basis functions (fourth-order functions in the series of pioneer studies by Y. Masson and his collaborators) is a key to success and it performs even better than spectral element methods for seismic wave propagation.
+Even though theoretically they can extend this method for time-marching scheme, for the moment the application of the distributional finite difference method is limited to the spatial discretisation, using distributional staggered grids.
+
+In this study, however, we want to propose more general framework for 1D to 4D partial differential equations, including time domain, for different types of physics. This is why we propose to use the Taylor expansion instead of
+pre-defined basis functions. However, we use the same type of test functions to construct the weak formulations to be solved.
+
+
+
+\subsection{Optimally accurate operators}
+%As we described in section~\ref{section:interpolatedTaylorExpansion}, the Taylor expansion based on one point (equation~\ref{eq:compactTaylor}) suffers from the derivative changes in $\Omega$. 
+%The previous section already demonstrated how the optimally accurate operators perform but only with the one-point Taylor expansion. Here in this section, we give the full expression using interpolated Taylor expansion (equation~\ref{eq:compactTaylorWeighted}).
+We \textit{define} here a \textit{new} ``optimally accurate operator'' based on the weak formulation (equation~\ref{eq:weakForm}) of an arbitrary linear(ised) partial differential equation (equation~\ref{eq:strongForm}). 
+We use the (locally) continuous non-zero test functions as the Galerkin method, which are associated with the nodes $\pmb{\nu} \in \mathbf{O}$: 
+\begin{equation}
+  W_{\pmb{\nu}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}})\ne 0 \ \ \ \textrm{for} \ \ \ \exists R >0, |\mathbf{y}-\mathbf{y}_{\pmb{\nu}}| < R.
+  \label{eq:nonZeroTestFunctions}
+\end{equation}
+The Taylor expansion (equation~\ref{eq:compactTaylor}) can be performed for both the field $u_i$ and material coefficient $\alpha_{\mathbf{n}^\prime \mathbf{n} ji}$, yielding:
+\begin{equation}
+u_i^{(\mathbf{n})}(\mathbf{y}) = \sum_{\mathbf{l}-\mathbf{n} \in \mathbb{Z}^N_{\ge 0}} u_i^{(\mathbf{l})} [\pmb{\nu}+\pmb{\mu}] K_{\mathbf{l}-\mathbf{n}}(\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}}) 
+\end{equation}
+and
+\begin{equation}
+  \alpha_{\mathbf{n}^\prime \mathbf{n}ji}^{(\mathbf{n}^\prime)}(\mathbf{y}) = \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \alpha_{\mathbf{n}^\prime \mathbf{n}ji}^{(\mathbf{l}^\prime)} [\pmb{\nu}+\pmb{\mu}^\prime]K_{\mathbf{l}^\prime-\mathbf{n}^\prime}(\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime}) 
+\end{equation}
+
+We thus have the following expressions for all the ingredients of the governing equation~\ref{eq:strongForm}~and~\ref{eq:boundaryConditionStrongForm}:
+\begin{eqnarray}
+ \mathcal{L}_{ji}u_i(\mathbf{y}) &=& \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{{\pmb{\mu}}\in \mathbf{L}(\pmb{\nu})} 
+ \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}(\mathbf{y}) Y_{\pmb{\nu}+\pmb{\mu}}(\mathbf{y}) \times
+ \\
+&&\left \{  
+  \alpha^{(\mathbf{l}^\prime)}_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime]  u_i^{(\mathbf{l})}[\pmb{\nu}+\pmb{\mu}] K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})
+  \right \}  ,  \nonumber
+\end{eqnarray}
+\begin{eqnarray}
+  \mathcal{B}_{ji}u_i(\mathbf{y}) &=& \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{{\pmb{\mu}}\in \mathbf{L}(\pmb{\nu})} \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}(\mathbf{y}) Y_{\pmb{\nu}+\pmb{\mu}}(\mathbf{y}) \times
+\\
+ &&\left \{  
+   \beta^{(\mathbf{l}^\prime)}_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime]  u_i^{(\mathbf{l})}[\pmb{\nu}+\pmb{\mu}]  K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})
+   \right \}  ,   \nonumber 
+ \end{eqnarray}
+ \begin{eqnarray}
+  \mathcal{F}_{jk}f_k(\mathbf{y}) &=& \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{{\pmb{\mu}}\in \mathbf{L}(\pmb{\nu})} \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}(\mathbf{y}) Y_{\pmb{\nu}+\pmb{\mu}}(\mathbf{y}) \times
+ \\
+ &&\left \{  
+   \gamma^{(\mathbf{l}^\prime)}_{\mathbf{n}^\prime \mathbf{n}jk}[\pmb{\nu}+\pmb{\mu}^\prime]  f_k^{(\mathbf{l})}[\pmb{\nu}+\pmb{\mu}]  K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})  \nonumber
+   \right \}  .
+ \end{eqnarray}
+
+The derivatives on the descritised nodes are not straightforwardly obtained but we can approximate them with equation~\ref{eq:inverseTaylor},
+and expand the weak-form equation~\ref{eq:weakFormInt} with the test functions $W_{\pmb{\nu}}$ as follows:
+\begin{eqnarray}
+  &&\sum_{\pmb{\mu}^\prime \in \mathbf{L}(\pmb{\nu})} \sum_{{\pmb{\mu}} \in \mathbf{L}(\pmb{\nu})} 
+  \sum_{\pmb{\eta}^\prime \in \mathbf{L}(\pmb{\nu})-\pmb{\mu}^\prime}\sum_{\pmb{\eta} \in \mathbf{L}(\pmb{\nu})-\pmb{\mu}}
+  \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} 
+  \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}}
+  C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime ;\pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}C_{\pmb{\mu}+\pmb{\eta};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}  \times
+  \nonumber \\
+ &&  \{  \alpha_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime+\pmb{\eta}^\prime]  u_i[\pmb{\nu}+\pmb{\mu}+\pmb{\eta}] 
+  \int_\Omega \diff[N]{\mathbf{y}} \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}  Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})  \nonumber \\
+  &&+    \beta_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime+\pmb{\eta}^\prime]  u_i[\pmb{\nu}+\pmb{\mu}+\pmb{\eta}]  
+  \int_{\partial \Omega} \diff[N-1]{\mathbf{y}} \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}  Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})   \nonumber \\
+  && -  \gamma_{\mathbf{n}^\prime \mathbf{n}jk}[\pmb{\nu}+\pmb{\mu}^\prime+\pmb{\eta}^\prime]  f_k[\pmb{\nu}+\pmb{\mu}+\pmb{\eta}] 
+  \int_\Omega \diff[N]{\mathbf{y}}  \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime}  Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y})  K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}}) \}  \nonumber \\
+  && \simeq 0.
+  \label{eq:OPTgeneral}
+\end{eqnarray}
+We can write the matrix form of the optimally accurate operator as:
+\begin{equation}
+  \mathbf{Av}=\pmb{\Gamma}\mathbf{g}
+  \label{eq:OPTmatrix}
+\end{equation}
+with field and source vectors:
+\begin{equation}
+v_{i\pmb{\nu}^\prime} = u_i[\pmb{\nu}^\prime]; \ \ g_{k\pmb{\nu}^\prime} = f_k[\pmb{\nu}^\prime],
+\end{equation}
+by defining:
+\begin{equation}
+  \pmb{\nu}^\prime = \pmb{\nu} + \pmb{\mu} + \pmb{\eta} ,
+\end{equation}
+and forward modelling operator:
+\begin{eqnarray}
+  &&A_{ji\pmb{\nu} \pmb{\nu}^\prime} \nonumber \\
+  &=& 
+  \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{\pmb{\mu}\in \mathbf{L}(\pmb{\nu})}\sum_{\pmb{\eta}^\prime\in \mathbf{L}(\pmb{\nu})-\pmb{\mu}^\prime} \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} 
+  \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} \nonumber \\
+  &&\left \{ C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}C_{\pmb{\nu}^\prime-\pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}  \alpha_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime + \pmb{\eta}^\prime]   \times \right .\nonumber \\
+ && \ \ \ \int_\Omega \diff[N]{\mathbf{y}} \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime} Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})  \nonumber \\
+  &+&   C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}C_{\pmb{\nu}^\prime-\pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})} \beta_{\mathbf{n}^\prime \mathbf{n}ji}[\pmb{\nu}+\pmb{\mu}^\prime +\pmb{\eta}^\prime] \times  \nonumber \\
+  && \ \ \  \left . 
+   \int_{\partial \Omega} \diff[N-1]{\mathbf{y}}\left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime} Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}}) \right \}  \nonumber \\
+  \end{eqnarray}
+  with the source operator:
+  \begin{eqnarray}
+   &&\Gamma_{jk\pmb{\nu} \pmb{\nu}^\prime}  \\
+    &=&  \sum_{\pmb{\mu}^\prime\in \mathbf{L}(\pmb{\nu})} \sum_{\pmb{\mu}\in \mathbf{L}(\pmb{\nu})}\sum_{\pmb{\eta}^\prime\in \mathbf{L}(\pmb{\nu})-\pmb{\mu}^\prime}
+    \sum_{\mathbf{n}^\prime \in \mathbb{Z}^N} \sum_{\mathbf{n} \in \mathbb{Z}^N} 
+    \sum_{\mathbf{l}^\prime-\mathbf{n}^\prime \in \mathbb{Z}^N_{\ge 0}} \sum_{\mathbf{l}-\mathbf{n}\in \mathbb{Z}^N_{\ge 0}} \nonumber \\
+  &&     C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}C_{\pmb{\nu}^\prime-\pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}
+      \gamma_{\mathbf{n}^\prime \mathbf{n} jk}[\pmb{\nu}+\pmb{\mu}^\prime+\pmb{\eta}^\prime]  \times \nonumber \\
+      && \ \ \
+      \int_\Omega \diff[N]{\mathbf{y}} \left ( W_{\pmb{\nu}} Y_{\pmb{\nu}+\pmb{\mu}^\prime} Y_{\pmb{\nu}+\pmb{\mu}} \right ) (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}}) .\nonumber
+  \end{eqnarray}
+The observation of this equation is that the inverse of Taylor expansion $C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}$ and $C_{\pmb{\nu}^\prime - \pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}$ can be prepared in advance symbolically or numerically.
+Since the inverse of symbolic matrix is costly for multi dimensions, we derive these coefficients numerically in the real applications.
+
+Moreover, the inverse of Taylor expansion to obtain the derivatives (equation~\ref{eq:inverseTaylor}) should be as compact as the number of nodes concerned ($\mathbf{y}_{\pmb{\nu}^\prime}$).
+
+
+Material coefficients $\alpha$, boundary conditions $\beta$ and source terms $\gamma$ can be given by an digitalised input model.
+The volume integral or surface integral of convolutions between kernel functions and test functions can further be developed by taking benefit of the integral by parts since since the product of kernel functions is a polynomial function, 
+which has always an antiderivative. 
+
+If $W_{\pmb{\nu}}$ is differentiable $k_1$ times for $y_1$ and if $\Omega$ is a Cartesian box of $N$ dimension for simplicity, the integral of the product of the kernel functions $F(\mathbf{y})= Y_{\pmb{\nu}+\pmb{\mu}^\prime} (\mathbf{y}) Y_{\pmb{\nu}+\pmb{\mu}} (\mathbf{y}) K_{\mathbf{l}^\prime-\mathbf{n}^\prime} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}^\prime})  K_{\mathbf{l}-\mathbf{n}} (\mathbf{y}-\mathbf{y}_{\pmb{\nu}+\pmb{\mu}})$ and the test functions can be written as:
+\begin{eqnarray}
+  && \int_{\Omega} \diff[N]{\mathbf{y}}  W_{\pmb{\nu}}(\mathbf{y}) F(\mathbf{y})\nonumber \\
+    &=& \int_{\Omega} \diff[N]{\mathbf{y}} \frac{\partial}{\partial y_1} \left [ W_{\pmb{\nu}} F^{(-1,0,\cdots,0)} \right ] - \int_{\Omega} \diff[N]{\mathbf{y}}  \left [ W_{\pmb{\nu}}^{(1,0,\cdots,0)} F^{(-1,0,\cdots,0)} \right ] \nonumber \\
+   &=& \int_{y_1=-\min,\max+\textrm{discon}} \diff[N-1]{\mathbf{y}}  \left [ W_{\pmb{\nu}} F^{(-1,0,\cdots,0)} \right ]  - \int_{\Omega} \diff[N]{\mathbf{y}}  \left [ W_{\pmb{\nu}}^{(1,0,\cdots,0)} F^{(-1,0,\cdots,0)} \right ]  \nonumber \\
+   &=& \sum_{i_1=0}^{k_1-1} (-1)^{i_1} \int_{y_1=-\min,\max+\textrm{discon}}  \diff[N-1]{\mathbf{y}} W_{\pmb{\nu}}^{(i_1,0,\cdots,0)} F^{(-i_1-1,0,\cdots, 0)} \nonumber \\
+   &&+(-1)^{k_1} \int_\Omega  \diff[N]{\mathbf{y}} W_{\pmb{\nu}}^{(k_1,0,\cdots,0)} F^{(-k_1,0,\cdots,0)}.
+ \end{eqnarray}
+%with $\mathbf{n}_1$ the normal vector to the surface $\partial \Omega$ and discontinuity surface (due to the model definition) in the direction of $y_1$. 
+Note that the above operation used integral by parts.
+If $W_{\pmb{\nu}}$ is differentiable $k_1,\cdots,k_N=\mathbf{k}$ times for $\mathbf{y}$ and the $\mathbf{k}$-th derivative is zero everywhere in $\Omega$, we can further develop the above expression as:
+\begin{equation}
+\int_{\Omega} \diff[N]{\mathbf{y}}  W_{\pmb{\nu}}(\mathbf{y}) F(\mathbf{y})\nonumber \\
+  =\sum_{\mathbf{i}=\mathbf{0}}^{\mathbf{k}-\mathbf{1}} (-1)^{\mathbf{i}^T \mathbf{1}} \left .  W_{\pmb{\nu}}^{(\mathbf{i})} F^{(-\mathbf{i}-\mathbf{1})}  \right |^{\mathbf{y}=\textrm{discon right}}_{\mathbf{y}=\textrm{discon left}}.
+  \label{eq2:generalKernelIntegral}
+\end{equation} 
+Since the product of kernel functions $F$ is a polynomial function, the antiderivative of $F$ is a polynomial function, which can be computed easily.
+
+
+
+
+We do not develop more in general this expression but we will show several concrete examples in the next section.
+Equation~\ref{eq:OPTgeneral} can be solved for $u_i$ iteratively, which does not require a matrix inversion, which we propose in our new method but in order to compare our operators to the \textit{classical} optimally accurate operators,
+we will show the matrix form of the equation~\ref{eq:OPTgeneral} at the same time.
+
+If we use a set of indicator functions (equation~\ref{eq:deltaTestFunction}) as the test functions, the volume integral will be zero except for the terms $\mathbf{l}^\prime=\mathbf{n}^\prime $ and $\mathbf{l}=\mathbf{n}$, 
+which will lead to the finite-difference method.
+As we already discussed earlier, we can propose another set of kernel functions that have a centre in the middle point of the interval between the nodes, in order to mimic the staggered-grid scheme, 
+as the distributional finite difference method does. %\textcolor{red}{Maybe it's feasible, since staggered can be realised by using 3 points with a 0 at the middle point, using 0-th order B-spline functions.}
+However, in this contribution, we will not further discuss this point but the reorganisation of the formulation is straightforward.
+
+%\textcolor{red}{If I put W as a delta function I will definitely have a FD method.}
+%\textcolor{red}{out of scope but we can even change the definition of node values by volumetric integrals or staggered points etc. Since this is very much flexible to `modify' the existant methods.}
+
+In the latter section showing the example for 1D SH wave equation in frequency domain, we will show the equivalence (and a slight difference) between the optimally accurate operators proposed in the series of studies on the simulation of seismic wave propagation and \textit{our new operator}.
+Instead of modifying operators based on the Galerkin method, we are literally dealing with equation~\ref{eq:weakFormInt}.
+

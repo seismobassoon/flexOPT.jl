@@ -1,0 +1,39 @@
+\section{Introduction}
+In this contribution, we propose a novel methodology that can generate the \textit{optimally accurate operators} for arbitrary partial differential equations. The aim of this study is to propose a general framework for automatically generating numerical operators for a given system of partial differential equations, achieving optimal accuracy while keeping the scheme as simple and computationally efficient as possible. Although there have been numerous efforts to suppress numerical errors while minimizing the computational costs in all the scientific communities, some methods are designed for a specific equation and a specific configuration, with optimizations deeply embedded in the logic (and hence the code), making them difficult to apply to other physical systems or setups. 
+The \textit{optimally accurate operator} is one such numerical method, and here we develop a new theory to reinterpret the previously obtained operators from a different perspective, making the method more broadly applicable. 
+
+The optimally accurate operator has been proposed and used in the series of studies on the simulation of seismic wave propagation \cite[e.g.][]{Geller_1995,Geller_1998,Takeuchi_2000,Geller_2011,Hasegawa_2016,Hasegawa_2018}.
+During the development of the direct solution method (DSM) for seismic wavefields \cite{Geller_1994}, the group found 
+systematic error peaks of their operators for \mbox{1D} elastic wave equation in frequency domain \cite{Geller_1995}.
+The direct solution method is a finite-element Galerkin method with a compact support of linear B-spline test functions; but it had encountered this problem of large errors, which happened only in the vicinity of the normal mode (eigenfrequency) of the system.
+This is how the optimal accuracy theory was proposed \cite{Geller_1995} (hereafter cited as GT95) based on the formal normal-mode basis. They explained that the numerical errors projected on the normal-mode basis revealed that the numerical error in mass matrix can be canceled by that of the stiffness matrix if the two terms are constructed carefully, i.e. each term of operators does not need to be accurate.
+By `modifying' some coefficients of the Galerkin method based on this theory, they were able to acquire a desired numerical errors. However, the concrete detail of derivation of these coefficients has never been demonstrated. After GT95, the direct solution method with optimally accurate operators is extended for \mbox{1D} spherically homogeneous anisotropic anelastic planet-like medium \cite[e.g.][]{Cummins_Computation_1997,Kawai_Complete_2006} and \mbox{3D} Fréchet kernel computation for \mbox{1D} Earth models \cite[e.g.][]{Fuji_2012}, which has been the essence for several deep Earth/Mars exploration studies using waveform inversion \cite[e.g.][]{Fuji_2010,Konishi_2014,Konishi_2020,Fuji_2020,Franken_2020,Jacob_2022}. 
+
+At the same time, the same group developed an optimally accurate operator for the finite-difference scheme applied to the 1D homogeneous elastic equation of motion \cite{Geller_1998}, which was later extended to 2D and 3D media \cite{Geller_1998,Takeuchi_2000} using a predictor-corrector scheme \cite{Geller_2011,Hasegawa_2016}. Since the spectral element method is one of the most popular methods in seismology \cite[e.g.,][]{Komatisch_1998,Komatitsch_2002,NissenMeyer_2014}, the author of this article also developed an optimally accurate operator for the spectral element method \cite[e.g.,][]{Hasegawa_2018}. However, due to its abstract and complicated theory and the lack of simple derivations, the optimally accurate operator has not been a popular numerical method although the community has been aware of its potential \cite[e.g.][]{Moczo_2007,Igel_2016}. 
+
+Here we generalize the theory without relying on any normal-mode-based methods. In contrast to previous studies, we discovered that the numerical errors of each term do not cancel out; rather, each term can be optimized using a unique approach. Specifically, the method is no longer a Galerkin method but has the following characteristics: (i) it is a finite-element method, as we evaluate the volume integral of the equation of motion multiplied by a set of test functions; and (ii) it has aspects of a finite-difference method, as we compute the partial derivatives of the fields and material coefficients using a Taylor expansion. Due to its finite-element characteristics, it is natural to account for boundary conditions, although this is not the primary focus of the paper. However, because of its finite-difference nature, the method is ready for use once we provide a set of compact coefficients to multiply with the field and material coefficients, which are evaluated at regular nodes relying on a regular structured grid.
+
+This is why the optimally accurate operator bears similarities with other compact finite-difference methods \cite[e.g.][]{Lele1992Nov,Spotz1995Oct,Spotz1996Mar,Carey1997Jul}. These studies do not formally evaluate the weak form of partial differential equations, but by matching the coefficients for partial derivatives in a staggered manner, they ensure the continuity of the functions. For physics involving heterogeneous material properties, a compact scheme for the Poisson equation has been proposed \cite[e.g.][]{Abide2020Dec}.
+
+Recently in seismology, a new methodology called the `Distributional Finite-Difference Method' has been proposed \cite[e.g.][]{Masson_2022,Masson_2023}. We will discuss this methodology in the following sections, but in short, it is a finite-difference method with a strong finite-element character. This method computes the piecewise integral of the field using high-order basis functions. Due to the alternating partial derivatives of the basis functions, the method can achieve high precision for anti-symmetric partial derivatives (i.e., odd-numbered order derivatives).
+
+In this contribution, we focus on the theory behind our novel method, showing its similarity to the classical optimally accurate operator and high-order compact finite difference schemes. We also present a numerical example for the 1D Poisson equation. Although the theory is straightforward, its generality may make it less intuitive at first glance. For this reason, we provide a detailed appendix (with different notations) to help guide the reader through the logic more intuitively.
+\if0
+gravity, visco, PML etc. Should we derive the operators for each case? Or can we derive a general framework?
+
+After deriving a general framework of discretisation, we present some basic applications based on the finite difference method:
+\begin{itemize}
+\item 1D Space-time SH elastodynamic equation \citep[e.g.][]{Geller_1995}
+\item 1D Advection using the wave equation \citep{Wu1994Jun,Samuel2014Feb}
+\item 1D homogeneous diffusion equation in time domain
+\item 2D Poisson equation \citep{Spotz1996Mar}
+\end{itemize}
+
+need to address somehow the variable coefficient case (we may use the analysis of \cite{Roache1997Jan})
+
+IDEA: for each of the application, we could provide the stencil under the form of a table, this makes things easier to read and to relate to previous works.
+
+IDEA: Do we want other applications that those dome based on finite differences. The approach seems more general that simply finite differences. Maybe we should a step towards the FEM community? You have an idea of how to proceed?
+
+Here we propose ...
+\fi
