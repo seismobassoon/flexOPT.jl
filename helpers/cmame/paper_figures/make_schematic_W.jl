@@ -4,7 +4,7 @@
 import Pkg; Pkg.activate(normpath(joinpath(@__DIR__, "..", "..", "..")))
 using CairoMakie
 CairoMakie.activate!()
-const CM = 72 / 2.54; const FS = 8
+const CM = 72 / 2.54; const FS = 10   # 18 Dec 2026: was 8 (Tibo: fonts too small)
 set_theme!(Theme(fontsize=FS, font="Helvetica", Axis=(xgridvisible=false, ygridvisible=false,
     topspinevisible=false, rightspinevisible=false, spinewidth=0.6, titlealign=:left, titlefont=:regular, titlesize=FS + 1),
     Legend=(framevisible=false, labelsize=FS - 1, patchsize=(14, 6), rowgap=0)))
@@ -16,7 +16,7 @@ un = u.(nodes)
 lag(s) = sum(un[i] * prod((s - nodes[j]) / (nodes[i] - nodes[j]) for j in 1:5 if j != i) for i in 1:5)
 lin(s) = (k = clamp(floor(Int, s), -2, 1); t = s - k; (1 - t) * u(k) + t * u(k + 1))
 xl = (collect(nodes), ["ν−2", "ν−1", "ν", "ν+1", "ν+2"])
-fig = Figure(size=(18CM, 6.5CM))
+fig = Figure(size=(18CM, 7.2CM))
 ax = Axis(fig[1, 1]; xticks=xl, yticks=[0, 0.5, 1], ylabel="test function (Δy = 1)", title="Mixed test function")
 lines!(ax, y, hat.(y, 1); color=:gray45, linestyle=:dash, label="h₁")
 lines!(ax, y, hat.(y, 2); color=:gray45, linestyle=:dot, linewidth=1.4, label="h₂")
