@@ -30,7 +30,7 @@ Selected backend type: CPU
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
- 71.937301 seconds (408.15 M allocations: 16.173 GiB, 3.65% gc time, 31.19% compilation time: 62% of which was recompilation)
+ 67.732128 seconds (408.09 M allocations: 16.172 GiB, 3.65% gc time, 32.01% compilation time: 61% of which was recompilation)
   threads: Julia 8, BLAS 1
 
 == 3-D OPT3: layer3D (θ = 0.0°, φ = 30.0°)
@@ -40,61 +40,62 @@ Selected backend type: CPU
 selfCheck = Dict(:A => 0.0)
   computing cut-cell rows for 7938 nodes ...
   7938 cut nodes in 18 configurations
-  cut-cell rows 13 s (0 L entries Cerjan-weighted)
-  matrix-free stencils: 27 points, 51 z levels -> 7 distinct rows (3.6 s)
+  cut-cell rows 11 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 51 z levels -> 7 distinct rows (3.4 s)
   matrix-free operator: 190512 material nodes, 3969 irregular (cut / aggregated), 15625 near the grid edges
-  matrix-free set-up 8.9 s, live 1.1 GB, max RSS 5.9 GB
+  matrix-free set-up 8.1 s, live 1.1 GB, max RSS 5.9 GB
   condensed system (matrix-free): 190512 material nodes, worst block condition 1.02e+00
   sponge: velocity, 120250 condensed padding nodes
   device march: metal, Float32
-  device warm-up (compilation) 4.6 s
-  step     9 / 192  max|u| 6.72e-12  (1.0 s)
-  step    18 / 192  max|u| 5.08e-10  (1.2 s)
-  step    27 / 192  max|u| 1.92e-08  (1.2 s)
-  step    36 / 192  max|u| 3.55e-07  (1.3 s)
-  step    45 / 192  max|u| 3.08e-06  (1.4 s)
-  step    54 / 192  max|u| 1.14e-05  (1.5 s)
-  step    63 / 192  max|u| 1.14e-05  (1.6 s)
-  step    72 / 192  max|u| 1.76e-05  (1.7 s)
-  step    81 / 192  max|u| 2.96e-05  (1.8 s)
-  step    90 / 192  max|u| 1.16e-05  (1.9 s)
-  step    99 / 192  max|u| 1.30e-05  (2.0 s)
-  step   108 / 192  max|u| 5.97e-06  (2.1 s)
-  step   117 / 192  max|u| 4.43e-06  (2.2 s)
-  step   126 / 192  max|u| 4.38e-06  (2.2 s)
-  step   135 / 192  max|u| 4.31e-06  (2.4 s)
-  step   144 / 192  max|u| 3.97e-06  (2.5 s)
-  step   153 / 192  max|u| 4.48e-06  (2.6 s)
-  step   162 / 192  max|u| 4.61e-06  (2.7 s)
-  step   171 / 192  max|u| 5.17e-06  (2.8 s)
-  step   180 / 192  max|u| 5.06e-06  (2.9 s)
-  step   189 / 192  max|u| 5.08e-06  (3.0 s)
+  device initialisation 21.3 s
+  device warm-up (compilation) 2.7 s
+  step     9 / 192  max|u| 6.72e-12  (0.8 s)
+  step    18 / 192  max|u| 5.08e-10  (1.0 s)
+  step    27 / 192  max|u| 1.92e-08  (1.1 s)
+  step    36 / 192  max|u| 3.55e-07  (1.2 s)
+  step    45 / 192  max|u| 3.08e-06  (1.2 s)
+  step    54 / 192  max|u| 1.14e-05  (1.3 s)
+  step    63 / 192  max|u| 1.14e-05  (1.4 s)
+  step    72 / 192  max|u| 1.76e-05  (1.5 s)
+  step    81 / 192  max|u| 2.96e-05  (1.6 s)
+  step    90 / 192  max|u| 1.16e-05  (1.6 s)
+  step    99 / 192  max|u| 1.30e-05  (1.7 s)
+  step   108 / 192  max|u| 5.97e-06  (1.8 s)
+  step   117 / 192  max|u| 4.43e-06  (1.9 s)
+  step   126 / 192  max|u| 4.38e-06  (2.0 s)
+  step   135 / 192  max|u| 4.31e-06  (2.0 s)
+  step   144 / 192  max|u| 3.97e-06  (2.2 s)
+  step   153 / 192  max|u| 4.48e-06  (2.3 s)
+  step   162 / 192  max|u| 4.61e-06  (2.3 s)
+  step   171 / 192  max|u| 5.17e-06  (2.4 s)
+  step   180 / 192  max|u| 5.06e-06  (2.5 s)
+  step   189 / 192  max|u| 5.08e-06  (2.6 s)
   Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
 [ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_5b591800.jld2 does not exist. Producing it now...
 ┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
 └ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
 [ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_5b591800.jld2 saved.
-  PROFILE (ms per call): E 0.20 | A_r stencil 0.62 | A_r cut rows 0.42 | L_r 1.08 | centre blocks 0.11
-  PROFILE per step: 15.83 ms (march 3.0 s / 192 steps)
-  march 3.0 s on metal (Float32), device set-up 22.8 s
+  PROFILE (ms per call): E 0.16 | A_r stencil 0.37 | A_r cut rows 0.41 | L_r 1.09 | centre blocks 0.23
+  PROFILE per step: 13.58 ms (march 2.6 s / 192 steps)
+  march 2.6 s on metal (Float32), device set-up 0.1 s (+ initialisation 21.3 s)
   check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.005 (≈ 0)
   -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_5b591800.jld2
   (no BiCGStab reference cached: run without FLEXOPT_MARCH first)
-      174.20 real       171.25 user         7.28 sys
-          5885493248  maximum resident set size
+      165.89 real       170.33 user         6.93 sys
+          5939642368  maximum resident set size
                    0  average shared memory size
                    0  average unshared data size
                    0  average unshared stack size
-              633468  page reclaims
-               17348  page faults
+              633893  page reclaims
+               18188  page faults
                    0  swaps
                    0  block input operations
                    0  block output operations
                    0  messages sent
                    0  messages received
                    0  signals received
-                3381  voluntary context switches
-              292946  involuntary context switches
-       1013117662793  instructions retired
-        408802000612  cycles elapsed
-          4723890416  peak memory footprint
+               12441  voluntary context switches
+              191142  involuntary context switches
+       1031929977684  instructions retired
+        417604210822  cycles elapsed
+          4810348856  peak memory footprint

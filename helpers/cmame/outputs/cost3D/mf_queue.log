@@ -26,3 +26,10 @@
 [09:20:42] (rows recomputed) flat3D OPT3 dx=500 cfl=0.5 
 [09:22:57] (rows recomputed) flat3D OPT3 dx=375 cfl=0.5 
 [09:25:16] (rows recomputed) flat3D OPT3 dx=250 cfl=0.5 
+[09:27:44] (rows recomputed) flat3D OPT5 dx=500 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[09:35:59] (rows recomputed) flat3D OPT5 dx=375 cfl=0.3 FLEXOPT_PREDICTOR=near27
+[09:44:06] (rows recomputed) layer3D OPT3 dx=500 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[09:46:37] (rows recomputed) layer3D OPT3 dx=375 cfl=0.5 FLEXOPT_MATERIAL_AVG=harmonic
+[09:49:23] (rows recomputed) layer3D OPT5 dx=500 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[09:56:59] (rows recomputed) layer3D OPT5 dx=375 cfl=0.3 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[10:05:05] rows queue done
