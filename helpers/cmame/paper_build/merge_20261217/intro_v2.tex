@@ -113,6 +113,16 @@ strong finite-element character, which integrates the field piecewise against
 high-order basis functions.  Unlike both, our derivation starts from the weak
 form, so that natural boundary conditions, such as a free surface, are
 incorporated directly into the weak formulation.
+Reconstructing the field locally from nodal values is also the basis of
+meshless methods: the generalised finite-difference
+method~\cite{Benito_2001} and generalised moving least
+squares~\cite{Mirzaei_2012} estimate derivatives from weighted
+least-squares fits on point clouds, and the meshless local Petrov--Galerkin
+method~\cite{Atluri_1998} evaluates a weak form on a local subdomain of
+each node with its own test function.  Our operators share the local weak
+form of the latter, but on a structured stencil, with a reconstruction that
+is exact for the Taylor polynomials of the stencil, integrals computed in
+closed form, and a test function chosen for accuracy.
 
 \paragraph{Structured grids without meshing: cut cells}
 Finite-element, spectral-element methods \citep{Komatisch_1998}, distributional FDM \citep{Masson_2022}, full staggered grid FDM \citep{delaPuente2014May} or SBB-SAT method \citep{Plessix2026May} handle topography and internal
@@ -128,7 +138,7 @@ the integrals of the weak form are simply restricted to the part of the
 support of $W_{\pmb{\nu}}$ that lies inside the medium, with the boundary
 geometry entering through its normal.  The natural boundary condition is then
 incorporated in the weak form of the cells cut by the surface, in the spirit of cut-cell
-and unfitted finite-element methods~\cite{Burman_2015}, while the operator
+and unfitted finite-element methods~\cite{Burman_2015}, and the nodes of very small cut cells are aggregated into interior neighbours, as in the aggregated finite-element method~\cite{Badia_2018}, while the operator
 keeps the compactness and the data structure of a finite-difference scheme.
 Off-grid interfaces had already been introduced in optimally accurate
 finite differences, but through modified operators derived by hand for each

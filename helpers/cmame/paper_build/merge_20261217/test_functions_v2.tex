@@ -9,13 +9,7 @@ In this section we first define the B-spline test functions, then show that
 the truncation error depends on $W_{\pmb{\nu}}$ only through a few of its
 moments.  This explains why raising the degree of the B-spline does not
 improve the operator, and it gives in closed form the mixtures of test
-functions that do. Figure~\ref{fig:schematicW} summarises the difference with a Galerkin method and the mixed test function obtained below.
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig_schematic_W.pdf}
-  \caption{(a) Hat functions $h_1$ and $h_2$ of half-widths $\Delta y$ and $2\Delta y$ (normalised so that $\langle h_a,1\rangle=1$) and the mixed test function of OPT5, $W=\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$ (Section~\ref{sec:mixedW}). (b) Galerkin: the field is expanded on the hats, so that the integrals of the weak form see a piecewise-linear field, tested with the same hat. (c) OPT: the field is reconstructed from the nodal values of the stencil by a local Taylor polynomial, and the test function $W$ only weights the residual.}
-  \label{fig:schematicW}
-\end{figure}
+functions that do. Figure~\ref{fig:schematicW}a shows the mixed test function obtained below.
 
 \subsection{B-spline test functions}
 \label{section:Bspline}

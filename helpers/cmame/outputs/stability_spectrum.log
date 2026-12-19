@@ -1,0 +1,69 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+┌ Warning: a material node of the recipe is not affine in the material variables: symbolic recipe
+└ @ Main.flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/motorsOPT/makeOPTrecette.jl:714
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+1DsismoTime      homogeneous            FD3       B₋=B₊ 2e-15 | asym M 3.5e-15 K 1.3e-13 | min eig sym(M) +1.19e+01 | M⁻¹K: max|Im| 3.5e-14, min Re +1.51e-15, max Re 0.991 | ξ-test stable, max|ξ|-1 = 3.4e-14
+1DsismoTime      homogeneous            OPT3      B₋=B₊ 3e-15 | asym M 1.3e-15 K 1.3e-13 | min eig sym(M) +5.45e+00 | M⁻¹K: max|Im| 2.5e-14, min Re +2.01e-15, max Re 0.539 | ξ-test stable, max|ξ|-1 = 3.4e-14
+1DsismoTime      homogeneous            OPT5      B₋=B₊ 2e-15 | asym M 4.5e-15 K 1.3e-14 | min eig sym(M) +4.91e+00 | M⁻¹K: max|Im| 2.1e-15, min Re +1.65e-16, max Re 0.599 | ξ-test stable, max|ξ|-1 = 2.1e-08
+1DsismoTime      homogeneous            OPT5mix   B₋=B₊ 2e-15 | asym M 3.9e-15 K 1.5e-14 | min eig sym(M) +3.68e+00 | M⁻¹K: max|Im| 1.6e-15, min Re +1.45e-16, max Re 0.869 | ξ-test stable, max|ξ|-1 = 8.9e-16
+1DsismoTime      same_wave_phase0       FD3       B₋=B₊ 2e-15 | asym M 6.7e-03 K 1.1e-04 | min eig sym(M) +1.05e+01 | M⁻¹K: max|Im| 3.5e-14, min Re +1.52e-15, max Re 0.991 | ξ-test stable, max|ξ|-1 = 3.1e-14
+1DsismoTime      same_wave_phase0       OPT3      B₋=B₊ 3e-15 | asym M 2.8e-03 K 1.3e-13 | min eig sym(M) +4.73e+00 | M⁻¹K: max|Im| 2.5e-14, min Re +1.89e-15, max Re 0.539 | ξ-test stable, max|ξ|-1 = 3.0e-14
+1DsismoTime      same_wave_phase0       OPT5      B₋=B₊ 2e-15 | asym M 3.5e-03 K 2.1e-03 | min eig sym(M) +4.28e+00 | M⁻¹K: max|Im| 1.9e-15, min Re +9.14e-17, max Re 0.599 | ξ-test stable, max|ξ|-1 = 3.0e-08
+1DsismoTime      same_wave_phase0       OPT5mix   B₋=B₊ 2e-15 | asym M 1.1e-02 K 1.7e-02 | min eig sym(M) +3.33e+00 | M⁻¹K: max|Im| 1.6e-15, min Re -7.16e-17, max Re 0.869 | ξ-test stable, max|ξ|-1 = 5.2e-08
+1DsismoTime      short_material_phase0  FD3       B₋=B₊ 2e-15 | asym M 1.9e-02 K 3.0e-03 | min eig sym(M) +1.12e+01 | M⁻¹K: max|Im| 3.5e-14, min Re +1.31e-15, max Re 0.991 | ξ-test stable, max|ξ|-1 = 3.3e-14
+1DsismoTime      short_material_phase0  OPT3      B₋=B₊ 3e-15 | asym M 7.5e-03 K 1.3e-13 | min eig sym(M) +4.93e+00 | M⁻¹K: max|Im| 2.5e-14, min Re +1.89e-15, max Re 0.539 | ξ-test stable, max|ξ|-1 = 3.0e-08
+1DsismoTime      short_material_phase0  OPT5      B₋=B₊ 2e-15 | asym M 1.0e-02 K 5.2e-03 | min eig sym(M) +4.50e+00 | M⁻¹K: max|Im| 1.9e-15, min Re +1.21e-16, max Re 0.599 | ξ-test stable, max|ξ|-1 = 1.6e-15
+1DsismoTime      short_material_phase0  OPT5mix   B₋=B₊ 2e-15 | asym M 3.1e-02 K 4.9e-02 | min eig sym(M) +3.53e+00 | M⁻¹K: max|Im| 2.0e-15, min Re -6.82e-17, max Re 0.871 | ξ-test stable, max|ξ|-1 = 7.6e-08
+2DacousticTime   homogeneous            FD3       B₋=B₊ 6e-15 | asym M 1.1e-14 K 9.6e-15 | min eig sym(M) +6.99e+00 | M⁻¹K: max|Im| 2.8e-14, min Re +2.60e-15, max Re 1.831 | ξ-test stable, max|ξ|-1 = 1.1e-14
+2DacousticTime   homogeneous            OPT3      B₋=B₊ 1e-15 | asym M 2.6e-15 K 2.3e-15 | min eig sym(M) +2.98e+00 | M⁻¹K: max|Im| 2.0e-15, min Re +1.35e-15, max Re 1.078 | ξ-test stable, max|ξ|-1 = 1.6e-15
+2DacousticTime   homogeneous            OPT5      B₋=B₊ 1e-14 | asym M 7.8e-15 K 1.9e-14 | min eig sym(M) +2.41e+00 | M⁻¹K: max|Im| 1.4e-14, min Re -2.51e-16, max Re 1.197 | ξ-test stable, max|ξ|-1 = 1.2e-07
+2DacousticTime   homogeneous            OPT5mix   B₋=B₊ 1e-14 | asym M 4.1e-14 K 3.8e-14 | min eig sym(M) +5.42e-01 | M⁻¹K: max|Im| 1.4e-12, min Re -4.90e-17, max Re 1.738 | ξ-test stable, max|ξ|-1 = 5.8e-13
+2DacousticTime   same_wave_phase0       FD3       B₋=B₊ 6e-15 | asym M 1.9e-03 K 4.4e-02 | min eig sym(M) +6.93e+00 | M⁻¹K: max|Im| 2.2e-14, min Re +3.62e-15, max Re 2.124 | ξ-test stable, max|ξ|-1 = 1.0e-07
+2DacousticTime   same_wave_phase0       OPT3      B₋=B₊ 1e-15 | asym M 3.6e-05 K 3.5e-02 | min eig sym(M) +2.98e+00 | M⁻¹K: max|Im| 2.1e-15, min Re +8.77e-16, max Re 1.328 | ξ-test stable, max|ξ|-1 = 1.1e-15
+2DacousticTime   same_wave_phase0       OPT5      B₋=B₊ 2e-14 | asym M 1.8e-06 K 4.6e-02 | min eig sym(M) +2.41e+00 | M⁻¹K: max|Im| 2.2e-13, min Re -1.11e-15, max Re 1.465 | ξ-test stable, max|ξ|-1 = 1.3e-07
+2DacousticTime   same_wave_phase0       OPT5mix   B₋=B₊ 1e-14 | asym M 1.7e-07 K 1.2e-01 | min eig sym(M) +5.42e-01 | M⁻¹K: max|Im| 1.5e-12, min Re +9.28e-16, max Re 2.107 | ξ-test stable, max|ξ|-1 = 5.8e-13
+2DacousticTime   short_material_phase0  FD3       B₋=B₊ 6e-15 | asym M 4.2e-03 K 9.9e-02 | min eig sym(M) +7.00e+00 | M⁻¹K: max|Im| 2.4e-14, min Re -8.66e-16, max Re 1.891 | ξ-test stable, max|ξ|-1 = 1.5e-07
+2DacousticTime   short_material_phase0  OPT3      B₋=B₊ 1e-15 | asym M 7.9e-05 K 8.6e-02 | min eig sym(M) +2.98e+00 | M⁻¹K: max|Im| 4.1e-15, min Re +1.22e-15, max Re 1.168 | ξ-test stable, max|ξ|-1 = 2.9e-15
+2DacousticTime   short_material_phase0  OPT5      B₋=B₊ 3e-14 | asym M 4.2e-06 K 1.2e-01 | min eig sym(M) +2.41e+00 | M⁻¹K: max|Im| 1.0e-12, min Re -1.48e-15, max Re 1.280 | ξ-test stable, max|ξ|-1 = 6.2e-13
+2DacousticTime   short_material_phase0  OPT5mix   B₋=B₊ 2e-14 | asym M 2.6e-06 K 3.6e-01 | min eig sym(M) +5.42e-01 | M⁻¹K: max|Im| 2.4e-11, min Re -1.39e-15, max Re 1.929 | ξ-test stable, max|ξ|-1 = 1.0e-07

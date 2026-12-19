@@ -2,6 +2,14 @@
 In this section, we describe the general framework of optimally accurate operators for partial differential equations. We first introduce the notation and terminology, then we describe the discretisation and the Taylor expansion of the continuous field and material coefficients. Finally, we present the optimally accurate operators for partial differential equations; the choice of the test functions is discussed in Section~\ref{sec:testFunctions}. 
 In the following sections, we show the applications of the optimally accurate operators for the wave equation and the Poisson equation, with more concrete expressions. 
 
+Figure~\ref{fig:schematicW}b,c summarises the construction before the formal development: unlike a Galerkin method, which expands the field on the test functions themselves, the field and the coefficients are reconstructed around each node by a local Taylor polynomial of the nodal values of the stencil, and the test function only weights the residual of the equation.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_schematic_W.pdf}
+  \caption{(a) Hat functions $h_1$ and $h_2$ of half-widths $\Delta y$ and $2\Delta y$ (normalised so that $\langle h_a,1\rangle=1$) and the mixed test function of OPT5, $W=\tfrac{4}{15}h_1+\tfrac{11}{15}h_2$ (Section~\ref{sec:mixedW}). (b) Galerkin: the field is expanded on the hats, so that the integrals of the weak form see a piecewise-linear field, tested with the same hat. (c) OPT: the field is reconstructed from the nodal values of the stencil by a local Taylor polynomial, and the test function $W$ only weights the residual.}
+  \label{fig:schematicW}
+\end{figure}
+
 \subsection{Preparatory notation and terminology}
 In this section we define the notation and terminology used in the following sections. We consider a linear or linearised partial differential equation of a strong formulation:
 \begin{equation}
@@ -486,6 +494,17 @@ and the source operator:
   \label{eq:OPTsourceElement}
 \end{eqnarray}
 The source operator $\pmb{\Gamma}$ is not the identity: the source is redistributed over the stencil with the same test function as the operator, which is essential for the accuracy (Section~\ref{sec:numerical-validation}).
+
+Equation~\ref{eq:OPTmatrixElement} separates the recipe from the model. Collecting the factors that do not depend on the material coefficients in the tensors
+\begin{equation}
+  \mathbf{Q}^{\nabla,(\mathbf{m})}_{\pmb{\nu};\pmb{\eta}^\prime,\pmb{\nu}^\prime}=\sum_{\mathbf{l}^\prime\in\mathbf{D}^\prime}\sum_{\mathbf{l}\in\mathbf{D}}C_{\pmb{\mu}^\prime + \pmb{\eta}^\prime; \pmb{\mu}^\prime, \pmb{\nu}}^{(\mathbf{l}^\prime)}\,C_{\pmb{\nu}^\prime-\pmb{\nu};\pmb{\mu},\pmb{\nu}}^{(\mathbf{l})}\,\mathbf{I}^{\nabla}_{\pmb{\nu};\mathbf{l}^\prime,\mathbf{l}-\mathbf{m}},
+\end{equation}
+and $Q^{0,(\mathbf{m})}_{\pmb{\nu};\pmb{\eta}^\prime,\pmb{\nu}^\prime}$ likewise with $I^{0}$, the operator is a contraction of these tensors with the nodal coefficients:
+\begin{equation}
+  A_{ji\pmb{\nu} \pmb{\nu}^\prime}=\sum_{\pmb{\eta}^\prime}\sum_{\mathbf{m}}\left(-\pmb{\phi}_{\mathbf{m}ji}[\pmb{\nu}+\pmb{\mu}^\prime + \pmb{\eta}^\prime]\cdot\mathbf{Q}^{\nabla,(\mathbf{m})}_{\pmb{\nu};\pmb{\eta}^\prime,\pmb{\nu}^\prime}+r_{\mathbf{m}ji}[\pmb{\nu}+\pmb{\mu}^\prime + \pmb{\eta}^\prime]\,Q^{0,(\mathbf{m})}_{\pmb{\nu};\pmb{\eta}^\prime,\pmb{\nu}^\prime}\right).
+  \label{eq:OPTcontraction}
+\end{equation}
+The tensors depend only on the equation, the stencil and the test function, and on the node only through the moment integrals of the cut cells; in dimensionless form they do not depend on the grid spacing either (Section~\ref{sec:nondim}). They are computed once, and the assembly of the operator for a given model reduces to the contraction~\ref{eq:OPTcontraction}. The operator is moreover linear in the nodal coefficients: denoting them $m_k$, $\mathbf{A}(\mathbf{m})=\sum_k m_k\,\mathbf{A}_k$ with $\mathbf{A}_k=\partial\mathbf{A}/\partial m_k$ given by the same tensors, so that the sensitivities required by gradient-based inversion, and the adjoint operator, follow without differentiating the construction.
 
 Two remarks connect this form to the weighted residual~\ref{eq:weakFormInt}.
 First, for a node whose test function vanishes on $\partial\Omega$ and a coefficient smooth in its support, the integration by parts is exact for the reconstructed polynomials, so that equation~\ref{eq:OPTmatrixElement} coincides with the operator obtained by expanding $\nabla_{\mathcal{S}}\cdot\pmb{\Phi}_j$ and reconstructing $\pmb{\phi}_{\mathbf{m}ji}$ and $\nabla_{\mathcal{S}}\,\pmb{\phi}_{\mathbf{m}ji}$ with consistent orders.  %TODO-NOBU: check numerically in makeOPTrecette that interior rows coincide
