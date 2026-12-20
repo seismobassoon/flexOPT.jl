@@ -38,13 +38,13 @@ which is what a user of the operator observes. Observed orders are fitted betwee
 
 \subsection{One-dimensional Poisson and SH equations}
 \label{sec:num1D}
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_conv1D.pdf}
   \caption{Absolute errors of the one-dimensional periodic manufactured problems versus the number of points per wavelength $G$: truncation residual (equation~\ref{eq:absolute-numerical-residual}) and relative solution error (equation~\ref{eq:solution-error}), for the Poisson (a--f) and frequency-domain SH (g--l) equations, in a homogeneous medium, with a coefficient of the same wavelength as the field, and with a coefficient three times shorter ($\lambda/3$). Dotted lines: slopes 2, 4, 6 and 8. OPT3 and OPT4 coincide for a constant coefficient.}
   \label{fig:conv1D}
 \end{figure}
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_errorratio1D.pdf}
   \caption{Ratio of the solution errors of the operators built with the box test function and with the hat (or mixed) test function versus the number of points per wavelength. OPT3 box/OPT3 and OPT5 box/OPT5 (and OPT5 mixed) have the same stencil width, hence the same number of non-zeros per row and the same cost of application; OPT5 box/OPT7 mixed compares a five-point with a seven-point stencil. (a,b) Poisson, (c,d) SH; (a,c) homogeneous, (b,d) coefficient three times shorter than the field wavelength.}
@@ -52,13 +52,13 @@ which is what a user of the operator observes. Observed orders are fitted betwee
 \end{figure}
 
 Table~\ref{tab:orders1D} gives the observed orders; they are the same for the residual and for the solution error, and they agree with the predictions of Section~\ref{sec:testFunctions} for every scheme.
-\begin{table}[t]\centering
+\begin{table}[!htbp]\centering
 \caption{Observed orders of convergence of the solution error in one dimension (median of the last three pairs of grids above round-off), for a constant coefficient and for a coefficient three times shorter than the field wavelength ($\lambda/3$), with the predictions of Section~\ref{sec:testFunctions}.}\label{tab:orders1D}
 \input{figures/table_orders_1D}\end{table}
 
 For first-order equations, we solved $u^\prime=f$, $(a\,u)^\prime=f$ (with $a$ of the wavelength of the field and three times shorter) and the first-order acoustic system in the frequency domain (homogeneous and heterogeneous), from 16 to 1024 points per wavelength, with recipes built in exact rational arithmetic. OPT2 with the hat centred on $\nu+\tfrac12$ is second order in all five cases, and OPT2 with the hat centred on the node only first order, as predicted in Section~\ref{sec:evenStencils}. The phase error of OPT2 is close to that of OPT3, with two points instead of three, and its acoustic mode at the Nyquist wavenumber is sent to infinite frequency (dispersion relation $2\tan(\theta/2)$), whereas the three-point centred schemes carry a spurious zero-frequency mode at $\theta=\pi$. (Table~\ref{tab:opt2} and Figure~\ref{fig:opt2}). The hat clipped at the stencil, centred on the node, gives a recipe with $A=(\tfrac12,\tfrac12)$ that is not consistent with $u'$; with the full hat on the node the recipe is consistent but first order.
 \input{figures/table_opt2}
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_opt2.pdf}
   \caption{First-order equations on a periodic one-dimensional grid: maximum nodal error versus the number of points per wavelength for $u'=f$ (a), $(a\,u)'=f$ with a coefficient of the same wavelength (b) and three times shorter (c), and the first-order acoustic system, homogeneous (d) and heterogeneous (e); (f) phase-velocity error of the acoustic system. OPT2 with the hat centred on $\nu+\tfrac12$ coincides with OPT2 built with the box $[\nu,\nu+1]$ (OPT2 box) and is second order; OPT3 box, with the box $[\nu-1,\nu+1]$, is fourth order for these first-order operators.}
@@ -66,7 +66,7 @@ For first-order equations, we solved $u^\prime=f$, $(a\,u)^\prime=f$ (with $a$ o
 \end{figure}
 
 The choice of $W$ in time follows the same rule (Fig.~\ref{fig:timeW}). We built the three-level space-time operators of $\partial_tu+c\,\partial_xu=0$ and of its two-dimensional counterpart (propagation at $30^\circ$ to the grid) with the box or the hat in each dimension, time included (strong form, three points per dimension), and marched a wave packet on a periodic grid at Courant number 0.5 against the exact solution. With the hat in time, the error is second order whatever $W$ in space, and with the hat in space it is second order whatever $W$ in time. Only the box in space and time yields fourth order accuracy: at six points per wavelength in two dimensions, after three wavelengths, the error is $9\%$ instead of $84\%$ with the hat, whose packet visibly lags (Fig.~\ref{fig:timeW}c). For the damped wave equation $\partial_t^2u+\gamma\,\partial_tu=c^2\partial_x^2u$, the error of the complex frequency of the least damped mode follows the analysis of Section~\ref{sec:testFunctions} (Fig.~\ref{fig:timeW}d). The hat in time is optimal without damping (order 4). With damping, the order drops to 2 for every $W$, and the best mixture is at $\beta=2\zeta^2$ for underdamped modes and at the box for overdamped ones. The gain over the hat is modest for weak damping (the factor $\sqrt{1-\zeta^2}$ on the leading term) and reaches a factor 2 for strong damping. Three time levels and one free moment cannot cancel both time derivatives; a wider time stencil, or a time test function with two free moments, would, which remains to be explored.
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_timeW.pdf}
   \caption{The test function in time. Three-level space-time operators built with the box or the hat in each dimension (strong form, three points per dimension), marched on a periodic grid at Courant number $\nu=0.5$; error = maximum nodal error divided by the maximum of the exact solution. (a) One-dimensional advection after six wavelengths, every combination of the box and the hat in $x$ and $t$; (b) two-dimensional advection at $30^\circ$ to the grid after three wavelengths; (c) section of (b) along the direction of propagation at six points per wavelength (raw values); (d) damped wave equation, 16 points per wavelength: relative error of the complex frequency of the least damped mode versus the weight $\beta$ of the box in $W=(1-\beta)\,h_1+\beta\,\text{box}$ in time, for damping ratios $\zeta$ from 0 to 3; the dots mark the predicted optimum $\beta=\min(2\zeta^2,1)$.}
@@ -79,7 +79,7 @@ For OPT4, the test function must remain centred on the node $\nu$ (Table~\ref{ta
 
 
 The orders alone hide most of the difference between the operators. Table~\ref{tab:absErrors1D} and Figure~\ref{fig:errorratio1D} give the absolute errors: in a homogeneous medium at ten points per wavelength, OPT3 box and OPT3 have the same cost, and their solution errors are $3.2\times10^{-2}$ and $6.6\times10^{-4}$ for the Poisson equation, a factor 50, although both are second order for a variable coefficient. The ratio OPT3 box/OPT3 grows from 10 at five points per wavelength to $10^4$ at 128 points, and the ratios OPT5 box/OPT5 and OPT5 box/OPT5 mixed are larger still. The gain is much smaller when the coefficient varies faster than the field: for a coefficient three times shorter, OPT3 is only two to four times more accurate than OPT3 box, and OPT5 with the hat test function is slightly \textit{less} accurate than OPT5 box beyond ten points per wavelength. The mixed test function removes this limitation, with ratios OPT5 box/OPT5 mixed of $10^2$ to $10^3$ beyond twenty points per wavelength.
-\begin{table}[t]\centering\footnotesize
+\begin{table}[!htbp]\centering\footnotesize
 \caption{Relative $L^2$ solution errors at $G=5$, 10 and 20 points per wavelength, in a homogeneous medium and for a coefficient three times shorter than the field wavelength ($\lambda/3$).}\label{tab:absErrors1D}
 \resizebox{\textwidth}{!}{\input{figures/table_abs_errors_1D}}
 \end{table}
@@ -87,7 +87,7 @@ The mixed test function restores the order of the homogeneous case in heterogene
 
 \subsection{Numerical dispersion}
 \label{sec:dispersion}
-At five points per wavelength, the relative phase-velocity error is $5.9\times10^{-2}$ for OPT3 box, $5.6\times10^{-3}$ for OPT3, $1.0\times10^{-3}$ for OPT5 and $5.5\times10^{-4}$ for OPT5 with the mixed test function. \begin{figure}[t]
+At five points per wavelength, the relative phase-velocity error is $5.9\times10^{-2}$ for OPT3 box, $5.6\times10^{-3}$ for OPT3, $1.0\times10^{-3}$ for OPT5 and $5.5\times10^{-4}$ for OPT5 with the mixed test function. \begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.5\textwidth]{figures/fig_dispersion.pdf}
   \caption{Relative phase-velocity error of the one-dimensional SH operators versus the number of points per wavelength (homogeneous medium). OPT5 box has no propagating root between 2.75 and 5.75 points per wavelength.}
@@ -98,7 +98,7 @@ At five points per wavelength, the relative phase-velocity error is $5.9\times10
 \subsection{Two- and three-dimensional acoustic and elastic equations}
 \label{sec:num2D}
 The Poisson and acoustic equations keep the one-dimensional orders (Figure~\ref{fig:conv2D}).
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_conv2D.pdf}
   \caption{Two-dimensional truncation residuals versus the number of points per wavelength for the Poisson, acoustic and isotropic elastic equations (time domain, three time levels, CFL 0.18): OPT3 box, OPT3, OPT5 and OPT5 with the tensor product of the one-dimensional mixed test functions.}
@@ -120,7 +120,7 @@ To quantify this, we placed a moment tensor at 635~km depth in PREM ($f\le0.05$~
 
 With the source at 590~km, close enough to the 600~km discontinuity for its stencil to touch it, OPT5 at $h=2.5$~km departs from TIPSV by $2\%$ (and agrees to $10^{-5}$ at $h=1.25$~km): an off-centred source redistribution $\boldsymbol{\Gamma}$ near interfaces remains to be developed.
 \input{figures/table_deepSource}
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_deepSource.pdf}
   \caption{Moment tensor at 635~km depth in PREM: raw waveforms of OPT5 without truncation and with the $l$-truncation rule of TISH/TIPSV (and, at the surface, TISH/TIPSV themselves), for receivers at the surface, 300~km and 500~km; one gain per trace, shared by all codes, with the peak amplitude of the reference (m) at the right of each trace. Bottom row: difference between the truncated and complete sums for the vertical component, magnified ten times with the same gains; it remains invisible at the surface and at 300~km (spectral misfits $3.9\times10^{-7}$ and $1.3\times10^{-4}$) and grows with distance at 500~km ($8.4\times10^{-3}$).}
@@ -128,13 +128,13 @@ With the source at 590~km, close enough to the 600~km discontinuity for its sten
 \end{figure}
 
 
-Note also that the released versions of TISH/TIPSV and DSM-TI skip the zero-frequency term of the spectrum. With a complex frequency $\omega-\mathrm{i}\omega_I$, this term is the response at $\omega=-\mathrm{i}\omega_I$, and omitting it produces an exponentially growing drift of the traces (about $2\%$ (Z) and $4\%$ (R) of the maximum amplitude at $10^\circ$, after 1500--2000~s); it is restored in our reference computations. \begin{figure}[t]
+Note also that the released versions of TISH/TIPSV and DSM-TI skip the zero-frequency term of the spectrum. With a complex frequency $\omega-\mathrm{i}\omega_I$, this term is the response at $\omega=-\mathrm{i}\omega_I$, and omitting it produces an exponentially growing drift of the traces (about $2\%$ (Z) and $4\%$ (R) of the maximum amplitude at $10^\circ$, after 1500--2000~s); it is restored in our reference computations. \begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_spherical1D.pdf}
   \caption{Spherically symmetric Earth (PREM, moment tensor at 500~km depth, $f\le0.05$~Hz): misfit versus radial grid spacing (a,b) and versus single-core CPU time (c,d), for our operators and for TIPSV/TISH and DSM-TI; references: TIPSV with accuracy parameter $10^{-5}$ (P-SV) and OPT5 at 2.5~km (SH). Our times are those of complete computations (whole radius, all angular orders, zero frequency included), whereas TIPSV/TISH skip the evanescent part and truncate the sum over $l$ from the surface, shortcuts that are not valid for receivers at depth (Fig.~\ref{fig:deepSource}).}
   \label{fig:spherical1D}
 \end{figure}
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_spherical1D_illustration.pdf}
   \caption{Spherically symmetric Earth: (a) PREM; (b) radial grid spacing of our grids and mean spacing of TIPSV; (c) effect of the zero-frequency term omitted by the released DSM codes; (d--f) record sections of the vertical, radial and transverse components, TIPSV and TISH (accuracy parameter $10^{-3}$) against OPT5 with $h=10$~km; each trace is scaled by the maximum of the reference trace, with the same factor for both codes.}
@@ -150,7 +150,7 @@ Discontinuities that do not follow the grid had already been treated within opti
 
 \paragraph{One-dimensional free end}
 An elastic bar ends at $x_s = x_{\mathrm{last}} + \eta\,\Delta x$, a fraction $\eta\in[0,1)$ of a grid spacing beyond the last node. A point force placed 2.5 wavelengths before the end emits a pulse; the exact solution is the direct wave plus its even image. We compare OPT3 and OPT5, each with a zigzag end (snapped to the last node) and with a cut cell (exact end), all with the same weak-form rows and recipes. The waveforms are compared without normalisation or amplitude fitting. With the zigzag end, the reflection arrives early by exactly $2\eta\Delta x/c$, and the error grows linearly with $\eta$: at 16 points per wavelength, the relative $L^2$ error of OPT3 zigzag increases from $0.2\%$ at $\eta=0$ to $23\%$ at $\eta=0.5$ and $43\%$ at $\eta=0.95$, and the lag remains $-2\eta\Delta x/c$ in grid units when the grid is refined, so that the error decreases only at first order (for $\eta=0.37$, from $31\%$ at 8 to $8.8\%$ at 32 points per wavelength). With the cut cell, the reflection arrives on time and the error at $\eta=0.5$ drops to $0.61\%$ for OPT3 and $0.071\%$ for OPT5, against $23\%$ for both zigzag versions (Figure~\ref{fig:freeEnd1D}).
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_freeEnd1D.pdf}
   \caption{One-dimensional free end located $\eta\Delta x$ beyond the last node, OPT3 and OPT5 with a zigzag (staircase) or a cut-cell boundary, raw waveforms: (a) reflection lag, (b) relative $L^2$ error versus $\eta$ at 16 points per wavelength, (c) convergence for $\eta=0.37$.}
@@ -158,7 +158,7 @@ An elastic bar ends at $x_s = x_{\mathrm{last}} + \eta\,\Delta x$, a fraction $\
 \end{figure}
 
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_elastic2D_illustration.pdf}
   \caption{Two-dimensional elastic half-space with a Gaussian hill: (a) model, source and receivers; (b) node types near the free surface (cut cells on the solid and void sides, extended and blocked nodes); (c--e) snapshots of $u_z$ at 4.5, 6.5 and 8.5~s; (f--i) raw waveforms (deep and shallow lines, $u_x$ and $u_z$) of SPECFEM2D with 0.5~km elements (reference), OPT5 with cut cells and OPT5 with a staircase surface.}
@@ -166,7 +166,7 @@ An elastic bar ends at $x_s = x_{\mathrm{last}} + \eta\,\Delta x$, a fraction $\
 \end{figure}
 \paragraph{Two-dimensional elastic half-space with topography}
 We consider a homogeneous elastic half-space in plane strain ($v_P=6000$~m/s, $v_S=3464$~m/s, $\rho=2700$~kg/m$^3$) bounded by a Gaussian hill (height 3~km, standard deviation 5~km), excited by a vertical force at 20~km depth, distributed over the grid nodes with Gaussian weights ($\sigma=500$~m), with a Ricker wavelet of central frequency 0.65~Hz, i.e.\ 16 points per S wavelength at $\Delta x=500$~m. The displacement is recorded on a deep line ($z=-10$~km) and on a shallow line 1~km below the local surface (Fig.~\ref{fig:elastic2Dillustration}a). The reference is SPECFEM2D with a mesh that follows the hill, and the comparison is made on raw traces, without normalisation, time shift or amplitude fitting. For the flat surface, which lies on grid nodes, cut cells and staircase are the same computation; OPT5 reproduces the reference to $0.68\%$ on both lines, whereas OPT3 is limited to $21\%$ and $9\%$ by its own S-wave dispersion at 16 points per wavelength, not by the surface. For the hill, OPT5 with cut cells reaches $0.67\%$ (deep) and $2.5\%$ (shallow) with the explicit march ($2.4\%$ and $1.5\%$ with the implicit one), and the waveforms are indistinguishable from the reference on the scale of Fig.~\ref{fig:elastic2Dillustration}; with a staircase surface, the shallow traces are delayed and distorted (OPT3: $27\%$ on the shallow line, against $10\%$ with cut cells). For planes tilted by $10^\circ$, $20^\circ$ and $30^\circ$ on the same Cartesian grid ($\Delta x=500$~m), the source, the force and the receivers rotate with the surface, and the exact answer is the flat solution rotated: the reference is SPECFEM2D with 0.5~km elements on the flat problem (Fig.~\ref{fig:topo2D}). With cut cells and the explicit march (CFL 0.6), OPT5 gives $2.8\%$/$3.3\%$ (deep/shallow) at $10^\circ$, $3.8\%$/$3.2\%$ at $20^\circ$ and $3.6\%$/$10.6\%$ at $30^\circ$, against $0.9\%$/$0.7\%$ for the flat surface at the same CFL; SPECFEM2D with 2~km elements on the tilted meshes gives $0.7$--$1.8\%$. OPT3 stays at 14--20\% (deep) and 8--10\% (shallow) for every angle, its error being dominated by the volume operator. The cut cells thus add a few per cent to the error of OPT5 at $\Delta x=500$~m, without any mesh adapted to the surface; the larger error on the shallow line at $30^\circ$ comes from the two receivers at $\pm10$~km, after 7.5~s, i.e.\ from the Rayleigh wave after its propagation along the cut surface, and it decreases with the grid spacing: $10.6\%$, $3.2\%$ and $1.1\%$ at 500, 375 and 250~m (deep line: $3.6\%$, $1.5\%$ and $0.8\%$). With a staircase surface at 500~m, OPT5 gives 14--17\% on the deep line and 29--32\% on the shallow line for the three planes, about ten times the error with cut cells.
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_topo2D.pdf}
   \caption{Two-dimensional elastic half-space with topography on a regular grid: raw normal displacement on the deep (a--d) and shallow (e--h) lines for planes tilted by $10^\circ$, $20^\circ$, $30^\circ$ and for the Gaussian hill. Black: reference (SPECFEM2D, 0.5~km elements; for the planes, the flat solution rotated); grey: SPECFEM2D with 2~km elements on the case mesh; green and blue: flexOPT OPT3 and OPT5 with cut cells ($\Delta x=500$~m, explicit lumped march, CFL 0.6). One gain per line for all codes.}
@@ -175,7 +175,7 @@ We consider a homogeneous elastic half-space in plane strain ($v_P=6000$~m/s, $v
 
 \paragraph{Three-dimensional elastic medium with a curved free surface}
 Figure~\ref{fig:hill3D} shows the same construction in three dimensions: a homogeneous elastic half-space bounded by a Gaussian hill (2.5~km high, standard deviation 3~km) on a regular grid ($\Delta x=500$~m, $1.3\times10^5$ nodes, 6090 cut-cell nodes), excited by a vertical force at 6~km depth, with OPT3 operators and the lumped explicit march (two corrections). The P and S wavefronts reach the curved surface and are converted there without any mesh adapted to the topography. On eight threads, the volume operators take 30~s, the geometry of the cut cells 26~s, the cut-cell rows 110~s and the 1019 time steps 21~s. The accuracy in three dimensions, for OPT3 and OPT5, is measured against SPECFEM3D for a flat free surface in Section~\ref{sec:costSPECFEM} (Fig.~\ref{fig:cost3D}).
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_hill3D.png}
   \caption{Three-dimensional elastic half-space with a Gaussian hill (OPT3, cut cells, $\Delta x=500$~m): vertical displacement $u_z$ at 3.0, 3.6, 4.2 and 4.8~s on the vertical section through the crest of the hill ($y=2$~km) and on the free surface behind it, raw amplitudes on a common scale; the star is the vertical force at 6~km depth.}
@@ -197,9 +197,9 @@ Table~\ref{tab:costSplit} separates the construction of the operators from the t
 The construction of the operators (assembly and cut-cell rows) then takes 2~s for OPT3 and 10~s for OPT5 at 500~m, and 23~s for OPT5 at 250~m, against 0.2--7~s for the mesher of SPECFEM2D; the recipe itself is computed once per equation and scheme, independently of the model and of the grid, and the loading and compilation of the code are not counted. The construction depends only on the model and the grid: it is shared by all sources and, in an inversion, by all iterations that keep the grid.
 
 For cut cells, the moment integrals over the solid part of a cell are piecewise polynomial in the parameters of the cut (the normal and the distance of the surface to the node) within each cut topology, so that one parametric recipe per topology, again derived once, would give the rows of every cut cell by evaluation.
-\begin{table}[t]\centering\footnotesize\caption{Cost split between the construction of the operators and the time marching (flat free surface and Gaussian hill, Apple M1 Max; SPECFEM2D on one core, flexOPT on eight threads). Errors: mean relative $L^2$ misfit of the raw traces with respect to SPECFEM2D with 0.5~km elements. Lumped: predictor--corrector march of GT98 with a lumped predictor and two corrections with the complete operator (one correction is not enough: 10--28\%). Construction: assembly of the operators and cut-cell rows (and, for the implicit march, the sparse LU factorisation) for flexOPT, the dimensionless recipe being computed once per equation and scheme; mesher and databases for SPECFEM2D.}\label{tab:costSplit}\resizebox{\textwidth}{!}{\input{figures/table_cost_split}}\end{table}
+\begin{table}[!htbp]\centering\footnotesize\caption{Cost split between the construction of the operators and the time marching (flat free surface and Gaussian hill, Apple M1 Max; SPECFEM2D on one core, flexOPT on eight threads). Errors: mean relative $L^2$ misfit of the raw traces with respect to SPECFEM2D with 0.5~km elements. Lumped: predictor--corrector march of GT98 with a lumped predictor and two corrections with the complete operator (one correction is not enough: 10--28\%). Construction: assembly of the operators and cut-cell rows (and, for the implicit march, the sparse LU factorisation) for flexOPT, the dimensionless recipe being computed once per equation and scheme; mesher and databases for SPECFEM2D.}\label{tab:costSplit}\resizebox{\textwidth}{!}{\input{figures/table_cost_split}}\end{table}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_cost.pdf}
   \caption{Cost versus accuracy for the flat free-surface benchmark: mean relative $L^2$ error of the raw traces with respect to SPECFEM2D with 0.5~km elements, versus (a) time-marching wall time, (b) construction and time-marching wall time (flexOPT: assembly of the operators and cut-cell rows; SPECFEM2D: mesher, databases and solver) and (c) degrees of freedom. SPECFEM2D on one core, flexOPT on eight threads (Apple M1 Max, CPU); implicit LU march and explicit lumped-mass march. Dotted line: cost of the reference.}
@@ -207,7 +207,7 @@ For cut cells, the moment integrals over the solid part of a cell are piecewise 
 \end{figure}
 \paragraph{Three dimensions}
 In three dimensions (Fig.~\ref{fig:cost3D}), we repeat the comparison for a flat free surface (homogeneous half-space, Gaussian distribution of point forces at 6~km depth, 18 receivers at 1 and 3~km depth) with SPECFEM3D\_Cartesian (NGLL 5, internal mesher), the reference being SPECFEM3D with 0.5~km elements (8 MPI processes, 2481~s). The operators of flexOPT are applied matrix-free: at each depth level, the rows of the uncut nodes form one stencil (three distinct rows for OPT3 and five for OPT5 in this half-space), and only the rows of the cut nodes are stored; the explicit march runs on the GPU of the laptop (single precision; the traces differ from a double-precision march by about $10^{-5}$). OPT3 reaches $3.8\%$ and $3.1\%$ (deep and shallow lines) at 500~m, $2.2\%$ and $1.8\%$ at 375~m and $0.98\%$ and $0.76\%$ at 250~m (CFL 0.5), with a march of 1.6, 2.2 and 3.9~s and a construction of 15--19~s (cut-cell geometry 1~s, cut-cell rows 8--10~s for 2809--7938 cut nodes, stencils 3~s; 3.4--4.6~GB for 0.35--1.5~M unknowns). OPT5 reduces the error to $0.49\%$ and $0.25\%$ at 500~m and $0.37\%$ and $0.25\%$ at 375~m (CFL 0.3), for a march of 5.3 and 8.0~s and a construction of 90 and 108~s (12 and 18~GB), against 85~s for SPECFEM3D with 2~km elements on one core ($0.1\%$) and 841~s with 1~km elements. The same OPT5 computation at 500~m with the assembled operators and the march on eight CPU threads took 25~s for the march and 205~s for the construction (48~GB). The initialisation of the GPU (about 20~s whatever the grid) is, like the loading and compilation of the code, not counted. As in 2-D, the waveforms of OPT5 cannot be distinguished from the reference at the scale of Fig.~\ref{fig:cost3D}c,d. Two ingredients make these computations affordable. First, the rows of a cut node depend only on the moments of the cells of its support, on the material at its stencil points and on which of these points lie in the grid; written relative to the node, they are identical for all nodes sharing these data, and are computed once per configuration and translated (9 to 50 configurations for this surface, bit-identical rows). Second, the lumped predictor of OPT5, which moves the whole row to the node, is not close enough to the complete operator in 3-D (the Richardson iteration diverges, $\rho(\mathbf I-\mathbf P^{-1}\mathbf A)=1.2$); moving each entry of the row instead to the nearest of the 27 points around the node, with the row sums kept, and inverting this 27-point operator approximately by two block-Jacobi sweeps, gives $\rho=0.4$ and a stable march with two corrections.
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_cost3D.pdf}
   \caption{Three-dimensional flat free surface: flexOPT OPT3 (CFL 0.5; 500, 375 and 250~m) and OPT5 (CFL 0.3, 27-point predictor; 500 and 375~m) with cut cells (explicit lumped march, two corrections; operators applied matrix-free, march on the GPU of the laptop in single precision, construction on eight threads) versus SPECFEM3D (NGLL 5, one core). Mean relative $L^2$ error of the raw traces (three components, window before the first possible return from the absorbing layers of flexOPT, ticks in c,d) with respect to SPECFEM3D with 0.5~km elements, versus (a) construction and time-marching wall time (flexOPT: cut-cell geometry and rows, per-level stencils; SPECFEM3D: mesher and solver) and (b) time-marching wall time; dashed line: cost of the reference. (c,d) Raw normal displacement on the deep and shallow lines; one gain per trace, the same for all codes, with the peak amplitude of the reference (m) at the right.}
@@ -215,7 +215,7 @@ In three dimensions (Fig.~\ref{fig:cost3D}), we repeat the comparison for a flat
 \end{figure}
 \paragraph{Three dimensions, heterogeneous medium}
 To test heterogeneity together with the free surface, the same configuration is repeated with a low-velocity layer, 4~km thick ($v_P=4800$~m/s, $v_S=2771$~m/s, $\rho=2500$~kg/m$^3$), over the half-space: the source lies in the half-space and the receivers in the layer, so that every wave crosses the interface (Fig.~\ref{fig:cost3Dlayer}). SPECFEM3D uses a mesh conforming to the interface; its 1~km elements agree with the 0.5~km reference to better than $10^{-4}$ and its 2~km elements reach $0.27\%$ and $0.11\%$ (deep and shallow lines). flexOPT keeps the regular grid, and the interface enters only through the material values at the nodes. Sampled at the nodes, the material places the interface up to half a grid spacing away from its true position, and this dominates the error: at 500~m, where the interface passes through a node, OPT3 gives $11\%$ and $8\%$ and OPT5 $7.8\%$ and $5.5\%$. Averaging the moduli over the cell of each node as for a stack of horizontal layers (arithmetic mean of $\rho$, harmonic means of $\mu$ and $\lambda+2\mu$) reduces the error of OPT3 to $4.5\%$ and $3.7\%$ at 500~m and $2.9\%$ and $2.3\%$ at 375~m, and that of OPT5 to $0.84\%$ and $0.50\%$ at 500~m, close to the homogeneous case ($0.49\%$ and $0.25\%$), and $0.59\%$ and $0.41\%$ at 375~m. As for the homogeneous half-space, the march takes 1.9--2.6~s for OPT3 and 3.7--8.2~s for OPT5 on the GPU, and the construction 17--20~s and 84--110~s. At 375~m the receivers lie between the nodes and the traces are interpolated with tricubic Lagrange polynomials (trilinear interpolation adds an error of second order in the grid spacing). The waveforms of OPT5 coincide with the reference at the scale of Fig.~\ref{fig:cost3Dlayer}c,d. A representation of the interface by the moment integrals of each material, i.e.\ the cut-cell construction of the free surface applied to an internal boundary, would remove this averaging; it remains to be developed, together with the off-centred source redistribution (Section~\ref{sec:spherical1D}).
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_cost3D_layer3D.pdf}
   \caption{Three-dimensional flat free surface over a layered medium (4-km low-velocity layer over the half-space): flexOPT OPT3 (CFL 0.5) and OPT5 (CFL 0.3, 27-point predictor) with cut cells and moduli averaged over the cell of each node (harmonic means of $\mu$ and $\lambda+2\mu$), versus SPECFEM3D (NGLL 5) with a mesh conforming to the interface; errors and wiggles as in Fig.~\ref{fig:cost3D}. The flexOPT runs of this figure apply the operators matrix-free (per-level stencils for the uncut nodes, sparse rows for the cut nodes) and march on the GPU of the laptop (Apple M1 Max, single precision; the traces differ from a double-precision march by about $2\times10^{-5}$); the construction runs on eight threads. The wall times of SPECFEM3D were measured while other computations shared the machine.}
