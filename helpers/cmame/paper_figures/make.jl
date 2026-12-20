@@ -433,13 +433,29 @@ function fig_spherical()
             c, ls, mk, lab = st[sc]
             scatterlines!(ax, xf.(rr), [r.err for r in rr]; color=c, linestyle=ls, marker=mk, markersize=4, label=lab)
         end
+        # 20 Dec 2026: tish recompiled in quadruple precision (gfortran -freal-8-real-16), same inputs:
+        # the double-precision kink is round-off (data/spherical_tish_quad.csv, h panel only: its CPU
+        # time is not comparable)
+        fq = joinpath(DATA, "spherical_tish_quad.csv")
+        if i == 1 && part == "sh" && isfile(fq)
+            q = [split(l, ",") for l in readlines(fq)[2:end]]
+            hq = [get(hclassic, String(l[1]), NaN) for l in q]; eq = [parse(Float64, l[2]) for l in q]
+            o = sortperm(hq)
+            scatterlines!(ax, hq[o], eq[o]; color=colorant"#000000", linestyle=:dot, marker=:rect,
+                markersize=4, strokecolor=:black, label="tish, quadruple precision")
+        end
         i == 1 && Label(fig[0, j], part == "psv" ? "P-SV (reference tipsv re = 1e-5)" : "SH (reference OPT5, h = 2.5 km)";
             fontsize=FS, tellwidth=false)
         k += 1; letter!(fig, (i, j), 'a' + k - 1)
     end
     scs = ("DSMconv", "OPT3", "OPT5", "classic DSM", "dsmti")
-    Legend(fig[3, 1:2], [[LineElement(color=st[c][1], linestyle=st[c][2]), MarkerElement(color=st[c][1], marker=st[c][3])]
-        for c in scs], [st[c][4] for c in scs]; orientation=:horizontal)
+    els = [[LineElement(color=st[c][1], linestyle=st[c][2]), MarkerElement(color=st[c][1], marker=st[c][3])] for c in scs]
+    labs = [st[c][4] for c in scs]
+    if isfile(joinpath(DATA, "spherical_tish_quad.csv"))
+        push!(els, [LineElement(color=:black, linestyle=:dot), MarkerElement(color=:black, marker=:rect)])
+        push!(labs, "tish, quadruple precision")
+    end
+    Legend(fig[3, 1:2], els, labs; orientation=:horizontal, nbanks=2)
     rowgap!(fig.layout, 4); colgap!(fig.layout, 8)
     savefig(fig, "fig_spherical1D")
 end
