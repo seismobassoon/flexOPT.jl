@@ -30,6 +30,7 @@ Please also state the commit hash you used (`git rev-parse --short HEAD`) so tha
   title        = {flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences},
   year         = {2026},
   howpublished = {\url{https://github.com/seismobassoon/flexOPT.jl}},
+  doi          = {10.5281/zenodo.25457075},
   note         = {Commit <hash>}
 }
 ```
@@ -40,7 +41,7 @@ This section will be updated once the peer-reviewed article is published.
 
 Everything is in `helpers/cmame/`; the header of each script says what it reads and writes.
 The code version used for the submitted manuscript is the release tagged `cmame-submission`
-(archived on Zenodo; the DOI is given in the paper's code availability statement).
+(archived on Zenodo: version used for the manuscript https://doi.org/10.5281/zenodo.25457076, all versions https://doi.org/10.5281/zenodo.25457075).
 
 1. **Figures and tables from the saved results (no computation, minutes):**
 
