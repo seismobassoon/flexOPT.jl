@@ -17,7 +17,7 @@ CairoMakie.activate!(type="png")
 ASAMA_ENV = true
 @show VERSION Threads.nthreads() planet1D.DEFAULT_1D_MODEL[]
 
-asamaNeedOPT = any(in(("cutcells", "wave", "freq")), DEV.steps)
+asamaNeedOPT = any(in(("cutcells", "wave", "freq", "injection")), DEV.steps)
 if asamaNeedOPT && !@isdefined(ASAMA_OPT_ENV)
     # no Metal: `backend` = CPU, so the OPT recipes are built in Float64 (as the dev/cutCells validation)
     !@isdefined(backend) && include(joinpath(flexopt_root, "src", "batchFiles", "batchGPU.jl"))

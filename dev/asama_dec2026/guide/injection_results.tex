@@ -1,0 +1,41 @@
+\paragraph{Results (run of 10--11 Dec 2026, plane-wave description).} Four Gauss--Newton iterations, using only
+the window $t \le 17.8$ s at the 4 Hi-net sensors (3 components), in the smooth model B:
+
+\begin{center}\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & $A$ & $t_s$ (s) & $p_x$ (s/km) & $p_y$ (s/km) & window misfit \\
+\midrule
+true (model C, bent: $a=0.45$, $b=-0.25$ s) & 1.40 & 0.60 & 0.035 & $-0.040$ & --- \\
+start (vertical plane wave) & 0.92 & 0 & 0 & 0 & 0.598 \\
+iteration 1 & 1.35 & 0.45 & 0.005 & $-0.038$ & 0.132 \\
+iteration 2 & 1.41 & 0.53 & 0.025 & $-0.043$ & 0.051 \\
+iteration 4 & 1.42 & 0.59 & 0.028 & $-0.042$ & 0.046 \\
+\bottomrule
+\end{tabular}\end{center}
+
+Relative misfit of the whole traces (0--28 s) against the true data:
+\begin{center}\begin{tabular}{@{}lcc@{}}
+\toprule
+ & 4 Hi-net (used) & 40 line receivers (\emph{not} used) \\
+\midrule
+start, model B & 0.774 & 0.751 \\
+estimated plane wave, model B & 0.297 & 0.350 \\
+\bottomrule
+\end{tabular}\end{center}
+
+\textbf{Reading.} Amplitude, start time and the N--S slowness are recovered within a few per cent; $p_x$
+converges more slowly (0.028 instead of 0.035): with 4 stations it trades off against the bend of the true
+wavefront. The 40 line receivers, never used in the fit, are predicted almost as well as the 4 stations: the
+first arrival and its polarisation are right everywhere in the box. What remains in the residual is (i) the
+bend of the true wavefront, which a plane wave cannot represent (delay error $<0.2$ s in the centre, up to
+0.4 s at the eastern edge, figure of delay maps), and (ii) the coda of the NIED structure that model B does not
+have: this is exactly the part the local inversion should explain (\S10--11).
+
+The bent-wavefront fit (5 delay parameters) was not run on the full system: the analytic test showed
+that 4 stations cannot constrain it (perfect fit at the stations, bad prediction elsewhere), and the
+machine time was better spent on the plane wave. The predictions in model C (``model right'') were skipped
+for the same reason; the figure titles still name them.
+
+\fig{injection_tiny/injection_hinet_fit.png}{0.98}
+\fig{injection_tiny/injection_lines_plane.png}{0.98}
+\fig{injection_tiny/injection_delay_maps.png}{0.85}

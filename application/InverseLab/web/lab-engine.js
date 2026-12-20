@@ -21,10 +21,22 @@
     const P = pad, NX = nx + 2 * P, NZ = nz + 2 * P;
     return { nx, nz, h, P, NX, NZ, n: NX * NZ, idx: (i, j) => (i + P) + (j + P) * NX };
   }
-  // distance (in cells) into the padding, 0 inside the physical domain
-  function padDist(g, k, top) {
-    const i = k % g.NX, j = (k / g.NX) | 0;
-    return Math.max(0, g.P - i, i - (g.P + g.nx - 1), top ? g.P - j : 0, j - (g.P + g.nz - 1));
+  // distance (in cells) into the padding, 0 inside the physical domain; only absorbing sides count
+  const BC_DEFAULT = { top: 'absorb', bottom: 'absorb', left: 'absorb', right: 'absorb' };
+  function padDist(g, k, bc = BC_DEFAULT) {
+    const i = k % g.NX, j = (k / g.NX) | 0, A = (s) => bc[s] === 'absorb';
+    return Math.max(0, A('left') ? g.P - i : 0, A('right') ? i - (g.P + g.nx - 1) : 0, A('top') ? g.P - j : 0, A('bottom') ? j - (g.P + g.nz - 1) : 0);
+  }
+  // node kind: 0 = computed (inside, or in an absorbing pad), 1 = outside a rigid side (u = 0, couplings kept: Dirichlet),
+  // 2 = outside a free side (u = 0 and every coupling across the boundary removed: zero flux / zero traction, the natural condition)
+  function nodeKinds(g, bc = BC_DEFAULT) {
+    const kind = new Uint8Array(g.n);
+    for (let j = 0; j < g.NZ; j++) for (let i = 0; i < g.NX; i++) {
+      const sides = []; if (i < g.P) sides.push('left'); if (i >= g.P + g.nx) sides.push('right'); if (j < g.P) sides.push('top'); if (j >= g.P + g.nz) sides.push('bottom');
+      let k = 0; for (const s of sides) { if (bc[s] === 'free') k = 2; else if (bc[s] === 'rigid' && k < 1) k = 1; }
+      kind[i + j * g.NX] = k;
+    }
+    return kind;
   }
 
   // ---------------------------------------------------------------- term operator (scalar fields)
@@ -69,14 +81,15 @@
   // −∇·(μ∇u) on a 9-point stencil, in three forms; ν = material slot of μ.
   //   scheme 'OPT' : isotropic 3×3 (axis pairs 2/3, diagonal pairs 1/3) — dispersion error isotropic
   //   scheme 'CONV': 5-point
-  function addDiffusionTerms(op, g, nu, form, scheme, fieldOffset = 0) {
-    const { NX, NZ, h } = g, ih2 = 1 / (h * h), F = fieldOffset;
+  function addDiffusionTerms(op, g, nu, form, scheme, fieldOffset = 0, kind = null) {
+    const { NX, NZ, h } = g, ih2 = 1 / (h * h), F = fieldOffset, free = (q) => kind && kind[q] === 2;
     const pairs = scheme === 'OPT' ? [[1, 0, 2 / 3], [0, 1, 2 / 3], [1, 1, 1 / 6], [-1, 1, 1 / 6]] : [[1, 0, 1], [0, 1, 1]];
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const a = i + j * NX;
       for (const [di, dj, wp] of pairs) {
         const i2 = i + di, j2 = j + dj; if (i2 < 0 || i2 >= NX || j2 >= NZ) continue;
         const b = i2 + j2 * NX, w = wp * ih2;
+        if (free(a) || free(b)) continue;
         if (form === 'div') {          // flux with μ at the mid-point = mean of the two nodes: symmetric
           for (const m of [a, b]) { op.add(F + a, F + a, nu, m, w / 2); op.add(F + a, F + b, nu, m, -w / 2);
                                     op.add(F + b, F + b, nu, m, w / 2); op.add(F + b, F + a, nu, m, -w / 2); }
@@ -85,7 +98,7 @@
           op.add(F + b, F + b, nu, b, w); op.add(F + b, F + a, nu, b, -w);
         }
       }
-      if (form === 'expanded' && i > 0 && i < NX - 1 && j > 0 && j < NZ - 1) {
+      if (form === 'expanded' && i > 0 && i < NX - 1 && j > 0 && j < NZ - 1 && !free(a) && !free(a + 1) && !free(a - 1) && !free(a + NX) && !free(a - NX)) {
         // − ∇μ·∇u, centred: −(μ_{+} − μ_{−})(u_{+} − u_{−}) / (4h²) along x and z
         for (const st of [1, NX]) {
           const p = a + st, q = a - st, w = 1 / (4 * h * h);
@@ -96,10 +109,11 @@
     }
   }
   // v·∇u, centred (advection; never self-adjoint). vx, vz material slots.
-  function addAdvectionTerms(op, g, vx, vz) {
+  function addAdvectionTerms(op, g, vx, vz, kind = null) {
     const { NX, NZ, h } = g;
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const a = i + j * NX, w = 1 / (2 * h);
+      if (kind && [a, a + 1, a - 1, a + NX, a - NX].some(q => kind[q] === 2)) continue;
       op.add(a, a + 1, vx, a, w); op.add(a, a - 1, vx, a, -w);
       op.add(a, a + NX, vz, a, w); op.add(a, a - NX, vz, a, -w);
     }
@@ -125,30 +139,32 @@
     return (Q1 = { KL, KM });
   }
   class ElasticQ1 {           // matrix-free; vars: lam = slot vl, mu = slot vm (node arrays)
-    constructor(g, vl, vm) { this.g = g; this.n = 2 * g.n; this.vl = vl; this.vm = vm; q1Matrices(); }
+    constructor(g, vl, vm, kind = null) { this.g = g; this.n = 2 * g.n; this.vl = vl; this.vm = vm; this.kind = kind; this.ih2 = 1 / (g.h * g.h); q1Matrices(); }   // stiffness per unit area (mass is ρ per node, as in the strong forms)
     assemble(mats) { this.lam = mats[this.vl]; this.mu = mats[this.vm]; return this; }
-    _cells(cb) { const { NX, NZ } = this.g; for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const k = i + j * NX; cb(k, [k, k + 1, k + NX, k + NX + 1]); } }
+    _cells(cb) { const { NX, NZ } = this.g, K = this.kind; for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const k = i + j * NX, nd = [k, k + 1, k + NX, k + NX + 1];
+      if (K && nd.some(q => K[q] === 2)) continue; cb(k, nd); } }
     _dof(nd, N) { const d = new Int32Array(8); for (let q = 0; q < 4; q++) { d[2 * q] = nd[q]; d[2 * q + 1] = N + nd[q]; } return d; }
     apply(u, out) { out.fill(0); const N = this.g.n, { KL, KM } = Q1;
       this._cells((k, nd) => { const d = this._dof(nd, N);
-        const l = 0.25 * (this.lam[nd[0]] + this.lam[nd[1]] + this.lam[nd[2]] + this.lam[nd[3]]), m = 0.25 * (this.mu[nd[0]] + this.mu[nd[1]] + this.mu[nd[2]] + this.mu[nd[3]]);
+        const l = 0.25 * this.ih2 * (this.lam[nd[0]] + this.lam[nd[1]] + this.lam[nd[2]] + this.lam[nd[3]]), m = 0.25 * this.ih2 * (this.mu[nd[0]] + this.mu[nd[1]] + this.mu[nd[2]] + this.mu[nd[3]]);
         for (let p = 0; p < 8; p++) { let s = 0; for (let q = 0; q < 8; q++) s += (l * KL[p][q] + m * KM[p][q]) * u[d[q]]; out[d[p]] += s; } });
       return out; }
     applyT(u, out) { return this.apply(u, out); }     // symmetric
     gradAccum(lam, u, grads, scale) { const N = this.g.n, { KL, KM } = Q1, gl = grads[this.vl], gm = grads[this.vm];
       this._cells((k, nd) => { const d = this._dof(nd, N); let sl = 0, sm = 0;
         for (let p = 0; p < 8; p++) { const lp = lam[d[p]]; if (lp === 0) continue; for (let q = 0; q < 8; q++) { sl += lp * KL[p][q] * u[d[q]]; sm += lp * KM[p][q] * u[d[q]]; } }
-        for (let q = 0; q < 4; q++) { if (gl) gl[nd[q]] += 0.25 * scale * sl; if (gm) gm[nd[q]] += 0.25 * scale * sm; } }); }
+        for (let q = 0; q < 4; q++) { if (gl) gl[nd[q]] += 0.25 * this.ih2 * scale * sl; if (gm) gm[nd[q]] += 0.25 * this.ih2 * scale * sm; } }); }
     triplets(mats, push) { this.assemble(mats); const N = this.g.n, { KL, KM } = Q1;
       this._cells((k, nd) => { const d = this._dof(nd, N);
-        const l = 0.25 * (this.lam[nd[0]] + this.lam[nd[1]] + this.lam[nd[2]] + this.lam[nd[3]]), m = 0.25 * (this.mu[nd[0]] + this.mu[nd[1]] + this.mu[nd[2]] + this.mu[nd[3]]);
+        const l = 0.25 * this.ih2 * (this.lam[nd[0]] + this.lam[nd[1]] + this.lam[nd[2]] + this.lam[nd[3]]), m = 0.25 * this.ih2 * (this.mu[nd[0]] + this.mu[nd[1]] + this.mu[nd[2]] + this.mu[nd[3]]);
         for (let p = 0; p < 8; p++) for (let q = 0; q < 8; q++) push(d[p], d[q], l * KL[p][q] + m * KM[p][q]); }); }
   }
   // strong-form P-SV with frozen λ, μ: −[(λ+2μ)∂x²ux + μ∂z²ux + (λ+μ)∂x∂z uz], and symmetrically for uz
-  function addElasticFrozenTerms(op, g, vl, vm) {
+  function addElasticFrozenTerms(op, g, vl, vm, kind = null) {
     const { NX, NZ, h, n: N } = g, ih2 = 1 / (h * h), w4 = 1 / (4 * h * h);
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const a = i + j * NX;
+      if (kind && kind[a]) continue;      // (strong form: a free side here is only approximate)
       for (const [F, st1, st2, G] of [[0, 1, NX, N], [N, NX, 1, 0]]) {    // row field F; st1 = "own" axis (λ+2μ), st2 = other (μ)
         for (const [st, wl, wm] of [[st1, 1, 2], [st2, 0, 1]]) {
           for (const [o, s] of [[st, 1], [-st, 1], [0, -2]]) { if (wl) op.add(F + a, F + a + o, vl, a, -wl * s * ih2); op.add(F + a, F + a + o, vm, a, -wm * s * ih2); }
@@ -172,15 +188,15 @@
     static:    { label: 'Élastostatique (InSAR) — elastostatics', vars: ['lam', 'mu'], a: null, b: null, kind: 'static', fields: 2, elastic: true },
   };
 
-  function buildOperator(pde, g, form, scheme) {
+  function buildOperator(pde, g, form, scheme, kind = null) {
     const P = PDES[pde], slot = Object.fromEntries(P.vars.map((v, i) => [v, i]));
     if (P.elastic) {
-      if (form === 'div') return new ElasticQ1(g, slot.lam, slot.mu);
-      const op = new TermOp(2 * g.n, P.vars.length); addElasticFrozenTerms(op, g, slot.lam, slot.mu); return op.freeze();
+      if (form === 'div') return new ElasticQ1(g, slot.lam, slot.mu, kind);
+      const op = new TermOp(2 * g.n, P.vars.length); addElasticFrozenTerms(op, g, slot.lam, slot.mu, kind); return op.freeze();
     }
     const op = new TermOp(g.n, P.vars.length);
-    addDiffusionTerms(op, g, slot[P.coef], form, scheme);
-    if (P.adv) addAdvectionTerms(op, g, slot.vx, slot.vz);
+    addDiffusionTerms(op, g, slot[P.coef], form, scheme, 0, kind);
+    if (P.adv) addAdvectionTerms(op, g, slot.vx, slot.vz, kind);
     return op.freeze();
   }
 
@@ -188,14 +204,18 @@
   // model: { name: Float64Array(g.n) } on the padded grid. opts: { form, scheme, dt, nt, f0, omega }
   function makeSim(pde, g, model, opts) {
     const P = PDES[pde], S = { pde, P, g, opts, form: opts.form || 'div', scheme: opts.scheme || 'OPT' };
-    S.op = buildOperator(pde, g, S.form, S.scheme);
+    const bc = Object.assign({}, BC_DEFAULT, P.kind === 'static' ? { top: 'free', left: 'rigid', right: 'rigid', bottom: 'rigid' } : {}, opts.freeTop ? { top: 'free' } : {}, opts.bc || {});
+    if (P.kind === 'static') for (const k of Object.keys(bc)) if (bc[k] === 'absorb') bc[k] = k === 'top' ? 'free' : 'rigid';   // nothing to absorb in a static problem
+    S.bc = bc; S.kind = P.kind === 'static' ? null : nodeKinds(g, bc);
+    S.op = buildOperator(pde, g, S.form, S.scheme, S.kind);
     S.N = P.fields * g.n;
+    S.inert = new Uint8Array(S.N); if (S.kind) for (let f = 0; f < P.fields; f++) for (let k = 0; k < g.n; k++) S.inert[f * g.n + k] = S.kind[k] ? 1 : 0;
     S.setModel = (m) => {
       S.model = m; S.mats = P.vars.map(v => m[v]);
       S.op.assemble(S.mats);
       // sponge: extra damping for waves, extra decay for first-order equations (open boundaries)
       const n = g.n, sp = new Float64Array(n);
-      for (let k = 0; k < n; k++) { const d = padDist(g, k, !(P.wave && opts.freeTop)); sp[k] = d > 0 ? (d / g.P) ** 2 : 0; }
+      for (let k = 0; k < n; k++) { const d = g.P ? padDist(g, k, bc) : 0; sp[k] = d > 0 ? (d / g.P) ** 2 : 0; }
       S.sponge = sp;
       const A = new Float64Array(S.N), B = new Float64Array(S.N);
       for (let f = 0; f < P.fields; f++) for (let k = 0; k < n; k++) {
@@ -242,6 +262,7 @@
         const al = A[i] / (dt * dt) + B[i] / (2 * dt), be = A[i] / (dt * dt) - B[i] / (2 * dt);
         up[i] = al > 0 ? ((2 * A[i] / (dt * dt)) * u[i] - be * um[i] - Ku[i] + f[i]) / al : 0;
       } else for (let i = 0; i < N; i++) up[i] = u[i] + dt / B[i] * (f[i] - Ku[i] - S.decay[i] * u[i]);
+      if (S.inert) for (let i = 0; i < N; i++) if (S.inert[i]) up[i] = 0;
       const t = um; um = u; u = up; up = t;
       for (let r = 0; r < rec.length; r++) tr[r][n + 1] = u[rec[r]];
       if (hist) hist.push(Float32Array.from(u));
@@ -268,6 +289,7 @@
         const al = A[i] / (dt * dt) + B[i] / (2 * dt), be = A[i] / (dt * dt) - B[i] / (2 * dt);
         Lm[i] = al > 0 ? ((2 * A[i] / (dt * dt)) * L0[i] - KtL[i] - be * L1[i] + gm[i]) / al : 0;
       } else for (let i = 0; i < N; i++) Lm[i] = L0[i] + dt / B[i] * (gm[i] - KtL[i] - S.decay[i] * L0[i]);
+      if (S.inert) for (let i = 0; i < N; i++) if (S.inert[i]) Lm[i] = 0;
       // E_{m−1} involves u^{m}, u^{m−1}, u^{m−2}
       const e = m - 1, uN = hist[e + 1], uC = hist[e], uP = e > 0 ? hist[e - 1] : null;
       const anyG = grads.some(x => x);
@@ -337,8 +359,10 @@
       const im = w1 * (S.B[i] + S.A[i] * sp);
       L.add(perm.to(i), perm.to(i), -w2 * S.A[i], im);
     }
-    if (S.P.kind === 'static') for (let i = 0; i < N; i++) { const k = i % g.n, x = k % g.NX, z = (k / g.NX) | 0;
-      if (z === g.NZ - 1 || (S.opts.fixSides !== false && (x === 0 || x === g.NX - 1))) L.setDirichlet(perm.to(i)); }
+    if (S.P.kind === 'static') { const fixed = (s) => S.bc[s] !== 'free' && !(S.opts.fixSides === false && (s === 'left' || s === 'right'));
+      for (let i = 0; i < N; i++) { const k = i % g.n, x = k % g.NX, z = (k / g.NX) | 0;
+        if ((z === g.NZ - 1 && fixed('bottom')) || (z === 0 && fixed('top')) || (x === 0 && fixed('left')) || (x === g.NX - 1 && fixed('right'))) L.setDirichlet(perm.to(i)); } }
+    if (S.inert) for (let i = 0; i < N; i++) if (S.inert[i]) L.setDirichlet(perm.to(i));
     return { L: L.factor(), perm };
   }
   // solve for a right-hand side given as [{k, re, im}] in natural ordering; returns {re, im} natural ordering
@@ -364,9 +388,12 @@
 
   // ---------------------------------------------------------------- small helpers
   const ricker = (t, f0, t0) => { const a = (Math.PI * f0 * (t - t0)) ** 2; return (1 - 2 * a) * Math.exp(-a); };
+  // source time functions: 'ricker' (f0 = peak frequency, zero mean), 'gauss' (bell of width ~1/(2 f0), non-zero mean),
+  // 'box' (indicator function: 1 on [t1, t1 + 1/f0], sharp edges, so its spectrum ~ sinc never stops)
   function wavelet(nt, dt, f0, kind = 'ricker') {
-    const w = new Float64Array(nt), t0 = 1.2 / f0;
-    for (let n = 0; n < nt; n++) { const t = n * dt; w[n] = kind === 'ricker' ? ricker(t, f0, t0) : Math.exp(-(((t - t0) * f0 * 2) ** 2)); }
+    const w = new Float64Array(nt), t0 = 1.2 / f0, t1 = 0.1 / f0, T = 1 / f0;
+    for (let n = 0; n < nt; n++) { const t = n * dt;
+      w[n] = kind === 'ricker' ? ricker(t, f0, t0) : kind === 'box' ? (t >= t1 && t < t1 + T ? 1 : 0) : Math.exp(-(((t - t0) * f0 * 2) ** 2)); }
     return w;
   }
   function uniformModel(g, values) { const m = {}; for (const [k, v] of Object.entries(values)) m[k] = new Float64Array(g.n).fill(v); return m; }

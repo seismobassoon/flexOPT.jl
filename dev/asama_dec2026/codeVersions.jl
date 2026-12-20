@@ -7,4 +7,5 @@ CODE_VERSION = Dict(
     "surface" => "v1-2026-12-09",   # DEM -> h(x, y) in the box frame
     "wave"    => "v1-2026-12-09",   # OPT3 cut-cell 3-D, sheet plane waves P and SV
     "freq"    => "v1-2026-12-09",   # frequency domain cube, constant Q, anomalies, gradient
+    "injection" => "v1-2026-12-10", # injected wavefield from 4 Hi-net stations (marches per θ)
 )

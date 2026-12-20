@@ -503,6 +503,36 @@ function famousEquation(::Val{:eq_3DsismoFreqIsoHetero})
 end
 
 
+function famousEquation(::Val{:eq_2DsismoFreqIsoHetero})
+    # 2D (P-SV, plane strain) isotropic elastic equation in the frequency domain
+    # (added 2026-12-18, dev/geodynamica_dec2026 flute), the 2-D version of
+    # 3DsismoFreqIsoHetero, Fourier convention e^{iωt}:
+    #     m u - ∇·(C:∇u) = F,   e.g. m = -ρω² + iωργ
+    # coordinates (x, y): y is the second (vertical) axis. m, λ and μ are spatial
+    # fields, so the operator is LINEAR in (m, λ, μ): A(ω) = -ω² M[ρ] + iω M[ργ] + K[λ, μ]
+    # without re-assembling per frequency. μ = 0 gives an inviscid fluid in the
+    # displacement formulation (λ = ρc²).
+    @variables m(x,y) (C(x,y))[1:2,1:2,1:2,1:2]
+    @variables u(x,y)[1:2] F(x,y)[1:2]
+    @variables λ(x,y) μ(x,y)
+    δ = Matrix(I, 2, 2)
+    @tullio C[i,j,k,l] := λ * δ[i,j]*δ[k,l] +
+        μ*(δ[i,k]*δ[j,l] + δ[i,l]*δ[j,k])
+    @tullio traction[i] := ∇₂[j](C[i,j,k,l] * ∇₂[l](u[k]))
+
+    exprs = ntuple(i -> m * u[i] - traction[i], 2)
+    fields = ntuple(i -> u[i], 2)
+    vars = (m, λ, μ)
+    extexprs = ntuple(i -> F[i], 2)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
+
 function famousEquation(::Val{:eq_2Dgoundwater})
     @variables hₚ(x,z,t) hₚᵏ(x,z) f(x,z,t)
     @variables cₛ Λ c₁ γ
@@ -606,3 +636,162 @@ function famousEquation(::Val{:eq_highSchoolProblem})
     return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
 end
     
+
+
+# ---------------------------------------------------------------------------
+# Geophysical gallery for the Geodynamica flexOPT.jl paper (added 2026-12-17):
+# ERT (DC resistivity), ground-penetrating radar and InSAR (static elasticity).
+# Same conventions as above: material fields are spatial, sources are `ext`.
+# ---------------------------------------------------------------------------
+
+"""
+3-D DC resistivity (ERT), potential φ for a current injection I:
+
+    ∇·(σ ∇φ) = -I δ(x - xₛ)      (f = -I δ, given numerically)
+
+σ(x,y,z) is the electrical conductivity (S/m). Same operator as a
+heterogeneous 3-D Poisson problem; apparent resistivities come from
+differences of φ between potential electrodes.
+"""
+function famousEquation(::Val{:eq_3DresistivityERT})
+    @variables σ(x,y,z) φ(x,y,z) f(x,y,z)
+    exprs = ∂x(σ*∂x(φ)) + ∂y(σ*∂y(φ)) + ∂z(σ*∂z(φ))
+    fields = φ
+    vars = σ
+    extexprs = f
+    extfields = f
+    extvars = f
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
+end
+
+"""
+2.5-D DC resistivity (ERT): σ(x,z) invariant along the strike y, point
+source. After a cosine transform in y (wavenumber k):
+
+    ∂x(σ ∂x φ̃) + ∂z(σ ∂z φ̃) - k² σ φ̃ = -(I/2) δ(x - xₛ) δ(z - zₛ)
+
+φ(x,0,z) is recovered by an inverse transform over a few k
+(e.g. Gauss–Legendre / Xu et al. 2000 weights). The recipe coefficients
+must be affine in the material fields, so the product k²σ is one field:
+vars = (σ, s) with s = k² σ filled numerically, one assembly per k.
+"""
+function famousEquation(::Val{:eq_2p5DresistivityERT})
+    @variables σ(x,z) φ(x,z) f(x,z) s(x,z)
+    exprs = ∂x(σ*∂x(φ)) + ∂z(σ*∂z(φ)) - s*φ        # s = k² σ
+    fields = φ
+    vars = (σ, s)
+    extexprs = f
+    extfields = f
+    extvars = f
+    coordinates = (x, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
+end
+
+"""
+2-D ground-penetrating radar, TM mode (E = E_y out of plane), time domain:
+
+    ε ∂t²E + σ ∂tE - ∂x(ν ∂x E) - ∂z(ν ∂z E) = f,   ν = 1/μ,  f = -∂t J_y
+
+ε(x,z) permittivity, σ(x,z) conductivity, μ(x,z) permeability (ν given
+numerically). Formally the SH / acoustic wave equation with an attenuation
+term σ ∂t E: same recipes, same time marching.
+"""
+function famousEquation(::Val{:eq_2DradarTMTime})
+    @variables ε(x,z) σ(x,z) ν(x,z) E(x,z,t) f(x,z,t)
+    exprs = ε*∂t²(E) + σ*∂t(E) - ∂x(ν*∂x(E)) - ∂z(ν*∂z(E))
+    fields = E
+    vars = (ε, σ, ν)
+    extexprs = f
+    extfields = f
+    extvars = f
+    coordinates = (x, z, t)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
+end
+
+"""
+2-D radar TM mode in the frequency domain (e^{iωt}):
+
+    m E - ∂x(ν ∂x E) - ∂z(ν ∂z E) = f,   m = -ω² ε + iωσ
+
+As for `3DsismoFreqIsoHetero`, the operator is linear in (m, ν): assemble
+M (m = 1) and K (ν) once and form A(ω) = -ω² M[ε] + iω M[σ] + K[ν].
+"""
+function famousEquation(::Val{:eq_2DradarTMFreq})
+    @variables m(x,z) ν(x,z) E(x,z) f(x,z)
+    exprs = m*E - ∂x(ν*∂x(E)) - ∂z(ν*∂z(E))
+    fields = E
+    vars = (m, ν)
+    extexprs = f
+    extfields = f
+    extvars = f
+    coordinates = (x, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
+end
+
+"""
+3-D isotropic static elasticity (InSAR / GNSS deformation):
+
+    -∇·(C:∇u) = F
+
+λ, μ spatial fields. F is a body-force equivalent of the source
+(Mogi point inflation: isotropic moment tensor; Okada fault: double couple),
+free surface on top. The InSAR observable is the line-of-sight projection
+u·ŝ of u at the surface (post-processing, not part of the PDE).
+Identical to `3DsismoFreqIsoHetero` with m = 0.
+"""
+function famousEquation(::Val{:eq_3DelastostaticIsoHetero})
+    @variables (C(x,y,z))[1:3,1:3,1:3,1:3]
+    @variables u(x,y,z)[1:3] F(x,y,z)[1:3]
+    @variables λ(x,y,z) μ(x,y,z)
+    δ = Matrix(I, 3, 3)
+    @tullio C[i,j,k,l] := λ * δ[i,j]*δ[k,l] +
+        μ*(δ[i,k]*δ[j,l] + δ[i,l]*δ[j,k])
+    @tullio traction[i] := ∇₃[j](C[i,j,k,l] * ∇₃[l](u[k]))
+
+    exprs = ntuple(i -> -traction[i], 3)
+    fields = ntuple(i -> u[i], 3)
+    vars = (λ, μ)
+    extexprs = ntuple(i -> F[i], 3)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
+
+"""
+3-D general anisotropic elastic waves, time domain, body force (Geodynamica gallery, 2026-12-17):
+21 independent stiffnesses c_IJ (Voigt, I ≤ J), all spatial fields.
+
+    ρ ∂t²u_i − ∂_j(C_ijkl ∂_l u_k) = F_i,      C_ijkl = c_{V(ij) V(kl)}
+
+V(11)=1, V(22)=2, V(33)=3, V(23)=4, V(13)=5, V(12)=6. vars = (ρ, c11, c12, …, c66).
+"""
+function famousEquation(::Val{:eq_3DsismoTimeAnisoHetero})
+    @variables ρ(x,y,z) u(x,y,z,t)[1:3] F(x,y,z,t)[1:3]
+    @variables c11(x,y,z) c12(x,y,z) c13(x,y,z) c14(x,y,z) c15(x,y,z) c16(x,y,z)
+    @variables c22(x,y,z) c23(x,y,z) c24(x,y,z) c25(x,y,z) c26(x,y,z)
+    @variables c33(x,y,z) c34(x,y,z) c35(x,y,z) c36(x,y,z)
+    @variables c44(x,y,z) c45(x,y,z) c46(x,y,z) c55(x,y,z) c56(x,y,z) c66(x,y,z)
+    c = [c11 c12 c13 c14 c15 c16; c12 c22 c23 c24 c25 c26; c13 c23 c33 c34 c35 c36;
+         c14 c24 c34 c44 c45 c46; c15 c25 c35 c45 c55 c56; c16 c26 c36 c46 c56 c66]
+    V = [1 6 5; 6 2 4; 5 4 3]                         # Voigt index of (i, j)
+    ∇ = (∂x, ∂y, ∂z)
+    traction = [sum(∇[j](c[V[i,j], V[k,l]] * ∇[l](u[k])) for j in 1:3, k in 1:3, l in 1:3) for i in 1:3]
+
+    exprs = ntuple(i -> ρ * ∂t²(u[i]) - traction[i], 3)
+    fields = ntuple(i -> u[i], 3)
+    vars = (ρ, c11, c12, c13, c14, c15, c16, c22, c23, c24, c25, c26,
+            c33, c34, c35, c36, c44, c45, c46, c55, c56, c66)
+    extexprs = ntuple(i -> F[i], 3)
+    coordinates = (x, y, z, t)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extexprs, extexprs, coordinates, ∂, ∂²
+end

@@ -66,9 +66,9 @@ begin
 	ENV_READY
 	# exactly the preamble of dev/inverseLab_jan2027/run.jl
 	include(joinpath(FLEXOPT_DIR, "dev", "common", "devBootstrap.jl"))
-	!@isdefined(commonBatchs) && include(joinpath(FLEXOPT_DIR, "src", "commonBatchs.jl"))
-	!@isdefined(backend) && include(joinpath(FLEXOPT_DIR, "src", "batchFiles", "batchGPU.jl"))
-	!@isdefined(flexOPT) && include(joinpath(FLEXOPT_DIR, "src", "flexOPT.jl"))
+	!isdefined(@__MODULE__, :commonBatchs) && include(joinpath(FLEXOPT_DIR, "src", "commonBatchs.jl"))
+	!isdefined(@__MODULE__, :backend) && include(joinpath(FLEXOPT_DIR, "src", "batchFiles", "batchGPU.jl"))
+	!isdefined(@__MODULE__, :flexOPT) && include(joinpath(FLEXOPT_DIR, "src", "flexOPT.jl"))
 	FLEXOPT_INCLUDED = true
 end
 
@@ -76,6 +76,11 @@ end
 begin
 	FLEXOPT_INCLUDED
 	using .commonBatchs, .flexOPT
+	# the stored recipes were saved from scripts where these modules live in Main (Main.flexOPT…);
+	# Pluto puts them in its workspace module, so JLD2 would not find their types: alias them in Main
+	for n in (:commonBatchs, :flexOPT)
+		isdefined(Main, n) || Core.eval(Main, :(const $n = $(getfield(@__MODULE__, n))))
+	end
 	flexOPT.set_default_form!(:weak)
 	include(joinpath(FLEXOPT_DIR, "helpers", "labEquations.jl"))
 	include(joinpath(FLEXOPT_DIR, "helpers", "famousOperators.jl"))
@@ -225,6 +230,9 @@ A = la source ★, B = le premier récepteur ▲ (déplacez la source dans le di
 
 $(@bind runRec CheckBox(default=false)) Lancer
 """
+
+# ╔═╡ 640d75ab-35e3-4b16-8928-67ce3a0a8d4f
+
 
 # ╔═╡ cd079c2f-cd25-40c1-92cb-b13d534c5925
 if !runRec
@@ -405,6 +413,7 @@ md"""
 # ╠═73554a2b-3216-4a97-b64f-867274baec42
 # ╟─76c9ebe6-53c4-46f3-ba20-8031b171f2d2
 # ╟─3552c9ac-9a10-4c50-8e43-1358409ac945
+# ╠═640d75ab-35e3-4b16-8928-67ce3a0a8d4f
 # ╠═cd079c2f-cd25-40c1-92cb-b13d534c5925
 # ╟─b3cacee1-6f89-4ae2-bc15-eb2658041947
 # ╟─7ccc26bf-e9d5-4eb2-92a5-debfeb21dc41

@@ -28,6 +28,21 @@
   };
   const BASE = { SH: { rho: 1, mu: 1 }, GPR: { eps: 1, sig: 0.02, nu: 1 }, diffusion: { c: 1, K: 1 }, advdiff: { K: 0.5, vx: 0.8, vz: 0 },
     elastic: { rho: 1, lam: 1, mu: 1 }, helmholtz: { rho: 1, mu: 1 }, static: { lam: 1, mu: 1 } };
+  // realistic SI presets (and grid spacing) — the grid-unit values above stay the default
+  const BASE_GRID = JSON.parse(JSON.stringify(BASE));
+  const EPS0 = 8.854e-12, MU0 = 4e-7 * Math.PI;
+  const BASE_SI = { SH: { rho: 2000, mu: 2000 * 1500 ** 2 }, GPR: { eps: 9 * EPS0, sig: 1e-3, nu: 1 / MU0 }, diffusion: { c: 1, K: 1e-6 },
+    advdiff: { K: 1, vx: 2, vz: 0 }, elastic: { rho: 2500, lam: 2500 * (3000 ** 2 - 2 * 1500 ** 2), mu: 2500 * 1500 ** 2 }, helmholtz: { rho: 2000, mu: 2000 * 1500 ** 2 },
+    static: { lam: 3e10, mu: 3e10 } };
+  const H_SI = { SH: 10, GPR: 0.05, diffusion: 0.01, advdiff: 5, elastic: 10, helmholtz: 10, static: 100 };
+  const UNIT = { rho: 'kg/m³', mu: 'Pa', lam: 'Pa', eps: 'F/m', sig: 'S/m', nu: 'm/H', K: 'm²/s', c: '—', vx: 'm/s', vz: 'm/s' };
+  function setUnits(u) { st.units = u; const src = u === 'SI' ? BASE_SI : BASE_GRID; for (const k of Object.keys(BASE)) BASE[k] = { ...src[k] }; st.h = u === 'SI' ? H_SI[st.pde] : 1; st.dtUser = 0; st.tmaxUser = 0; st.f0User = 0; }
+  // the background speed (or diffusivity) used to scale ω and to label things
+  function c0() { const b = BASE[st.pde];
+    if (b.mu !== undefined && b.rho !== undefined) return Math.sqrt((st.pde === 'elastic' ? b.mu : b.mu) / b.rho);
+    if (b.nu !== undefined) return Math.sqrt(b.nu / b.eps); return 1; }
+  const omegaPhys = (w = st.omega) => w * c0() / st.h;
+  const mkSim = (pde, g, m, opts = {}) => E.makeSim(pde, g, m, { bc: { ...st.bc }, ...opts });
   const ANOM = { SH: ['mu', 1.44], GPR: ['eps', 2.0], diffusion: ['K', 4], advdiff: ['K', 3], elastic: ['mu', 1.44], helmholtz: ['mu', 1.44], static: ['mu', 0.4] };
   const FORMS = { div: ['div : ∇·(μ∇u)', 'div: ∇·(μ∇u)'], expanded: ['développée : μ∇²u + ∇μ·∇u', 'expanded: μ∇²u + ∇μ·∇u'], frozen: ['figée : μ∇²u (playground)', 'frozen: μ∇²u (playground)'] };
   const TASKS = [['sim', '1 · Simulation', '1 · Simulation'], ['rec', '2 · Réciprocité', '2 · Reciprocity'], ['ker', '3 · Noyau de Fréchet', '3 · Fréchet kernel'],
@@ -44,14 +59,15 @@
   // ------------------------------------------------------------------ state
   const st = { task: 'sim', pde: 'SH', form: 'div', scheme: 'OPT', nx: 100, nz: 60, shape: 'circle', view: null, mode: 'src',
     srcs: [[20, 12]], recs: [[80, 12], [60, 40]], lineStep: 3, lineStart: null,
-    img: null, word: 'IPGP', seed: 1, fLo: 0.7, fHi: 1.4, invert: false, hidden: false, invModel: 'preset', invAcq: 'preset', user: null, acqEdit: {},
+    img: null, word: 'IPGP', seed: 1, fLo: 0.7, fHi: 1.4, invert: false, hidden: false, invModel: 'preset', invAcq: 'preset', pen: 2, invPaint: {}, invEdit: 'acq', invStart: 'homog', user: null, acqEdit: {},
+    units: 'grid', h: 1, dtUser: 0, tmaxUser: 0, f0User: 0, stf: 'ricker', bc: { top: 'absorb', bottom: 'absorb', left: 'absorb', right: 'absorb' },
     fsum: false, wmin: 0.05, wmax: 1.9, nw: 120, fdisc: true, kerMode: 'energy', kerRec: 0, win: [0.25, 0.55], winAuto: true, nFrames: 40, paintVal: 1.2, omega: 0.5, prob: 'fwi_ac', iters: 12, checker: 12, noise: 0.03, hetero: false, insarData: 'ana',
     busy: false, last: null };
   Object.defineProperty(st, 'src', { get() { return this.srcs[0]; }, set(v) { if (this.srcs.length) this.srcs[0] = v; else this.srcs.push(v); } });
   let G = null, M = null;               // grid, model (padded)
   const physMat = () => E.PDES[st.pde].vars;
 
-  function makeGridFor(pde) { const P = E.PDES[pde].kind === 'static' ? 0 : 15; return E.makeGrid(st.nx, st.nz, 1, P); }
+  function makeGridFor(pde) { const P = E.PDES[pde].kind === 'static' ? 0 : 15; return E.makeGrid(st.nx, st.nz, st.h, P); }
   function buildModel() {
     G = makeGridFor(st.pde); M = E.uniformModel(G, BASE[st.pde]);
     const [v, f] = ANOM[st.pde], pic = picture(G.nx, G.nz);
@@ -214,7 +230,40 @@
   function view(layout) {   // layout: list of {id, kind:'cv'|'plot', tag}
     const v = $('#view'); v.className = 'view' + (layout.filter(l => l.kind === 'cv').length > 1 ? ' pair' : '');
     v.innerHTML = layout.map(l => l.kind === 'cv' ? `<div class="cv"><canvas id="${l.id}"></canvas><canvas class="ov" aria-hidden="true"></canvas><span class="tag"></span></div>` : `<div class="plot" style="grid-column:1/-1"><canvas id="${l.id}"></canvas></div>`).join('');
-    for (const l of layout) if (l.kind === 'cv') { const c = $('#' + l.id); c.addEventListener('click', onCanvasClick); c.addEventListener('mousemove', onCanvasHover); }
+    for (const l of layout) if (l.kind === 'cv') { const c = $('#' + l.id); c.style.touchAction = PAINTING() ? 'none' : ''; c.addEventListener('click', onCanvasClick); c.addEventListener('mousemove', onCanvasHover);
+      c.addEventListener('pointerdown', ev => { c._skipClick = false; if (!PAINTING() || !c._paintAt || st.busy) return; c._painting = true; c._lastCell = null; c._lastIJ = null; try { c.setPointerCapture(ev.pointerId); } catch (e) {} paintEv(c, ev); ev.preventDefault(); });
+      c.addEventListener('pointermove', ev => { if (c._painting) paintEv(c, ev); });
+      const stop = () => { if (!c._painting) return; c._painting = false; c._skipClick = true; if (c._paintEnd) c._paintEnd(); };
+      c.addEventListener('pointerup', stop); c.addEventListener('pointercancel', stop); }
+  }
+  // ------------------------------------------------------------------ paint tool: pen sizes, value palette, eraser, drag
+  const PAINTING = () => st.mode === 'paint' || st.mode === 'erase';
+  const PAL = [0.5, 0.7, 0.85, 1, 1.2, 1.5, 2, 3];
+  // cells covered by a pen of size s (1 = one cell, 2 = a cross, 4 and 8 = discs of radius 2 and 4)
+  function brush(i, j, nx, nz, fn) { const R = st.pen / 2, R2 = R * R + 0.25, r = Math.ceil(R);
+    for (let jj = j - r; jj <= j + r; jj++) for (let ii = i - r; ii <= i + r; ii++) if ((ii - i) ** 2 + (jj - j) ** 2 < R2 && ii >= 0 && jj >= 0 && ii < nx && jj < nz) fn(ii, jj); }
+  function paintEv(c, ev) { const r = c.getBoundingClientRect(), g = c._g || G;
+    const i = Math.floor((ev.clientX - r.left) / r.width * g.nx), j = Math.floor((ev.clientY - r.top) / r.height * g.nz);
+    if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) return; const key = i + ',' + j; if (c._lastCell === key) return;
+    const last = c._lastIJ, n = last ? Math.max(Math.abs(i - last[0]), Math.abs(j - last[1])) : 0; c._lastCell = key; c._lastIJ = [i, j];
+    for (let q = 1; q <= n; q++) c._paintAt(Math.round(last[0] + (i - last[0]) * q / n), Math.round(last[1] + (j - last[1]) * q / n));   // no gaps on a fast stroke
+    if (!n) c._paintAt(i, j); if (c._paintRedraw) c._paintRedraw(); }
+  const paintFactor = () => (st.mode === 'erase' ? 1 : st.paintVal);
+  // control block: pens, palette (coloured like the map, labelled with the value), slider for any value
+  // while painting, map and palette share one colour scale: 0.3 … 3 × background (wider if the model already is)
+  function paintRange(arr, base) { let lo = 0.3 * base, hi = 3 * base;
+    if (arr) for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) { const x = arr[G.idx(i, j)]; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    return [lo, hi]; }
+  function paintCtl(arr, v, base, range) {
+    const [lo, hi] = range || paintRange(arr, base);
+    const unit = st.units === 'SI' && UNIT[v] ? ' ' + UNIT[v] : '';
+    const sw = PAL.map(f => { const c = seq((f * base - lo) / ((hi - lo) || 1)), dark = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 140;
+      return `<button class="sw" data-pf="${f}" aria-pressed="${Math.abs(st.paintVal - f) < 1e-9 && st.mode === 'paint'}" title="${f} × ${Tt('fond', 'background')} = ${fmt(f * base)}${unit}" style="background:rgb(${c.map(Math.round).join(',')});color:${dark ? '#fff' : '#111'}">${f === 1 ? Tt('fond', 'bkg') : f + '×'}<small>${fmt(f * base)}</small></button>`; }).join('');
+    return `<div class="f"><label>${T('Taille du stylo (mailles)', 'Pen size (cells)')}</label><div class="mode">${[1, 2, 4, 8].map(n => `<button data-pen="${n}" aria-pressed="${st.pen === n}">${n}</button>`).join('')}
+        <button data-m="erase" aria-pressed="${st.mode === 'erase'}">${T('gomme (→ fond)', 'eraser (→ background)')}</button></div></div>
+      <div class="f"><label>${T('Palette', 'Palette')} : ${SYM[v] || v}${unit ? ' (' + unit.trim() + ')' : ''}</label><div class="pal">${sw}</div></div>
+      <div class="f"><label for="pv">${T('Valeur peinte', 'Painted value')} = <b id="pvv">${st.paintVal}</b> × ${T('fond', 'background')} = <b id="pvu">${fmt(st.paintVal * base)}</b>${unit}</label><input id="pv" type="range" min="0.3" max="3" step="0.05" value="${st.paintVal}"></div>
+      <p class="hint">${T('Cliquez ou glissez sur la carte pour peindre.', 'Click or drag on the map to paint.')}</p>`;
   }
   // ------------------------------------------------------------------ material values: table and hover readout
   const SYM = { rho: 'ρ', mu: 'μ', eps: 'ε', sig: 'σ', nu: 'ν', lam: 'λ', K: 'K', c: 'c', vx: 'vₓ', vz: 'v_z' };
@@ -232,13 +281,13 @@
     const vars = physMat(), rows = [];
     const range = (f) => { let lo = Infinity, hi = -Infinity; for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) { const x = f(G.idx(i, j)); lo = Math.min(lo, x); hi = Math.max(hi, x); } return [lo, hi]; };
     const bg = (v) => BASE[st.pde][v];
-    for (const v of vars) { const [lo, hi] = range(k => M[v][k]); rows.push([SYM[v] || v, bg(v), lo, hi]); }
+    for (const v of vars) { const [lo, hi] = range(k => M[v][k]); rows.push([(SYM[v] || v) + (st.units === 'SI' ? ` (${UNIT[v]})` : ''), bg(v), lo, hi]); }
     const d0 = derived(st.pde, bg);
     d0.forEach(([name], q) => { const [lo, hi] = range(k => derived(st.pde, v => M[v][k])[q][1]); rows.push([name, d0[q][1], lo, hi]); });
     const hidden = st.hidden && st.task !== 'inv' && st.task !== 'val';
     return `<table><tr><th>${T('paramètre', 'parameter')}</th><th>${T('fond', 'background')}</th><th>min</th><th>max</th></tr>` +
       rows.map(([n, b, lo, hi]) => `<tr><td>${n}</td><td>${fmt(b)}</td><td>${hidden ? '?' : fmt(lo)}</td><td>${hidden ? '?' : fmt(hi)}</td></tr>`).join('') + `</table>` +
-      `<p class="status">${T('Unités de grille : Δx = Δz = 1. Survolez la carte pour lire les valeurs en un point.', 'Grid units: Δx = Δz = 1. Hover over the map to read the values at a point.')}${extra}</p>`;
+      `<p class="status">${st.units === 'SI' ? T(`Unités SI : Δx = Δz = ${fmt(G.h)} m, domaine ${fmt(G.nx * G.h)} × ${fmt(G.nz * G.h)} m.`, `SI units: Δx = Δz = ${fmt(G.h)} m, domain ${fmt(G.nx * G.h)} × ${fmt(G.nz * G.h)} m.`) : T('Unités de grille : Δx = Δz = 1.', 'Grid units: Δx = Δz = 1.')} ${T('Survolez la carte pour lire les valeurs en un point.', 'Hover over the map to read the values at a point.')}${extra}</p>`;
   }
   function onCanvasHover(ev) {
     const cv = ev.currentTarget, r = cv.getBoundingClientRect(), g = cv._g || G, h = $('#hover'); if (!h || g !== G || !M) return;
@@ -254,6 +303,8 @@
   function onCanvasClick(ev) {
     if (st.busy) return;
     const cv = ev.currentTarget, r = cv.getBoundingClientRect(), g = cv._g || G;
+    if (cv._skipClick) { cv._skipClick = false; return; }
+    if (PAINTING() && cv._paintAt) return;
     const i = Math.floor((ev.clientX - r.left) / r.width * g.nx), j = Math.floor((ev.clientY - r.top) / r.height * g.nz);
     if (cv._onPick) return cv._onPick(i, j);
     if (st.task === 'inv' || st.task === 'val') { st.last = null; renderCtl(); return; }   // back to the editable acquisition
@@ -268,15 +319,17 @@
       for (const [arr, name] of [[st.srcs, 'srcs'], [st.recs, 'recs']]) arr.forEach((p, n) => { const d = Math.hypot(p[0] - i, p[1] - j); if (d < bd) { bd = d; best = [name, n]; } });
       if (best) st[best[0]].splice(best[1], 1); }
     else if (st.mode === 'clr') { st.recs = []; st.srcs = []; }
-    else if (st.mode === 'paint') { const v = st.view, R = 4;
-      for (let jj = j - R; jj <= j + R; jj++) for (let ii = i - R; ii <= i + R; ii++) if ((ii - i) ** 2 + (jj - j) ** 2 <= R * R && ii >= 0 && jj >= 0 && ii < G.nx && jj < G.nz) M[v][G.idx(ii, jj)] = BASE[st.pde][v] * st.paintVal; extendPad(M[v]); }
     st.last = null; snapUser(); showModel();
   }
   function extendPad(a) { for (let j = -G.P; j < G.nz + G.P; j++) for (let i = -G.P; i < G.nx + G.P; i++) if (i < 0 || j < 0 || i >= G.nx || j >= G.nz)
     a[G.idx(i, j)] = a[G.idx(Math.min(G.nx - 1, Math.max(0, i)), Math.min(G.nz - 1, Math.max(0, j)))]; }
   function showModel() {
     view([{ id: 'cvA', kind: 'cv' }]); $('#vtitle').innerHTML = T('Modèle', 'Model') + ` — ${st.view}`;
-    drawField($('#cvA'), M[st.view], { label: st.view, secret: true });
+    const cv = $('#cvA'), pr = () => (PAINTING() ? paintRange(M[st.view], BASE[st.pde][st.view]) : [null, null]), rng = pr();
+    drawField(cv, M[st.view], { label: st.view, secret: true, vmin: rng[0], vmax: rng[1] });
+    cv._paintAt = (i, j) => { const v = st.view, b = BASE[st.pde][v], f = paintFactor(); brush(i, j, G.nx, G.nz, (ii, jj) => { M[v][G.idx(ii, jj)] = b * f; }); };
+    cv._paintRedraw = () => drawField(cv, M[st.view], { label: st.view, secret: true, vmin: rng[0], vmax: rng[1] });
+    cv._paintEnd = () => { extendPad(M[st.view]); st.last = null; snapUser(); showModel(); };
     setOut(`<p class="status">${T(`${st.srcs.length} source(s) ★ · ${st.recs.length} récepteur(s) ▲`, `${st.srcs.length} source(s) ★ · ${st.recs.length} receiver(s) ▲`)}</p>` + matTable()); renderDownloads();
   }
   function redrawAll() { if (st.last && st.last.redraw) st.last.redraw(); else showModel(); }
@@ -287,14 +340,15 @@
     else if (S.P.wave) for (let k = 0; k < S.g.n; k++) vmin = Math.min(vmin, Math.sqrt(m[S.P.coef][k] / m[S.P.a][k]));
     return (Number.isFinite(vmin) ? vmin : v) / (10 * S.g.h); };
   function makeTimeSim(model = M, form = st.form, pde = st.pde) {
-    const S = E.makeSim(pde, G, model, { form, scheme: st.scheme });
-    const dt = 0.9 * E.stableDt(S); S.opts.decayAmp = 0.3 / dt;
+    const S = mkSim(pde, G, model, { form, scheme: st.scheme });
+    S.dtStable = E.stableDt(S); const dt = st.dtUser > 0 ? st.dtUser : 0.9 * S.dtStable; S.opts.decayAmp = 0.3 / dt;
     S.opts.spongeAmp = st.fixedSponge || 3 * E.vmaxOf(S) / (G.P * G.h); S.setModel(model);
     const diag = Math.hypot(G.nx, G.nz) * G.h; let nt;
-    if (S.P.wave) { const f0 = pickF0(S); S.f0 = f0; let vmin = Infinity; for (let k = 0; k < G.n; k++) { const m = S.model; const c = S.P.elastic ? Math.sqrt(m.mu[k] / m.rho[k]) : Math.sqrt(m[S.P.coef][k] / m[S.P.a][k]); vmin = Math.min(vmin, c); }
-      nt = Math.ceil((1.1 * diag / vmin + 1.5 / f0) / dt); S.wav = E.wavelet(nt, dt, f0); }
-    else if (pde === 'advdiff') { nt = Math.ceil(1.2 * G.nx / Math.max(0.1, BASE.advdiff.vx) / dt); S.wav = new Float64Array(nt).fill(1); }
-    else { const K = BASE.diffusion.K; nt = Math.ceil(((0.5 * G.nx) ** 2 / (4 * K)) / dt); S.f0 = 4 / (nt * dt); S.wav = E.wavelet(nt, dt, S.f0, 'gauss'); }
+    if (S.P.wave) { const f0 = st.f0User > 0 ? st.f0User : pickF0(S); S.f0 = f0; let vmin = Infinity; for (let k = 0; k < G.n; k++) { const m = S.model; const c = S.P.elastic ? Math.sqrt(m.mu[k] / m.rho[k]) : Math.sqrt(m[S.P.coef][k] / m[S.P.a][k]); vmin = Math.min(vmin, c); }
+      nt = Math.ceil((1.1 * diag / vmin + 1.5 / f0) / dt); S.wav = E.wavelet(nt, dt, f0, st.stf); }
+    else if (pde === 'advdiff') { nt = Math.ceil(1.2 * G.nx * G.h / Math.max(1e-9, Math.hypot(BASE.advdiff.vx, BASE.advdiff.vz)) / dt); S.wav = new Float64Array(nt).fill(1); }
+    else { const K = BASE.diffusion.K / BASE.diffusion.c; nt = Math.ceil(((0.5 * G.nx * G.h) ** 2 / (4 * K)) / dt); S.f0 = 4 / (nt * dt); S.wav = E.wavelet(nt, dt, S.f0, 'gauss'); }
+    if (st.tmaxUser > 0) { nt = Math.ceil(st.tmaxUser / dt); if (S.P.wave) S.wav = E.wavelet(nt, dt, S.f0, st.stf); else if (pde === 'advdiff') S.wav = new Float64Array(nt).fill(1); else S.wav = E.wavelet(nt, dt, S.f0, 'gauss'); }
     nt = Math.min(nt, 6000); S.dt = dt; S.nt = nt; S.wav = S.wav.subarray(0, nt);
     return S;
   }
@@ -332,7 +386,7 @@
       redraw() { view([{ id: 'cvA', kind: 'cv' }, { id: 'tr', kind: 'plot' }]); $('#vtitle').innerHTML = T('Propagation du champ', 'Field propagation') + ` — ${PDE_TXT[st.pde][2]}`;
         drawField($('#cvA'), frames[Math.floor(frames.length * 0.6)] || frames[0], { inner: true, diverging: true, clip: 0.15 * amax, label: Tt('instantané', 'snapshot') });
         drawWiggles($('#tr'), this.traces, this.dt, { labels: this.labels, title: Tt('Sismogrammes aux récepteurs (amplitudes brutes)', 'Receiver traces (raw amplitudes)') });
-        const tExtra = S.P.wave ? T(` Ondelette de Ricker f₀ = ${fmt(S.f0)}, longueur d'onde ≈ c/f₀. Δt = ${fmt(S.dt)}, ${S.nt} pas, durée ${fmt(S.nt * S.dt)}.`, ` Ricker wavelet f₀ = ${fmt(S.f0)}, wavelength ≈ c/f₀. Δt = ${fmt(S.dt)}, ${S.nt} steps, duration ${fmt(S.nt * S.dt)}.`)
+        const tExtra = S.P.wave ? T(` Source : ${lt(...STF.find(x => x[0] === st.stf).slice(1))}, f₀ = ${fmt(S.f0)}, longueur d'onde ≈ c/f₀. Δt = ${fmt(S.dt)}, ${S.nt} pas, durée ${fmt(S.nt * S.dt)}.`, ` Source: ${lt(...STF.find(x => x[0] === st.stf).slice(1))}, f₀ = ${fmt(S.f0)}, wavelength ≈ c/f₀. Δt = ${fmt(S.dt)}, ${S.nt} steps, duration ${fmt(S.nt * S.dt)}.`)
           : T(` Δt = ${fmt(S.dt)}, ${S.nt} pas, durée ${fmt(S.nt * S.dt)}.`, ` Δt = ${fmt(S.dt)}, ${S.nt} steps, duration ${fmt(S.nt * S.dt)}.`);
         setOut(playerHTML(frames.length) + matTable(tExtra)); bindPlayer(this, every); renderDownloads(); } };
     st.last.redraw(); setStatus(`${S.nt} ${Tt('pas', 'steps')} · dt = ${fmt(S.dt)} · ${Tt('forme', 'form')} ${st.form}`);
@@ -360,13 +414,13 @@
     show(+fr.value);
   }
   function simFreq() {
-    const S = E.makeSim('helmholtz', G, M, { form: st.form, scheme: st.scheme });
-    const LP = E.assembleBand(S, st.omega, false), u = E.bandSolve(LP, S, st.srcs.map(p => ({ k: G.idx(...p), re: 1 })));
+    const S = mkSim('helmholtz', G, M, { form: st.form, scheme: st.scheme });
+    const LP = E.assembleBand(S, omegaPhys(), false), u = E.bandSolve(LP, S, st.srcs.map(p => ({ k: G.idx(...p), re: 1 })));
     st.last = { kind: 'freq', u, redraw() {
-      view([{ id: 'cvA', kind: 'cv' }, { id: 'cvB', kind: 'cv' }]); $('#vtitle').innerHTML = T('Champ monochromatique', 'Monochromatic field') + ` — ω = ${st.omega}`;
+      view([{ id: 'cvA', kind: 'cv' }, { id: 'cvB', kind: 'cv' }]); $('#vtitle').innerHTML = T('Champ monochromatique', 'Monochromatic field') + ` — ω = ${fmt(omegaPhys())} rad/s`;
       drawField($('#cvA'), u.re, { diverging: true, label: 'Re u' }); const ab = u.re.map((v, i) => Math.hypot(v, u.im[i]));
       drawField($('#cvB'), ab, { label: '|u|' });
-      setOut(`<table><tr><th>${T('récepteur', 'receiver')}</th><th>Re u</th><th>Im u</th><th>|u|</th></tr>${st.recs.map((r, n) => { const k = G.idx(...r); return `<tr><td>#${n + 1}</td><td>${fmt(u.re[k])}</td><td>${fmt(u.im[k])}</td><td>${fmt(Math.hypot(u.re[k], u.im[k]))}</td></tr>`; }).join('')}</table>` + matTable(T(` ω = ${st.omega} : longueur d'onde 2πc/ω ≈ ${fmt(2 * Math.PI * Math.sqrt(BASE[st.pde].mu / BASE[st.pde].rho) / st.omega)} dans le fond.`, ` ω = ${st.omega}: wavelength 2πc/ω ≈ ${fmt(2 * Math.PI * Math.sqrt(BASE[st.pde].mu / BASE[st.pde].rho) / st.omega)} in the background.`)));
+      setOut(`<table><tr><th>${T('récepteur', 'receiver')}</th><th>Re u</th><th>Im u</th><th>|u|</th></tr>${st.recs.map((r, n) => { const k = G.idx(...r); return `<tr><td>#${n + 1}</td><td>${fmt(u.re[k])}</td><td>${fmt(u.im[k])}</td><td>${fmt(Math.hypot(u.re[k], u.im[k]))}</td></tr>`; }).join('')}</table>` + matTable(T(` ω = ${fmt(omegaPhys())} rad/s : longueur d'onde 2πc/ω ≈ ${fmt(2 * Math.PI * c0() / omegaPhys())} dans le fond (${fmt(2 * Math.PI / st.omega)} mailles).`, ` ω = ${fmt(omegaPhys())} rad/s: wavelength 2πc/ω ≈ ${fmt(2 * Math.PI * c0() / omegaPhys())} in the background (${fmt(2 * Math.PI / st.omega)} cells).`)));
       renderDownloads(); } };
     st.last.redraw(); setStatus(Tt('résolu (LU bande)', 'solved (banded LU)'));
   }
@@ -375,8 +429,8 @@
     const St = makeTimeSim(M, st.form, 'SH'), nt = St.nt, dt = St.dt, wav = St.wav, spAmp = St.opts.spongeAmp, rec = recIdx(st.recs.length ? st.recs : [st.src]);
     setStatus(Tt('domaine temporel…', 'time domain…'));
     const tt = (await runTime(St, allSrc(St, wav), rec, { every: 100 })).traces;
-    const Sf = E.makeSim('helmholtz', G, M, { form: st.form, scheme: st.scheme });
-    const nw = Math.max(2, st.nw), w0 = Math.max(1e-3, Math.min(st.wmin, st.wmax - 1e-3)), w1 = Math.max(st.wmax, w0 + 1e-3), dw = (w1 - w0) / (nw - 1);
+    const Sf = mkSim('helmholtz', G, M, { form: st.form, scheme: st.scheme });
+    const nw = Math.max(2, st.nw), w0n = Math.max(1e-3, Math.min(st.wmin, st.wmax - 1e-3)), w0 = omegaPhys(w0n), w1 = omegaPhys(Math.max(st.wmax, w0n + 1e-3)), dw = (w1 - w0) / (nw - 1);
     const fs = [...rec].map(() => new Float64Array(nt + 1));
     const spec = [], ws = [];
     for (let q = 0; q < nw; q++) {
@@ -408,7 +462,7 @@
   }
   function mogiRHS(g, at, P = 1) { const [i0, j0] = at; return [{ k: g.idx(i0 + 1, j0), re: P }, { k: g.idx(i0 - 1, j0), re: -P }, { k: g.n + g.idx(i0, j0 + 1), re: P }, { k: g.n + g.idx(i0, j0 - 1), re: -P }]; }
   function simStatic() {
-    const S = E.makeSim('static', G, M, { form: st.form }); const LP = E.assembleBand(S, 0, false);
+    const S = mkSim('static', G, M, { form: st.form }); const LP = E.assembleBand(S, 0, false);
     const srcs = st.srcs.map(p => [Math.min(G.nx - 2, Math.max(1, p[0])), Math.min(G.nz - 2, Math.max(1, p[1]))]), src = srcs[0];
     const u = E.bandSolve(LP, S, srcs.flatMap(q => mogiRHS(G, q)));
     const xs = [...Array(G.nx).keys()], uz = xs.map(i => -u.re[G.n + G.idx(i, 0)]), ux = xs.map(i => u.re[G.idx(i, 0)]);
@@ -437,7 +491,7 @@
         if (form === 'frozen' && !P.elastic && !P.adv) ratio = na / (nb || 1);
         if (form === st.form) st.recTr = { ab, ba, dt: S.dt };
       } else {
-        const S = E.makeSim(st.pde, G, M, { form }), LP = E.assembleBand(S, st.omega, false), c = comp();
+        const S = mkSim(st.pde, G, M, { form }), LP = E.assembleBand(S, omegaPhys(), false), c = comp();
         const uA = E.bandSolve(LP, S, [{ k: c + G.idx(...A), re: 1 }]), uB = E.bandSolve(LP, S, [{ k: c + G.idx(...B), re: 1 }]);
         const a = [uA.re[c + G.idx(...B)], uA.im[c + G.idx(...B)]], b = [uB.re[c + G.idx(...A)], uB.im[c + G.idx(...A)]];
         rel = Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(Math.hypot(...a), Math.hypot(...b)); ab = a; ba = b;
@@ -474,16 +528,16 @@
       const gen = E.adjointGen(S, [...recK].map((k, r) => ({ k, w: fw.traces[r] })), S.nt, S.dt, fw.hist, [v], null, 50); let r = gen.next();
       while (!r.done) { setStatus(`${Tt('adjoint, pas', 'adjoint, step')} ${r.value}`); await tick(); r = gen.next(); }
       K = r.value[v];
-      Jf = async (mm) => { const S2 = E.makeSim(st.pde, G, mm, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp }); S2.wav = S.wav; S2.nt = S.nt; S2.dt = S.dt;
+      Jf = async (mm) => { const S2 = mkSim(st.pde, G, mm, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp }); S2.wav = S.wav; S2.nt = S.nt; S2.dt = S.dt;
         const ts = (await runTime(S2, allSrc(S2, S.wav), recK, { every: 400 })).traces; let j = 0; for (const t of ts) for (const x of t) j += 0.5 * x * x; return { j, t: ts[0] }; };
       st.kerTr = { tr, dt: S.dt };
     } else {
-      const S = E.makeSim(st.pde, G, M, { form: st.form }), c = comp(), kB = st.recs.map(r => c + G.idx(...r));
+      const S = mkSim(st.pde, G, M, { form: st.form }), c = comp(), kB = st.recs.map(r => c + G.idx(...r));
       const rhs = P.kind === 'static' ? st.srcs.flatMap(q => mogiRHS(G, q)) : st.srcs.map(q => ({ k: c + G.idx(...q), re: 1 }));
-      const u = E.bandSolve(E.assembleBand(S, st.omega, false), S, rhs);
-      const lam = E.bandSolve(E.assembleBand(S, st.omega, true), S, kB.map(k => ({ k, re: u.re[k], im: -u.im[k] })));
-      K = E.gradBand(S, st.omega, u, lam, [v])[v];
-      Jf = async (mm) => { const S2 = E.makeSim(st.pde, G, mm, { form: st.form }); const w = E.bandSolve(E.assembleBand(S2, st.omega, false), S2, rhs); return { j: kB.reduce((a, k) => a + 0.5 * (w.re[k] ** 2 + w.im[k] ** 2), 0) }; };
+      const u = E.bandSolve(E.assembleBand(S, omegaPhys(), false), S, rhs);
+      const lam = E.bandSolve(E.assembleBand(S, omegaPhys(), true), S, kB.map(k => ({ k, re: u.re[k], im: -u.im[k] })));
+      K = E.gradBand(S, omegaPhys(), u, lam, [v])[v];
+      Jf = async (mm) => { const S2 = mkSim(st.pde, G, mm, { form: st.form }); const w = E.bandSolve(E.assembleBand(S2, omegaPhys(), false), S2, rhs); return { j: kB.reduce((a, k) => a + 0.5 * (w.re[k] ** 2 + w.im[k] ** 2), 0) }; };
     }
     const born = [];
     st.last = { kind: 'ker', K, born, redraw() {
@@ -534,7 +588,7 @@
       const a = new Float64Array(nt); for (let n = 0; n < nt; n++) a[n] = -w[n] * ud[n] * dt / Nn;
       const KT = await adjRun(a, nt - 1, Tt('adjoint (temps de trajet)', 'adjoint (travel time)'));
       const dT = (tr) => { let s = 0; for (let n = 0; n < nt; n++) s += a[n] * (tr[n] - u[n]); return s; };     // linearised δT of a perturbed trace
-      const runP = async (mm) => { const S2 = E.makeSim(st.pde, G, mm, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp }); S2.wav = S.wav; S2.nt = S.nt; S2.dt = S.dt;
+      const runP = async (mm) => { const S2 = mkSim(st.pde, G, mm, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp }); S2.wav = S.wav; S2.nt = S.nt; S2.dt = S.dt;
         return (await runTime(S2, allSrc(S2, S.wav), recK, { every: 400 })).traces[0]; };
       const born = [];
       st.last = { kind: 'kerT', K: KT, traces: [u], dt, csvLabels: [`u_rec${r + 1}`], redraw() {
@@ -586,8 +640,15 @@
   // ------------------------------------------------------------------ task 4/5: inverse problems
   const INV = {};
   function presetPDE(p) { return { fwi_ac: 'SH', fwi_el: 'elastic', gpr: 'GPR', sar: 'SH', insar: 'static', methane: 'advdiff' }[p]; }
+  // paintable parameter of each inverse problem (true model; the starting model only where it is the inversion's unknown)
+  const PAINTV = { fwi_ac: 'mu', fwi_el: 'mu', gpr: 'eps', sar: 'mu' }, START_OK = { fwi_ac: 1, fwi_el: 1, gpr: 1 };
+  function applyPaint(m, v, F, b) { for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) m[v][G.idx(i, j)] = b * F[i + j * G.nx]; extendPad(m[v]); }
+  const INVPAINT = () => (st.task === 'inv' || st.task === 'val') && PAINTV[st.prob] && ((st.invEdit === 'true' && st.task === 'inv') || (st.invEdit === 'start' && START_OK[st.prob]));
+  function invPaintCtl() { const v = PAINTV[st.prob], pde = presetPDE(st.prob), IP = st.invPaint[st.prob] || {};
+    return `<div class="f"><div class="mode"><button data-m="paint" aria-pressed="${st.mode === 'paint'}">${T('pinceau', 'brush')}</button><button id="pclr">${T('effacer ce dessin', 'clear this drawing')}</button></div></div>` +
+      paintCtl(null, v, BASE[pde][v], st.paintRng) + (IP[st.invEdit] ? '' : `<p class="hint">${T('Le premier coup de pinceau part du modèle affiché.', 'The first brush stroke starts from the model shown.')}</p>`); }
   function invSetup(checker) {
-    const p = st.prob, pde = presetPDE(p); st.pde = pde;
+    const p = st.prob, pde = presetPDE(p); st.pde = pde; if (st.units === 'SI') st.h = H_SI[pde];
     const nx = p === 'insar' ? 120 : p === 'fwi_el' ? 60 : p === 'methane' ? 100 : 80, nz = p === 'insar' ? 60 : p === 'fwi_el' ? 36 : p === 'methane' ? 50 : 44;
     st.nx = nx; st.nz = nz; G = makeGridFor(pde);
     const base = BASE[pde], mTrue = E.uniformModel(G, base), m0 = E.uniformModel(G, base);
@@ -613,7 +674,13 @@
       const shots = U.srcs.map(sc), recs = U.recs.map(sc);
       if ((shots.length || p === 'methane') && (recs.length || p === 'sar')) cfg.acq = { shots, recs };
     }
-    if (p === 'fwi_el') { mTrue.lam = mTrue.rho.map((r, k) => r * 3 - 2 * mTrue.mu[k]); m0.lam = m0.rho.map((r, k) => r * 3 - 2 * m0.mu[k]); }   // vp fixed = √3
+    const PV = PAINTV[p], IP = st.invPaint[p];   // models painted on this map (true and starting)
+    if (PV && IP) {
+      if (!checker && st.invModel === 'paint' && IP.true && IP.true.length === G.nx * G.nz) { applyPaint(mTrue, PV, IP.true, base[PV]); cfg.mine = true; }
+      if (START_OK[p] && st.invStart === 'paint' && IP.start && IP.start.length === G.nx * G.nz) { applyPaint(m0, PV, IP.start, base[PV]); cfg.paintedStart = true; }
+    }
+    const vp2 = p === 'fwi_el' ? (base.lam + 2 * base.mu) / base.rho : 0;
+    if (p === 'fwi_el') { mTrue.lam = mTrue.rho.map((r, k) => r * vp2 - 2 * mTrue.mu[k]); m0.lam = m0.rho.map((r, k) => r * vp2 - 2 * m0.mu[k]); }   // vp fixed
     M = mTrue; st.view = { fwi_ac: 'mu', fwi_el: 'mu', gpr: 'eps', sar: 'mu', insar: 'mu', methane: 'K' }[p];
     return cfg;
   }
@@ -626,14 +693,14 @@
   // parameter p (velocity) on the padded grid  <->  model
   function toModel(p, pde, m0) { const m = E.cloneModel(m0), n = G.n;
     if (pde === 'SH') for (let k = 0; k < n; k++) m.mu[k] = m.rho[k] * p[k] * p[k];
-    if (pde === 'GPR') for (let k = 0; k < n; k++) m.eps[k] = 1 / (p[k] * p[k]);
-    if (pde === 'elastic') for (let k = 0; k < n; k++) { m.mu[k] = m.rho[k] * p[k] * p[k]; m.lam[k] = m.rho[k] * 3 - 2 * m.mu[k]; }
+    if (pde === 'GPR') for (let k = 0; k < n; k++) m.eps[k] = m.nu[k] / (p[k] * p[k]);
+    if (pde === 'elastic') { const vp2 = (BASE.elastic.lam + 2 * BASE.elastic.mu) / BASE.elastic.rho; for (let k = 0; k < n; k++) { m.mu[k] = m.rho[k] * p[k] * p[k]; m.lam[k] = m.rho[k] * vp2 - 2 * m.mu[k]; } }
     return m; }
   function fromModel(m, pde) { const n = G.n, p = new Float64Array(n);
-    for (let k = 0; k < n; k++) p[k] = pde === 'GPR' ? 1 / Math.sqrt(m.eps[k]) : Math.sqrt(m.mu[k] / m.rho[k]); return p; }
+    for (let k = 0; k < n; k++) p[k] = pde === 'GPR' ? Math.sqrt(m.nu[k] / m.eps[k]) : Math.sqrt(m.mu[k] / m.rho[k]); return p; }
   function chain(gr, p, m, pde) { const n = G.n, g = new Float64Array(n);
     for (let k = 0; k < n; k++) { if (pde === 'SH') g[k] = gr.mu[k] * 2 * m.rho[k] * p[k];
-      if (pde === 'GPR') g[k] = gr.eps[k] * (-2 / p[k] ** 3);
+      if (pde === 'GPR') g[k] = gr.eps[k] * (-2 * m.nu[k] / p[k] ** 3);
       if (pde === 'elastic') g[k] = gr.mu[k] * 2 * m.rho[k] * p[k] + gr.lam[k] * (-4 * m.rho[k] * p[k]); }
     // pad → nearest physical node (the pad copies it), then zero the pad
     for (let j = -G.P; j < G.nz + G.P; j++) for (let i = -G.P; i < G.nx + G.P; i++) if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) {
@@ -669,8 +736,20 @@
     if (st.busy || !(st.task === 'inv' || st.task === 'val') || st.prob === 'insar') return;
     const cfg = invSetup(st.task === 'val'), A = chosenAcq(cfg);
     view([{ id: 'cvA', kind: 'cv' }]); $('#vtitle').innerHTML = T('Avant l\'inversion : modèle vrai et acquisition', 'Before the inversion: true model and acquisition');
-    const cv = $('#cvA'); cv._srcs = A.shots; cv._recs = A.recs; drawField(cv, M[st.view], { label: st.view, secret: true });
-    cv._onPick = (i, j) => {
+    const PV = PAINTV[st.prob], tgt = PV && st.invEdit !== 'acq' && !(st.invEdit === 'true' && st.task === 'val') && !(st.invEdit === 'start' && !START_OK[st.prob]) ? st.invEdit : 'acq';
+    const disp = tgt === 'start' ? cfg.m0[PV] : tgt === 'true' ? cfg.mTrue[PV] : M[st.view], lab = tgt === 'start' ? Tt('modèle de départ', 'starting model') + ' — ' + PV : tgt === 'true' ? Tt('modèle vrai', 'true model') + ' — ' + PV : st.view;
+    if (tgt === 'start') $('#vtitle').innerHTML = T('Avant l\'inversion : modèle de départ (peignez-le)', 'Before the inversion: starting model (paint it)');
+    else if (tgt === 'true') $('#vtitle').innerHTML = T('Avant l\'inversion : modèle vrai (peignez-le)', 'Before the inversion: true model (paint it)');
+    const cv = $('#cvA'); cv._srcs = A.shots; cv._recs = A.recs; const rng = tgt !== 'acq' ? paintRange(disp, BASE[cfg.pde][PV]) : [null, null], redraw = () => drawField(cv, disp, { label: lab, secret: tgt !== 'start', vmin: rng[0], vmax: rng[1] }); redraw(); st.paintRng = rng;
+    if (tgt !== 'acq') {
+      const b = BASE[cfg.pde][PV], IP = st.invPaint[st.prob] = st.invPaint[st.prob] || {};
+      cv._paintAt = (i, j) => {
+        if (!IP[tgt] || IP[tgt].length !== G.nx * G.nz) { IP[tgt] = new Float64Array(G.nx * G.nz); for (let jj = 0; jj < G.nz; jj++) for (let ii = 0; ii < G.nx; ii++) IP[tgt][ii + jj * G.nx] = disp[G.idx(ii, jj)] / b; }
+        if (tgt === 'true') st.invModel = 'paint'; else st.invStart = 'paint';
+        const f = paintFactor(); brush(i, j, G.nx, G.nz, (ii, jj) => { IP[tgt][ii + jj * G.nx] = f; disp[G.idx(ii, jj)] = b * f; }); };
+      cv._paintRedraw = redraw; cv._paintEnd = () => { st.last = null; renderCtl(); };
+    }
+    cv._onPick = (i, j) => { if (tgt !== 'acq') return;
       if (st.invAcq !== 'edit') { st.acqEdit[st.prob] = JSON.parse(JSON.stringify(A)); st.invAcq = 'edit'; }
       const E2 = st.acqEdit[st.prob];
       if (st.mode === 'src' && st.prob !== 'methane') E2.shots.push([i, j]);
@@ -698,10 +777,9 @@
   }
   async function invFWI(cfg, checker) {
     const { pde, mTrue, m0, p } = cfg, acq = cfg.acq || acquisition(p);
-    const S = makeTimeSim(mTrue, 'div'); const nt = S.nt, dt = S.dt, wav = S.wav, decay = S.opts.decayAmp;
-    const rec = recIdx(acq.recs), obs = [];
+    const S = makeTimeSim(mTrue, 'div'); const nt = S.nt, dt = S.dt, wav = S.wav, decay = S.opts.decayAmp;    const rec = recIdx(acq.recs), obs = [];
     for (const s of acq.shots) obs.push((await runTime(S, srcList(S, s, wav), rec, { every: 200 })).traces);
-    const sponge = S.opts.spongeAmp, sim = (m) => E.makeSim(pde, G, m, { form: st.form, scheme: st.scheme, decayAmp: decay, spongeAmp: sponge });
+    const sponge = S.opts.spongeAmp, sim = (m) => mkSim(pde, G, m, { form: st.form, scheme: st.scheme, decayAmp: decay, spongeAmp: sponge });
     async function evalJ(m, grad) {
       const Sx = sim(m); let J = 0; const gsum = {}; let synth0 = null; const synth = [];
       for (let s = 0; s < acq.shots.length; s++) {
@@ -714,7 +792,7 @@
       }
       return { J, g: gsum, synth0, synth };
     }
-    let pcur = fromModel(m0, pde); const pTrue = fromModel(mTrue, pde), hist = [], mem = [];
+    let pcur = fromModel(m0, pde); const pTrue = fromModel(mTrue, pde), hist = [], mem = [], pScale = fromModel(E.uniformModel(G, BASE[pde]), pde)[G.idx(0, 0)] || 1;
     let cur = await evalJ(toModel(pcur, pde, m0), true); hist.push(cur.J);
     const J0 = cur.J; let gp = null, step = null;
     const v0 = { SH: 'mu', elastic: 'mu', GPR: 'eps' }[pde];
@@ -722,7 +800,7 @@
       observed: obs.map(sh => sh.map(rt)), true_velocity: st.hidden ? null : inner(pTrue), my_model: !!cfg.mine, my_acquisition: !!cfg.acq });
     const record = (it, alpha) => H.iterations.push({ iter: it, J: r5(cur.J), J_over_J0: r5(cur.J / J0), step: alpha === null ? null : r5(alpha), velocity: inner(pcur),
       [v0]: inner(toModel(pcur, pde, m0)[v0]), gradient: inner(smooth(chain(cur.g, pcur, toModel(pcur, pde, m0), pde), G, 1.5)), synthetic: cur.synth.map(sh => sh.map(rt)) });
-    record(0, null);
+       record(0, null);
     const draw = () => { st.last.redraw(); };
     st.last = { kind: 'inv', history: H, redraw() {
       view([{ id: 'cvA', kind: 'cv' }, { id: 'cvB', kind: 'cv' }, { id: 'tr', kind: 'plot' }, { id: 'tr2', kind: 'plot' }]);
@@ -742,17 +820,17 @@
         const { s, y } = mem[mem.length - 1]; const gam = dot(s, y) / dot(y, y); for (let k = 0; k < q.length; k++) q[k] *= gam;
         for (let m = 0; m < mem.length; m++) { const { s, y, r } = mem[m]; const b = r * dot(y, q); axpy(al[m] - b, s, q); } d = q.map(x => -x); }
       let dmax = 0; for (const x of d) dmax = Math.max(dmax, Math.abs(x));
-      let alpha = mem.length ? 1 : 0.08 / dmax, trial = null, pnew = null;
+      let alpha = mem.length ? 1 : 0.08 * pScale / dmax, trial = null, pnew = null;
       for (let ls = 0; ls < 5; ls++) {
-        pnew = padCopy(pcur.map((x, k) => Math.max(0.3, x + alpha * d[k])));
+        pnew = padCopy(pcur.map((x, k) => Math.max(0.3 * pScale, x + alpha * d[k])));
         trial = await evalJ(toModel(pnew, pde, m0), true); setStatus(`${Tt('itération', 'iteration')} ${it + 1} · α = ${fmt(alpha)} · J/J₀ = ${fmt(trial.J / J0)}`);
         if (trial.J < cur.J) break; alpha *= 0.4;
       }
-      if (trial.J >= cur.J) { setStatus(Tt('la recherche linéaire a échoué : arrêt', 'line search failed: stop')); break; }
+      if (!(trial.J < cur.J)) { setStatus(Tt('la recherche linéaire a échoué : arrêt', 'line search failed: stop')); break; }
       const sv = pnew.map((x, k) => x - pcur[k]), gnew = smooth(chain(trial.g, pnew, toModel(pnew, pde, m0), pde), G, 1.5);
       for (let j = 0; j < Math.min(5, G.nz); j++) for (let i = 0; i < G.nx; i++) gnew[G.idx(i, j)] *= j / 5;
       const yv = gnew.map((x, k) => x - g[k]), sy = dot(sv, yv); if (sy > 0) { mem.push({ s: sv, y: yv, r: 1 / sy }); if (mem.length > 5) mem.shift(); }
-      pcur = pnew; cur = trial; hist.push(cur.J); record(it + 1, alpha); draw(); await tick();
+           pcur = pnew; cur = trial; hist.push(cur.J); record(it + 1, alpha); draw(); await tick();
     }
     st.last.model = pcur; st.last.truth = pTrue; setStatus(`${Tt('fini', 'done')} · J/J₀ = ${fmt(cur.J / J0)}`);
   }
@@ -767,7 +845,7 @@
 
   async function invSAR(cfg) {
     const { mTrue, m0 } = cfg; const S = makeTimeSim(mTrue), nt = S.nt, dt = S.dt, wav = S.wav;
-    const S0 = E.makeSim('SH', G, m0, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp });
+    const S0 = mkSim('SH', G, m0, { form: st.form, scheme: st.scheme, decayAmp: S.opts.decayAmp, spongeAmp: S.opts.spongeAmp });
     const pos = cfg.acq ? cfg.acq.shots : []; if (!pos.length) for (let i = 2; i < G.nx - 2; i += 4) pos.push([i, 1]);
     const H = histMeta({ problem: 'sar', dt, positions: pos, true_mu: st.hidden ? null : inner(mTrue.mu) });
     const Kimg = new Float64Array(G.nx * G.nz), grad = new Float64Array(G.n); const data = [];
@@ -803,10 +881,10 @@
 
   async function invInSAR(cfg) {
     const { mTrue } = cfg, g = G, x0t = 66, dTrue = 16;
-    const S = E.makeSim('static', g, mTrue, { form: st.form }), LP = E.assembleBand(S, 0, false);
+    const S = mkSim('static', g, mTrue, { form: st.form }), LP = E.assembleBand(S, 0, false);
     const u = E.bandSolve(LP, S, mogiRHS(g, [x0t, dTrue]));
     // calibration P → ΔA with a homogeneous solve
-    const Sh = E.makeSim('static', g, E.uniformModel(g, BASE.static), { form: 'div' }), uh = E.bandSolve(E.assembleBand(Sh, 0, false), Sh, mogiRHS(g, [x0t, dTrue]));
+    const Sh = mkSim('static', g, E.uniformModel(g, BASE.static), { form: 'div' }), uh = E.bandSolve(E.assembleBand(Sh, 0, false), Sh, mogiRHS(g, [x0t, dTrue]));
     const kap = -uh.re[g.n + g.idx(x0t, 0)] / E.mogi2D(0, 0, dTrue, 1).uz, num = st.insarData !== 'ana';
     const xs = [], uzO = [], uxO = []; let seed = 11; const rn = () => { let s = 0; for (let q = 0; q < 6; q++) { seed = (seed * 16807) % 2147483647; s += seed / 2147483647; } return s - 3; };
     const clean = (i) => num ? [-u.re[g.n + g.idx(i, 0)] / kap, u.re[g.idx(i, 0)] / kap] : [E.mogi2D(i, x0t, dTrue, 1).uz, E.mogi2D(i, x0t, dTrue, 1).ux];
@@ -958,6 +1036,74 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
     $('#gsum').innerHTML = T(`Fiche de TP — ${n[1]}`, `Lab sheet — ${n[2]}`);
     $('#gbody').innerHTML = window.LabGuide.html(st.task, { T, pde: st.pde, form: st.form, prob: st.prob, fsum: st.fsum });
   }
+  // ------------------------------------------------------------------ units, grid spacing, time step, boundaries
+  const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+  const lt = (fr, en) => LANG === 'en' ? en : fr;
+  const BCS = [['absorb', 'absorbant', 'absorbing'], ['free', 'libre', 'free'], ['rigid', 'rigide (u = 0)', 'rigid (u = 0)']];
+  function stabilityInfo() {
+    const P = E.PDES[st.pde]; if (P.kind !== 'time' || !G || !M) return '';
+    let S; try { S = mkSim(st.pde, G, M, { form: 'div', scheme: st.scheme }); } catch (e) { return ''; }
+    const dS = E.stableDt(S), dt = st.dtUser > 0 ? st.dtUser : 0.9 * dS, ok = dt <= dS * 1.0001, h = G.h;
+    let txt;
+    if (P.wave) { const vmax = E.vmaxOf(S), f0 = st.f0User > 0 ? st.f0User : pickF0(S); let vmin = Infinity; const m = S.model;
+      for (let k = 0; k < G.n; k++) vmin = Math.min(vmin, P.elastic ? Math.sqrt(m.mu[k] / m.rho[k]) : Math.sqrt(m[P.coef][k] / m[P.a][k]));
+      const ppw = vmin / (f0 * h);
+      txt = T(`Courant c<sub>max</sub>Δt/Δx = <b class="${ok ? 'good' : 'bad'}">${fmt(vmax * dt / h)}</b> (stable si ≤ ${fmt(vmax * dS / h)}) · Δt = ${fmt(dt)}${ok ? '' : ' : <b class="bad">instable, le calcul va diverger</b>'} · f₀ = ${fmt(f0)}, λ<sub>min</sub> = v<sub>min</sub>/f₀ = ${fmt(vmin / f0)} = <b class="${ppw >= 6 ? 'good' : 'bad'}">${fmt(ppw)}</b> mailles (≥ 6 conseillé)`,
+        `Courant c<sub>max</sub>Δt/Δx = <b class="${ok ? 'good' : 'bad'}">${fmt(vmax * dt / h)}</b> (stable if ≤ ${fmt(vmax * dS / h)}) · Δt = ${fmt(dt)}${ok ? '' : ': <b class="bad">unstable, the run will blow up</b>'} · f₀ = ${fmt(f0)}, λ<sub>min</sub> = v<sub>min</sub>/f₀ = ${fmt(vmin / f0)} = <b class="${ppw >= 6 ? 'good' : 'bad'}">${fmt(ppw)}</b> cells (≥ 6 advised)`); }
+    else txt = T(`Δt = ${fmt(dt)} (stable si ≤ ${fmt(dS)} : K Δt/Δx² ≤ 0.2${P.adv ? ', et Δt ≤ 2K/v²' : ''})${ok ? '' : ' : <b class="bad">instable</b>'}`, `Δt = ${fmt(dt)} (stable if ≤ ${fmt(dS)}: K Δt/Δx² ≤ 0.2${P.adv ? ', and Δt ≤ 2K/v²' : ''})${ok ? '' : ': <b class="bad">unstable</b>'}`);
+    return `<p class="hint" id="cfl">${txt}</p>`;
+  }
+  // source time function: choice, f0 (automatic or given) and a thumbnail of s(t) and |S(f)|
+  const STF = [['ricker', 'Ricker (dérivée seconde de gaussienne)', 'Ricker (second derivative of a Gaussian)'], ['gauss', 'gaussienne', 'Gaussian'], ['box', 'fonction indicatrice (créneau)', 'indicator function (boxcar)']];
+  function stfCtl(SI, num) {
+    let f0 = st.f0User, auto = !(f0 > 0);
+    if (auto) { try { const S = mkSim(st.pde, G, M, { form: st.form }); f0 = pickF0(S); } catch (e) { f0 = 0; } }
+    return `<div class="f"><label for="stf">${T('Fonction source', 'Source function')}</label><select id="stf">${opt(STF.map(([k, fr, en]) => [k, lt(fr, en)]), st.stf)}</select></div>
+      <div class="f"><label for="f0u">f₀${SI ? ' (Hz)' : ''} ${auto && f0 ? `<span class="hint">(auto ${fmt(f0)})</span>` : ''}</label>${num('f0u', st.f0User || '', 'auto')}</div>
+      ${f0 ? stfThumb(f0) : ''}`;
+  }
+  function stfThumb(f0) {   // s(t) over 3/f0 and |S(f)| up to 4 f0, as a small inline SVG
+    const n = 240, dt = 3 / f0 / n, w = E.wavelet(n, dt, f0, st.stf), nf = 80, fmax = 4 * f0, sp = [];
+    for (let q = 0; q < nf; q++) { const f = fmax * q / (nf - 1); let re = 0, im = 0; for (let k = 0; k < n; k++) { re += w[k] * Math.cos(2 * Math.PI * f * k * dt); im -= w[k] * Math.sin(2 * Math.PI * f * k * dt); } sp.push(Math.hypot(re, im)); }
+    const W = 130, H = 54, mx = Math.max(...w.map(Math.abs)) || 1, ms = Math.max(...sp) || 1;
+    const pt = Array.from(w, (v, k) => `${(k / (n - 1) * W).toFixed(1)},${(H / 2 - v / mx * (H / 2 - 4)).toFixed(1)}`).join(' ');
+    const ps = sp.map((v, q) => `${(q / (nf - 1) * W).toFixed(1)},${(H - 4 - v / ms * (H - 10)).toFixed(1)}`).join(' ');
+    const x0 = (W / 4).toFixed(1);
+    return `<div class="stf"><figure><svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="ax"/><polyline points="${pt}"/></svg><figcaption>s(t), 0 … ${fmt(3 / f0)}</figcaption></figure>
+      <figure><svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" x2="${W}" y1="${H - 4}" y2="${H - 4}" class="ax"/><line x1="${x0}" x2="${x0}" y1="0" y2="${H}" class="f0"/><polyline points="${ps}"/></svg><figcaption>|S(f)|, 0 … 4 f₀</figcaption></figure></div>
+      <p class="hint">${T(...{ ricker: ['Moyenne nulle, pic du spectre à f₀ : l\'ondelette standard.', 'Zero mean, spectrum peaks at f₀: the standard wavelet.'],
+        gauss: ['Moyenne non nulle : le spectre est maximal à f = 0, d\'où un déplacement permanent derrière le front (en 2-D, une queue lente).', 'Non-zero mean: the spectrum is largest at f = 0, hence a permanent offset behind the front (in 2-D, a slow tail).'],
+        box: ['Bords francs : le spectre (un sinus cardinal) ne s\'arrête jamais, la grille ne peut pas le représenter : dispersion numérique, vagues parasites derrière le front.', 'Sharp edges: the spectrum (a sinc) never stops, the grid cannot represent it: numerical dispersion, spurious ripples behind the front.'] }[st.stf])}</p>`;
+  }
+  function physCtl(inv = false) {
+    const P = E.PDES[st.pde], SI = st.units === 'SI', u = (v) => (SI ? ` (${UNIT[v] || ''})` : '');
+    const num = (id, val, ph = '') => `<input id="${id}" type="number" step="any" ${val ? `value="${val}"` : ''} placeholder="${ph}">`;
+    let h = inv ? '' : `<div class="f"><label for="units">${T('Unités', 'Units')}</label><select id="units">${opt([['grid', lt('sans dimension (Δx = 1)', 'dimensionless (Δx = 1)')], ['SI', lt('SI, valeurs réalistes', 'SI, realistic values')]], st.units)}</select></div>
+      ${P.wave ? stfCtl(SI, num) : ''}
+      <details class="adv" ${st.openPhys ? 'open' : ''} id="dphys"><summary>${T('Unités et bords : valeurs physiques, Δx, Δt', 'Units and boundaries: physical values, Δx, Δt')}</summary>
+      <div class="two"><div class="f"><label for="hx">Δx = Δz${SI ? ' (m)' : ''}</label>${num('hx', st.h)}</div>
+      ${P.kind === 'time' ? `<div class="f"><label for="dtu">Δt${SI ? ' (s)' : ''}</label>${num('dtu', st.dtUser || '', 'auto')}</div>` : '<div></div>'}</div>
+      ${P.kind === 'time' ? `<div class="two"><div class="f"><label for="tmx">${T('durée', 'duration')}${SI ? ' (s)' : ''}</label>${num('tmx', st.tmaxUser || '', 'auto')}</div>
+        <div></div></div>` : ''}
+      <p class="hint">${T('Fond (avant l\'hétérogénéité) :', 'Background (before the heterogeneity):')}</p>
+      <div class="two">${P.vars.map(v => `<div class="f"><label for="bv_${v}">${SYM[v] || v}${u(v)}</label>${num('bv_' + v, BASE[st.pde][v])}</div>`).join('')}</div>
+      ${stabilityInfo()}</details>`;
+    if (inv && P.wave) h += stfCtl(SI, num);
+    if (st.pde !== 'static') h += `<div class="f"><label>${T('Bords', 'Boundaries')}</label><div class="bcgrid">${['top', 'left', 'right', 'bottom'].map(sd => `<label>${T({ top: 'haut', left: 'gauche', right: 'droite', bottom: 'bas' }[sd], sd)} <select data-bc="${sd}">${opt(BCS.map(([k, fr, en]) => [k, lt(fr, en)]), st.bc[sd])}</select></label>`).join('')}</div></div>`;
+    return h;
+  }
+  function bindPhys(on) {
+    const rebuild = () => { buildModel(); clampPts(); renderCtl(); showModel(); };
+    on('units', 'onchange', e => { setUnits(e.target.value); st.openPhys = true; rebuild(); });
+    on('hx', 'onchange', e => { const v = +e.target.value; if (v > 0) { st.h = v; rebuild(); } });
+    on('dtu', 'onchange', e => { st.dtUser = Math.max(0, +e.target.value || 0); renderCtl(); });
+    on('tmx', 'onchange', e => { st.tmaxUser = Math.max(0, +e.target.value || 0); });
+    on('f0u', 'onchange', e => { st.f0User = Math.max(0, +e.target.value || 0); renderCtl(); });
+    on('stf', 'onchange', e => { st.stf = e.target.value; st.last = null; renderCtl(); });
+    for (const v of E.PDES[st.pde].vars) on('bv_' + v, 'onchange', e => { const x = +e.target.value; if (Number.isFinite(x)) { BASE[st.pde][v] = x; rebuild(); } });
+    const d = $('#dphys'); if (d) d.ontoggle = () => { st.openPhys = d.open; };
+    for (const el of document.querySelectorAll('[data-bc]')) el.onchange = () => { st.bc[el.dataset.bc] = el.value; st.last = null; if (st.task === 'inv' || st.task === 'val') renderCtl(); else showModel(); };
+  }
   // ------------------------------------------------------------------ controls
   function renderCtl() {
     $('#tabs').innerHTML = TASKS.map(([k, fr, en]) => `<button role="tab" aria-selected="${st.task === k}" data-t="${k}">${LANG === 'en' ? en : fr}</button>`).join('');
@@ -978,9 +1124,10 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
           <div class="f"><label for="w1">ω<sub>max</sub> = <b id="w1v">${st.wmax}</b></label><input id="w1" type="range" min="0.2" max="3" step="0.05" value="${st.wmax}"></div></div>
           <div class="f"><label for="nw">${T('Nombre de fréquences', 'Number of frequencies')} = <b id="nwv">${st.nw}</b></label><input id="nw" type="range" min="8" max="400" step="4" value="${st.nw}"></div>
           <div class="f"><label class="ck"><input type="checkbox" id="fdisc" ${st.fdisc ? 'checked' : ''}> ${T('ω « numérique » du schéma temporel (saute-mouton)', '"Numerical" ω of the time scheme (leapfrog)')}</label></div>`
-        : `<div class="f"><label for="om">ω = <b id="omv">${st.omega}</b></label><input id="om" type="range" min="0.1" max="1.2" step="0.05" value="${st.omega}"></div>`) : ''}
+        : `<div class="f"><label for="om">ω·Δx/c = <b id="omv">${st.omega}</b> (ω = ${fmt(omegaPhys())} rad/s)</label><input id="om" type="range" min="0.1" max="1.2" step="0.05" value="${st.omega}"></div>`) : ''}
       <h2>${T('Modèle', 'Model')}</h2>
       <div class="two"><div class="f"><label for="nx">nx</label><input id="nx" type="number" min="30" max="160" value="${st.nx}"></div><div class="f"><label for="nz">nz</label><input id="nz" type="number" min="20" max="100" value="${st.nz}"></div></div>
+      ${physCtl()}
       <div class="f"><label for="shape">${T('Hétérogénéité', 'Heterogeneity')} (${ANOM[st.pde][0]})</label><select id="shape">${opt([['homog', lt('aucune (homogène)', 'none (homogeneous)')], ['circle', lt('disque', 'disc')], ['layer', lt('couche profonde', 'deep layer')], ['topLayer', lt('couche superficielle', 'top layer')], ['checker', lt('damier', 'checkerboard')], ['photo', lt('photo (la vôtre)', 'photo (yours)')], ['text', lt('un mot', 'a word')], ['blobs', lt('mystère (aléatoire)', 'mystery (random)')]], st.shape)}</select></div>
       ${st.shape === 'photo' ? `<div class="f"><label for="img">${T('Image (niveaux de gris → modèle ; elle reste dans votre navigateur)', 'Image (grey levels → model; it stays in your browser)')}</label><input id="img" type="file" accept="image/*"></div>` : ''}
       ${st.shape === 'text' ? `<div class="f"><label for="word">${T('Mot', 'Word')}</label><input id="word" type="text" maxlength="12" value="${(st.word || '').replace(/"/g, '&quot;')}"></div>` : ''}
@@ -992,7 +1139,7 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
       <div class="f"><label for="vw">${T('Variable affichée / peinte', 'Variable shown / painted')}</label><select id="vw">${opt(physMat().map(v => [v, v]), st.view)}</select></div>
       <div class="f"><label>${T('Clic sur la carte', 'Click on the map')}</label><div class="mode">${[['src', lt('+ source ★', '+ source ★')], ['rec', lt('+ récepteur ▲', '+ receiver ▲')], ['line', lt('ligne de ▲', 'line of ▲')], ['del', lt('retirer', 'remove')], ['paint', lt('peindre', 'paint')]].map(([k, l]) => `<button data-m="${k}" aria-pressed="${st.mode === k}">${l}</button>`).join('')}<button id="clrall">${T('tout effacer', 'clear all')}</button></div></div>
       ${st.mode === 'line' ? `<div class="f"><label for="lst">${T('Deux clics : début et fin de la ligne ; pas', 'Two clicks: start and end of the line; spacing')} = <b id="lstv">${st.lineStep}</b></label><input id="lst" type="range" min="1" max="12" step="1" value="${st.lineStep}"></div>` : ''}
-      <div class="f"><label for="pv">${T('Valeur peinte', 'Painted value')} = <b id="pvv">${st.paintVal}</b> × ${T('fond', 'background')}</label><input id="pv" type="range" min="0.3" max="3" step="0.05" value="${st.paintVal}"></div>`;
+      ${PAINTING() && M ? paintCtl(M[st.view], st.view, BASE[st.pde][st.view]) : ''}`;
       if (st.task === 'ker' && E.PDES[st.pde].kind === 'time') h += `<div class="f"><label for="kmode">${T('Quantité', 'Quantity')}</label><select id="kmode">${opt([['energy', lt('énergie J = ½ Σ u² (tous les ▲)', 'energy J = ½ Σ u² (all ▲)')], ['movie', lt('film des dérivées partielles ∂u(t)/∂m', 'movie of the partial derivatives ∂u(t)/∂m')], ['tt', lt('temps de trajet (corrélation croisée)', 'travel time (cross-correlation)')]], st.kerMode)}</select></div>` +
         (st.kerMode !== 'energy' ? `<div class="f"><label for="krec">${T('Récepteur', 'Receiver')}</label><select id="krec">${opt(st.recs.map((_, n) => [n, '▲ ' + (n + 1)]), st.kerRec)}</select></div>
         <div class="two"><div class="f"><label for="w1s">${T('fenêtre : début', 'window: start')} = <b id="w1v">${Math.round(100 * st.win[0])}</b> %</label><input id="w1s" type="range" min="0" max="95" step="1" value="${Math.round(100 * st.win[0])}"></div>
@@ -1010,20 +1157,23 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
       <div class="f"><label for="it">${T('Itérations', 'Iterations')} = <b id="itv">${st.iters}</b></label><input id="it" type="range" min="1" max="30" step="1" value="${st.iters}"></div>
       <div class="f"><label for="nz2">${T('Bruit', 'Noise')} = <b id="nzv">${Math.round(st.noise * 100)} %</b></label><input id="nz2" type="range" min="0" max="0.2" step="0.01" value="${st.noise}"></div>
       ${st.prob === 'insar' ? `<div class="f"><label for="idat">${T('Données synthétiques', 'Synthetic data')}</label><select id="idat">${opt([['ana', lt('formule analytique (théorie exacte)', 'analytic formula (exact theory)')], ['num', lt('solveur numérique, homogène', 'numerical solver, homogeneous')], ['numHet', lt('solveur numérique, couche molle', 'numerical solver, soft layer')]], st.insarData)}</select></div>` : ''}
-      ${st.prob !== 'insar' ? `<div class="f"><label for="imod">${T('Modèle vrai', 'True model')}</label><select id="imod" ${st.task === 'val' ? 'disabled' : ''}>${opt([['preset', lt('préréglé', 'preset')], ['mine', lt('le mien (tâche 1 : peint, photo, mot, mystère)', 'mine (task 1: painted, photo, word, mystery)')]], st.task === 'val' ? 'preset' : st.invModel)}</select></div>
+      ${st.prob !== 'insar' ? `<div class="f"><label for="imod">${T('Modèle vrai', 'True model')}</label><select id="imod" ${st.task === 'val' ? 'disabled' : ''}>${opt([['preset', lt('préréglé', 'preset')], ['mine', lt('le mien (tâche 1 : peint, photo, mot, mystère)', 'mine (task 1: painted, photo, word, mystery)')]].concat(PAINTV[st.prob] ? [['paint', lt('peint ici, sur la carte', 'painted here, on the map')]] : []), st.task === 'val' ? 'preset' : st.invModel)}</select></div>
+        ${START_OK[st.prob] ? `<div class="f"><label for="istart">${T('Modèle de départ', 'Starting model')}</label><select id="istart">${opt([['homog', lt('homogène (valeur de fond)', 'homogeneous (background value)')], ['paint', lt('peint ici, sur la carte', 'painted here, on the map')]], st.invStart)}</select></div>` : ''}
+        ${PAINTV[st.prob] ? `<div class="f"><label for="iedit">${T('La carte modifie', 'The map edits')}</label><select id="iedit">${opt([['acq', lt('l\'acquisition (★, ▲)', 'the acquisition (★, ▲)')]].concat(st.task === 'val' ? [] : [['true', lt('le modèle vrai (pinceau)', 'the true model (brush)')]]).concat(START_OK[st.prob] ? [['start', lt('le modèle de départ (pinceau)', 'the starting model (brush)')]] : []), st.invEdit)}</select></div>` : ''}
         <div class="f"><label for="iacq">${T('Acquisition', 'Acquisition')}</label><select id="iacq">${opt([['preset', lt('préréglée', 'preset')], ['edit', lt(`placée ici, sur la carte (${st.acqEdit[st.prob] ? st.acqEdit[st.prob].shots.length + ' ★, ' + st.acqEdit[st.prob].recs.length + ' ▲' : '—'})`, `placed here, on the map (${st.acqEdit[st.prob] ? st.acqEdit[st.prob].shots.length + ' ★, ' + st.acqEdit[st.prob].recs.length + ' ▲' : '—'})`)], ['mine', lt(`la mienne (★ = tirs successifs, ▲ = récepteurs : ${st.user ? st.user.srcs.length + ' ★, ' + st.user.recs.length + ' ▲' : '—'})`, `mine (★ = successive shots, ▲ = receivers: ${st.user ? st.user.srcs.length + ' ★, ' + st.user.recs.length + ' ▲' : '—'})`)]], st.invAcq)}</select></div>` : ''}
-      ${st.prob !== 'insar' ? `<div class="f"><label>${T('Clic sur la carte : acquisition', 'Click on the map: acquisition')}</label><div class="mode">${[['src', lt(st.prob === 'methane' ? '★ (sans objet)' : '+ tir ★', st.prob === 'methane' ? '★ (n/a)' : '+ shot ★')], ['rec', lt(st.prob === 'sar' ? '▲ (sans objet)' : '+ récepteur ▲', st.prob === 'sar' ? '▲ (n/a)' : '+ receiver ▲')], ['line', lt('ligne de ▲', 'line of ▲')], ['del', lt('retirer', 'remove')]].map(([k, l]) => `<button data-m="${k}" aria-pressed="${st.mode === k}">${l}</button>`).join('')}<button id="aclr">${T('tout effacer', 'clear all')}</button><button id="areset">${T('préréglée', 'preset')}</button></div></div>
+      ${INVPAINT() ? invPaintCtl() : ''}${st.prob !== 'insar' && !INVPAINT() ? `<div class="f"><label>${T('Clic sur la carte : acquisition', 'Click on the map: acquisition')}</label><div class="mode">${[['src', lt(st.prob === 'methane' ? '★ (sans objet)' : '+ tir ★', st.prob === 'methane' ? '★ (n/a)' : '+ shot ★')], ['rec', lt(st.prob === 'sar' ? '▲ (sans objet)' : '+ récepteur ▲', st.prob === 'sar' ? '▲ (n/a)' : '+ receiver ▲')], ['line', lt('ligne de ▲', 'line of ▲')], ['del', lt('retirer', 'remove')]].map(([k, l]) => `<button data-m="${k}" aria-pressed="${st.mode === k}">${l}</button>`).join('')}<button id="aclr">${T('tout effacer', 'clear all')}</button><button id="areset">${T('préréglée', 'preset')}</button></div></div>
         ${st.mode === 'line' ? `<div class="f"><label for="lst">${T('Deux clics : début et fin ; pas', 'Two clicks: start and end; spacing')} = <b id="lstv">${st.lineStep}</b></label><input id="lst" type="range" min="1" max="12" step="1" value="${st.lineStep}"></div>` : ''}
         <p class="hint">${T(st.prob === 'sar' ? 'SAR : chaque ★ est une position de l\'antenne (émet et reçoit).' : st.prob === 'methane' ? 'Méthane : la source est l\'inconnue ; placez les capteurs ▲.' : '★ = tirs successifs, ▲ = récepteurs communs à tous les tirs. Plus de tirs et de récepteurs = plus de données… et plus de calcul.', st.prob === 'sar' ? 'SAR: each ★ is an antenna position (emits and receives).' : st.prob === 'methane' ? 'Methane: the source is the unknown; place the ▲ sensors.' : '★ = successive shots, ▲ = receivers shared by all shots. More shots and receivers = more data… and more computing.')}</p>` : ''}
+      ${st.prob !== 'insar' ? physCtl(true) : ''}
       <div class="f"><label class="ck"><input type="checkbox" id="hid" ${st.hidden ? 'checked' : ''}> ${T('Cacher le modèle vrai (décochez pour révéler)', 'Hide the true model (untick to reveal)')}</label></div>
       ${st.task === 'val' ? `<div class="f"><label for="ck">${T('Taille des cases', 'Square size')} = <b id="ckv">${st.checker}</b></label><input id="ck" type="range" min="4" max="24" step="1" value="${st.checker}"></div>` : ''}
       <p class="hint">${T(...(st.task === 'val' ? ['Même acquisition, même inversion, mais un modèle vrai en damier : ce qui est retrouvé est résolu.', 'Same acquisition, same inversion, but a checkerboard true model: what is recovered is resolved.']
         : ['Données synthétiques calculées avec le modèle vrai, puis inversion depuis le modèle de départ. Chaque itération : une simulation directe et une adjointe par tir.', 'Synthetic data computed with the true model, then inversion from the starting model. Each iteration: one forward and one adjoint simulation per shot.']))}</p>
       <div class="row2"><button class="btn" id="go">${T('Lancer l\'inversion', 'Run the inversion')}</button></div>`;
     }
-    $('#ctl').innerHTML = h; renderGuide(); if (st.busy && $('#go')) $('#go').disabled = true;
+    $('#ctl').innerHTML = h; renderGuide(); for (const c of document.querySelectorAll('#view canvas')) c.style.touchAction = PAINTING() ? 'none' : ''; if (st.busy && $('#go')) $('#go').disabled = true;
     const on = (id, ev, fn) => { const el = $('#' + id); if (el) el[ev] = fn; };
-    on('pde', 'onchange', e => { st.pde = e.target.value; st.form = 'div'; buildModel(); renderCtl(); showModel(); });
+    on('pde', 'onchange', e => { st.pde = e.target.value; st.form = 'div'; if (st.units === 'SI') st.h = H_SI[st.pde]; st.dtUser = 0; st.f0User = 0; st.tmaxUser = 0; buildModel(); renderCtl(); showModel(); });
     on('form', 'onchange', e => { st.form = e.target.value; });
     on('scheme', 'onchange', e => { st.scheme = e.target.value; });
     on('om', 'oninput', e => { st.omega = +e.target.value; $('#omv').textContent = st.omega; });
@@ -1031,13 +1181,16 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
     on('nz', 'onchange', e => { const v = Math.max(20, Math.min(100, +e.target.value)); if (v === st.nz && G && G.nz === v) return; st.nz = v; buildModel(); clampPts(); showModel(); });
     on('shape', 'onchange', e => { st.shape = e.target.value; buildModel(); renderCtl(); showModel(); });
     on('vw', 'onchange', e => { st.view = e.target.value; showModel(); });
-    on('pv', 'oninput', e => { st.paintVal = +e.target.value; $('#pvv').textContent = st.paintVal; });
+    on('pv', 'oninput', e => { st.paintVal = +e.target.value; $('#pvv').textContent = st.paintVal; const u = $('#pvu'); if (u) u.textContent = fmt(st.paintVal * (BASE[st.pde][(st.task === 'inv' || st.task === 'val') ? PAINTV[st.prob] || st.view : st.view] || 1)); if (st.mode === 'erase') { st.mode = 'paint'; renderCtl(); } });
+    for (const b of document.querySelectorAll('[data-pen]')) b.onclick = () => { st.pen = +b.dataset.pen; renderCtl(); };
+    for (const b of document.querySelectorAll('[data-pf]')) b.onclick = () => { st.paintVal = +b.dataset.pf; st.mode = 'paint'; renderCtl(); };
     on('prob', 'onchange', e => { st.prob = e.target.value; st.last = null; renderCtl(); });
     on('it', 'oninput', e => { st.iters = +e.target.value; $('#itv').textContent = st.iters; });
     on('nz2', 'oninput', e => { st.noise = +e.target.value; $('#nzv').textContent = Math.round(st.noise * 100) + ' %'; });
     on('ck', 'oninput', e => { st.checker = +e.target.value; $('#ckv').textContent = st.checker; });
     on('idat', 'onchange', e => { st.insarData = e.target.value; });
     on('reset', 'onclick', () => { buildModel(); showModel(); });
+    bindPhys(on);
     on('fsum', 'onchange', e => { st.fsum = e.target.checked; renderCtl(); });
     on('kmode', 'onchange', e => { st.kerMode = e.target.value; renderCtl(); });
     on('krec', 'onchange', e => { st.kerRec = +e.target.value; });
@@ -1060,9 +1213,12 @@ src = Tuple(lab["source"]) .+ 1; recs = [Tuple(r) .+ 1 for r in lab["receivers"]
     on('clrall', 'onclick', () => { st.srcs = []; st.recs = []; st.lineStart = null; st.last = null; snapUser(); showModel(); });
     on('imod', 'onchange', e => { st.invModel = e.target.value; invPreview(); });
     on('iacq', 'onchange', e => { st.invAcq = e.target.value; invPreview(); });
+    on('istart', 'onchange', e => { st.invStart = e.target.value; st.last = null; invPreview(); });
+    on('iedit', 'onchange', e => { st.invEdit = e.target.value; st.mode = st.invEdit === 'acq' ? 'src' : 'paint'; st.lineStart = null; st.last = null; renderCtl(); });
+    on('pclr', 'onclick', () => { const IP = st.invPaint[st.prob]; if (IP) delete IP[st.invEdit]; if (st.invEdit === 'true') st.invModel = 'preset'; else st.invStart = 'homog'; st.last = null; renderCtl(); });
     on('aclr', 'onclick', () => { st.acqEdit[st.prob] = { shots: [], recs: [] }; st.invAcq = 'edit'; renderCtl(); });
     on('areset', 'onclick', () => { delete st.acqEdit[st.prob]; st.invAcq = 'preset'; renderCtl(); });
-    for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => { st.mode = b.dataset.m; st.lineStart = null; renderCtl(); };
+    for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => { st.mode = b.dataset.m; st.lineStart = null; renderCtl(); if (st.task !== 'inv' && st.task !== 'val' && !st.last) showModel(); };
     on('go', 'onclick', async () => {
       if (st.busy) return; st.busy = true; const btn = $('#go'); btn.disabled = true;
       if (!st.srcs.length) st.srcs = [[Math.round(G.nx * 0.2), Math.round(G.nz * 0.2)]];

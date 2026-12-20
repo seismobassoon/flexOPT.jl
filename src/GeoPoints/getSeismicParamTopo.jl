@@ -285,10 +285,12 @@ function getParamsAndTopo(
 
         # Reapply surface materials after interpolate_params, which creates a
         # fresh NamedTuple and would otherwise overwrite the earlier air mask.
-        if !hasAirModel && topographyHere < tmpPoint.alt
-            seismicModel.ρ[i] = ρAir
-            seismicModel.Vpv[i] = VpAir
-            seismicModel.Vph[i] = VpAir
+        # Water first (above the sea floor and at or below sea level), then air
+        # (fixed 2026-12-17: the air test used to come first and filled the sea with air).
+        if topographyHere <= tmpPoint.alt <= 0.0
+            seismicModel.ρ[i] = ρWater
+            seismicModel.Vpv[i] = VpWater
+            seismicModel.Vph[i] = VpWater
             seismicModel.Vsv[i] = 0.0
             seismicModel.Vsh[i] = 0.0
             if use_nied
@@ -296,10 +298,10 @@ function getParamsAndTopo(
                 seismicModel.nied_S_mask[i] = false
                 seismicModel.nied_mask[i] = false
             end
-        elseif topographyHere <= tmpPoint.alt <= 0.0
-            seismicModel.ρ[i] = ρWater
-            seismicModel.Vpv[i] = VpWater
-            seismicModel.Vph[i] = VpWater
+        elseif !hasAirModel && topographyHere < tmpPoint.alt
+            seismicModel.ρ[i] = ρAir
+            seismicModel.Vpv[i] = VpAir
+            seismicModel.Vph[i] = VpAir
             seismicModel.Vsv[i] = 0.0
             seismicModel.Vsh[i] = 0.0
             if use_nied
