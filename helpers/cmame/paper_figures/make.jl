@@ -309,9 +309,16 @@ function fig_cost()
                 r.err_deep isa Float64 && r.err_deep > 0 &&
                 r.err_shallow < 1 && r.err_deep < 1, rows)   # drops runs that grew without blowing up
             isempty(rs) && continue
-            # lumped: one point per Δx, the fastest stable run (largest stable CFL)
+            # explicit march: one point per Δx, at CFL 0.6 as in Table 7 when the CPU run at 0.6 exists,
+            # otherwise the fastest stable run (OPT3 375/250 m and OPT5 375 m: CFL 0.9; GPU OPT5 375 m: 0.75)
+            # (20 Dec 2026; before: always the fastest stable run, which mixed CFL 0.9 with the table's 0.6)
             if march in ("lumped", "gpu")
-                rs = [argmin(r -> r.march_s, filter(r -> r.h_m == h, rs)) for h in unique(r.h_m for r in rs)]
+                cpu06(h) = any(q -> q.case == "tilt0" && q.code == code && q.march == "lumped2" && q.h_m == h &&
+                    isapprox(Float64(q.cfl), 0.6; atol=1e-6), rows)
+                pick(h) = (c = filter(r -> r.h_m == h, rs); c6 = filter(r -> isapprox(Float64(r.cfl), 0.6; atol=1e-6), c);
+                    cpu06(h) && !isempty(c6) ? c6[1] : argmin(r -> r.march_s, c))
+                rs = [pick(h) for h in unique(r.h_m for r in rs)]
+                println("fig_cost ", code, " ", march, ": ", [(r.h_m, r.cfl, round(r.march_s; digits=2)) for r in rs])
             end
             rs = sort(rs; by=r -> r.h_m)
             xs = Float64[r[xcol] for r in rs]
