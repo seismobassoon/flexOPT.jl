@@ -27,6 +27,8 @@ const LUMPED_SWEEPS = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "1"))
 # FLEXOPT_GPU_FLOAT = auto (default: Float64 where the device runs it) | 64 | 32 (flexOPT.deviceFloatType)
 const LUMPED_GPU = get(ENV, "FLEXOPT_GPU", "")
 const LUMPED_GPU_FLOAT = get(ENV, "FLEXOPT_GPU_FLOAT", "auto")
+# FLEXOPT_DFT_FREQS = "0.5,1,2" (Hz): running DFT of the whole field in the device march (deviceDFT.jl)
+lumpedDftFreqs() = (s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ",")))
 if LUMPED_GPU == "metal"
     @eval using Metal
 elseif LUMPED_GPU == "cuda"
@@ -134,17 +136,25 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
         FT = flexOPT.deviceFloatType(lumpedBackend(); request=LUMPED_GPU_FLOAT)
         g = flexOPT.deviceCondensedMarch(Ar, Lr, Rr, E, P.inverse_blocks,
             LUMPED_PREDICTOR == "near" ? (Pn=Pn, D=Dn.inverse_blocks) : nothing, sourceFull, Nt, dt;
-            NP=NP, NF=NF, Ns=Ns, T=T, output_stride=output_stride, corrections=corrections,
-            sweeps=LUMPED_SWEEPS, backend=lumpedBackend(), FT=FT)
+            NP=NP, NF=NF, Ns=Ns, T=T, corrections=corrections, sweeps=LUMPED_SWEEPS, backend=lumpedBackend(), FT=FT,
+            freqs=lumpedDftFreqs(),
+            output_stride=get(ENV, "FLEXOPT_DFT_CHECK", "0") == "1" ? 1 : output_stride)   # check: every step stored
         verbose && @printf("  device march (%s, %s): %.2f s, device set-up %.1f s (+ initialisation %.1f s)\n",
             LUMPED_GPU, FT, g.marchTime, g.setupTime, g.initTime)
         hist = reshape(g.snapshots, shape..., NF, size(g.snapshots, 2))
         maxamp = maximum(abs, g.snapshots)
         stoppedG = !g.finite || maxamp > blowup_limit
         stoppedG && @warn "device lumped march: blow-up" maxamp
+        if !isempty(g.freqs)
+            # check against the DFT of the stored snapshots (exact when every step is stored)
+            st = g.stored_steps[2:end]
+            Uh = hcat([g.snapshots[:, 2:end] * (cis.(-2π * f * st * dt) * (dt * (st[2] - st[1]))) for f in g.freqs]...)
+            @printf("  running DFT at %s Hz: rel. diff. to the DFT of the stored snapshots %.2e (stride %d)\n",
+                join(g.freqs, ", "), norm(g.spectrum - Uh) / max(norm(Uh), eps()), st[2] - st[1])
+        end
         return (; history=hist, times=g.times, stored_steps=g.stored_steps, dt=Float64(dt), stopped_early=stoppedG,
             residuals=Float64[], timing=(setup_s=setup + g.setupTime, marching_wall_time_s=g.marchTime, Ar_s=NaN,
-            rhs_s=NaN, device_init_s=g.initTime), nMaterial=Ns)
+            rhs_s=NaN, device_init_s=g.initTime), nMaterial=Ns, spectrum=g.spectrum, freqs=g.freqs)
     end
     nr = Ns * NF
     ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); r = zeros(nr); y = zeros(nr)

@@ -11,6 +11,7 @@ Written for both readers: an AI coding agent configuring a run, and a person run
 | `mfDevice.jl` | 3-D lumped march with the matrix-free operators on a KernelAbstractions device (`mfDeviceMarch`) |
 | `deviceLumped.jl` | lumped march with the *assembled* condensed operators, any dimension (`deviceCondensedMarch`; used in 2-D) |
 | `deviceFloat.jl` | choice of the floating-point type of the march (`deviceSupportsFloat64`, `deviceFloatType`) |
+| `deviceDFT.jl` | running DFT of the whole field during the march (`deviceDFT`, `dftAccumulate!`, `dftResult`) |
 
 ## Switches (environment variables, read at run time)
 
@@ -18,6 +19,8 @@ Written for both readers: an AI coding agent configuring a run, and a person run
 |---|---|---|
 | `FLEXOPT_GPU` | *(empty)* \| `cpu` \| `metal` \| `cuda` | march on a KernelAbstractions device; empty = threaded CPU march |
 | `FLEXOPT_GPU_FLOAT` | `auto` (default) \| `64` \| `32` | floating-point type of the device march |
+| `FLEXOPT_DFT_FREQS` | e.g. `0.5,1,2` (Hz) | running DFT of the whole field in the device march (2-D and 3-D drivers) |
+| `FLEXOPT_DFT_CHECK` | `1` | 2-D driver: store every step and compare with the DFT of the snapshots |
 
 `auto` runs a tiny Float64 kernel on the device once (`deviceSupportsFloat64`, cached) and uses
 Float64 if it works, Float32 otherwise, with an `@info` line saying so. `64` stops with an error on a
@@ -64,3 +67,28 @@ when the device has it; otherwise Float32 with OPT5 at CFL ≤ 0.75 and errors r
 | 3-D flat free surface, OPT5 500 m (matrix-free) | — | 4–5 s |
 
 The device initialisation (Metal: 15–25 s, once per Julia session) is not counted.
+
+## Frequency domain: LU or time march + running DFT
+
+`freqs` (keyword of `deviceCondensedMarch` and `mfDeviceMarch`) returns `spectrum` (NP NF × nf):
+U(f) = Σₙ uⁿ e^{−i2πf nΔt} Δt (convention e^{−iωt}, u⁰ = 0), accumulated on the device in the march
+type, phases computed in Float64. One run per source gives every chosen frequency; the window must
+be long enough for the field to have decayed (or be absorbed), as for any DFT of a time series.
+
+Which solver for a frequency-domain problem:
+
+| problem | recommended | why |
+|---|---|---|
+| spherical planet (radial grid × spherical harmonics) | LU on the CPU | small banded systems per (l, ω); one factorisation serves all sources |
+| 2-D grid | LU (nested dissection) | fill-in moderate; one factorisation per frequency, sources almost free |
+| 3-D box | time march on the GPU + running DFT | LU fill-in ~N^{4/3} memory, ~N² flops; iterative Helmholtz solvers need a dedicated preconditioner |
+
+Checks (20 Dec 2026): 2-D OPT3 500 m, running DFT vs the DFT of every stored step: 1e-16 (CPU,
+Float64), 2e-7 (Metal, Float32); 3-D tiny flat3D on Metal, at a receiver vs the DFT of its trace: < 3e-8.
+
+## Using the GPU reasonably
+
+A GPU at full load is its normal use (data-centre GPUs run 24/7; a laptop GPU throttles itself when hot).
+On a shared cluster what counts is the allocation and the energy: build on the CPU (as the code does),
+use the GPU for the march only, do not hold a GPU node for runs the CPU does in seconds, and estimate
+the cost of a campaign before launching it.

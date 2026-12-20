@@ -166,13 +166,15 @@ end
 
 """
     mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale, wavelet, recNodes, steps, dt;
-                  corrections, sweeps, near27, backend, T) -> (rec, marchTime, setupTime)
+                  corrections, sweeps, near27, backend, T, freqs=Float64[]) -> (rec, marchTime, setupTime, …)
 
 Same arithmetic as the CPU lumped march of run3D.jl (extrapolated start, `corrections` Richardson
 corrections, near27: centre guess + `sweeps` block-Jacobi sweeps).
+`freqs` (Hz): running DFT of the whole field u (deviceDFT.jl), returned as `spectrum` (NP NF, nf).
 """
 function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale, wavelet, recNodes, steps, dt;
-        corrections=2, sweeps=2, near27=false, backend=KA.CPU(), T=Float64, sponge=(idx=Int[], G=Float64[]))
+        corrections=2, sweeps=2, near27=false, backend=KA.CPU(), T=Float64, sponge=(idx=Int[], G=Float64[]),
+        freqs=Float64[])
     NP, NF, Ns = op.NP, op.NF, length(op.pts)
     NF == 3 || error("device march: NF = 3 only")
     dev(v) = (a = KA.allocate(backend, eltype(v), length(v)); copyto!(a, v); a)
@@ -228,6 +230,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         nr = Ns * NF
         ur, urm1, rhs, r, y, tmp, res, swap = zer(nr), zer(nr), zer(nr), zer(nr), zer(nr), zer(nr), zer(nr), zer(nr)
         known = zer(2 * NP * NF); kw = zer(2 * NP * NF); u = zer(NP * NF)
+        dft = deviceDFT(backend, T, NP * NF, freqs, steps, dt)
         fv = zer(length(srcVals)); fvh = zeros(T, length(srcVals))
         recv = zer(3 * length(keysRec)); recvh = zeros(T, 3 * length(keysRec))
         nsp = length(sponge.idx); spI = dev(Int32.(sponge.idx)); spG = dev(T.(sponge.G)); ksp = _k_sponge!(backend, 256)
@@ -303,6 +306,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         copyto!(view(known, NP*NF+1:2NP*NF), u)
         csr!(backend, recv, Rec, u, one_, zero_)
         copyto!(recAll, (nstep - 1) * nrc + 1, recv, 1, nrc)
+        dftAccumulate!(backend, dft, u, 0, nstep)
     end
     recH = Array(recAll)
     KA.synchronize(backend)
@@ -325,5 +329,5 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         end
         @printf("  PROFILE per step: %.2f ms (march %.1f s / %d steps)\n", 1e3 * marchTime / steps, marchTime, steps)
     end
-    (rec=rec, marchTime=marchTime, setupTime=tSetup, initTime=tInit)
+    (rec=rec, marchTime=marchTime, setupTime=tSetup, initTime=tInit, spectrum=dftResult(dft), freqs=dft.freqs)
 end
