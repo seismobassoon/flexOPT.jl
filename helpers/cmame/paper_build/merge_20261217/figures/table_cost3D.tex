@@ -1,0 +1,23 @@
+% helpers/cmame/paper_figures/make_waves3D.jl (20 Dec 2026)
+\begin{tabular}{llrrrrrrr}\toprule
+ & & & & \multicolumn{2}{c}{wall time (s)} & memory & \multicolumn{2}{c}{error (\%)}\\\cmidrule(lr){5-6}\cmidrule(lr){8-9}
+code & resolution & unknowns & steps & constr. & march & (GB) & deep & shallow\\\midrule
+\multicolumn{9}{l}{\emph{Homogeneous half-space}}\\
+SPECFEM3D, 1 core & 2.0 km el. & 257\,499 & 2400 & 7.7 & 77 & -- & 0.15 & 0.05\\
+SPECFEM3D, 1 core & 1.0 km el. & 1\,927\,989 & 4800 & 42 & 799 & -- & $<0.01$ & $<0.01$\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 15\,453\,000 & 9600 & 74 & 2407 & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 353\,934 & 240 & 19 & 2.0 & 5.0 & 3.7 & 3.1\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 607\,257 & 320 & 25 & 4.3 & 5.8 & 2.2 & 1.9\\
+flexOPT OPT3, GPU & $\Delta x=250$ m & 1\,517\,250 & 480 & 28 & 6.4 & 6.7 & 0.99 & 0.79\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 353\,934 & 240 & 100 & 5.5 & 13 & 0.48 & 0.22\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 607\,257 & 320 & 135 & 14 & 14 & 0.37 & 0.27\\
+\midrule
+\multicolumn{9}{l}{\emph{Low-velocity layer over the half-space}}\\
+SPECFEM3D, 1 core & 2.0 km el. & 257\,499 & 2400 & 7.7 & 81 & -- & 0.27 & 0.11\\
+SPECFEM3D, 1 core & 1.0 km el. & 1\,927\,989 & 4800 & 76 & 975 & -- & $<0.01$ & $<0.01$\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 15\,453\,000 & 9600 & 202 & 5535 & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 353\,934 & 240 & 19 & 1.9 & 5.4 & 4.4 & 3.5\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 607\,257 & 320 & 23 & 4.3 & 5.7 & 3.0 & 2.1\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 353\,934 & 240 & 102 & 5.7 & 13 & 0.84 & 0.49\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 607\,257 & 320 & 137 & 13 & 15 & 0.59 & 0.38\\
+\bottomrule\end{tabular}
