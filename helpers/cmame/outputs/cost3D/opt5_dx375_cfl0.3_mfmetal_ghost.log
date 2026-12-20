@@ -30,74 +30,75 @@ Selected backend type: CPU
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
 (vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
-321.071532 seconds (2.84 G allocations: 106.867 GiB, 3.03% gc time, 5.55% compilation time: 59% of which was recompilation)
+295.556873 seconds (2.84 G allocations: 106.867 GiB, 2.62% gc time, 4.82% compilation time: 59% of which was recompilation)
   threads: Julia 8, BLAS 1
 
 == 3-D OPT5: flat3D (θ = 0.0°, φ = 30.0°)
   model (43, 43, 41), whole (63, 63, 51) (0.20 M nodes, 0.61 M unknowns), Δx = 375 m, Δt = 0.01875 s
   matrix-free: no volume operator
-  ghosts (σ·n = 0, q = 2, band 5.0): 7785000 entries, 3969 void rows nodes, 4.0 s
+  ghost rows read by a stencil: 7785000 of 7785000 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 7785000 entries, 3969 void rows nodes, 13.3 s
   geometry 1 s: 7938 cut nodes (3969 solid), 0 void merged, 0 extended, 7938 pinned
 selfCheck = Dict(:A => 0.0)
   computing cut-cell rows for 7938 nodes ...
-  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_aec2a4b9.jld2
-  cut-cell rows 3 s (0 L entries Cerjan-weighted)
-  matrix-free stencils: 125 points, 51 z levels -> 5 distinct rows (33.1 s)
+  7938 cut nodes in 50 configurations
+  cut-cell rows 61 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 125 points, 51 z levels -> 5 distinct rows (28.8 s)
   ghosts (transposed test): 11907 void rows, 0 without a cut row (empty), gT nnz 2404488
   matrix-free operator: 190512 material nodes, 3969 irregular (cut / aggregated), 30386 near the grid edges
-  matrix-free set-up 66.8 s, live 9.1 GB, max RSS 12.2 GB
+  matrix-free set-up 58.1 s, live 9.1 GB, max RSS 14.2 GB
   near27 predictor (matrix-free set-up): nnz 78 per row, 2 Jacobi sweeps
   condensed system (matrix-free): 190512 material nodes, worst block condition 2.91e+00
   sponge: velocity, 120250 condensed padding nodes
   device march: metal, Float32
-  device initialisation 21.2 s
+  device initialisation 18.0 s
   near27 as a 27-point stencil: 153164 of 190512 nodes (80.4 %), 112044 rows kept in CSR
-  device warm-up (compilation) 2.7 s
-  step    16 / 320  max|u| 9.23e-12  (1.5 s)
-  step    32 / 320  max|u| 8.65e-10  (2.3 s)
-  step    48 / 320  max|u| 3.67e-08  (3.2 s)
-  step    64 / 320  max|u| 6.88e-07  (4.0 s)
-  step    80 / 320  max|u| 5.34e-06  (4.8 s)
-  step    96 / 320  max|u| 1.43e-05  (5.6 s)
-  step   112 / 320  max|u| 5.56e-06  (6.5 s)
-  step   128 / 320  max|u| 3.15e-05  (7.4 s)
-  step   144 / 320  max|u| 1.44e-05  (8.3 s)
-  step   160 / 320  max|u| 1.37e-05  (9.2 s)
-  step   176 / 320  max|u| 9.11e-06  (10.2 s)
-  step   192 / 320  max|u| 4.15e-06  (11.0 s)
-  step   208 / 320  max|u| 3.41e-06  (11.7 s)
-  step   224 / 320  max|u| 3.30e-06  (12.4 s)
-  step   240 / 320  max|u| 3.73e-06  (13.2 s)
-  step   256 / 320  max|u| 4.16e-06  (14.0 s)
-  step   272 / 320  max|u| 4.80e-06  (14.8 s)
-  step   288 / 320  max|u| 3.50e-06  (15.6 s)
-  step   304 / 320  max|u| 3.53e-06  (16.5 s)
-  step   320 / 320  max|u| 2.40e-06  (17.3 s)
+  device warm-up (compilation) 2.1 s
+  step    16 / 320  max|u| 9.23e-12  (1.3 s)
+  step    32 / 320  max|u| 8.65e-10  (2.0 s)
+  step    48 / 320  max|u| 3.67e-08  (2.7 s)
+  step    64 / 320  max|u| 6.88e-07  (3.3 s)
+  step    80 / 320  max|u| 5.34e-06  (4.0 s)
+  step    96 / 320  max|u| 1.43e-05  (4.7 s)
+  step   112 / 320  max|u| 5.56e-06  (5.3 s)
+  step   128 / 320  max|u| 3.15e-05  (6.0 s)
+  step   144 / 320  max|u| 1.44e-05  (6.7 s)
+  step   160 / 320  max|u| 1.37e-05  (7.4 s)
+  step   176 / 320  max|u| 9.11e-06  (8.0 s)
+  step   192 / 320  max|u| 4.15e-06  (8.7 s)
+  step   208 / 320  max|u| 3.41e-06  (9.4 s)
+  step   224 / 320  max|u| 3.30e-06  (10.1 s)
+  step   240 / 320  max|u| 3.73e-06  (10.8 s)
+  step   256 / 320  max|u| 4.16e-06  (11.4 s)
+  step   272 / 320  max|u| 4.80e-06  (12.1 s)
+  step   288 / 320  max|u| 3.50e-06  (12.8 s)
+  step   304 / 320  max|u| 3.53e-06  (13.4 s)
+  step   320 / 320  max|u| 2.40e-06  (14.1 s)
   Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
 [ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_b4f89d17.jld2 does not exist. Producing it now...
 [ Info: device march in Float32: MetalBackend does not run Float64 kernels (see src/numSolvers/matrixFree/README.md: CFL <= 0.75 for OPT5 in Float32)
 ┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
 └ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
 [ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_b4f89d17.jld2 saved.
-  march 17.3 s on metal (Float32), device set-up 2.6 s (+ initialisation 21.2 s)
+  march 14.1 s on metal (Float32), device set-up 1.4 s (+ initialisation 18.0 s)
   check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.006 (≈ 0)
   -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_b4f89d17.jld2
   (no BiCGStab reference cached: run without FLEXOPT_MARCH first)
-      492.90 real       503.97 user        23.00 sys
-         12258344960  maximum resident set size
+      506.97 real       677.26 user        24.24 sys
+         14151188480  maximum resident set size
                    0  average shared memory size
                    0  average unshared data size
                    0  average unshared stack size
-             2431297  page reclaims
-               78172  page faults
+             2586050  page reclaims
+               77990  page faults
                    0  swaps
                    0  block input operations
                    0  block output operations
                    0  messages sent
                    0  messages received
                    0  signals received
-               11055  voluntary context switches
-              309238  involuntary context switches
-       3505713776715  instructions retired
-       1213998859073  cycles elapsed
-         15259614016  peak memory footprint
+               16515  voluntary context switches
+              328470  involuntary context switches
+       5395570599758  instructions retired
+       1657584891931  cycles elapsed
+         15609512568  peak memory footprint

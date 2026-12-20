@@ -1,5 +1,5 @@
 # helpers/cmame/paper_figures/make_cost3D.jl   (Claude-authored, 17 Dec 2026)
-# fig_cost3D: 3-D cost study (flat3D), flexOPT OPT3 cut-cell (lumped explicit, CFL 0.5) vs
+# fig_cost3D: 3-D cost study (flat3D), flexOPT OPT3 cut-cell (lumped explicit, CFL 0.3, ghosts) vs
 # SPECFEM3D_Cartesian (NGLL 5).
 #   (a) error vs total wall time (construction + march), (b) error vs time-marching wall time,
 #   (c, d) raw u_n wiggles of the deep and shallow lines, reference SPECFEM3D 0.5 km (black).
@@ -36,10 +36,12 @@ num(r, k) = parse(Float64, r[k])
 # layer3D: the runs with the Backus (harmonic) average of the moduli over the cell of each node
 # 18 Dec 2026: layer3D redone with the matrix-free operators and the march on the GPU (Metal, Float32)
 # 18 Dec 2026 (morning): flat3D too, with the velocity sponge (cost3DAnalysis drops the older matrix-free runs)
-keepMat(r) = occursin("[matrix-free/metal]", r["code"]) && (CASE == "layer3D" ? occursin("(harmonic)", r["code"]) : !occursin("(", r["code"]))
+# 20 Dec 2026: σ·n = 0 ghosts (band 5), CFL 0.3 for OPT3 and OPT5
+keepMat(r) = occursin("[matrix-free/metal]", r["code"]) && occursin("ghosts", r["code"]) &&
+    (CASE == "layer3D" ? occursin("(harmonic)", r["code"]) : !occursin("(", r["code"]))
 const DEVLAB = "matrix-free, GPU march"
 err(r) = (num(r, "err_deep") + num(r, "err_shallow")) / 2
-flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && keepMat(r) && num(r, "cfl") ≈ 0.5, table); by=r -> -num(r, "h_m"))
+flexRows = sort(filter(r -> startswith(r["code"], "flexOPT OPT3") && keepMat(r) && num(r, "cfl") ≈ 0.3, table); by=r -> -num(r, "h_m"))
 # 17 Dec 2026: OPT5 cut-cell, 500 m, CFL 0.3, lumped march with the near27 predictor, cut-cell rows
 # once per configuration (dev/cutCells/cutRowsDedup.jl)
 opt5Rows = filter(r -> startswith(r["code"], "flexOPT OPT5") && keepMat(r), table)

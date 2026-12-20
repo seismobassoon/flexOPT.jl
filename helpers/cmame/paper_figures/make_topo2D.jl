@@ -23,7 +23,8 @@ set_theme!(Theme(fontsize=FS, font="Helvetica",
     Lines=(linewidth=0.9,), Legend=(framevisible=false, labelsize=FS, patchsize=(14, 6))))
 const REFS = joinpath(ROOT, "dev", "cutCells", "outputs", "references")
 const COST = joinpath(ROOT, "helpers", "cmame", "outputs", "cost")
-flex(s, c) = load(joinpath(COST, "flex_$(s)_$(c)_dx500_t8_lumped2_cfl0.6.jld2"))
+# 20 Dec 2026: σ·n = 0 ghosts, cubic receivers, corrected source moments
+flex(s, c) = load(joinpath(COST, "flex_$(s)_$(c)_dx500_t8_lumped2_cubic_ghost_srcmom_cfl0.6.jld2"))
 ref(c) = load(joinpath(REFS, startswith(c, "tilt") ? "specfem_tilt0_el500m.jld2" : "specfem_$(c)_el500m.jld2"))
 sp2(c) = load(joinpath(REFS, "specfem_$(c).jld2"))
 cases = ["tilt10", "tilt20", "tilt30", "hill"]

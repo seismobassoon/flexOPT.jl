@@ -1,0 +1,8 @@
+[18:24:33] flat3D OPT3 dx=375 
+[18:27:08] flat3D OPT3 dx=250 
+[18:30:09] flat3D OPT5 dx=500 FLEXOPT_PREDICTOR=near27
+[18:45:24] flat3D OPT5 dx=375 FLEXOPT_PREDICTOR=near27
+[19:08:34] layer3D OPT3 dx=500 FLEXOPT_MATERIAL_AVG=harmonic
+[19:11:41] layer3D OPT3 dx=375 FLEXOPT_MATERIAL_AVG=harmonic
+[19:13:56] layer3D OPT5 dx=500 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27
+[19:20:30] stopped (rerun with rows recomputed: runFinal3D.sh); queue done

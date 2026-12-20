@@ -1,0 +1,11 @@
+[19:32:05] flat3D OPT3 dx=500  (load 4.60 6.25 29.49)
+[19:34:18] flat3D OPT3 dx=375  (load 3.96 5.35 25.83)
+[19:36:40] flat3D OPT3 dx=250  (load 3.49 4.62 22.42)
+[19:39:06] flat3D OPT5 dx=500 FLEXOPT_PREDICTOR=near27 (load 4.84 5.01 19.80)
+[19:46:45] flat3D OPT5 dx=375 FLEXOPT_PREDICTOR=near27 (load 4.55 4.56 13.32)
+[19:56:08] layer3D OPT3 dx=500 FLEXOPT_MATERIAL_AVG=harmonic (load 3.95 4.44 8.99)
+[19:58:21] layer3D OPT3 dx=375 FLEXOPT_MATERIAL_AVG=harmonic (load 4.72 4.62 8.40)
+[20:00:39] layer3D OPT5 dx=500 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27 (load 4.64 4.50 7.76)
+[20:10:17] layer3D OPT5 dx=375 FLEXOPT_MATERIAL_AVG=harmonic FLEXOPT_PREDICTOR=near27 (load 4.46 7.30 7.54)
+[20:18:15] queue done
+[20:18:31] flat3D OPT5 dx=375 (rerun, near27 as in the paper)

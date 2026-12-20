@@ -166,11 +166,23 @@ function runTiltedPlane(case)
     timeMarching = recipe2D["recette"].numbersOfTheSystem.numbersOfTheSystemL.timeMarching
     family = (models=models, modelPoints=getModelPoints(models[1], 3, timeMarching),
         Δ=(1.0, 1.0, 1.0), modelName="cutcells_$(case)_dx$(round(Int, dx))")
+    tVolume = @elapsed begin    # 20 Dec 2026: printed for Table 7 (construction = volume + cut-cell rows + ghosts + set-up)
     numerical = numericalOperatorConstruction(Dict{String,Any}(
         "optRec" => recipe2D, "modelFam" => family, "absorbingBoundaries" => nothing,
         "maskedRegionInSpace" => nothing, "boundaryConditions" => nothing,
         "representation" => "matrixfree"))["numOperators"]
     volume = prepareLinearSystem(numerical)
+    end
+    if get(ENV, "FLEXOPT_TIME_TWICE", "0") == "1"    # second build: the time without the compilation of the first call
+        tVolume = @elapsed begin
+            numerical = numericalOperatorConstruction(Dict{String,Any}(
+                "optRec" => recipe2D, "modelFam" => family, "absorbingBoundaries" => nothing,
+                "maskedRegionInSpace" => nothing, "boundaryConditions" => nothing,
+                "representation" => "matrixfree"))["numOperators"]
+            volume = prepareLinearSystem(numerical)
+        end
+    end
+    println("  volume operator: $(round(tVolume; digits=2)) s")
     volume.spaceShape == (nx, nz) || error("operator grid $(volume.spaceShape) differs from ($nx, $nz)")
 
     src = SVector(caseSource(case)...)
@@ -188,6 +200,10 @@ function runTiltedPlane(case)
             Eg, ownIdx = flexOPT.ghostMapElastic((x, z), solid, p -> ghostFoot(φ, p), _ -> (lambdaS[1], muS[1]);
                 fit=flexOPT.GhostFit(band=TILT_GHOST_BAND))
             ghost = (E=Eg, rowMask=flexOPT.supportRowMask(geom; side=:minus))
+        end
+        if get(ENV, "FLEXOPT_TIME_TWICE", "0") == "1"
+            tg = @elapsed flexOPT.ghostMapElastic((x, z), solid, p -> ghostFoot(φ, p), _ -> (lambdaS[1], muS[1]);
+                fit=flexOPT.GhostFit(band=TILT_GHOST_BAND))
         end
         println("  ghosts (σ·n = 0, q = 2, band $(TILT_GHOST_BAND)): $(nnz(Eg)) entries, $(round(tg; digits=1)) s")
         rowsTime += tg

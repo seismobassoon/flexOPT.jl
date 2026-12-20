@@ -1,5 +1,4 @@
-% LU rows removed 20 Dec 2026 (implicit march no longer used; still in fig_cost). Compact version (Claude, 17 Dec 2026; construction = rows_s + assembly_s, without recipe/loading, 17 Dec evening): selected rows of helpers/cmame/paper_figures/costSplit.jl output
-% (full table: helpers/cmame/outputs/cost/cost_table.md). Needs booktabs.
+% helpers/cmame/paper_figures/costSplitCompact.jl (20 Dec 2026): ghosts band 5, cubic receivers, corrected source, k = 2, CFL 0.6
 \begin{tabular}{llrrrrrrrr}
 \toprule
  & & & & construction & \multicolumn{3}{c}{time marching} & \multicolumn{2}{c}{error (\%)} \\
@@ -10,15 +9,17 @@ method & CFL & grid & DOF & (s) & steps & CPU (s) & GPU (s) & deep & shallow \\
 SPECFEM2D & & el.\ 2 km & 77\,602 & 0.2 & 1528 & 3.8 & -- & 0.22 & 0.12 \\
 SPECFEM2D & & el.\ 1 km & 308\,802 & 1.7 & 3055 & 22 & -- & 0.01 & 0.01 \\
 SPECFEM2D (ref.) & & el.\ 0.5 km & 1\,232\,002 & 7.3 & 6110 & 147 & -- & -- & -- \\
-OPT3 & 0.6 & 500 m & 79\,048 & 1.7 & 180 & 1.5 & 0.70 & 21.3 & 8.7 \\
-OPT5 & 0.6 & 500 m & 79\,048 & 10 & 180 & 3.0 & 0.80 & 0.93 & 0.69 \\
-OPT5 & 0.9 & 375 m & 140\,392 & 20 & 160 & 7.2 & 1.1$^{a}$ & 1.5 & 1.2 \\
-OPT5 & 0.6 & 250 m & 311\,688 & 23 & 360 & 23 & 7.0 & 0.33 & 0.19 \\
+OPT3 & 0.6 & 500 m & 79\,048 & 2.5 & 180 & 1.5 & 0.78 & 21.4 & 9.14 \\
+OPT3 & 0.6 & 375 m & 140\,392 & 3.2 & 240 & 3.5 & 1.1 & 13.3 & 4.87 \\
+OPT3 & 0.6 & 250 m & 311\,688 & 5.7 & 360 & 11 & 2.5 & 6.18 & 2.27 \\
+OPT5 & 0.6 & 500 m & 79\,048 & 11 & 180 & 3.0 & 0.97 & 0.93 & 0.51 \\
+OPT5 & 0.6 & 375 m & 140\,392 & 13 & 240 & 7.0 & 2.1 & 0.56 & 0.21 \\
+OPT5 & 0.6 & 250 m & 311\,688 & 23 & 360 & 23 & 6.4 & 0.15 & 0.09 \\
 \midrule
 \multicolumn{10}{l}{\emph{Gaussian hill}} \\
 SPECFEM2D & & el.\ 2 km & 77\,602 & 1.2 & 1528 & 3.8 & -- & 0.57 & 1.54 \\
 SPECFEM2D (ref.) & & el.\ 0.5 km & 1\,232\,002 & 7.5 & 6110 & 147 & -- & -- & -- \\
-OPT3 & 0.6 & 500 m & 81\,940 & 2.0 & 180 & 1.5 & 0.99 & 20.4 & 7.4 \\
-OPT5 & 0.6 & 500 m & 81\,940 & 12 & 180 & 3.0 & 1.5 & 0.92 & 2.7 \\
+OPT3 & 0.6 & 500 m & 81\,940 & 2.5 & 180 & 1.6 & 0.76 & 20.4 & 7.09 \\
+OPT5 & 0.6 & 500 m & 81\,940 & 13 & 180 & 3.1 & 1.0 & 0.90 & 0.72 \\
 \bottomrule
 \end{tabular}

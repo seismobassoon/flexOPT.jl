@@ -297,8 +297,20 @@ function fig_cost()
               ("flexOPT OPT3 cut-cell", "gpu", SCHEME_STYLE["OPT3"].color, :diamond, "OPT3, explicit, GPU"),
               ("flexOPT OPT5 cut-cell", "gpu", SCHEME_STYLE["OPT5"].color, :diamond, "OPT5, explicit, GPU")]
     # lumped = predictor-corrector with k >= 2 corrections; k = 1 (16 Dec runs) is stable but not converged: not plotted
-    marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ?
-        (r.march == "lumped1" ? "k1" : endswith(r.march, "-gpu") ? "gpu" : "lumped") : "lu")
+    # 20 Dec 2026: final version only (σ·n = 0 ghosts, cubic receivers, corrected source, k = 2, CFL 0.6)
+    marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : r.march == "lumped2-cubic-ghost-srcmom" ? "lumped" :
+        r.march == "lumped2-gpu-cubic-ghost-srcmom" ? "gpu" : "other"
+    # times from the solver lines of the logs (without loading and compilation), as costSplitCompact.jl / Table 7
+    lognum(s, rx) = (m = match(rx, s); m === nothing ? NaN : parse(Float64, m.captures[1]))
+    function logT(r, dev)
+        sc = split(r.code)[2]; h = round(Int, r.h_m)
+        f = joinpath(@__DIR__, "..", "outputs", "cost", "logs", "gt_$(r.case)_$(sc)_dx$(h)_$(dev).log")
+        isfile(f) || return (NaN, NaN)
+        s = read(f, String)
+        c = lognum(s, r"cut-cell rows: ([0-9.]+) s") + lognum(s, r"ghosts \(σ·n = 0[^\n]*, ([0-9.]+) s\n") +
+            lognum(s, r"corrections, setup ([0-9.]+) s") + lognum(s, r"volume operator: ([0-9.]+) s")
+        (c, dev == "cpu" ? lognum(s, r"lumped march ([0-9.]+) s") : lognum(s, r"device march: ([0-9.]+) s"))
+    end
     for (j, (xcol, xlab)) in enumerate(((:march_s, "time-marching wall time (s)"), (:total_s, "construction + march wall time (s)"),
                                        (:dof, "degrees of freedom")))
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab,
@@ -322,7 +334,13 @@ function fig_cost()
             end
             rs = sort(rs; by=r -> r.h_m)
             xs = Float64[r[xcol] for r in rs]
-            if startswith(code, "flexOPT") && xcol == :total_s
+            if startswith(code, "flexOPT") && xcol in (:march_s, :total_s)
+                for (i, r) in enumerate(rs)
+                    cc, mc = logT(r, "cpu"); _, mg = logT(r, "metal")
+                    xs[i] = xcol == :march_s ? (march == "gpu" ? mg : mc) : cc + (march == "gpu" ? mg : mc)
+                end
+            end
+            if false && startswith(code, "flexOPT") && xcol == :total_s
                 # total = operators (cut-cell rows + assembly) + march, without the loading and compilation
                 # of the code and without the recipe (computed once per equation and scheme, dimensionless)
                 for (i, r) in enumerate(rs)

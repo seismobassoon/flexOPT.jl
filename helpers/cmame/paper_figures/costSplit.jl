@@ -43,7 +43,8 @@ for f in sort(filter(f -> startswith(f, "flex_") && endswith(f, ".jld2"), readdi
     tm = load(joinpath(COST, f))["timing"]
     tm.julia_threads == 8 || continue
     mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(tm.corrections)") * (get(tm, :device, "") == "" ? "" : "-gpu")
-    mname *= (occursin("_cubic", f) ? "-cubic" : "") * (occursin("_ghost", f) ? "-ghost" : "")   # as costAnalysis.jl (20 Dec 2026)
+    mname *= (occursin("_cubic", f) ? "-cubic" : "") * (occursin("_ghost", f) ? "-ghost" : "") *
+             (occursin("_srcmom", f) ? "-srcmom" : "")   # as costAnalysis.jl (20 Dec 2026)
     occursin("_T", f) && continue                                                               # long stability runs
     cfl = 6000 * tm.dt / tm.dx
     m = filter(r -> startswith(r.code, "flexOPT $(tm.scheme)") && r.case == tm.case && r.march == mname &&

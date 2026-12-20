@@ -477,6 +477,25 @@ function run3D(case)
             wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
             mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
             mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
+            # 20 Dec 2026 (Nobu): near27 including the transposed void rows G = gT gAᵀ E (curved 3-D surface);
+            # the src near27 keeps them only in the centre row sums. Test option, off by default (FLEXOPT_P27_GHOST=1: on; diverges on the hill).
+            if GHOST3D && PREDICTOR3D == "near27" && size(mfOp.gT, 2) > 0 && get(ENV, "FLEXOPT_P27_GHOST", "0") == "1"
+                Ns_ = length(solidPtsMF)
+                Gv = mfOp.gT * (sparse(transpose(mfOp.gA)) * EMF)
+                Pg, _ = near27Predictor(Gv, NF, Ns_, solidPtsMF, Nwhole)
+                mfP27 = mfP27 + Pg
+                Draw = similar(mfD27.inverse_blocks)
+                for k in 1:Ns_; Draw[:, :, k] .= inv(mfD27.inverse_blocks[:, :, k]); end
+                rvG, nzG = rowvals(Gv), nonzeros(Gv)
+                for c in 1:size(Gv, 2), kk in nzrange(Gv, c)
+                    r = rvG[kk]; pr = (r - 1) ÷ NF + 1; e = (r - 1) % NF + 1
+                    q = (c - 1) % Ns_ + 1; f = (c - 1) ÷ Ns_ + 1
+                    q == pr && (Draw[e, f, pr] += nzG[kk])
+                end
+                for k in 1:Ns_; Draw[:, :, k] .= inv(Draw[:, :, k]); end
+                mfD27 = (npoints=Ns_, nfield=NF, inverse_blocks=Draw, worstCondition=NaN)
+                @printf("  near27 with the transposed void rows: G nnz %d\n", nnz(Gv))
+            end
         end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
         flush(stdout)
@@ -494,6 +513,21 @@ function run3D(case)
             @printf("  near27 predictor (matrix-free set-up): nnz %.0f per row, %d Jacobi sweeps\n", nnz(mfP27) / (Ns * NF), P27SWEEPS3D)
         end
         ArOp, LrOp = MFAr(mfOp), MFLr(mfOp)
+        # 20 Dec 2026 (Nobu): ρ(I - Q A) of the corrections (power iteration), where the dominant mode sits
+        if get(ENV, "FLEXOPT_RHO", "0") == "1"
+            nRho = Ns * NF; x = randn(nRho); x ./= norm(x); y = similar(x); q = similar(x); ρest = 0.0
+            for it in 1:parse(Int, get(ENV, "FLEXOPT_RHO_IT", "300"))
+                mul!(y, ArOp, x); marchPredictor isa NamedTuple ? flexOPT.applyLumpedFuturePredictor!(q, marchPredictor, y) : marchPredictor(q, y); y .= x .- q
+                ρest = norm(y); x .= y ./ ρest
+                it % 50 == 0 && @printf("  rho(I-QA) it %d: %.4f\n", it, ρest)
+            end
+            amp = [norm(x[(k - 1) * NF .+ (1:NF)]) for k in 1:Ns]
+            CIw_ = CartesianIndices(Nwhole); kmax = argmax(amp); I0 = CIw_[solidPts[kmax]]
+            dφ = φ(g.xw[I0[1]], g.yw[I0[2]], g.zw[I0[3]]) / dx
+            near = sum(amp[k]^2 for k in 1:Ns if abs(φ(g.xw[CIw_[solidPts[k]][1]], g.yw[CIw_[solidPts[k]][2]], g.zw[CIw_[solidPts[k]][3]])) < 3dx)
+            @printf("  rho(I-QA) = %.4f; dominant mode max at φ = %.2f Δx, %.0f %% of its energy within 3 Δx of Γ\n", ρest, dφ, 100near)
+            flush(stdout)
+        end
         spmv = "matrixfree"
         system = stubMF; rows = nothing; rowsRaw = nothing; GC.gc()
         @printf("  condensed system (matrix-free): %d material nodes, worst block condition %.2e\n", Ns, predictor.worstCondition)
