@@ -9,7 +9,7 @@ The notebooks in `notebooks/` provide demos and exploratory workflows.
 
 If you use flexOPT.jl in any work (article, thesis, report, poster, talk), please include the following sentence in your methods section, completing the bracket with what you computed, and cite both references below:
 
-> For the computation of [*e.g. synthetic seismograms / the Poisson problem / neutrino oscillation probabilities / …*], we used flexOPT.jl (Fuji & Duretz, 2025; https://github.com/seismobassoon/flexOPT), an open-source Julia package that automatically derives optimally accurate operators for arbitrary linear partial differential equations with boundary conditions, and couples them with 1-D, 2-D and 3-D Earth and planetary models, seismic waveform modelling and neutrino oscillation computations.
+> For the computation of [*e.g. synthetic seismograms / the Poisson problem / neutrino oscillation probabilities / …*], we used flexOPT.jl (Fuji & Duretz, 2025; https://github.com/seismobassoon/flexOPT.jl), an open-source Julia package that automatically derives optimally accurate operators for arbitrary linear partial differential equations with boundary conditions, and couples them with 1-D, 2-D and 3-D Earth and planetary models, seismic waveform modelling and neutrino oscillation computations.
 
 Please also state the commit hash you used (`git rev-parse --short HEAD`) so that results can be reproduced.
 
@@ -29,12 +29,47 @@ Please also state the commit hash you used (`git rev-parse --short HEAD`) so tha
   author       = {Fuji, Nobuaki and contributors},
   title        = {flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences},
   year         = {2026},
-  howpublished = {\url{https://github.com/seismobassoon/flexOPT}},
+  howpublished = {\url{https://github.com/seismobassoon/flexOPT.jl}},
   note         = {Commit <hash>}
 }
 ```
 
 This section will be updated once the peer-reviewed article is published.
+
+## Reproducing the figures and tables of the paper (Fuji & Duretz, submitted to CMAME)
+
+Everything is in `helpers/cmame/`; the header of each script says what it reads and writes.
+The code version used for the submitted manuscript is the release tagged `cmame-submission`
+(archived on Zenodo; the DOI is given in the paper's code availability statement).
+
+1. **Figures and tables from the saved results (no computation, minutes):**
+
+   ```bash
+   julia --project=. helpers/cmame/paper_figures/make.jl            # 1-D, dispersion, 2-D convergence, 2-D cost, spherical
+   julia --project=. helpers/cmame/paper_figures/make_cost3D.jl     # 3-D cost figures
+   ```
+   The other `helpers/cmame/paper_figures/make_*.jl` scripts draw the schematic figures, the wavefield
+   snapshots and the 3-D hill. They read the tables and logs kept in git
+   (`helpers/cmame/outputs/**/*.csv`, `helpers/cmame/paper_figures/data/`, `helpers/cmame/paper_figures/*.csv`).
+   The raw results (`*.jld2`: traces, timings) are not in git; `costAnalysis.jl` and
+   `paper_figures/costSplit.jl`, which rebuild those tables, need them (step 2).
+
+2. **Recomputing the results (hours):**
+   * 2-D topography and cost benchmark (flat free surface, Gaussian hill, cut cells):
+     `helpers/cmame/costFlexOPT.jl` driven by the queue scripts `helpers/cmame/run*Queue.sh`;
+     then `helpers/cmame/costAnalysis.jl` (errors against SPECFEM2D);
+   * 3-D benchmarks: `dev/cutCells/run3D.jl` (queues `helpers/cmame/runCost3DMF.sh`,
+     `runLayer3D*.sh`), then `helpers/cmame/cost3DAnalysis.jl`;
+   * spherically symmetric Earth: `dev/spherical1Delastic/run.jl` (stage `p8`);
+   * stability spectra: `helpers/cmame/stability/spectrum.jl`.
+
+   The march can run on a GPU: `FLEXOPT_GPU=metal` or `cuda`, with `FLEXOPT_GPU_FLOAT=auto`
+   (see `src/numSolvers/matrixFree/README.md` for the choice between Float32 and Float64).
+   Timings in the paper: Apple M1 Max, construction on 8 Julia threads (`julia -t 8`).
+
+3. **Reference solutions from other codes** (SPECFEM2D, SPECFEM3D_Cartesian, the classic DSM codes
+   TISH/TIPSV and DSM-TI) are not distributed here; their input files and the patches applied are
+   described in the scripts that read them, and their outputs are compared as raw traces.
 
 ## Reproducible setup
 
