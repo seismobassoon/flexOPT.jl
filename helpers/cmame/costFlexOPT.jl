@@ -71,4 +71,11 @@ for cfl in CFLS
     mkpath(dir)
     jldsave(joinpath(dir, "flex_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))_t$(Threads.nthreads())$(MARCH_TAG)$(cflTag)$(CUT_GEOMETRY == "cut" ? "" : "_" * CUT_GEOMETRY).jld2");
         timing=out, times=result["times"], traces=result["traces"])
+    if haskey(result, "spectrum")     # FLEXOPT_DFT_FREQS: frequency-domain field, saved and plotted (option)
+        fd = joinpath(dir, "dft_$(CUT_SCHEME)_$(case)_dx$(round(Int, dxTilt))$(MARCH_TAG)$(cflTag).jld2")
+        jldsave(fd; spectrum=result["spectrum"], freqs=result["freqs"], x=result["x"], z=result["z"],
+            solid=result["solid"], timing=out)
+        include(joinpath(@__DIR__, "plotDFT.jl"))
+        println("  frequency-domain field: ", fd, " -> ", Base.invokelatest(plotDFT, fd))
+    end
 end

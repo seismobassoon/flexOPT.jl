@@ -154,7 +154,7 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
         end
         return (; history=hist, times=g.times, stored_steps=g.stored_steps, dt=Float64(dt), stopped_early=stoppedG,
             residuals=Float64[], timing=(setup_s=setup + g.setupTime, marching_wall_time_s=g.marchTime, Ar_s=NaN,
-            rhs_s=NaN, device_init_s=g.initTime), nMaterial=Ns, spectrum=g.spectrum, freqs=g.freqs)
+            rhs_s=NaN, device_init_s=g.initTime), nMaterial=Ns, spectrum=reshape(g.spectrum, shape..., NF, length(g.freqs)), freqs=g.freqs)
     end
     nr = Ns * NF
     ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); r = zeros(nr); y = zeros(nr)
