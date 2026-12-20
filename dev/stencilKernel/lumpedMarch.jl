@@ -80,7 +80,7 @@ end
 
 function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregation, Nt::Integer, dt::Real;
         sourceFull, output_stride::Integer=1, corrections::Integer=2, blowup_limit::Real=Inf,
-        residual_stride::Integer=0, verbose::Bool=true)
+        residual_stride::Integer=0, verbose::Bool=true, ghost=nothing)
     shape = system.spaceShape
     NP, NF = system.NpointsSpace, system.NField
     size(solid) == shape || throw(DimensionMismatch("solid mask $(size(solid)) vs grid $shape"))
@@ -103,9 +103,26 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
         end
         E = sparse(Ei, Ej, Ev, NP * NF, Ns * NF)
         rowsS = [(p - 1) * NF + e for p in solidPts for e in 1:NF]
-        Ar = system.A_unknown[rowsS, :] * E
-        Lr = system.L_known[rowsS, :]
-        Rr = system.R_force[rowsS, :]
+        if ghost === nothing
+            Ar = system.A_unknown[rowsS, :] * E
+            Lr = system.L_known[rowsS, :]
+            Rr = system.R_force[rowsS, :]
+        else
+            # 20 Dec 2026 (Nobu): boundary-condition ghosts (src/cutCells/ghostBoundaries.jl): u = E u_r with
+            # E = ghostMapElastic (σ·n = 0 at the foot point, exact normal), test side transposed:
+            # rows Eᵀ D Π (D: rows whose test support touches the solid; Π: residual -> column ordering),
+            # then Q: field-major -> point-major rows, as the lumped blocks expect.
+            size(ghost.E) == (NP * NF, Ns * NF) || error("ghost map $(size(ghost.E)) vs ($(NP * NF), $(Ns * NF))")
+            E = ghost.E
+            Π = sparse([lp + (f - 1) * NP for lp in 1:NP for f in 1:NF], [(lp - 1) * NF + f for lp in 1:NP for f in 1:NF],
+                ones(NF * NP), NF * NP, NF * NP)
+            Q = sparse([(k - 1) * NF + f for f in 1:NF for k in 1:Ns], [k + (f - 1) * Ns for f in 1:NF for k in 1:Ns],
+                ones(NF * Ns), NF * Ns, NF * Ns)
+            Tt = Q * sparse(E') * Diagonal(repeat(Float64.(ghost.rowMask), NF)) * Π
+            Ar = Tt * system.A_unknown * E
+            Lr = Tt * system.L_known
+            Rr = Tt * system.R_force
+        end
         P = lumpedBlocks(Ar, NF, Ns)
         solidIdx = [Tuple(CartesianIndices(shape)[p]) for p in solidPts]
         if LUMPED_PREDICTOR == "near"

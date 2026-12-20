@@ -32,7 +32,7 @@ t_definitions = @elapsed include(joinpath(flexopt_root, "dev", "cutCells", "tilt
 # (0.2/(2√2) ≈ 0.0707). Several values run one after the other in this process (the first
 # one carries the JIT); a blow-up is logged and the scan goes on (stops after 2 blow-ups).
 const CFLS = haskey(ENV, "CMAME_CFL") ? parse.(Float64, split(ENV["CMAME_CFL"], ",")) : [NaN]
-const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)" * (get(ENV, "FLEXOPT_PREDICTOR", "centre") == "centre" ? "" : "_near9s$(get(ENV, "FLEXOPT_P27_SWEEPS", "1"))") * (get(ENV, "FLEXOPT_GPU", "") == "" ? "" : "_gpu$(get(ENV, "FLEXOPT_GPU", ""))")
+const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)" * (get(ENV, "FLEXOPT_PREDICTOR", "centre") == "centre" ? "" : "_near9s$(get(ENV, "FLEXOPT_P27_SWEEPS", "1"))") * (get(ENV, "FLEXOPT_GPU", "") == "" ? "" : "_gpu$(get(ENV, "FLEXOPT_GPU", ""))") * (get(ENV, "FLEXOPT_REC_INTERP", "linear") == "cubic" ? "_cubic" : "") * (get(ENV, "FLEXOPT_GHOST", "0") == "0" ? "" : "_ghost") * (haskey(ENV, "FLEXOPT_TILT_DURATION") ? "_T$(ENV["FLEXOPT_TILT_DURATION"])" : "") * (get(ENV, "FLEXOPT_SRC_MOMENTS", "0") == "1" ? "_srcmom" : "")
 
 t_recipe_uncached = NaN
 if get(ENV, "CMAME_UNCACHED_RECIPE", "0") == "1"

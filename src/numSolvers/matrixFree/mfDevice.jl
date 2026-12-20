@@ -201,6 +201,11 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         E = devCSR(backend, T, op.E)
         SA = devCSRfromTransposed(backend, T, op.SA, op.irrRows)
         SL = devCSRfromTransposed(backend, T, op.SL, op.irrRows)
+        # ghosts (transposed test): void rows on the device, sent back by gT (rows that receive only)
+        nv = size(op.gT, 2)
+        gA = devCSRfromTransposed(backend, T, op.gA, 1:nv); gL = devCSRfromTransposed(backend, T, op.gL, 1:nv)
+        gRows = unique(rowvals(op.gT)); sort!(gRows)
+        gT = devCSR(backend, T, op.gT[gRows, :]; rowmap=gRows); gv = zer(max(nv, 1))
         wC = dev(T.(op.wC))
         Bc = dev(T.(vec(centre.inverse_blocks)))
         if near27
@@ -239,12 +244,14 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
     one_, zero_ = T(1), T(0)
     Ar!(yy, xx, α, β) = (csr!(backend, u, E, xx, one_, zero_);
         kst(yy, u, CA, lev, pts, inner, irr, lin, co[1], co[2], co[3], nx, ny, nz, Int32(NP), Int32(nq), Int32(1), T(α), T(β); ndrange=Ns);
-        csr!(backend, yy, SA, u, α, β))
+        csr!(backend, yy, SA, u, α, β);
+        nv > 0 && (csr!(backend, gv, gA, u, one_, zero_); csr!(backend, yy, gT, gv, α, one_)))
     function Lr!(yy, xx, α, β)
         kwt(kw, xx, wC, Int32(NP); ndrange=length(kw))
         kst(yy, mfCerjanVolume() ? kw : xx, CL, lev, pts, inner, irr, lin, co[1], co[2], co[3], nx, ny, nz,
             Int32(NP), Int32(nq), Int32(2), T(α), T(β); ndrange=Ns)
         csr!(backend, yy, SL, kw, α, β)
+        nv > 0 && (csr!(backend, gv, gL, kw, one_, zero_); csr!(backend, yy, gT, gv, α, one_))
     end
     function Q!(yy, rr)
         kbl(yy, Bc, rr, Int32(Ns); ndrange=Ns)

@@ -11,6 +11,8 @@
 #
 # Usage (repository root, ~5 min on an M1 Max):
 #   FLEXOPT_CUT_SCHEME=OPT5 FLEXOPT_MARCH=lumped julia --project=. --threads=8 helpers/cmame/paper_figures/hillField.jl
+# 20 Dec 2026: σ·n = 0 ghosts (band 5); run with FLEXOPT_CORRECTIONS=2 CMAME_CFL=0.6 FLEXOPT_REC_INTERP=cubic
+#   FLEXOPT_GHOST=1 FLEXOPT_SRC_MOMENTS=1 (masks: "extended" = ghost nodes, "pinned" = unused void nodes)
 # Output: helpers/cmame/paper_figures/data/hill/hill_field.jld2
 
 import Pkg
@@ -39,8 +41,13 @@ function runHillField(case="hill")
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
     cutSet = Set(cut)
-    aggregation = flexOPT.sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH)
-    extended = Set(a.node for a in aggregation)
+    # 20 Dec 2026 (Nobu): σ·n = 0 ghosts (band 5, transposed test) instead of the legacy aggregation
+    lam0 = (TP.vp^2 - 2TP.vs^2) * (dt / dx)^2; mu0 = TP.vs^2 * (dt / dx)^2
+    Eg, _ = flexOPT.ghostMapElastic((x, z), solid, p -> ghostFoot(φ, p), _ -> (lam0, mu0); fit=flexOPT.GhostFit(band=5))
+    ghost = (E=Eg, rowMask=flexOPT.supportRowMask(geom; side=:minus))
+    NPg = nx * nz
+    hasRow = falses(NPg); for r in rowvals(Eg); hasRow[(r - 1) % NPg + 1] = true; end
+    extended = Set(I for (l, I) in enumerate(CartesianIndices((nx, nz))) if hasRow[l] && !solid[I])   # ghost nodes
     farVoid = [I for I in CartesianIndices(geom.levelSet.φ) if !solid[I] && !(I in cutSet) && !(I in extended)]
 
     rhoS = fill(1.0, nx, nz)
@@ -56,7 +63,7 @@ function runHillField(case="hill")
         "representation" => "matrixfree"))["numOperators"]
     volume = prepareLinearSystem(numerical)
     rows = flexOPT.cutCellRows(scheme2D, geom, cut, models, volume)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
+    system = flexOPT.installRows(volume, rows)
 
     specs = caseSourceWeights(case, x, z)
     force = caseForce(case)
@@ -75,8 +82,8 @@ function runHillField(case="hill")
     marchTime = @elapsed propagation = TILT_MARCH == "lu" ?
         propagateLinearSystem(system, steps, dt; sourceFull=source, output_stride=stride, blowup_limit=1e8,
             solver_name="$(CUT_VARIANT) $(case)", scheme=:direct) :
-        condensedLumpedPropagate(system, solid, aggregation, steps, dt; sourceFull=source,
-            output_stride=stride, corrections=TILT_K, blowup_limit=1e8)
+        condensedLumpedPropagate(system, solid, [], steps, dt; sourceFull=source,
+            output_stride=stride, corrections=TILT_K, blowup_limit=1e8, ghost=ghost)
     propagation.stopped_early && error("blow-up")
     println("  propagation: $(round(marchTime; digits=1)) s")
     history = propagation.history
@@ -84,8 +91,8 @@ function runHillField(case="hill")
 
     traces = Dict{String,Any}()
     for (line, points) in caseReceivers(case), (ir, pt) in enumerate(points)
-        ux, _ = bilinearTrace(history, x, z, 1, SVector(pt...))
-        uz, _ = bilinearTrace(history, x, z, 2, SVector(pt...))
+        ux, _ = receiverTrace(history, x, z, 1, SVector(pt...); solid)
+        uz, _ = receiverTrace(history, x, z, 2, SVector(pt...); solid)
         traces["$(line)_$(ir)"] = (x_km=TP.receiversX[ir] / 1e3, z_km=pt[2] / 1e3, line=String(line), ut=ux, un=uz)
     end
     isnap = [argmin(abs.(times .- t)) for t in SNAP_TIMES]

@@ -61,7 +61,7 @@ function lumpRun1D(s, march, η; ppw=16, receiverWavelengths=1.25, dx=1.0, c=1.0
     geom = flexOPT.CutCellGeometry(ls; maxDegree=sc.cut.maxDegree, zigzag=false)
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
-    aggregation = flexOPT.sliverAggregation(geom; extension=sc.extension, reach=sc.reach)
+    aggregation = flexOPT.legacyCutCells().sliverAggregation(geom; extension=sc.extension, reach=sc.reach)
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(geom.levelSet.φ) if !solid[I] && !(I in cut) && !(I in extended)]
     models = [fill(1.0, nx), fill(c^2 * (dt / dx)^2, nx)]
@@ -73,7 +73,7 @@ function lumpRun1D(s, march, η; ppw=16, receiverWavelengths=1.25, dx=1.0, c=1.0
         "representation" => "matrixfree"))["numOperators"]
     volume = prepareLinearSystem(numerical)
     rows = flexOPT.cutCellRows(sc.cut, geom, cut, models, volume)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
+    system = flexOPT.pinRows(flexOPT.legacyCutCells().applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
     xsrc = xs - sourceDistance
     w = [exp(-(xi - xsrc)^2 / 2) for xi in x]
     w[abs.(x .- xsrc) .> 3] .= 0.0

@@ -138,7 +138,7 @@ function cutCellFreq3DSystem(setup, modelsByLabel, ls; geometry::Symbol=:cut,
     tGeom = @elapsed geom = flexOPT.CutCellGeometry(ls; maxDegree=setup.scheme.maxDegree, zigzag=(geometry === :zigzag))
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
-    aggregation = flexOPT.sliverAggregation(geom; extension=setup.extension, reach=setup.reach, maxSteps=setup.reach + 3)
+    aggregation = flexOPT.legacyCutCells().sliverAggregation(geom; extension=setup.extension, reach=setup.reach, maxSteps=setup.reach + 3)
     extended = Set(a.node for a in aggregation)
     nMerged = count(a -> a.aggregate, aggregation)
     @printf("  geometry (%s) %.0f s: %d cut nodes (%d solid), %d void merged, %d extended\n", geometry, tGeom,
@@ -158,7 +158,7 @@ function cutCellFreq3DSystem(setup, modelsByLabel, ls; geometry::Symbol=:cut,
         checkOnly && continue
         NP, NF = vol.NpointsSpace, vol.NField
         tRows = @elapsed rows = flexOPT.cutCellRows(setup.scheme, geom, cut, models, vol)
-        system = flexOPT.applyAggregation(flexOPT.installRows(vol, rows), aggregation)
+        system = flexOPT.legacyCutCells().applyAggregation(flexOPT.installRows(vol, rows), aggregation)
         @printf("  %s: cut-cell rows %.0f s\n", label, tRows)
         if E === nothing
             reduced = zeros(Int, NP); reduced[solidPts] .= 1:Ns

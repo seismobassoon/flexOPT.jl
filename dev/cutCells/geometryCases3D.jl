@@ -38,7 +38,10 @@ function gc3Ricker(t)
 end
 
 const CASES3D = ("flat3D", "oblique10", "oblique20")
-case3DTheta(case) = case in ("flat3D", "layer3D") ? 0.0 : case == "oblique10" ? 10.0 :
+# hill3D (20 Dec 2026): Gaussian hill of hill3DField.jl (height 2.5 km, width 3 km, centre (3, 2) km) on z = 0;
+# source, force and receivers as flat3D (no rotation)
+const GH3 = (height=2500.0, width=3000.0, centre=(3000.0, 2000.0))
+case3DTheta(case) = case in ("flat3D", "layer3D", "hill3D") ? 0.0 : case == "oblique10" ? 10.0 :
     case == "oblique20" ? 20.0 : error("unknown 3-D case $case")
 
 # layer3D (17 Dec 2026, owner: 3-D benchmark with heterogeneity and the free surface): flat3D with a
@@ -96,9 +99,11 @@ case3DRotate(case, ux, uy, uz) = begin
 end
 
 "Level set φ(x, y, z) = n · r: material where φ ≤ 0."
-case3DPhi(case) = (x, y, z) -> dot(case3DNormal(case), (x, y, z))
+case3DPhi(case) = case == "hill3D" ? ((x, y, z) -> z - case3DSurface(case)(x, y)) :
+    (x, y, z) -> dot(case3DNormal(case), (x, y, z))
 "Surface height z_s(x, y)."
 function case3DSurface(case)
+    case == "hill3D" && return (x, y) -> GH3.height * exp(-((x - GH3.centre[1])^2 + (y - GH3.centre[2])^2) / (2GH3.width^2))
     n = case3DNormal(case)
     (x, y) -> -(n[1] * x + n[2] * y) / n[3]
 end
@@ -130,7 +135,7 @@ function case3DGrid(case; dx=GC3.dx, padding=GC3.cerjanCells, halfWidth=GC3.half
     y = collect((cy - W):dx:(cy + W))
     P = padding * dx
     zs = case3DSurface(case)
-    top = maximum(zs(xx, yy) for xx in (x[1] - P, x[end] + P), yy in (y[1] - P, y[end] + P))
+    top = case == "hill3D" ? GH3.height : maximum(zs(xx, yy) for xx in (x[1] - P, x[end] + P), yy in (y[1] - P, y[end] + P))
     z = collect((cz - below):dx:(ceil(top / dx) * dx + GC3.voidCapCells * dx))
     xw = collect((x[1] - P):dx:(x[end] + P))
     yw = collect((y[1] - P):dx:(y[end] + P))

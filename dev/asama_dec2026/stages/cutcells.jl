@@ -54,7 +54,7 @@ for (label, name, zig) in (("OPT3", "OPT3", false), ("OPT5", "OPT5", false), ("z
         t = @elapsed begin
             geom = flexOPT.CutCellGeometry(ls; maxDegree=s.scheme.maxDegree, zigzag=zig)
             cut = flexOPT.cutNodes(geom)
-            agg = flexOPT.sliverAggregation(geom; extension=s.extension, reach=s.reach, maxSteps=s.reach + 3)
+            agg = flexOPT.legacyCutCells().sliverAggregation(geom; extension=s.extension, reach=s.reach, maxSteps=s.reach + 3)
         end
         Dict{String,Any}("geom" => geom, "cut" => cut, "agg" => agg, "seconds" => t)
     end

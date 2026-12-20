@@ -58,7 +58,7 @@ for case in filter(c -> startswith(c, "eta"), DEV.cases)
     geom = flexOPT.CutCellGeometry(ls; maxDegree=scheme1D.maxDegree, zigzag=(CUT_GEOMETRY == "zigzag"))
     solid = flexOPT.sideMask(geom.levelSet)          # zigzag: the staircase nodes
     cut = flexOPT.cutNodes(geom)
-    aggregation = flexOPT.sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH)
+    aggregation = flexOPT.legacyCutCells().sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH)
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(geom.levelSet.φ) if !solid[I] && !(I in cut) && !(I in extended)]
     @show length(cut) [x[I[1]] for I in cut]
@@ -88,7 +88,7 @@ for case in filter(c -> startswith(c, "eta"), DEV.cases)
 
     rows = flexOPT.cutCellRows(scheme1D, geom, cut, models, volume)
     system = flexOPT.installRows(volume, rows)
-    system = flexOPT.applyAggregation(system, aggregation)
+    system = flexOPT.legacyCutCells().applyAggregation(system, aggregation)
     system = flexOPT.pinRows(system, farVoid)
 
     # source: Gaussian weights on nodes around x_src

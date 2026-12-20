@@ -1,0 +1,101 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 61.896012 seconds (408.19 M allocations: 16.176 GiB, 3.77% gc time, 28.85% compilation time: 61% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT3: hill3D (θ = 0.0°, φ = 30.0°)
+  model (33, 33, 37), whole (53, 53, 47) (0.13 M nodes, 0.40 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  matrix-free: no volume operator
+  ghosts (σ·n = 0, q = 2, band 5.0): 12718297 entries, 3064 void rows nodes, 5.8 s
+  geometry 16 s: 6090 cut nodes (3026 solid), 0 void merged, 0 extended, 18675 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 6090 nodes ...
+  6090 cut nodes in 6090 configurations
+  cut-cell rows 162 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 47 z levels -> 3 distinct rows (2.9 s)
+  ghosts (transposed test): 9192 void rows, 0 without a cut row (empty), gT nnz 2664082
+  matrix-free operator: 110284 material nodes, 3026 irregular (cut / aggregated), 10713 near the grid edges
+  matrix-free set-up 7.7 s, live 1.3 GB, max RSS 7.5 GB
+  condensed system (matrix-free): 110284 material nodes, worst block condition 2.89e+00
+  sponge: none, 0 condensed padding nodes
+  device march: metal, Float32
+  device initialisation 22.2 s
+  device warm-up (compilation) 2.5 s
+  step   120 / 2400  max|u| 1.37e-05  (3.2 s)
+  step   240 / 2400  max|u| 3.34e+00  (5.6 s)
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_ffb27289.jld2 does not exist. Producing it now...
+[ Info: device march in Float32: MetalBackend does not run Float64 kernels (see src/numSolvers/matrixFree/README.md: CFL <= 0.75 for OPT5 in Float32)
+ERROR: LoadError: device march: blow-up at step 360
+Stacktrace:
+  [1] error(s::String)
+    @ Base ./error.jl:44
+  [2] mfDeviceMarch(op::MFOperator, centre::@NamedTuple{npoints::Int64, nfield::Int64, inverse_blocks::Array{Float64, 3}, worstCondition::Float64}, P27::Nothing, D27::Nothing, Rsrc::SparseMatrixCSC{Float64, Int64}, srcVals::Vector{Float64}, slotOf::Vector{Int64}, sourceScale::Float64, wavelet::typeof(gc3Ricker), recNodes::Dict{String, Tuple{Vector{Int64}, Vector{Float64}}}, steps::Int64, dt::Float64; corrections::Int64, sweeps::Int64, near27::Bool, backend::MetalBackend, T::Type{Float32}, sponge::@NamedTuple{idx::Vector{Int64}, G::Vector{Float64}}, freqs::Vector{Float64})
+    @ flexOPT ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfDevice.jl:309
+  [3] run3D(case::String)
+    @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:673
+  [4] #81
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:778 [inlined]
+  [5] produce_or_load(f::var"#81#82"{String}, config::Dict{String, Any}, path::String; suffix::String, prefix::String, tag::Bool, gitpath::String, loadfile::Bool, storepatch::Bool, force::Bool, verbose::Bool, wsave_kwargs::@NamedTuple{}, wload_kwargs::@NamedTuple{}, filename::flexOPT.commonBatchs.var"#myProduceOrLoad##0#myProduceOrLoad##1"{String, Dict{String, Any}}, kwargs::@Kwargs{})
+    @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:108
+  [6] produce_or_load
+    @ ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:65 [inlined]
+  [7] myProduceOrLoad(functionName::var"#81#82"{String}, paramDict::Dict{String, Any}, directoryName::String, prefixName::String)
+    @ flexOPT.commonBatchs ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/batchFiles/batchDrWatson.jl:52
+  [8] top-level scope
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:778
+  [9] include(mod::Module, _path::String)
+    @ Base ./Base.jl:306
+ [10] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:317
+ [11] _start()
+    @ Base ./client.jl:550
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:774
+      331.67 real      1083.51 user        14.37 sys
+          7468613632  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1560585  page reclaims
+               14001  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                3690  voluntary context switches
+              531872  involuntary context switches
+       7533344429504  instructions retired
+       2272988787691  cycles elapsed
+          6599286296  peak memory footprint

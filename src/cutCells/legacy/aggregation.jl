@@ -1,4 +1,10 @@
-# src/cutCells/aggregation.jl
+# src/cutCells/legacy/aggregation.jl  -- LEGACY, archived 20 Dec 2026 (N. Fuji's decision)
+#
+# Do NOT use in new projects: the column extrapolation gives a near-surface operator that is not symmetric and the
+# explicit march grows slowly (2-D hill, OPT5, 500 m: bounded for 36 s, then ×25 every 9 s; the ghosts of
+# src/cutCells/ghostBoundaries.jl stay bounded over 90 s). Use ghostMapElastic / ghostMapScalar (+ the Nitsche
+# boundary-moment terms for interfaces). Kept only to reproduce results computed before 20 Dec 2026: not included
+# by default, loaded by `flexOPT.legacyCutCells()` (module CutCellsLegacy, warning "deprecated, unstable for long runs").
 #
 # Small-cut-cell treatment, default chosen 2026-11-24: a node on the other
 # side of the interface whose support still reaches a sliver of material is
@@ -36,8 +42,10 @@ with K = J + o), 2 (:quadratic) or 3 (:cubic) from J, J + o, J + 2o, ...
 (lower degree where the material side has fewer nodes). Use a degree that
 matches the scheme: linear for OPT3, cubic for OPT5. Returns a vector of `(node, target, extension, aggregate)`.
 """
+_legacyAggregationWarn(legacy) = nothing    # the warning is given by flexOPT.legacyCutCells()
 function sliverAggregation(geom::CutCellGeometry{N}; side::Symbol=:minus,
-                           extension::Symbol=:linear, reach::Int=1, maxSteps::Int=reach + 1) where {N}
+                           extension::Symbol=:linear, reach::Int=1, maxSteps::Int=reach + 1, legacy::Bool=false) where {N}
+    _legacyAggregationWarn(legacy)
     degree = Dict(:constant => 0, :linear => 1, :quadratic => 2, :cubic => 3)
     haskey(degree, extension) ||
         throw(ArgumentError("extension must be :constant, :linear, :quadratic or :cubic"))
@@ -109,7 +117,8 @@ of `prepareLinearSystem` / `overlapBoundaryLinearSystem`):
 padding).
 """
 function applyAggregation(prepared, aggregation; model2whole=identity,
-                          aggregate_test::Bool=true)
+                          aggregate_test::Bool=true, legacy::Bool=false)
+    _legacyAggregationWarn(legacy)
     NField = prepared.NField
     NP = prepared.NpointsSpace
     point_linear = LinearIndices(prepared.spaceShape)

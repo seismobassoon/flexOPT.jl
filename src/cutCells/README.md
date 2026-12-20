@@ -1,5 +1,14 @@
 # src/cutCells/
 
+> **Rule of N. Fuji, 20 Dec 2026.** Free surface: the σ·n = 0 ghosts (`ghostBoundaries.jl`, `GhostFit(band = 5)`
+> by default (provisional default, no consensus yet; tunable via FLEXOPT_GHOST_BAND), 2-D and 3-D, transposed test) are the only default path. Interfaces: Nitsche-OPT (boundary moments).
+> The sliver aggregation + extrapolation (constant / linear / cubic, along grid columns) is in `legacy/`, not included
+> and not exported: only `flexOPT.legacyCutCells()` loads it, with the warning "deprecated, unstable for long runs".
+> For every project (N. Fuji, 20 Dec 2026): 1-D frequency domain = LU; otherwise (coupled or not, elastic, acoustic,
+> viscoelastic, ...) cut cells with ghosts + Nitsche-OPT, OPT3 or OPT5, CPU / GPU32 / GPU64 with the best option
+> proposed per case.
+> Callers not migrated yet and why: `legacy/README.md`. Sections below that describe `sliverAggregation` are history.
+
 Cut-cell volume integrals for flexOPT: a free surface or an internal
 discontinuity that does not follow the Cartesian grid, in 1-D, 2-D and 3-D.
 Started 2026-11-24 (rough-topography benchmark). Claude-authored, added with

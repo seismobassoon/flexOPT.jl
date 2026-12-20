@@ -52,7 +52,7 @@ Assembly of $\mathbf{A}$ and $\pmb{\Gamma}$, eqs.~\ref{eq:OPTmatrixElement}, \re
  & \texttt{makeOPTrecette.jl}:\newline \texttt{constructAmatrix}
  & returns the recipe \\
 Cut cells: restriction of eq.~\ref{eq:momentIntegrals} to $\Omega$
- & \texttt{cutCells/\allowbreak{}}:\newline \texttt{CutCellGeometry}, \texttt{cellMoments}, \texttt{cutCellRows}, \texttt{sliverAggregation}
+ & \texttt{cutCells/\allowbreak{}}:\newline \texttt{CutCellGeometry}, \texttt{cellMoments}, \texttt{cutCellRows}, \texttt{ghostMapElastic}
  & level sets and normals from GeoPoints.jl \\
 Solution of $\mathbf{Av}=\pmb{\Gamma}\mathbf{g}-\mathbf{b}$
  & \texttt{numSolvers/\allowbreak{}}:\newline \texttt{prepareLinearSystem}, \texttt{timeMarchingSchemes.jl}, \texttt{stencilOperator.jl}

@@ -154,7 +154,7 @@ module flexOPT
                     levelSet = levelSetFromFunction(r -> r[2] - 7.3 - 0.2r[1], (coordinates, coordinates))
                     geometry = CutCellGeometry(levelSet; maxDegree=scheme.maxDegree)
                     cut = cutNodes(geometry)
-                    sliverAggregation(geometry; extension=:linear, reach=1)
+                    supportRowMask(geometry)     # (20 Dec 2026: the legacy aggregation is no longer loaded by default)
                     installRows(volume, cutCellRows(scheme, geometry, cut, models, volume))
                 end
             finally

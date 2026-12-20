@@ -73,8 +73,8 @@ function fig_elastic2D_illustration()
     win = [(i, k) for i in eachindex(x), k in eachindex(z) if -6.5 <= x[i] <= 6.5 && -1.5 <= z[k] <= 4.0]
     cls(i, k) = d["cut"][i, k] ? (d["solid"][i, k] ? 1 : 2) : d["extended"][i, k] ? 3 : d["pinned"][i, k] ? 4 : 0
     styles = [(0, :circle, :black, 2.2, "interior node"), (1, :circle, C_OPT5, 3.5, "cut cell, material node"),
-              (2, :circle, C_ZZ, 3.5, "cut cell, void node"), (3, :diamond, C_OPT3, 3.5, "extended void node"),
-              (4, :xcross, :gray55, 3.0, "pinned void node")]
+              (2, :circle, C_ZZ, 3.5, "cut cell, void node"), (3, :diamond, C_OPT3, 3.5, "ghost node (σ·n = 0)"),
+              (4, :xcross, :gray55, 3.0, "unused void node")]
     for (c, mk, col, ms, lab) in styles
         p = [(x[i], z[k]) for (i, k) in win if cls(i, k) == c]
         isempty(p) || scatter!(axB, first.(p), last.(p); marker=mk, color=col, markersize=ms, label=lab)

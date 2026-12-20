@@ -191,7 +191,7 @@ if "geometry" in DEV.steps
     check("multilinear φ at an off-node point (plane: exact)", levelSetValue(ls, probe), dot(n̂, probe); atol=1e-12)
 
     println("\n== small cut cells: void nodes merged into a solid neighbour")
-    aggregation = sliverAggregation(geom)
+    aggregation = flexOPT.legacyCutCells().sliverAggregation(geom)
     voidCut = [I for I in nodes if !solid[I]]
     merged = [a for a in aggregation if a.aggregate]
     @printf("  %d void cut nodes, %d merged, %d more void nodes extended (read by cut rows)\n",
@@ -206,7 +206,7 @@ if "geometry" in DEV.steps
     println("  targets solid, extensions solid, directions inward: ok")
     let A = sparse([2.0 -1 0; -1 2 -1; 0 -1 2]), L = sparse([1.0 0 0; 0 1 0; 0 0 1]), R = copy(L)
         prepared = (A_unknown=A, L_known=L, R_force=R, NField=1, NpointsSpace=3, spaceShape=(3,))
-        out = applyAggregation(prepared, [(node=CartesianIndex(3), target=CartesianIndex(2), extension=[(CartesianIndex(2), 2.0), (CartesianIndex(1), -1.0)])])
+        out = flexOPT.legacyCutCells().applyAggregation(prepared, [(node=CartesianIndex(3), target=CartesianIndex(2), extension=[(CartesianIndex(2), 2.0), (CartesianIndex(1), -1.0)])])
         check("applyAggregation on a 3-node system (A)", Matrix(out.A_unknown), [2.0 -1 0; -1 1 1; 1 -2 1])
         check("applyAggregation on a 3-node system (L)", Matrix(out.L_known), [1.0 0 0; 0 1 1; 0 0 0])
     end

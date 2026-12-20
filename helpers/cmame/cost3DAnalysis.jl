@@ -119,15 +119,19 @@ function main()
             joinpath(OUT, @sprintf("%s_%s_dx%d_cfl%s%s%s.log", CASE, scheme, round(Int, dx), string(round(cfl; digits=3)),
                 get(d, "material", "point") == "cellAverage" ? "_avg" : get(d, "material", "point") == "cellAverageHarmonic" ? "_harm" : "",
                 get(d, "matrixFree", false) ? "_mf" * get(d, "device", "") : ""))
+        # 20 Dec 2026: σ·n = 0 ghosts (FLEXOPT_GHOST=1): logs end in _ghost
+        ghost = get(d, "boundary", "aggregation") == "ghost"
+        ghost && (lg = replace(lg, r"\.log$" => "_ghost.log"))
         isfile(lg) || (lg = joinpath(OUT, "flex_dx$(round(Int, dx))_cfl$(cfl).log"))
         tl = timeLog(lg)
         amp = maximum(abs, d["traces"]["deep_3"].un)
         e = isfinite(amp) && amp < 1e3 ? lineErrors(d["times"], d["traces"], ref) : Dict("deep" => Inf, "shallow" => Inf)
         n = prod(d["wholeShape"])
         push!(rows, (; code="flexOPT $(scheme) cut-cell" * (CASE == "layer3D" ? Dict("point" => " (point material)", "cellAverage" => "", "cellAverageHarmonic" => " (harmonic)")[get(d, "material", "point")] : "") *
-                (get(d, "matrixFree", false) ? " [matrix-free" * (get(d, "device", "") == "" ? "" : "/" * d["device"]) * "]" : ""), resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
+                (get(d, "matrixFree", false) ? " [matrix-free" * (get(d, "device", "") == "" ? "" : "/" * d["device"]) * "]" : "") *
+                (ghost ? " ghosts" : ""), resolution="Δx = $(round(Int, dx)) m", h_m=dx, cfl,
             dof=3n, steps=d["steps"], threads=d["threads"],
-            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"] + get(d, "mfSetupTime", 0.0), march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
+            prep_s=d["volumeTime"] + d["geometryTime"] + d["rowsTime"] + get(d, "mfSetupTime", 0.0) + get(d, "ghostTime", 0.0), march_s=d["marchTime"],  # OPT5 rows: 52 s per configuration, 3161 s node by node
             total_s=tl.wall, maxrss_GB=tl.rss, err_deep=e["deep"], err_shallow=e["shallow"], file=f))
     end
     for (el, np) in ((2000, 1), (1000, 1), (1000, 8), (500, 8))

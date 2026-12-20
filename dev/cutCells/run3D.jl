@@ -46,7 +46,7 @@ const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
 # flexOPT.velocitySponge), no weight in any row. FLEXOPT_SPONGE = rows: the runs before 18 Dec (weights
 # exp(−d·dist²) on the past-time columns of the cut rows only, i.e. practically no absorption).
 const SPONGE3D = get(ENV, "FLEXOPT_SPONGE", "velocity")
-SPONGE3D in ("velocity", "rows") || error("FLEXOPT_SPONGE = velocity | rows")
+SPONGE3D in ("velocity", "rows", "none") || error("FLEXOPT_SPONGE = velocity | rows | none")   # none: long-march stability tests
 # matrix-free operators and device march: src/numSolvers/matrixFree (since 20 Dec 2026)
 using .flexOPT: MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild, mfPredictors,
     mfSourceMatrix, mfCondensation, mfDeviceMarch
@@ -262,6 +262,35 @@ end
 # 18 Dec 2026: ENV FLEXOPT_REC_INTERP=cubic -> receivers by tensor Lagrange cubic interpolation
 # (64 nodes) instead of trilinear: off-node receivers (Δx = 375 m) otherwise add an O(Δx²) error
 const REC_INTERP3D = get(ENV, "FLEXOPT_REC_INTERP", "linear")
+# 20 Dec 2026 (N. Fuji): σ·n = 0 ghosts (src/cutCells/ghostBoundaries.jl, 3-D) with the transposed test,
+# instead of the legacy aggregation; matrix-free only. FLEXOPT_GHOST=1, band FLEXOPT_GHOST_BAND (default 5).
+const GHOST3D = get(ENV, "FLEXOPT_GHOST", "0") == "1"
+const GHOST_BAND3D = parse(Float64, get(ENV, "FLEXOPT_GHOST_BAND", "5"))
+"Foot point on φ = 0 by Newton (numerical gradient), unit normal there, distance; nothing if it fails."
+function ghostFoot3D(φ, p; h=1.0)
+    grad(q) = [(φ(q[1] + h, q[2], q[3]) - φ(q[1] - h, q[2], q[3])) / 2h, (φ(q[1], q[2] + h, q[3]) - φ(q[1], q[2] - h, q[3])) / 2h,
+               (φ(q[1], q[2], q[3] + h) - φ(q[1], q[2], q[3] - h)) / 2h]
+    q = collect(Float64, p)
+    for _ in 1:50
+        f = φ(q...); g = grad(q); g2 = sum(abs2, g)
+        g2 == 0 && return nothing
+        dq = f / g2 .* g; q .-= dq
+        maximum(abs, dq) < 1e-9 && break
+    end
+    # closest point: q may slide along Γ; a few tangential corrections p - q ∥ ∇φ(q)
+    for _ in 1:20
+        g = grad(q); n = g / sqrt(sum(abs2, g))
+        t = (collect(p) .- q); t .-= dot(t, n) .* n
+        maximum(abs, t) < 1e-9 && break
+        q .+= t
+        for _ in 1:20
+            f = φ(q...); g = grad(q); q .-= f / sum(abs2, g) .* g; abs(f) < 1e-10 && break
+        end
+    end
+    g = grad(q); n = g / sqrt(sum(abs2, g))
+    abs(φ(q...)) < 1e-6 || return nothing
+    (Tuple(q), Tuple(n), sqrt(sum(abs2, collect(p) .- q)))
+end
 "Tensor Lagrange cubic weights and the 64 whole-grid nodes around p."
 function tricubic(xw, yw, zw, p)
     h = xw[2] - xw[1]
@@ -348,7 +377,36 @@ function run3D(case)
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
     cutSet = Set(cut)
-    aggregation = flexOPT.sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH, maxSteps=CUT_REACH + 3)
+    aggregation = GHOST3D ? NamedTuple[] :
+        flexOPT.legacyCutCells().sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH, maxSteps=CUT_REACH + 3)   # legacy
+    GHOST3D && !MF3D && error("FLEXOPT_GHOST=1 in 3-D: matrix-free only (FLEXOPT_MATRIX_FREE=1)")
+    tGhost = 0.0; Eghost = nothing; ghostVoid = nothing
+    if GHOST3D
+        tGhost = @elapsed begin
+            lame3(xb) = (m = case3DModuli(case, xb[3] - 1e-6 * dx, dx); (m[2], m[3]))
+            Eghost, _ = flexOPT.ghostMapElastic((g.xw, g.yw, g.zw), solid, p -> ghostFoot3D(φ, p; h=1e-3 * dx), lame3;
+                fit=flexOPT.GhostFit(band=GHOST_BAND3D))
+            mask = flexOPT.supportRowMask(geom; side=:minus)
+            ghostVoid = [I for I in CartesianIndices(Nwhole) if !solid[I] && mask[LinearIndices(Nwhole)[I]] > 0]
+            get(ENV, "FLEXOPT_GHOST_TRANSPOSED", "1") == "0" && (ghostVoid = nothing)    # diagnosis: void rows dropped
+            # ghost rows that no stencil reads (beyond the stencil half-width of every material node and void row)
+            # are dropped: same results, smaller E (band 5 builds them all)
+            readable = copy(solid); ghostVoid === nothing || (for I in ghostVoid; readable[I] = true; end)
+            reach = falses(Nwhole)
+            for I in CartesianIndices(Nwhole)
+                readable[I] || continue
+                for o in CartesianIndices(ntuple(_ -> -CUT_REACH:CUT_REACH, 3))
+                    J = I + o; checkbounds(Bool, reach, J) && (reach[J] = true)
+                end
+            end
+            keepRow = repeat(vec(reach), 3)
+            nBefore = nnz(Eghost)
+            Eghost = Diagonal(Float64.(keepRow)) * Eghost; dropzeros!(Eghost)
+            @printf("  ghost rows read by a stencil: %d of %d entries kept\n", nnz(Eghost), nBefore)
+        end
+        @printf("  ghosts (σ·n = 0, q = 2, band %.1f): %d entries, %d void rows nodes, %.1f s\n", GHOST_BAND3D,
+            nnz(Eghost), ghostVoid === nothing ? 0 : length(ghostVoid), tGhost)
+    end
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(Nwhole) if !solid[I] && !(I in cutSet) && !(I in extended)]
     nMerged = count(a -> a.aggregate, aggregation)
@@ -415,8 +473,9 @@ function run3D(case)
             stubMF = mfPreparedStub(Nwhole)
             stMF, levelOfMF = mfStencils(scheme3D, modelsWhole, Nwhole, stubMF)
             solidPtsMF, EMF = mfCondensation(solid, aggregation, Nwhole, NF)
+            GHOST3D && (EMF = Eghost)
             wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
-            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF)
+            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
             mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
         end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
@@ -458,7 +517,7 @@ function run3D(case)
         end
         system = flexOPT.installRows(volume, rows); volume = nothing; rows = nothing; GC.gc()
         @printf("  rows installed: live %.1f GB\n", Base.gc_live_bytes() / 1e9); flush(stdout)
-        system = flexOPT.applyAggregation(system, aggregation); GC.gc()
+        system = flexOPT.legacyCutCells().applyAggregation(system, aggregation); GC.gc()
         isempty(farVoid) || (system = flexOPT.pinRows(system, farVoid); GC.gc())
         @printf("  aggregation applied: live %.1f GB, max RSS %.1f GB\n", Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
 
@@ -705,6 +764,7 @@ function run3D(case)
         "volumeTime" => tBuild, "volumeLoaded" => opInfo.loaded, "geometryTime" => tGeom, "dt" => dt, "dx" => dx,
         "steps" => steps, "threads" => Threads.nthreads(), "scheme" => CUT_SCHEME,
         "predictor" => PREDICTOR3D, "matrixFree" => MF3D, "device" => MFGPU3D, "sponge" => SPONGE3D,
+        "ghostTime" => tGhost, "boundary" => GHOST3D ? "ghost" : "aggregation", "receivers" => REC_INTERP3D,
         "mfSetupTime" => (MF3D ? tMF : 0.0) + (MFGPU3D != "" ? gpu.setupTime : 0.0),
         "deviceInitTime" => MFGPU3D != "" ? gpu.initTime : 0.0,
         "material" => (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1") ?
@@ -718,7 +778,8 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
-    (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : ())...,
+    (GHOST3D ? ("boundary" => "ghost", "ghostBand" => GHOST_BAND3D) : ())...,
+    (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : SPONGE3D == "none" ? ("sponge" => "none",) : ())...,
     (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(mfGpuBits3D())",) : ())...,
     (MF3D ? ("operator" => flexOPT.mfCerjanVolume() ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
     (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)

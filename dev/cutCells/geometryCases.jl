@@ -96,7 +96,19 @@ function caseSourceWeights(case, x, z)
     specs = [(i, k, exp(-((x[i] - s[1])^2 + (z[k] - s[2])^2) / (2GC.sigma^2)))
              for i in eachindex(x), k in eachindex(z) if hypot(x[i] - s[1], z[k] - s[2]) <= GC.cutoff * GC.sigma]
     total = sum(last, specs)
-    [(i, k, w / total) for (i, k, w) in specs]
+    out = [(i, k, w / total) for (i, k, w) in specs]
+    # 20 Dec 2026 (check of the off-node source at 375 m): FLEXOPT_SRC_MOMENTS=1 corrects the sampled weights so that
+    # their centroid and second moments equal those of the continuous Gaussian truncated at the cutoff
+    # (E[x'^2] = E[z'^2] = σ²(1 − (R²/2σ²) e^{−R²/2σ²} / (1 − e^{−R²/2σ²})), R = cutoff σ); w ← w (e + a x' + b z' + c x'² + d z'²)
+    if get(ENV, "FLEXOPT_SRC_MOMENTS", "0") == "1"
+        R2 = (GC.cutoff * GC.sigma)^2; q = R2 / (2GC.sigma^2)
+        V = GC.sigma^2 * (1 - q * exp(-q) / (1 - exp(-q)))
+        d = [(x[i] - s[1], z[k] - s[2]) for (i, k, _) in out]; w = [t[3] for t in out]
+        B = [[1.0, p[1], p[2], p[1]^2, p[2]^2] for p in d]
+        M = sum(w[j] * B[j] * B[j]' for j in eachindex(w)); c = M \ [1.0, 0.0, 0.0, V, V]
+        out = [(out[j][1], out[j][2], w[j] * (B[j]' * c)) for j in eachindex(w)]
+    end
+    out
 end
 "(u_x, u_z) → (u_t, u_n) in the case frame."
 function caseRotate(case, ux, uz)

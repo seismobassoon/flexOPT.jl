@@ -142,7 +142,7 @@ function cutCell3DSystem(setup, volume, ls, modelsWhole; geometry::Symbol=:cut,
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
     cutSet = Set(cut)
-    aggregation = flexOPT.sliverAggregation(geom; extension=setup.extension, reach=setup.reach, maxSteps=setup.reach + 3)
+    aggregation = flexOPT.legacyCutCells().sliverAggregation(geom; extension=setup.extension, reach=setup.reach, maxSteps=setup.reach + 3)
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(Nwhole) if !solid[I] && !(I in cutSet) && !(I in extended)]
     nMerged = count(a -> a.aggregate, aggregation)
@@ -166,7 +166,7 @@ function cutCell3DSystem(setup, volume, ls, modelsWhole; geometry::Symbol=:cut,
         end
     end
     @printf("  cut-cell rows %.0f s (%d L entries Cerjan-weighted)\n", tRows, nWeighted)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
+    system = flexOPT.pinRows(flexOPT.legacyCutCells().applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
     rows = nothing
 
     # condensation: u = E u_r on the material nodes; extended void u_v = Σ w u_J, far void u = 0

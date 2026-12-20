@@ -89,7 +89,8 @@ function main()
         w = Dict(k => v.tReturn for (k, v) in d["traces"])
         e = ref === nothing ? Dict("deep" => NaN, "shallow" => NaN) : lineErrors(d["times"], d["traces"], ref, w)
         mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)") * (get(tm, :predictor, "centre") == "centre" ? "" : "-near9") *
-            (get(tm, :device, "") == "" ? "" : "-gpu")   # 20 Dec 2026: march on a device (FLEXOPT_GPU)
+            (get(tm, :device, "") == "" ? "" : "-gpu") *  # 20 Dec 2026: march on a device (FLEXOPT_GPU)
+            (occursin("_cubic", basename(f)) ? "-cubic" : "") * (occursin("_ghost", basename(f)) ? "-ghost" : "") * (occursin("_srcmom", basename(f)) ? "-srcmom" : "")   # receivers / ghosts (20 Dec)
         cfl = hasproperty(tm, :cfl) ? tm.cfl : 6000 * tm.dt / tm.dx
         push!(rows, (; code="flexOPT $(tm.scheme) $(get(tm, :geometry, "cut") == "zigzag" ? "staircase" : "cut-cell")", case=tm.case, march=mname, cfl,
             resolution="Δx = $(Int(tm.dx)) m",

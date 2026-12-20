@@ -23,10 +23,15 @@ include("simplexIntegration.jl")
 include("levelSets.jl")
 include("cellMoments.jl")
 include("cutNodes.jl")
-include("aggregation.jl")
+# Boundaries (N. Fuji's rule, 20 Dec 2026): the σ·n = 0 ghosts (ghostBoundaries.jl, band 5) are the only default
+# path for the free surface, Nitsche-OPT (boundary moments) the path for interfaces. The old sliver aggregation +
+# column extrapolation lives in legacy/, NOT included: only `flexOPT.legacyCutCells()` loads it (warning
+# "deprecated, unstable for long runs"), to reproduce results computed before 20 Dec 2026.
 # the operator part needs the rest of flexOPT (recipes, @unpack, @strdict);
 # dev/cutCells/run.jl geometry loads the geometry files alone.
 (@isdefined(CUTCELLS_GEOMETRY_ONLY) && CUTCELLS_GEOMETRY_ONLY) || include("cutCellOperators.jl")
+# boundary / interface conditions through ghosts with exact normals, fluid–solid u–χ coupling (Dec 2026)
+include("ghostBoundaries.jl")
 
 export CutLevelSet, levelSetFromFunction, levelSetFromHeight
 export levelSetFromPointsNormals, interfaceFromLocalCoords
@@ -34,5 +39,25 @@ export levelSetValue, levelSetNormal, nodeCoordinates, sideMask
 export grundmannMollerRule, simplexVolume, addSimplexMonomialMoments!
 export kuhnSimplices, clippedSimplexPieces, cellMoments, fullCellMoments
 export CutCellGeometry, zigzagLevelSet, cutNodes, nodeSupportCells, stencilCrossings
-export sliverAggregation, applyAggregation
 export CutCellScheme, cutCellRows, cutCellSelfCheck, installRows, pinRows
+export GhostFit, ghostMapElastic, ghostMapScalar, supportRowMask, ghostReduce, ghostReducedSystem, rowWeights
+export interfaceHatMatrix, circleQuadrature, uChiSystem, projectRegionMeans!
+
+const _CUTCELLS_LEGACY = Ref{Any}(nothing)
+"""
+    flexOPT.legacyCutCells() -> (; sliverAggregation, applyAggregation, mod)
+
+DEPRECATED, unstable for long runs. Loads `src/cutCells/legacy/CutCellsLegacy.jl` (not included by default) on the
+first call and returns its functions (callable from any world age). Use only to reproduce results computed before
+20 Dec 2026; new code uses `ghostMapElastic` / `ghostMapScalar` (free surface) and the Nitsche boundary-moment
+terms (interfaces). See src/cutCells/legacy/README.md.
+"""
+function legacyCutCells()
+    @warn "flexOPT.CutCellsLegacy (sliver aggregation + column extrapolation): deprecated, unstable for long runs; use the σ·n = 0 ghosts (ghostMapElastic / ghostMapScalar)" maxlog = 1
+    if _CUTCELLS_LEGACY[] === nothing
+        M = Base.include(@__MODULE__, joinpath(@__DIR__, "legacy", "CutCellsLegacy.jl"))
+        late(name) = (a...; k...) -> Base.invokelatest((b...; kk...) -> getglobal(M, name)(b...; kk...), a...; k...)
+        _CUTCELLS_LEGACY[] = (sliverAggregation=late(:sliverAggregation), applyAggregation=late(:applyAggregation), mod=M)
+    end
+    _CUTCELLS_LEGACY[]
+end

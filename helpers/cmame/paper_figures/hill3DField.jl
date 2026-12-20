@@ -13,7 +13,10 @@
 #         u_x, u_y, u_z on the whole grid at the snapshot times).
 #
 # Usage (repository root):
-#   FLEXOPT_CPU_RECIPE=1 FLEXOPT_MARCH=lumped FLEXOPT_CORRECTIONS=2 julia --project=. -t 8 helpers/cmame/paper_figures/hill3DField.jl
+#   FLEXOPT_CPU_RECIPE=1 FLEXOPT_MARCH=bicgstab julia --project=. -t 8 helpers/cmame/paper_figures/hill3DField.jl
+# (20 Dec 2026: σ·n = 0 ghosts band 5 + transposed test, implicit march (BiCGStab), CFL 0.3; the explicit march
+#  with ghosts on a curved 3-D surface needs a predictor that includes the transposed rows. Earlier version:
+#  legacy aggregation + lumped march.)
 
 import Pkg
 global flexopt_root = normpath(joinpath(@__DIR__, "..", "..", ".."))
@@ -45,7 +48,8 @@ end
 
 function runHill3D()
     dx = GC3.dx
-    dt = 0.20 * dx / (sqrt(3) * GC3.vp * 2)
+    # 20 Dec 2026 (Nobu): σ·n = 0 ghosts + implicit march (BiCGStab); CFL 0.3 (ENV CMAME_CFL)
+    dt = parse(Float64, get(ENV, "CMAME_CFL", "0.3")) * dx / GC3.vp
     g = hillGrid()
     Nmodel = (length(g.x), length(g.y), length(g.z))
     Nwhole = (length(g.xw), length(g.yw), length(g.zw))
@@ -76,10 +80,13 @@ function runHill3D()
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
     cutSet = Set(cut)
-    aggregation = flexOPT.sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH, maxSteps=CUT_REACH + 3)
-    extended = Set(a.node for a in aggregation)
-    farVoid = [I for I in CartesianIndices(Nwhole) if !solid[I] && !(I in cutSet) && !(I in extended)]
-    @printf("  geometry %.0f s: %d cut nodes\n", tGeom, length(cut))
+    # σ·n = 0 ghosts (src/cutCells/ghostBoundaries.jl, band 5), transposed test (as dev/stencilKernel/lumpedMarch.jl)
+    tGhost = @elapsed begin
+        Eg, _ = flexOPT.ghostMapElastic((g.xw, g.yw, g.zw), solid, p -> ghostFoot3D(hillPhi, p; h=1e-3 * dx),
+            _ -> ((GC3.vp^2 - 2GC3.vs^2), GC3.vs^2); fit=flexOPT.GhostFit(band=5))
+        rowMask = flexOPT.supportRowMask(geom; side=:minus)
+    end
+    @printf("  geometry %.0f s: %d cut nodes; ghosts %.1f s (%d entries)\n", tGeom, length(cut), tGhost, nnz(Eg))
     # rows once per cut configuration, translated (dev/cutCells/cutRowsDedup.jl, 17 Dec 2026)
     tRows = @elapsed rows = ROWS_DEDUP3D ? cutCellRowsDedup(scheme3D, geom, cut, modelsWhole, volume) :
         flexOPT.cutCellRows(scheme3D, geom, cut, modelsWhole, volume)
@@ -94,29 +101,23 @@ function runHill3D()
         end
     end
     @printf("  cut-cell rows %.0f s\n", tRows)
-    system = flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid)
+    system = flexOPT.installRows(volume, rows)
     volume = nothing; rows = nothing; GC.gc()
 
     LIw = LinearIndices(Nwhole)
     solidPts = [LIw[I] for I in CartesianIndices(Nwhole) if solid[I]]
     Ns = length(solidPts)
     reduced = zeros(Int, NP); reduced[solidPts] .= 1:Ns
-    Ei, Ej, Ev = Int[], Int[], Float64[]
-    for f in 1:NF, (k, p) in enumerate(solidPts)
-        push!(Ei, p + (f - 1) * NP); push!(Ej, k + (f - 1) * Ns); push!(Ev, 1.0)
-    end
-    for a in aggregation, f in 1:NF, (J, w) in a.extension
-        kJ = reduced[LIw[J]]
-        push!(Ei, LIw[a.node] + (f - 1) * NP); push!(Ej, kJ + (f - 1) * Ns); push!(Ev, w)
-    end
-    E = sparse(Ei, Ej, Ev, NP * NF, Ns * NF)
-    rowsS = [(p - 1) * NF + e for p in solidPts for e in 1:NF]
-    Ar = system.A_unknown[rowsS, :] * E
-    Lr = system.L_known[rowsS, :]
+    E = Eg
+    # test side transposed: Tt = Q Eᵀ D Π (Π: residual -> column ordering, Q: field-major -> point-major)
+    Π = sparse([lp + (f - 1) * NP for lp in 1:NP for f in 1:NF], [(lp - 1) * NF + f for lp in 1:NP for f in 1:NF], ones(NF * NP), NF * NP, NF * NP)
+    Q = sparse([(k - 1) * NF + f for f in 1:NF for k in 1:Ns], [k + (f - 1) * Ns for f in 1:NF for k in 1:Ns], ones(NF * Ns), NF * Ns, NF * Ns)
+    Tt = Q * sparse(E') * Diagonal(repeat(Float64.(rowMask), NF)) * Π
+    Ar = Tt * system.A_unknown * E
+    Lr = Tt * system.L_known
     predictor = predictorBlocks(Ar, NF, Ns, falses(Ns))
-    spmv = flexOPT.spmvKind()
-    ArOp = flexOPT.fastSpMV(Ar, spmv; shape=Nwhole, NE=NF, radius=1, rowPoints=solidPts, colPoints=solidPts)
-    LrOp = flexOPT.fastSpMV(Lr, spmv; shape=Nwhole, NE=NF, radius=1, rowPoints=solidPts, colPoints=1:NP)
+    ArOp = flexOPT.fastSpMV(Ar, "csr")
+    LrOp = flexOPT.fastSpMV(Lr, "csr")
 
     # vertical point force (Gaussian weights) at (0, 0, -6 km)
     specs = case3DSourceWeights("flat3D", g.x, g.y, g.z)
@@ -132,7 +133,7 @@ function runHill3D()
             push!(srcVals, w * n[c])
         end
     end
-    Rsrc = system.R_force[rowsS, srcCols]
+    Rsrc = Tt * system.R_force[:, srcCols]
     system = nothing; GC.gc()
     sourceScale = GC3.force * dt^2 / (GC3.rho * dx^3)
     slotOf = repeat(repeat(1:3, inner=3), length(specs))

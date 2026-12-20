@@ -59,6 +59,53 @@ recipe2D = cachedRecipe(optParameters2D, "elastic2D_$(CUT_SCHEME)")
 @time scheme2D = flexOPT.CutCellScheme(optParameters2D)
 @show scheme2D.maxDegree scheme2D.pointsShape
 
+# 20 Dec 2026 (Nobu): ENV FLEXOPT_REC_INTERP=cubic -> receivers by tensor Lagrange cubic interpolation (16 nodes)
+# instead of bilinear, as run3D.jl: at Δx = 375 m the receivers lie between nodes and bilinear adds O(Δx²).
+const TILT_REC_INTERP = get(ENV, "FLEXOPT_REC_INTERP", "linear")
+# 20 Dec 2026 (Nobu): ENV FLEXOPT_GHOST=1 -> free surface by the boundary-condition ghosts of
+# src/cutCells/ghostBoundaries.jl (σ·n = 0 at the foot point with the exact normal, ghost polynomial q = 2,
+# test side transposed) instead of the aggregation / column extrapolation (lumped march only).
+const TILT_GHOST = get(ENV, "FLEXOPT_GHOST", "0") != "0"
+# FLEXOPT_TILT_DURATION (s): longer march for stability tests (default TP.duration = 9 s; max|u| printed)
+const TILT_DURATION = parse(Float64, get(ENV, "FLEXOPT_TILT_DURATION", string(TP.duration)))
+const TILT_GHOST_BAND = parse(Float64, get(ENV, "FLEXOPT_GHOST_BAND", "5"))   # cells (Nobu, 20 Dec: band = 5)
+"Foot point on {φ = 0}, unit outward normal and signed distance, by Newton projection (numerical gradient)."
+function ghostFoot(φ, p; h=1e-3, iters=8)
+    grad(q) = ((φ(q[1] + h, q[2]) - φ(q[1] - h, q[2])) / 2h, (φ(q[1], q[2] + h) - φ(q[1], q[2] - h)) / 2h)
+    q = (p[1], p[2])
+    for _ in 1:iters
+        g = grad(q); v = φ(q[1], q[2]); g2 = g[1]^2 + g[2]^2
+        q = (q[1] - v * g[1] / g2, q[2] - v * g[2] / g2)
+    end
+    g = grad(q); gn = hypot(g...); n = (g[1] / gn, g[2] / gn)
+    d = (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]
+    return q, n, d
+end
+function cubicTrace(history, x, z, field, p; solid=nothing)
+    dx = x[2] - x[1]
+    fi = (p[1] - x[1]) / dx; fk = (p[2] - z[1]) / dx
+    i0, k0 = floor(Int, fi) + 1, floor(Int, fk) + 1          # node at or left of p (1-based)
+    # Lagrange weights on 4 consecutive nodes starting at offset o (o = -1: centred, -2: shifted away from +)
+    lag(t, o) = (n = o:o+3; Tuple(prod((t - n[m]) / (n[l] - n[m]) for m in 1:4 if m != l) for l in 1:4))
+    # near the surface the centred stencil may reach the void: shift it (still cubic) until it is all solid
+    ok(oi, ok_) = solid === nothing || all(solid[i0 + a, k0 + b] for a in oi:oi+3, b in ok_:ok_+3)
+    oi, ok_ = -1, -1
+    if !ok(oi, ok_)
+        cands = [(a, b) for b in (-1, -2, 0) for a in (-1, -2, 0)]
+        j = findfirst(c -> ok(c...), cands); j === nothing && error("no all-solid cubic stencil around $p")
+        oi, ok_ = cands[j]
+    end
+    wa = lag(fi - (i0 - 1), oi); wb = lag(fk - (k0 - 1), ok_)
+    values = zeros(size(history, 4)); nodes = CartesianIndex{2}[]
+    for (a, di) in enumerate(oi:oi+3), (b, dk) in enumerate(ok_:ok_+3)
+        I = CartesianIndex(i0 + di, k0 + dk)
+        values .+= (wa[a] * wb[b]) .* history[I[1], I[2], field, :]
+        push!(nodes, I)
+    end
+    return Float64.(values), nodes
+end
+receiverTrace(history, x, z, field, p; solid=nothing) = TILT_REC_INTERP == "cubic" ? cubicTrace(history, x, z, field, p; solid) : bilinearTrace(history, x, z, field, p)
+
 function bilinearTrace(history, x, z, field, p)
     dx = x[2] - x[1]
     fi = (p[1] - x[1]) / dx
@@ -103,7 +150,8 @@ function runTiltedPlane(case)
     solid = flexOPT.sideMask(geom.levelSet)          # zigzag: the staircase nodes
     cut = flexOPT.cutNodes(geom)
     cutSet = Set(cut)
-    aggregation = flexOPT.sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH)
+    # legacy aggregation only without ghosts (src/cutCells/legacy, archived 20 Dec 2026)
+    aggregation = TILT_GHOST ? NamedTuple[] : flexOPT.legacyCutCells().sliverAggregation(geom; extension=CUT_EXTENSION, reach=CUT_REACH)
     extended = Set(a.node for a in aggregation)
     farVoid = [I for I in CartesianIndices(geom.levelSet.φ) if !solid[I] && !(I in cutSet) && !(I in extended)]
     nMerged = count(a -> a.aggregate, aggregation)
@@ -132,15 +180,28 @@ function runTiltedPlane(case)
     maximum(values(selfCheck)) < selfCheckTolerance(recipe2D) || error("cut-cell rows of an uncut node differ from the volume rows: $selfCheck")
     rowsTime = @elapsed rows = flexOPT.cutCellRows(scheme2D, geom, cut, models, volume)
     println("  cut-cell rows: $(round(rowsTime; digits=1)) s")
-    system = freeSurface ?
-        flexOPT.pinRows(flexOPT.applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid) : volume
+    ghost = nothing
+    if TILT_GHOST && freeSurface
+        TILT_MARCH == "lumped" || error("FLEXOPT_GHOST=1 needs FLEXOPT_MARCH=lumped")
+        system = flexOPT.installRows(volume, rows)
+        tg = @elapsed begin
+            Eg, ownIdx = flexOPT.ghostMapElastic((x, z), solid, p -> ghostFoot(φ, p), _ -> (lambdaS[1], muS[1]);
+                fit=flexOPT.GhostFit(band=TILT_GHOST_BAND))
+            ghost = (E=Eg, rowMask=flexOPT.supportRowMask(geom; side=:minus))
+        end
+        println("  ghosts (σ·n = 0, q = 2, band $(TILT_GHOST_BAND)): $(nnz(Eg)) entries, $(round(tg; digits=1)) s")
+        rowsTime += tg
+    else
+        system = freeSurface ?
+            flexOPT.pinRows(flexOPT.legacyCutCells().applyAggregation(flexOPT.installRows(volume, rows), aggregation), farVoid) : volume
+    end
     TILT_MARCH == "lu" && checkFactorization(system)
 
     # source: Gaussian weights around the source point, force along caseForce
     specs = caseSourceWeights(case, x, z)
     all(solid[i, k] for (i, k, _) in specs) || error("source touches the void")
     force = caseForce(case)
-    steps = ceil(Int, TP.duration / dt)
+    steps = ceil(Int, TILT_DURATION / dt)
     nPast = system.timePointsUsedForOneStep - 1
     sourceTimes = ((1-nPast):steps) .* dt
     wavelet = rickerTilt.(sourceTimes)
@@ -155,8 +216,8 @@ function runTiltedPlane(case)
     marchTime = @elapsed propagation = TILT_MARCH == "lu" ?
         propagateLinearSystem(system, steps, dt; sourceFull=source,
             output_stride=stride, blowup_limit=1e8, solver_name="$(CUT_VARIANT) $(case)", scheme=:direct) :
-        condensedLumpedPropagate(system, freeSurface ? solid : trues(nx, nz), freeSurface ? aggregation : [],
-            steps, dt; sourceFull=source, output_stride=stride, corrections=TILT_K, blowup_limit=1e8)
+        condensedLumpedPropagate(system, freeSurface ? solid : trues(nx, nz), (freeSurface && !TILT_GHOST) ? aggregation : [],
+            steps, dt; sourceFull=source, output_stride=stride, corrections=TILT_K, blowup_limit=1e8, ghost=ghost)
     propagation.stopped_early && error("propagation stopped early (blow-up) for $case")
     println("  propagation: $(round(marchTime; digits=1)) s")
     # device march (FLEXOPT_GPU, 20 Dec 2026): march time without the device initialisation and set-up
@@ -168,6 +229,13 @@ function runTiltedPlane(case)
         println("  device march: $(round(marchTime; digits=2)) s (set-up $(round(deviceSetup; digits=1)) s, initialisation $(round(deviceInit; digits=1)) s, not counted in the march)")
     end
     history = propagation.history                 # (nx, nz, 2, nt)
+    if TILT_DURATION > TP.duration     # stability test: max |u| over the grid, in ten windows
+        nt = size(history, 4); amps = [maximum(abs, view(history, :, :, :, j)) for j in 1:nt]
+        for w in 1:10
+            r = max(1, (w - 1) * nt ÷ 10 + 1):max(1, w * nt ÷ 10)
+            println("  max|u| t = ", round(propagation.times[r[end]]; digits=1), " s: ", maximum(amps[r]))
+        end
+    end
 
     # receivers, rotated components, first return from an artificial edge
     edges = [SVector(x[I[1]], z[I[2]]) for I in CartesianIndices((nx, nz))
@@ -176,8 +244,8 @@ function runTiltedPlane(case)
     traces = Dict{String,Any}()
     for (line, points) in caseReceivers(case), (ir, pt) in enumerate(points)
         p = SVector(pt...)
-        ux, nodesUsed = bilinearTrace(history, x, z, 1, p)
-        uz, _ = bilinearTrace(history, x, z, 2, p)
+        ux, nodesUsed = receiverTrace(history, x, z, 1, p; solid)
+        uz, _ = receiverTrace(history, x, z, 2, p; solid)
         all(solid[I] for I in nodesUsed) || error("receiver $(line) $(ir) interpolates from the void")
         tReturn = start + minimum(norm(src - e) + norm(e - p) for e in edges) / TP.vp
         ut, un = caseRotate(case, ux, uz)
@@ -202,6 +270,9 @@ function topoCacheParams(case)
     CUT_SCHEME == "OPT3" || (params["scheme"] = CUT_SCHEME)
     CUT_GEOMETRY == "cut" || (params["geometry"] = CUT_GEOMETRY)
     TILT_MARCH == "lumped" && (params["march"] = "lumpedX$(TILT_K)")
+    TILT_REC_INTERP == "cubic" && (params["receivers"] = "cubic")
+    TILT_GHOST && (params["boundary"] = "ghost"; params["ghostBand"] = TILT_GHOST_BAND)
+    TILT_DURATION == TP.duration || (params["duration"] = TILT_DURATION)
     params
 end
 

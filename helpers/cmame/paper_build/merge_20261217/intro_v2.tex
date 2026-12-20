@@ -138,7 +138,7 @@ the integrals of the weak form are simply restricted to the part of the
 support of $W_{\pmb{\nu}}$ that lies inside the medium, with the boundary
 geometry entering through its normal.  The natural boundary condition is then
 incorporated in the weak form of the cells cut by the surface, in the spirit of cut-cell
-and unfitted finite-element methods~\cite{Burman_2015}, and the nodes of very small cut cells are aggregated into interior neighbours, as in the aggregated finite-element method~\cite{Badia_2018}, while the operator
+and unfitted finite-element methods~\cite{Burman_2015}, and the stencils that reach beyond the surface read ghost values built with the boundary condition at the exact normal, so that very small cut cells carry no unknown of their own, while the operator
 keeps the compactness and the data structure of a finite-difference scheme.
 Off-grid interfaces had already been introduced in optimally accurate
 finite differences, but through modified operators derived by hand for each

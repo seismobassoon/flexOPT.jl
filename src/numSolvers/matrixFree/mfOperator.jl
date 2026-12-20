@@ -135,6 +135,13 @@ struct MFOperator
     wC::Vector{Float64}              # Cerjan weight per point
     ufull::Vector{Float64}
     kw::Vector{Float64}              # weighted known
+    # ghosts with the transposed test (20 Dec 2026, src/cutCells/ghostBoundaries.jl): the rows of the
+    # other-side nodes whose test support touches the material (void rows, nv of them) are computed on
+    # the extended field and sent back to the material rows by Eᵀ: y += gT (gAᵀ u)
+    gA::SparseMatrixCSC{Float64,Int} # transposed void A rows (column j = void row j)
+    gL::SparseMatrixCSC{Float64,Int} # transposed void L rows
+    gT::SparseMatrixCSC{Float64,Int} # (Ns NF × nv): condensed row (k-1)NF+c ← void row j, weight E[void row, (k, c)]
+    gv::Vector{Float64}
 end
 
 """
@@ -142,7 +149,7 @@ end
 
 `rows`: cut-cell rows (unweighted L), `aggregation`: sliverAggregation output.
 """
-function mfBuild(st::MFStencils, levelOf, rows, aggregation, solid, cut, E, solidPts, wC, stub)
+function mfBuild(st::MFStencils, levelOf, rows, aggregation, solid, cut, E, solidPts, wC, stub; ghostVoid=nothing)
     shape = stub.spaceShape; NP, NF, NFF, T = stub.NpointsSpace, stub.NField, stub.NForceField, stub.timePointsUsedForOneStep
     LI = LinearIndices(shape); CI = CartesianIndices(shape)
     Ns = length(solidPts)
@@ -186,8 +193,33 @@ function mfBuild(st::MFStencils, levelOf, rows, aggregation, solid, cut, E, soli
     linoff = [o[1] + o[2] * shape[1] + o[3] * shape[1] * shape[2] for o in st.off]
     interior = BitVector([all(o -> checkbounds(Bool, LI, CI[p] + o), st.off) for p in solidPts])
     level = Int32[levelOf[p] for p in solidPts]
+    # ghosts: void rows and their transposed-test weights (rows of E at the void nodes)
+    vrows = Int[]; nSkip = 0
+    if ghostVoid !== nothing
+        for G in ghostVoid, e in 1:NF
+            row = (LI[G] - 1) * NF + e
+            haskey(rows.A, row) ? push!(vrows, row) : (nSkip += 1)
+        end
+    end
+    trv(d, ncol) = (I_ = Int[]; J_ = Int[]; V_ = Float64[];
+        for (j, r) in enumerate(vrows), (c, v) in d[r]; push!(I_, c); push!(J_, j); push!(V_, v); end;
+        sparse(I_, J_, V_, ncol, length(vrows)))
+    gA = trv(rows.A, NP * NF); gL = trv(rows.L, NP * NF * (T - 1))
+    Et = sparse(transpose(E))
+    gI, gJ, gV = Int[], Int[], Float64[]
+    for (j, r) in enumerate(vrows)
+        G = (r - 1) ÷ NF + 1; e = (r - 1) % NF + 1
+        for kk in nzrange(Et, G + (e - 1) * NP)
+            c = Et.rowval[kk]; k = (c - 1) % Ns + 1; f = (c - 1) ÷ Ns + 1
+            push!(gI, (k - 1) * NF + f); push!(gJ, j); push!(gV, Et.nzval[kk])
+        end
+    end
+    gT = sparse(gI, gJ, gV, Ns * NF, length(vrows))
+    ghostVoid === nothing || @printf("  ghosts (transposed test): %d void rows, %d without a cut row (empty), gT nnz %d\n",
+        length(vrows), nSkip, nnz(gT))
+    global MF_GHOST_R[] = Dict(j => rows.R[r] for (j, r) in enumerate(vrows))
     op = MFOperator(st, levelOf, level, solidPts, interior, irregular, linoff, collect(st.off), shape, NP, NF, T, E,
-        irrRows, SA, SL, wC, zeros(NP * NF), zeros(NP * NF * (T - 1)))
+        irrRows, SA, SL, wC, zeros(NP * NF), zeros(NP * NF * (T - 1)), gA, gL, gT, zeros(length(vrows)))
     @printf("  matrix-free operator: %d material nodes, %d irregular (cut / aggregated), %d near the grid edges\n",
         Ns, count(irregular), count(.!interior))
     op, irrR
@@ -232,6 +264,14 @@ function _mfStencilProduct!(y, op::MFOperator, x, C::Array{Float64,5}, nlev, α,
     y
 end
 
+const MF_GHOST_R = Ref{Any}(Dict{Int,Any}())
+"ghost rows: y += α gT (Sᵀ x)"
+function _mfGhost!(y, op::MFOperator, S::SparseMatrixCSC, x, α)
+    size(op.gT, 2) == 0 && return y
+    mul!(op.gv, transpose(S), x)
+    mul!(y, op.gT, op.gv, α, true)
+end
+
 function _mfIrregular!(y, op::MFOperator, S::SparseMatrixCSC, x, α, β)
     rv, nz = rowvals(S), nonzeros(S)
     Threads.@threads for j in eachindex(op.irrRows)
@@ -254,6 +294,7 @@ function LinearAlgebra.mul!(y::AbstractVector, M::MFAr, x::AbstractVector, α::N
     A = op.st.A
     _mfStencilProduct!(y, op, op.ufull, reshape(A, size(A, 1), size(A, 2), size(A, 3), 1, size(A, 4)), 1, α, β)
     _mfIrregular!(y, op, op.SA, op.ufull, α, β)
+    _mfGhost!(y, op, op.gA, op.ufull, α)
 end
 function LinearAlgebra.mul!(y::AbstractVector, M::MFLr, x::AbstractVector, α::Number, β::Number)
     op = M.op; NPF = op.NP * op.NF
@@ -269,6 +310,7 @@ function LinearAlgebra.mul!(y::AbstractVector, M::MFLr, x::AbstractVector, α::N
     # the uncut rows read the unweighted field unless FLEXOPT_MF_CERJAN_VOLUME=1
     _mfStencilProduct!(y, op, mfCerjanVolume() ? op.kw : x, L, op.T - 1, α, β)
     _mfIrregular!(y, op, op.SL, op.kw, α, β)
+    _mfGhost!(y, op, op.gL, op.kw, α)
 end
 LinearAlgebra.mul!(y::AbstractVector, M::Union{MFAr,MFLr}, x::AbstractVector) = mul!(y, M, x, true, false)
 
@@ -336,6 +378,19 @@ function mfPredictors(op::MFOperator; near27::Bool=false)
             for (col, v) in acc; push!(I_, row); push!(J_, col); push!(V_, v); end
         end
     end
+    # ghosts: lumped row sums of gT (gAᵀ E), per field of the condensed columns. NB (20 Dec 2026): with void
+    # rows (curved surface in 3-D) this lumped predictor makes the explicit march diverge (implicit march stable)
+    if size(op.gT, 2) > 0
+        Ers = zeros(size(op.E, 1), NF)                     # Σ over the condensed columns of field f of each E row
+        rvE, nzE = rowvals(op.E), nonzeros(op.E)
+        for c in 1:size(op.E, 2), kk in nzrange(op.E, c); Ers[rvE[kk], (c - 1) ÷ Ns + 1] += nzE[kk]; end
+        sv = transpose(op.gA) * Ers                        # (nv × NF)
+        rvT, nzT = rowvals(op.gT), nonzeros(op.gT)
+        for j in 1:size(op.gT, 2), kk in nzrange(op.gT, j)
+            r = rvT[kk]; k = (r - 1) ÷ NF + 1; a = (r - 1) % NF + 1
+            for f in 1:NF; blocks[a, f, k] += nzT[kk] * sv[j, f]; end
+        end
+    end
     inv3(B) = (Binv = similar(B); w = 0.0;
         for k in axes(B, 3); Binv[:, :, k] .= inv(B[:, :, k]); w = max(w, cond(B[:, :, k])); end; (Binv, w))
     Bi, worst = inv3(blocks)
@@ -368,6 +423,14 @@ function mfSourceMatrix(op::MFOperator, irrR, srcCols, stub)
                 j = get(colIdx, c, 0); j == 0 && continue
                 push!(I_, r); push!(J_, j); push!(V_, v)
             end
+        end
+    end
+    gR = MF_GHOST_R[]
+    if size(op.gT, 2) > 0
+        rvT, nzT = rowvals(op.gT), nonzeros(op.gT)
+        for j in 1:size(op.gT, 2), (c, v) in get(gR, j, Tuple{Int,Float64}[])
+            js = get(colIdx, c, 0); js == 0 && continue
+            for kk in nzrange(op.gT, j); push!(I_, rvT[kk]); push!(J_, js); push!(V_, v * nzT[kk]); end
         end
     end
     sparse(I_, J_, V_, Ns * NF, length(srcCols))
