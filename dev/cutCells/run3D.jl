@@ -53,15 +53,17 @@ using .flexOPT: MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild
 using KernelAbstractions
 const KA = KernelAbstractions
 # 18 Dec 2026: ENV FLEXOPT_GPU = cpu | metal | cuda -> lumped march on a KernelAbstractions device
-# (src/numSolvers/matrixFree/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
+# (src/numSolvers/matrixFree/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = auto (default) | 64 | 32 (flexOPT.deviceFloatType)
 const MFGPU3D = get(ENV, "FLEXOPT_GPU", "")
-const MFGPU_FLOAT3D = get(ENV, "FLEXOPT_GPU_FLOAT", MFGPU3D == "metal" ? "32" : "64")
+const MFGPU_FLOAT3D = get(ENV, "FLEXOPT_GPU_FLOAT", "auto")
 if MFGPU3D == "metal"
     using Metal
 elseif MFGPU3D == "cuda"
     using CUDA
 end
 mfBackend(name) = name == "metal" ? Metal.MetalBackend() : name == "cuda" ? CUDA.CUDABackend() : KA.CPU()
+# resolved bits of the device march ("32"/"64"; auto -> what the device runs), also in the cache key
+mfGpuBits3D() = flexOPT.deviceFloatType(mfBackend(MFGPU3D); request=MFGPU_FLOAT3D, verbose=false) == Float32 ? "32" : "64"
 
 const RUN3D_VERSION = "v1-2026-11-26"
 SMALL3D = "--small" in ARGS
@@ -619,8 +621,8 @@ function run3D(case)
     iters = zeros(Int, steps); resid = zeros(steps)
     if MFGPU3D != ""
         (MF3D && MARCH3D == "lumped" && GUESS3D == "extrap") || error("FLEXOPT_GPU needs FLEXOPT_MATRIX_FREE=1 and the lumped march")
-        gpuT = MFGPU_FLOAT3D == "32" ? Float32 : Float64
         gpuBackend = mfBackend(MFGPU3D)
+        gpuT = flexOPT.deviceFloatType(gpuBackend; request=MFGPU_FLOAT3D)
         @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
         gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
             corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
@@ -708,7 +710,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
     (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : ())...,
-    (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(MFGPU_FLOAT3D)",) : ())...,
+    (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(mfGpuBits3D())",) : ())...,
     (MF3D ? ("operator" => flexOPT.mfCerjanVolume() ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
     (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")

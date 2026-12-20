@@ -4,7 +4,7 @@
 # The lumped march of dev/cutCells/run3D.jl with the matrix-free operators of mfOperator.jl, run
 # entirely on a KernelAbstractions device: Metal (Apple GPU, Float32 only), CUDA (CSCS, Float64),
 # or the KA CPU backend (Float64, to check the kernels against the threaded CPU march).
-#   ENV FLEXOPT_GPU = cpu | metal | cuda,  FLEXOPT_GPU_FLOAT = 32 | 64 (default 64, 32 on Metal)
+#   ENV FLEXOPT_GPU = cpu | metal | cuda,  FLEXOPT_GPU_FLOAT = auto | 64 | 32 (deviceFloat.jl, README.md)
 # Kernels: stencil rows (A_r, L_r), CSR rows (E, irregular rows, near27, source, receivers),
 # 3×3 inverse blocks (predictors). Per step only the source values (≤ 9 × source points) go to
 # the device and the receiver values (3 × receivers) come back.
