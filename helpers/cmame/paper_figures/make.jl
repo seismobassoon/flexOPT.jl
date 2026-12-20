@@ -434,12 +434,13 @@ function fig_spherical()
             scatterlines!(ax, xf.(rr), [r.err for r in rr]; color=c, linestyle=ls, marker=mk, markersize=4, label=lab)
         end
         # 20 Dec 2026: tish recompiled in quadruple precision (gfortran -freal-8-real-16), same inputs:
-        # the double-precision kink is round-off (data/spherical_tish_quad.csv, h panel only: its CPU
-        # time is not comparable)
+        # the double-precision kink is round-off (data/spherical_tish_quad.csv; CPU time = user time of
+        # the single-threaded run, gfortran -O2 with software quadruple precision)
         fq = joinpath(DATA, "spherical_tish_quad.csv")
-        if i == 1 && part == "sh" && isfile(fq)
+        if part == "sh" && isfile(fq)
             q = [split(l, ",") for l in readlines(fq)[2:end]]
-            hq = [get(hclassic, String(l[1]), NaN) for l in q]; eq = [parse(Float64, l[2]) for l in q]
+            hq = i == 1 ? [get(hclassic, String(l[1]), NaN) for l in q] : [parse(Float64, l[4]) for l in q]
+            eq = [parse(Float64, l[2]) for l in q]
             o = sortperm(hq)
             scatterlines!(ax, hq[o], eq[o]; color=colorant"#000000", linestyle=:dot, marker=:rect,
                 markersize=4, strokecolor=:black, label="tish, quadruple precision")
