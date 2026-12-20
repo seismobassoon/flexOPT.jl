@@ -103,12 +103,13 @@ module flexOPT
     # matrix-free 3-D operators and the lumped march on a KernelAbstractions device (CPU threads,
     # Metal, CUDA) -- Claude-authored, Dec 2026, moved from dev/matrixFree3D on 20 Dec 2026
     include("../src/numSolvers/matrixFree/mfOperator.jl")
-    include("../src/numSolvers/matrixFree/deviceFloat.jl")   # Float64/Float32 choice of the device march
+    include("../src/numSolvers/matrixFree/deviceFloat.jl")
+    include("../src/numSolvers/matrixFree/deviceDFT.jl")     # running DFT of the field during a device march   # Float64/Float32 choice of the device march
     include("../src/numSolvers/matrixFree/mfDevice.jl")
     include("../src/numSolvers/matrixFree/deviceLumped.jl")   # assembled condensed march on a device (any dimension)
     export MFStencils, MFOperator, MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild,
            mfPredictors, mfSourceMatrix, mfCondensation, mfDeviceMarch, near27Stencil, deviceCondensedMarch,
-           deviceSupportsFloat64, deviceFloatType
+           deviceSupportsFloat64, deviceFloatType, deviceDFT, dftAccumulate!, dftResult
     export prepareNumericalOperators,timeMarchingSchemePrepared,prepareLinearSystem,evaluateLinearSystem!,evaluateLinearSystem,timeMarchingSchemeLinear,propagateLinearSystem,overlapBoundaryLinearSystem
     export prepareLumpedFuturePredictor,applyLumpedFuturePredictor!
 

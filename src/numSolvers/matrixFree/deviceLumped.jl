@@ -102,18 +102,20 @@ end
 
 """
     deviceCondensedMarch(Ar, Lr, Rr, E, P, near, sourceFull, Nt, dt; NP, NF, Ns, T, output_stride,
-                         corrections=2, sweeps=1, backend=KA.CPU(), FT=Float64)
-        -> (; snapshots, times, stored_steps, marchTime, setupTime, initTime, finite)
+                         corrections=2, sweeps=1, backend=KA.CPU(), FT=Float64, freqs=Float64[])
+        -> (; snapshots, times, stored_steps, marchTime, setupTime, initTime, finite, spectrum, freqs)
 
 `P`, `near.D`: inverse lumped blocks (NF, NF, Ns); `near === nothing` without the near predictor,
 otherwise `near = (Pn=..., D=...)`. `sourceFull`: (NforcePoints, NForceField, Nt + T − 1).
 `snapshots`: (NP NF, number of stored steps), the field u = E u_r after the requested steps
 (output_stride and Nt), the initial zero field first.
+`freqs` (Hz): running DFT of the whole field u during the march (deviceDFT.jl), returned as
+`spectrum` (NP NF, length(freqs)), U(f) = Σ_n u^n e^{-i2πf nΔt} Δt.
 """
 function deviceCondensedMarch(Ar::SparseMatrixCSC, Lr::SparseMatrixCSC, Rr::SparseMatrixCSC, E::SparseMatrixCSC,
         P::AbstractArray{<:Real,3}, near, sourceFull::AbstractArray{<:Real,3}, Nt::Integer, dt::Real;
         NP::Integer, NF::Integer, Ns::Integer, T::Integer, output_stride::Integer=1,
-        corrections::Integer=2, sweeps::Integer=1, backend=KA.CPU(), FT=Float64)
+        corrections::Integer=2, sweeps::Integer=1, backend=KA.CPU(), FT=Float64, freqs=Float64[])
     dev(v) = (a = KA.allocate(backend, eltype(v), length(v)); copyto!(a, v); a)
     zer(n) = KA.zeros(backend, FT, n)
     # device initialisation (not counted, as in mfDeviceMarch)
@@ -148,6 +150,7 @@ function deviceCondensedMarch(Ar::SparseMatrixCSC, Lr::SparseMatrixCSC, Rr::Spar
         requested = sort(unique(vcat(collect(output_stride:output_stride:Nt), Nt)))
         slot = zeros(Int, Nt); slot[requested] .= 1:length(requested)
         hist = zer(nk * (length(requested) + 1))
+        dft = deviceDFT(backend, FT, nk, freqs, Nt, dt)
         KA.synchronize(backend)
     end
     function step!(step)
@@ -172,12 +175,14 @@ function deviceCondensedMarch(Ar::SparseMatrixCSC, Lr::SparseMatrixCSC, Rr::Spar
         last = nk * (T - 2)
         _k_csr_out!(backend, 256)(known, Int32(last), dE.rowptr, dE.colval, dE.nzval, ur; ndrange=nk)
         slot[step] > 0 && copyto!(hist, nk * slot[step] + 1, known, last + 1, nk)
+        dftAccumulate!(backend, dft, known, last, step)
         return nothing
     end
     # warm-up (compilation) on the zero fields, then reset
     warm = @elapsed begin
         step!(1); KA.synchronize(backend)
         fill!(ur, zero(FT)); fill!(urm1, zero(FT)); fill!(known, zero(FT)); fill!(hist, zero(FT))
+        dftReset!(dft)
         KA.synchronize(backend)
     end
     @printf("  device warm-up (compilation) %.1f s\n", warm)
@@ -190,5 +195,6 @@ function deviceCondensedMarch(Ar::SparseMatrixCSC, Lr::SparseMatrixCSC, Rr::Spar
     snapshots = reshape(Float64.(Array(hist)), nk, length(requested) + 1)
     finite = all(isfinite, snapshots)
     times = vcat(0.0, requested .* Float64(dt))
-    (; snapshots, times, stored_steps=vcat(0, requested), marchTime, setupTime, initTime, finite)
+    (; snapshots, times, stored_steps=vcat(0, requested), marchTime, setupTime, initTime, finite,
+       spectrum=dftResult(dft), freqs=dft.freqs)
 end

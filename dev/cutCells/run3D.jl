@@ -626,8 +626,17 @@ function run3D(case)
         @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
         gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
             corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
-            sponge=spongeR)
+            sponge=spongeR, freqs=(s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ","))))
         rec = gpu.rec; marchTime = gpu.marchTime
+        if !isempty(gpu.freqs)   # check: the running DFT at the receiver nodes vs the DFT of the receiver traces
+            for (key, (lps, w)) in Iterators.take(sort(collect(recNodes); by=first), 1), f in gpu.freqs
+                q = findfirst(==(f), gpu.freqs)
+                Ur = [sum(w[i] * gpu.spectrum[lps[i] + NP * (c - 1), q] for i in eachindex(lps)) for c in 1:3]
+                Ut = [sum(rec[key][c, n+1] * cis(-2π * f * n * dt) * dt for n in 1:steps) for c in 1:3]
+                @printf("  running DFT %s at %.2f Hz: rel. diff. to the DFT of the trace %.2e\n", key, f,
+                    maximum(abs, Ur - Ut) / max(maximum(abs, Ut), eps()))
+            end
+        end
         @printf("  march %.1f s on %s (%s), device set-up %.1f s (+ initialisation %.1f s)\n", marchTime, MFGPU3D, gpuT,
             gpu.setupTime, gpu.initTime)
     else
