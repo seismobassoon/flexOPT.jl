@@ -100,6 +100,12 @@ module flexOPT
     # fast threaded / stencil sparse products for time marching (Claude-authored, Nov 2026)
     include("../src/numSolvers/stencilOperator.jl")
     export ThreadedCSR, StencilOperator, fastSpMV, spmvKind
+    # matrix-free 3-D operators and the lumped march on a KernelAbstractions device (CPU threads,
+    # Metal, CUDA) -- Claude-authored, Dec 2026, moved from dev/matrixFree3D on 20 Dec 2026
+    include("../src/numSolvers/matrixFree/mfOperator.jl")
+    include("../src/numSolvers/matrixFree/mfDevice.jl")
+    export MFStencils, MFOperator, MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild,
+           mfPredictors, mfSourceMatrix, mfCondensation, mfDeviceMarch, near27Stencil
     export prepareNumericalOperators,timeMarchingSchemePrepared,prepareLinearSystem,evaluateLinearSystem!,evaluateLinearSystem,timeMarchingSchemeLinear,propagateLinearSystem,overlapBoundaryLinearSystem
     export prepareLumpedFuturePredictor,applyLumpedFuturePredictor!
 

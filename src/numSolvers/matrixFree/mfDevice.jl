@@ -1,4 +1,5 @@
-# dev/matrixFree3D/mfDevice.jl  (Claude, 18 Dec 2026; owner: "CSCS en aura besoin")
+# src/numSolvers/matrixFree/mfDevice.jl  (Claude, 18 Dec 2026; owner: "CSCS en aura besoin";
+# moved from dev/matrixFree3D on 20 Dec 2026, owner: "GPU doit être dans src/")
 #
 # The lumped march of dev/cutCells/run3D.jl with the matrix-free operators of mfOperator.jl, run
 # entirely on a KernelAbstractions device: Metal (Apple GPU, Float32 only), CUDA (CSCS, Float64),
@@ -9,8 +10,8 @@
 # the device and the receiver values (3 × receivers) come back.
 using KernelAbstractions
 const KA = KernelAbstractions
-# FLEXOPT_NEAR27_STENCIL = 1 (default): near27 predictor rows of the uncut nodes as a 27-point stencil
-const NEAR27_STENCIL = get(ENV, "FLEXOPT_NEAR27_STENCIL", "1") == "1"
+# FLEXOPT_mfNear27Stencil() = 1 (default): near27 predictor rows of the uncut nodes as a 27-point stencil
+mfNear27Stencil() = get(ENV, "FLEXOPT_mfNear27Stencil()", "1") == "1"   # read at run time
 
 # ---------------------------------------------------------------- kernels
 @kernel function _k_stencil!(y, @Const(x), @Const(C), @Const(level), @Const(pts), @Const(interior),
@@ -202,7 +203,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         Bc = dev(T.(vec(centre.inverse_blocks)))
         if near27
             Bd = dev(T.(vec(D27.inverse_blocks)))
-            if NEAR27_STENCIL
+            if mfNear27Stencil()
                 B27h, safe, off27 = near27Stencil(op, P27)
                 unsafeRows = [(k - 1) * NF + e for k in findall(.!safe) for e in 1:NF]
                 P = devCSR(backend, T, P27[unsafeRows, :]; rowmap=unsafeRows)
@@ -238,7 +239,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         csr!(backend, yy, SA, u, α, β))
     function Lr!(yy, xx, α, β)
         kwt(kw, xx, wC, Int32(NP); ndrange=length(kw))
-        kst(yy, MF_CERJAN_VOLUME ? kw : xx, CL, lev, pts, inner, irr, lin, co[1], co[2], co[3], nx, ny, nz,
+        kst(yy, mfCerjanVolume() ? kw : xx, CL, lev, pts, inner, irr, lin, co[1], co[2], co[3], nx, ny, nz,
             Int32(NP), Int32(nq), Int32(2), T(α), T(β); ndrange=Ns)
         csr!(backend, yy, SL, kw, α, β)
     end
@@ -247,7 +248,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
         near27 || return yy
         for _ in 1:sweeps
             res .= rr
-            if NEAR27_STENCIL                                          # res -= P27 y: stencil + CSR rows
+            if mfNear27Stencil()                                          # res -= P27 y: stencil + CSR rows
                 csr!(backend, yfull, E, yy, one_, zero_)
                 kst(res, yfull, B27, lev, pts, ones27, mask27, lin27, co27[1], co27[2], co27[3], nx, ny, nz,
                     Int32(NP), Int32(27), Int32(1), -one_, one_; ndrange=Ns)
@@ -318,7 +319,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
             tm(() -> kbl(y, Bc, r, Int32(Ns); ndrange=Ns)))
         if near27
             @printf("  PROFILE near27 (ms per sweep part): stencil %.2f | CSR rows %.2f | vectors %.2f\n",
-                NEAR27_STENCIL ? tm(() -> kst(res, yfull, B27, lev, pts, ones27, mask27, lin27, co27[1], co27[2], co27[3], nx, ny, nz,
+                mfNear27Stencil() ? tm(() -> kst(res, yfull, B27, lev, pts, ones27, mask27, lin27, co27[1], co27[2], co27[3], nx, ny, nz,
                     Int32(NP), Int32(27), Int32(1), -one_, one_; ndrange=Ns)) : 0.0,
                 tm(() -> csr!(backend, res, P, y, -one_, one_)), tm(() -> (res .= r; y .+= tmp)))
         end

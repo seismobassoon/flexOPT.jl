@@ -36,7 +36,7 @@ include(joinpath(@__DIR__, "geometryCases3D.jl"))
 using StaticArrays, SparseArrays, LinearAlgebra, Printf, JLD2, DrWatson
 using .flexOPT: CerjanBoundarySpec, BoundaryConditionSet
 # 18 Dec 2026: ENV FLEXOPT_MATRIX_FREE=1 -> the volume operator is never assembled
-# (dev/matrixFree3D/mfOperator.jl); FLEXOPT_MF_CHECK=1 -> usual path + comparison of the
+# (src/numSolvers/matrixFree/mfOperator.jl); FLEXOPT_MF_CHECK=1 -> usual path + comparison of the
 # matrix-free products with the assembled ones
 const MF3D = get(ENV, "FLEXOPT_MATRIX_FREE", "0") == "1"
 const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
@@ -47,12 +47,15 @@ const MFCHECK3D = get(ENV, "FLEXOPT_MF_CHECK", "0") == "1"
 # exp(−d·dist²) on the past-time columns of the cut rows only, i.e. practically no absorption).
 const SPONGE3D = get(ENV, "FLEXOPT_SPONGE", "velocity")
 SPONGE3D in ("velocity", "rows") || error("FLEXOPT_SPONGE = velocity | rows")
-include(joinpath(@__DIR__, "..", "matrixFree3D", "mfOperator.jl"))
+# matrix-free operators and device march: src/numSolvers/matrixFree (since 20 Dec 2026)
+using .flexOPT: MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild, mfPredictors,
+    mfSourceMatrix, mfCondensation, mfDeviceMarch
+using KernelAbstractions
+const KA = KernelAbstractions
 # 18 Dec 2026: ENV FLEXOPT_GPU = cpu | metal | cuda -> lumped march on a KernelAbstractions device
-# (dev/matrixFree3D/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
+# (src/numSolvers/matrixFree/mfDevice.jl; needs FLEXOPT_MATRIX_FREE=1), FLEXOPT_GPU_FLOAT = 32 | 64
 const MFGPU3D = get(ENV, "FLEXOPT_GPU", "")
 const MFGPU_FLOAT3D = get(ENV, "FLEXOPT_GPU_FLOAT", MFGPU3D == "metal" ? "32" : "64")
-include(joinpath(@__DIR__, "..", "matrixFree3D", "mfDevice.jl"))
 if MFGPU3D == "metal"
     using Metal
 elseif MFGPU3D == "cuda"
@@ -706,7 +709,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,
     (SPONGE3D == "velocity" ? ("sponge" => "velocity",) : ())...,
     (MFGPU3D != "" ? ("device" => "$(MFGPU3D)$(MFGPU_FLOAT3D)",) : ())...,
-    (MF3D ? ("operator" => MF_CERJAN_VOLUME ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
+    (MF3D ? ("operator" => flexOPT.mfCerjanVolume() ? "matrixFreeCerjanVolume" : "matrixFree",) : ())...,
     (case == "layer3D" && get(ENV, "FLEXOPT_MATERIAL_POINT", "0") != "1" ? ("material" => "cellAverage" * (get(ENV, "FLEXOPT_MATERIAL_AVG", "arithmetic") == "harmonic" ? "Harmonic" : ""),) : ())...)
 cacheFile3D(case) = datadir("dev/cutCells", "run3D_$(commonBatchs.hash_parameters(params3D(case))).jld2")
 

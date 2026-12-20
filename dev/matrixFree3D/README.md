@@ -1,5 +1,7 @@
 # dev/matrixFree3D — matrix-free 3-D operators (Claude, 18 Dec 2026; owner's OK)
 
+**20 Dec 2026: `mfOperator.jl` and `mfDevice.jl` moved to `src/numSolvers/matrixFree/`** (owner: "GPU doit être dans src/"), included by `src/flexOPT.jl` and exported (`mfBuild`, `mfDeviceMarch`, ...). The ENV switches `FLEXOPT_MF_CERJAN_VOLUME` and `FLEXOPT_NEAR27_STENCIL` are read at run time. `dev/cutCells/run3D.jl` uses them from flexOPT.
+
 **Plan.** OPT5 in 3-D at Δx = 375 m needed ~80 GB because the volume operator (A, L, R and
 their copies in the prepared system: 52 bytes per non-zero, ~25 GB at 500 m) was assembled.
 `mfOperator.jl` never assembles it:
