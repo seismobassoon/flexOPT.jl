@@ -24,9 +24,9 @@ const LUMPED_PREDICTOR = get(ENV, "FLEXOPT_PREDICTOR", "centre") in ("near", "ne
 const LUMPED_SWEEPS = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "1"))
 # 20 Dec 2026 (owner: "2-D sur GPU: oui"): ENV FLEXOPT_GPU = cpu | metal | cuda -> the same march on a
 # KernelAbstractions device (flexOPT.deviceCondensedMarch, src/numSolvers/matrixFree/deviceLumped.jl),
-# FLEXOPT_GPU_FLOAT = 32 | 64 (default 32 on Metal, 64 otherwise)
+# FLEXOPT_GPU_FLOAT = auto (default: Float64 where the device runs it) | 64 | 32 (flexOPT.deviceFloatType)
 const LUMPED_GPU = get(ENV, "FLEXOPT_GPU", "")
-const LUMPED_GPU_FLOAT = get(ENV, "FLEXOPT_GPU_FLOAT", LUMPED_GPU == "metal" ? "32" : "64")
+const LUMPED_GPU_FLOAT = get(ENV, "FLEXOPT_GPU_FLOAT", "auto")
 if LUMPED_GPU == "metal"
     @eval using Metal
 elseif LUMPED_GPU == "cuda"
@@ -131,7 +131,7 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
     end
 
     if LUMPED_GPU != ""
-        FT = LUMPED_GPU_FLOAT == "32" ? Float32 : Float64
+        FT = flexOPT.deviceFloatType(lumpedBackend(); request=LUMPED_GPU_FLOAT)
         g = flexOPT.deviceCondensedMarch(Ar, Lr, Rr, E, P.inverse_blocks,
             LUMPED_PREDICTOR == "near" ? (Pn=Pn, D=Dn.inverse_blocks) : nothing, sourceFull, Nt, dt;
             NP=NP, NF=NF, Ns=Ns, T=T, output_stride=output_stride, corrections=corrections,
