@@ -58,7 +58,7 @@ Solution of $\mathbf{Av}=\pmb{\Gamma}\mathbf{g}-\mathbf{b}$
  & \texttt{numSolvers/\allowbreak{}}:\newline \texttt{prepareLinearSystem}, \texttt{timeMarchingSchemes.jl}, \texttt{stencilOperator.jl}
  & matrix-free stencil and operator cache \\
 Multithreaded construction and GPU march (Section~\ref{sec:costSPECFEM})
- & \texttt{cutCells/\allowbreak{}}, \texttt{numSolvers/\allowbreak{}}: Julia threads;\newline \texttt{dev/\allowbreak{}matrixFree3D/\allowbreak{}mfDevice.jl}
+ & \texttt{cutCells/\allowbreak{}}, \texttt{numSolvers/\allowbreak{}}: Julia threads;\newline \texttt{numSolvers/\allowbreak{}matrixFree/\allowbreak{}}: \texttt{mfBuild}, \texttt{mfDeviceMarch}
  & KernelAbstractions.jl kernels (Metal, CUDA or CPU) \\
 \hline
 \end{tabular}

@@ -1,4 +1,5 @@
-# dev/matrixFree3D/mfOperator.jl  (Claude, 18 Dec 2026; owner's OK "oui pour matrix free")
+# src/numSolvers/matrixFree/mfOperator.jl  (Claude, 18 Dec 2026; owner's OK "oui pour matrix free";
+# moved from dev/matrixFree3D on 20 Dec 2026, owner: "GPU doit être dans src/")
 #
 # Matrix-free condensed operators for the lumped march of dev/cutCells/run3D.jl
 # (ENV FLEXOPT_MATRIX_FREE=1), so that the 3-D volume operator (A, L, R and their copies:
@@ -16,7 +17,8 @@
 # * Predictors: lumped centre blocks and near27 (sparse, 27 points per row), built from the
 #   condensed rows without assembling A_r.
 using SparseArrays, LinearAlgebra, Printf
-const MF_CERJAN_VOLUME = get(ENV, "FLEXOPT_MF_CERJAN_VOLUME", "0") == "1"
+# read at run time (not at precompilation)
+mfCerjanVolume() = get(ENV, "FLEXOPT_MF_CERJAN_VOLUME", "0") == "1"
 
 struct MFStencils
     off::Vector{CartesianIndex{3}}     # space offsets of the stencil
@@ -265,7 +267,7 @@ function LinearAlgebra.mul!(y::AbstractVector, M::MFLr, x::AbstractVector, α::N
     # 18 Dec 2026: the assembled 3-D volume operator carries no Cerjan weight on its past-level
     # columns (measured with FLEXOPT_MF_CHECK: only the cut rows are weighted, in run3D.jl), so
     # the uncut rows read the unweighted field unless FLEXOPT_MF_CERJAN_VOLUME=1
-    _mfStencilProduct!(y, op, MF_CERJAN_VOLUME ? op.kw : x, L, op.T - 1, α, β)
+    _mfStencilProduct!(y, op, mfCerjanVolume() ? op.kw : x, L, op.T - 1, α, β)
     _mfIrregular!(y, op, op.SL, op.kw, α, β)
 end
 LinearAlgebra.mul!(y::AbstractVector, M::Union{MFAr,MFLr}, x::AbstractVector) = mul!(y, M, x, true, false)
