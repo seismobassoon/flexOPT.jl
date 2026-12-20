@@ -290,13 +290,12 @@ function fig_cost()
     splitRows = readcsv(joinpath(@__DIR__, "table_cost_split.csv"))
     fig = Figure(size=(W2, 0.48W2))
     groups = [("SPECFEM2D (NGLL 5)", "lu", colorant"#000000", :rect, "SPECFEM2D (1 core)"),
-              ("flexOPT OPT3 cut-cell", "lu", SCHEME_STYLE["OPT3"].color, :circle, "OPT3, LU march"),
-              ("flexOPT OPT5 cut-cell", "lu", SCHEME_STYLE["OPT5"].color, :circle, "OPT5, LU march"),
-              ("flexOPT OPT3 cut-cell", "lumped", SCHEME_STYLE["OPT3"].color, :utriangle, "OPT3, lumped explicit"),
-              ("flexOPT OPT5 cut-cell", "lumped", SCHEME_STYLE["OPT5"].color, :utriangle, "OPT5, lumped explicit"),
+              # 20 Dec 2026: implicit LU march no longer shown (no longer used; see Table 7 history)
+              ("flexOPT OPT3 cut-cell", "lumped", SCHEME_STYLE["OPT3"].color, :utriangle, "OPT3, explicit, 8 threads"),
+              ("flexOPT OPT5 cut-cell", "lumped", SCHEME_STYLE["OPT5"].color, :utriangle, "OPT5, explicit, 8 threads"),
               # 20 Dec 2026: same lumped march on the GPU of the laptop (Metal, Float32)
-              ("flexOPT OPT3 cut-cell", "gpu", SCHEME_STYLE["OPT3"].color, :diamond, "OPT3, lumped explicit, GPU"),
-              ("flexOPT OPT5 cut-cell", "gpu", SCHEME_STYLE["OPT5"].color, :diamond, "OPT5, lumped explicit, GPU")]
+              ("flexOPT OPT3 cut-cell", "gpu", SCHEME_STYLE["OPT3"].color, :diamond, "OPT3, explicit, GPU"),
+              ("flexOPT OPT5 cut-cell", "gpu", SCHEME_STYLE["OPT5"].color, :diamond, "OPT5, explicit, GPU")]
     # lumped = predictor-corrector with k >= 2 corrections; k = 1 (16 Dec runs) is stable but not converged: not plotted
     marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ?
         (r.march == "lumped1" ? "k1" : endswith(r.march, "-gpu") ? "gpu" : "lumped") : "lu")
