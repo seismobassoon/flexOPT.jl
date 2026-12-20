@@ -190,6 +190,116 @@ function near27Predictor(A::SparseMatrixCSC, NF::Int, NP::Int, points::Vector{In
     return P27, predictorBlocks(A, NF, NP, trues(NP))
 end
 
+"""
+    near27Variant(op, variant, solid, centreBlocks, vrows) -> (P27, D, centre)
+
+20 Dec 2026 (Nobu): near27 predictor of the ghost-reduced operator with the rows near Γ simplified (the complete
+operator stays in the corrector). Near Γ = rows that read a non-material point. Variants for these rows:
+(a) the entries at void points dropped (no extension, no transposed void rows); (b) as (a), then each row rescaled,
+per field, to the row sums of the complete reduced row (transposed void rows included); (c) negative extension
+weights set to 0 and each extension row rescaled to keep its sums, transposed void rows with the same extension;
+(d) the uncut interior stencil of the node, restricted to the material points. Other rows: near27 as usual.
+P27: entries moved to the nearest of the 27 points; D: diagonal blocks of the variant rows; centre: their row sums.
+"""
+function near27Variant(op, variant::String, solid, centreBlocks, vrows)
+    NP, NF = op.NP, op.NF; Ns = length(op.pts)
+    LI = LinearIndices(op.shape); CI = CartesianIndices(op.shape)
+    reduced = zeros(Int, NP); reduced[op.pts] .= 1:Ns
+    isSolidPt(p) = solid[CI[p]]
+    E = op.E
+    if variant == "c"
+        I_, J_, V_ = findnz(E)
+        grp = Dict{Tuple{Int,Int},Tuple{Float64,Float64}}()      # (row, field) -> (sum, positive sum)
+        for n in eachindex(I_)
+            key = (I_[n], (J_[n] - 1) ÷ Ns + 1); s0, sp = get(grp, key, (0.0, 0.0))
+            grp[key] = (s0 + V_[n], sp + max(V_[n], 0.0))
+        end
+        for n in eachindex(I_)
+            s0, sp = grp[(I_[n], (J_[n] - 1) ÷ Ns + 1)]
+            V_[n] = V_[n] > 0 && sp > 0 ? V_[n] * s0 / sp : 0.0
+        end
+        E = dropzeros!(sparse(I_, J_, V_, size(op.E)...))
+    end
+    Et = sparse(transpose(E))
+    irrIndex = Dict(r => j for (j, r) in enumerate(op.irrRows))
+    ijk = [CI[p] for p in op.pts]; pos = Dict(ijk[k] => k for k in 1:Ns)
+    # transposed void rows: only (c) keeps them, with the clipped extension
+    Gc = nothing
+    if variant == "c" && size(op.gT, 2) > 0
+        gI, gJ, gV = Int[], Int[], Float64[]
+        for (j, vrow) in enumerate(vrows)            # vrow: point-major full row of void row j (as mfBuild)
+            Gp = (vrow - 1) ÷ NF + 1; ev = (vrow - 1) % NF + 1
+            for kk in nzrange(Et, Gp + (ev - 1) * NP)
+                c = rowvals(Et)[kk]; k = (c - 1) % Ns + 1; f = (c - 1) ÷ Ns + 1
+                push!(gI, (k - 1) * NF + f); push!(gJ, j); push!(gV, nonzeros(Et)[kk])
+            end
+        end
+        gTc = sparse(gI, gJ, gV, Ns * NF, size(op.gT, 2))
+        Gc = gTc * (sparse(transpose(op.gA)) * E)
+        GcT[] = sparse(transpose(Gc))
+        @printf("  variant c: %d void rows, G nnz %d\n", length(vrows), nnz(Gc))
+    end
+    blocksFull = similar(centreBlocks); for k in 1:Ns; blocksFull[:, :, k] .= inv(centreBlocks[:, :, k]); end
+    I_, J_, V_ = Int[], Int[], Float64[]
+    D = zeros(NF, NF, Ns); C = zeros(NF, NF, Ns); nNear = 0
+    rowEntries = Tuple{Int,Float64}[]                 # (full column, value)
+    acc = Dict{Int,Float64}()
+    for k in 1:Ns, e in 1:NF
+        empty!(rowEntries); empty!(acc)
+        G = ijk[k]; l = op.level[k]
+        stencilRow!() = for (q, o) in enumerate(op.cioff)
+            J = G + o; checkbounds(Bool, LI, J) || continue
+            for f in 1:NF; v = op.st.A[e, f, q, l]; v != 0 && push!(rowEntries, (LI[J] + (f - 1) * NP, v)); end
+        end
+        if op.irregular[k] && variant != "d"
+            j = irrIndex[(k - 1) * NF + e]
+            for kk in nzrange(op.SA, j); push!(rowEntries, (rowvals(op.SA)[kk], nonzeros(op.SA)[kk])); end
+        else
+            stencilRow!()
+        end
+        near = any(t -> !isSolidPt((t[1] - 1) % NP + 1), rowEntries) || op.irregular[k]
+        near && e == 1 && (nNear += 1)
+        add!(kk, f, v) = (col = kk + Ns * (f - 1); acc[col] = get(acc, col, 0.0) + v)
+        if !near || variant == "c"
+            for (c, v) in rowEntries, kk in nzrange(Et, c)
+                cc = rowvals(Et)[kk]; add!((cc - 1) % Ns + 1, (cc - 1) ÷ Ns + 1, v * nonzeros(Et)[kk])
+            end
+            if Gc !== nothing
+                r = (k - 1) * NF + e
+                for kk in nzrange(GcT[], r); cc = rowvals(GcT[])[kk]; add!((cc - 1) % Ns + 1, (cc - 1) ÷ Ns + 1, nonzeros(GcT[])[kk]); end
+            end
+        else                                          # (a), (b), (d): material points only
+            for (c, v) in rowEntries
+                p = (c - 1) % NP + 1; f = (c - 1) ÷ NP + 1
+                isSolidPt(p) && reduced[p] > 0 && add!(reduced[p], f, v)
+            end
+            if variant == "b"                        # rescale per field to the complete row sums
+                sums = zeros(NF); for (col, v) in acc; sums[(col - 1) ÷ Ns + 1] += v; end
+                for (col, v) in acc
+                    f = (col - 1) ÷ Ns + 1
+                    fac = abs(sums[f]) > 1e-14 * maximum(abs, sums) ? blocksFull[e, f, k] / sums[f] : 1.0
+                    (0.2 <= fac <= 5) && (acc[col] = v * fac)      # no rescaling where the sum nearly vanishes or flips
+                end
+            end
+        end
+        row = (k - 1) * NF + e
+        for (col, v) in acc
+            kk = (col - 1) % Ns + 1; f = (col - 1) ÷ Ns + 1
+            C[e, f, k] += v; kk == k && (D[e, f, k] += v)
+            o = CartesianIndex(clamp.(Tuple(ijk[kk] - G), -1, 1))
+            t = get(pos, G + o, k)
+            push!(I_, row); push!(J_, t + Ns * (f - 1)); push!(V_, v)
+        end
+    end
+    inv3!(B) = (for k in axes(B, 3); B[:, :, k] .= inv(B[:, :, k]); end; B)
+    worst = maximum(cond(C[:, :, k]) for k in 1:Ns)
+    @printf("  near27 variant (%s): %d rows near Γ of %d, worst lumped block condition %.2e\n", variant, nNear, Ns, worst)
+    P27 = sparse(I_, J_, V_, Ns * NF, Ns * NF)
+    P27, (npoints=Ns, nfield=NF, inverse_blocks=inv3!(D), worstCondition=NaN),
+        (npoints=Ns, nfield=NF, inverse_blocks=inv3!(C), worstCondition=worst)
+end
+const GcT = Ref{Any}(nothing)
+
 "Q r ≈ P27⁻¹ r: centre (lumped) guess, then `sweeps` block-Jacobi sweeps with the true diagonal blocks."
 function applyNear27!(y, r, centre, P27op, D, sweeps, tmp, res)
     flexOPT.applyLumpedFuturePredictor!(y, centre, r)
@@ -496,6 +606,42 @@ function run3D(case)
                 mfD27 = (npoints=Ns_, nfield=NF, inverse_blocks=Draw, worstCondition=NaN)
                 @printf("  near27 with the transposed void rows: G nnz %d\n", nnz(Gv))
             end
+        end
+        # 20 Dec 2026 (Nobu): near27 truncated near the cut cells (it is only the predictor; one that converges fast is wanted).
+        # FLEXOPT_P27_TRUNC = r (in Δx): rows of nodes with |φ| < r Δx keep only their own 3×3 block ("diag", the true
+        # diagonal block, transposed void rows included with FLEXOPT_P27_GHOST=1) or all their entries lumped to the node
+        # ("lump", FLEXOPT_P27_TRUNC_MODE=lump); the other rows keep the 27-point redistribution.
+        if MF3D && PREDICTOR3D == "near27" && get(ENV, "FLEXOPT_P27_TRUNC", "") != ""
+            rT = parse(Float64, ENV["FLEXOPT_P27_TRUNC"]); modeT = get(ENV, "FLEXOPT_P27_TRUNC_MODE", "diag")
+            Ns_ = length(solidPtsMF); CIt = CartesianIndices(Nwhole)
+            band = [abs(φ(g.xw[CIt[p][1]], g.yw[CIt[p][2]], g.zw[CIt[p][3]])) < rT * dx for p in solidPtsMF]
+            It, Jt, Vt = findnz(mfP27)
+            for n in eachindex(It)
+                pr = (It[n] - 1) ÷ NF + 1
+                band[pr] || continue
+                q = (Jt[n] - 1) % Ns_ + 1; f = (Jt[n] - 1) ÷ Ns_ + 1
+                q == pr && continue
+                modeT == "lump" ? (Jt[n] = pr + Ns_ * (f - 1)) : (Vt[n] = 0.0)
+            end
+            mfP27 = dropzeros!(sparse(It, Jt, Vt, size(mfP27)...))
+            if modeT == "lump"     # the Jacobi sweeps of the band rows use their lumped blocks
+                Draw = similar(mfD27.inverse_blocks)
+                for k in 1:Ns_; Draw[:, :, k] .= inv(mfD27.inverse_blocks[:, :, k]); end
+                rvP, nzP = rowvals(mfP27), nonzeros(mfP27)
+                L = zeros(NF, NF, Ns_)
+                for c in 1:size(mfP27, 2), kk in nzrange(mfP27, c)
+                    r = rvP[kk]; pr = (r - 1) ÷ NF + 1
+                    band[pr] && (L[(r - 1) % NF + 1, (c - 1) ÷ Ns_ + 1, pr] += nzP[kk])
+                end
+                for k in 1:Ns_; band[k] && (Draw[:, :, k] .= L[:, :, k]); Draw[:, :, k] .= inv(Draw[:, :, k]); end
+                mfD27 = (npoints=Ns_, nfield=NF, inverse_blocks=Draw, worstCondition=NaN)
+            end
+            @printf("  near27 truncated (%s) within %.1f Δx of Γ: %d of %d rows\n", modeT, rT, count(band), Ns_)
+        end
+        if MF3D && PREDICTOR3D == "near27" && get(ENV, "FLEXOPT_P27_VARIANT", "") != ""
+            vrowsV = ghostVoid === nothing ? Int[] : [(LinearIndices(Nwhole)[G] - 1) * NF + e for G in ghostVoid for e in 1:NF
+                if haskey(rowsRaw.A, (LinearIndices(Nwhole)[G] - 1) * NF + e)]
+            mfP27, mfD27, mfCentre = near27Variant(mfOp, ENV["FLEXOPT_P27_VARIANT"], solid, mfCentre.inverse_blocks, vrowsV)
         end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
         flush(stdout)

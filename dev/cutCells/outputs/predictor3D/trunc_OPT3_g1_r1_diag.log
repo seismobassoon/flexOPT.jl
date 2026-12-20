@@ -1,0 +1,91 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 60.570084 seconds (366.26 M allocations: 14.133 GiB, 8.63% gc time, 16.32% compilation time)
+  threads: Julia 2, BLAS 1
+
+== 3-D OPT3: hill3D (θ = 0.0°, φ = 30.0°)  [--small]
+  model (21, 21, 31), whole (33, 33, 37) (0.04 M nodes, 0.12 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 2234963 of 4550039 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 2234963 entries, 1335 void rows nodes, 8.7 s
+  geometry 20 s: 2636 cut nodes (1301 solid), 0 void merged, 0 extended, 6644 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 2636 nodes ...
+  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_b9be5dc3.jld2
+  cut-cell rows 1 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 37 z levels -> 3 distinct rows (11.0 s)
+  ghosts (transposed test): 4005 void rows, 0 without a cut row (empty), gT nnz 1061136
+  matrix-free operator: 32314 material nodes, 1301 irregular (cut / aggregated), 4680 near the grid edges
+  near27 with the transposed void rows: G nnz 15347493
+  near27 truncated (diag) within 1.0 Δx of Γ: 1089 of 32314 rows
+  matrix-free set-up 47.0 s, live 11.4 GB, max RSS 3.8 GB
+  near27 predictor (matrix-free set-up): nnz 74 per row, 2 Jacobi sweeps
+  rho(I-QA) it 50: 1.3714
+  rho(I-QA) it 100: 1.3829
+  rho(I-QA) it 150: 1.3869
+  rho(I-QA) it 200: 1.3880
+  rho(I-QA) it 250: 1.3883
+  rho(I-QA) it 300: 1.3884
+  rho(I-QA) = 1.3884; dominant mode max at φ = -21.87 Δx, 63 % of its energy within 3 Δx of Γ
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_f8b5757b.jld2 does not exist. Producing it now...
+┌ Warning: stopping: blow-up
+│   nstep = 184
+│   amp = 1.215047742990079e8
+└ @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:796
+ERROR: LoadError: propagation stopped early (blow-up) for hill3D
+Stacktrace:
+  [1] error(s::String)
+    @ Base ./error.jl:44
+  [2] run3D(case::String)
+    @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:810
+  [3] #86
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:858 [inlined]
+  [4] produce_or_load(f::var"#86#87"{String}, config::Dict{String, Any}, path::String; suffix::String, prefix::String, tag::Bool, gitpath::String, loadfile::Bool, storepatch::Bool, force::Bool, verbose::Bool, wsave_kwargs::@NamedTuple{}, wload_kwargs::@NamedTuple{}, filename::flexOPT.commonBatchs.var"#myProduceOrLoad##0#myProduceOrLoad##1"{String, Dict{String, Any}}, kwargs::@Kwargs{})
+    @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:108
+  [5] produce_or_load
+    @ ~/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:65 [inlined]
+  [6] myProduceOrLoad(functionName::var"#86#87"{String}, paramDict::Dict{String, Any}, directoryName::String, prefixName::String)
+    @ flexOPT.commonBatchs ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/batchFiles/batchDrWatson.jl:52
+  [7] top-level scope
+    @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:858
+  [8] include(mod::Module, _path::String)
+    @ Base ./Base.jl:306
+  [9] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:317
+ [10] _start()
+    @ Base ./client.jl:550
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:854
+  condensed system (matrix-free): 32314 material nodes, worst block condition 2.89e+00
+  sponge: none, 0 condensed padding nodes
+  step   120 / 2400  t = 3.00 s  max|u| 4.06e-04  solver it 2 res 3.2e-01  (12 s, ETA 234 s)
