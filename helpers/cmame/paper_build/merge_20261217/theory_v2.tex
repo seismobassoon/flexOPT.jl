@@ -464,6 +464,14 @@ where the terms with $\mathbf{l}-\mathbf{m}\notin\mathbb{Z}^N_{\ge0}$ vanish, an
 \end{equation}
 Because the integrands are polynomials times $W_{\pmb{\nu}}$ or $\nabla_{\mathcal{S}}W_{\pmb{\nu}}$, these integrals are computed exactly (equation~\ref{eq2:generalKernelIntegral} below).
 The integration domain is $\Omega$ itself: where the support of $W_{\pmb{\nu}}$ is cut by the boundary $\partial\Omega$ (a free surface or a domain edge), equation~\ref{eq:momentIntegrals} is restricted to the part of the support inside $\Omega$, and the natural boundary condition is satisfied without any additional boundary operator.
+The same construction gives the interface terms that a cut row leaves out. Integrating by parts the flux term of a cut row over the part $\Omega_h$ of the support of $W_{\pmb{\nu}}$ bounded by the discrete interface $\Gamma_h$ (the zero set of the level set, linear on each simplex of the cell):
+\begin{equation}
+  \int_{\Omega_h} \nabla_{\mathcal{S}} W_{\pmb{\nu}}\cdot\mathbf{F}\,\mathrm{d}V
+  = -\int_{\Omega_h} W_{\pmb{\nu}}\,\nabla_{\mathcal{S}}\cdot\mathbf{F}\,\mathrm{d}V
+  + \oint_{\Gamma_h} W_{\pmb{\nu}}\,\mathbf{F}\cdot\mathbf{n}\,\mathrm{d}\Gamma ,
+  \label{eq:cutIBP}
+\end{equation}
+shows that the row imposes $\mathbf{F}\cdot\mathbf{n}=0$ on $\Gamma_h$: correct at a free surface, wrong at a welded or coupled interface. The missing term has a polynomial integrand in each cell, and it is the same contraction as the row (equation~\ref{eq:OPTcontraction} below) with $W_{\pmb{\nu}}$ in place of $\nabla_{\mathcal{S}}W_{\pmb{\nu}}$ and with \emph{boundary moments}, integrals over $\Gamma_h\cap\kappa$ of the same polynomials times $W_{\pmb{\nu}}\,\mathbf{n}$, in place of the volume moments (equation~\ref{eq:momentIntegrals}). Taken on the same $\Gamma_h$ as the volume moments, they cancel the boundary term exactly, cell by cell. Each side of an interface then keeps its own field, materials and cut rows, and the two sides are joined by the terms of the symmetric Nitsche method~\cite{Hansbo_2002} (average of the flux, jump of the field and a penalty), all written with these boundary moments: for a field that is continuous with a continuous flux and represented exactly by the reconstruction, every row reduces to the strong-form row whatever the penalty.
 Essential conditions are imposed by removing the corresponding test functions ($W_{\pmb{\nu}}=0$ on $\Gamma_{\mathrm{D}}$) and prescribing the nodal values.
 
 We write the resulting system in matrix form as:
