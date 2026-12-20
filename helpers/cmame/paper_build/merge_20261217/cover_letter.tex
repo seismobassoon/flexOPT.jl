@@ -1,16 +1,39 @@
-% Cover letter for CMAME (draft v1, Claude, 20 Dec 2026, to be revised by the authors)
-% [ ... ] = to fill or check against the journal's Guide for Authors
-\documentclass[11pt,a4paper]{letter}
+% Cover letter for CMAME (v2, 20 Dec 2026: IPGP / Université Paris Cité / IUF header and signature block from N. Fuji)
+\documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=2.3cm]{geometry}
-\usepackage{hyperref}
-\signature{Nobuaki Fuji, on behalf of both authors}
-\address{Nobuaki Fuji\\Université Paris Cité, Institut de physique du globe de Paris, CNRS\\F-75005 Paris, France\\\href{mailto:nobuaki@ipgp.fr}{nobuaki@ipgp.fr}}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[top=1.2cm,bottom=2.2cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage{graphicx,xcolor}\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\definecolor{sig}{gray}{0.45}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
 \begin{document}
-\begin{letter}{The Editors\\Computer Methods in Applied Mechanics and Engineering}
-\opening{Dear Editors,}
+\noindent\includegraphics[width=0.72\textwidth]{letter/header_crop.png}
+
+\vspace{0.4cm}
+\noindent\begin{minipage}[t]{0.58\textwidth}
+The Editors\\
+\emph{Computer Methods in Applied Mechanics and Engineering}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.36\textwidth}\raggedright\small\color{sig}
+\textbf{Nobuaki Fuji}$^{1,2}$\\
+$^1$Institut de physique du globe de Paris, Université Paris Cité\\
+$^2$Institut universitaire de France\\
+Maître de conférences (HDR)\\
+Laboratoire de sismologie\\
++33 (0)1 83 95 75 78\\
++33 (0)6 67 29 61 09\\
+\href{mailto:nobuaki@ipgp.fr}{\color{sig}nobuaki@ipgp.fr}
+\end{minipage}
+
+\hfill Paris, 21 December 2026
+
+Dear Editors,
+
 
 We submit the manuscript \emph{``Optimally accurate operators for partial differential equations''} by Nobuaki Fuji and Thibault Duretz for consideration as a research article in \emph{Computer Methods in Applied Mechanics and Engineering}.
 
@@ -23,12 +46,15 @@ Optimally accurate operators, introduced by Geller and Takeuchi for seismic wave
 \end{itemize}
 We believe the work fits the scope of the journal: it gives a general construction of a class of discretisations, an analysis of their errors, and a reproducible implementation (the open-source Julia package flexOPT.jl, \url{https://github.com/seismobassoon/flexOPT.jl}) for problems of applied mechanics, from seismology to geodynamics.
 
-\textbf{On the length.} The manuscript is long: 78 pages in the preprint layout (about 48 pages in the journal layout), 17 figures and 9 tables. We considered splitting it and concluded that the parts are inseparable. The theory (Sections 2--3) makes claims, namely any equation, any dimension, heterogeneous coefficients and exact recovery of the known operators, that only the systematic validation of Section~4 supports; the validation in turn uses operators that only the general derivation can produce, in particular the mixed test functions and the cut-cell rows. A theory paper without the tests, or a numerical paper relying on an unpublished derivation, would each be incomplete. The paper is organised so that it can be read selectively: the method and the test functions (Sections 2--3) stand on their own, Section~4 is a sequence of self-contained benchmarks of increasing complexity, and the correspondence with the implementation is given in an appendix. Should the editors or reviewers prefer, we are ready to move part of the benchmarks of Section~4 to supplementary material.
+\textbf{On the length.} The manuscript is long: 82 pages in the preprint layout (about 50 pages in the journal layout), 17 figures and 10 tables. We considered splitting it and concluded that the parts are inseparable. The theory (Sections 2--3) makes claims, namely any equation, any dimension, heterogeneous coefficients and exact recovery of the known operators, that only the systematic validation of Section~4 supports; the validation in turn uses operators that only the general derivation can produce, in particular the mixed test functions and the cut-cell rows. A theory paper without the tests, or a numerical paper relying on an unpublished derivation, would each be incomplete. The paper is organised so that it can be read selectively: the method and the test functions (Sections 2--3) stand on their own, Section~4 is a sequence of self-contained benchmarks of increasing complexity, and the correspondence with the implementation is given in an appendix. Should the editors or reviewers prefer, we are ready to move part of the benchmarks of Section~4 to supplementary material.
 
 The manuscript has not been published and is not under consideration elsewhere. Both authors have approved the submission and declare no competing interests. [Declaration of the use of generative AI tools: to state as required by the journal.] flexOPT.jl and the scripts that produce every figure and table are available at \url{https://github.com/seismobassoon/flexOPT.jl}, and the version used for the manuscript is archived on Zenodo, \url{https://doi.org/10.5281/zenodo.25457076}.
 
 [Suggested reviewers, if requested: name, affiliation, e-mail, field (three to five).]
 
-\closing{Yours sincerely,}
-\end{letter}
+
+Yours sincerely,
+
+\vspace{0.8cm}
+Nobuaki Fuji, on behalf of both authors
 \end{document}
