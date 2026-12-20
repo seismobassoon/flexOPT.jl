@@ -1,0 +1,58 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+ 37.855163 seconds (115.50 M allocations: 5.374 GiB, 1.75% gc time, 90.67% compilation time: <1% of which was recompilation)
+scheme2D.maxDegree = 9
+scheme2D.pointsShape = (3, 3, 3)
+  grid 241 × 170, Δx = 500.0 m, Δt = 0.025 s
+  416 cut nodes (252 solid), 164 void nodes merged, 253 extended, 1630 pinned
+selfCheck = (A = 5.267260675818427e-16, L = 6.356005368637525e-16, R = 4.029886824779279e-15)
+  cut-cell rows: 0.7 s
+  condensed lumped march: 38923 material nodes of 40970, worst block condition 1.01e+00, 2 corrections, setup 0.2 s
+  device warm-up (compilation) 2.1 s
+  device march (metal, Float32): 1.84 s, device set-up 0.3 s (+ initialisation 21.7 s)
+  propagation: 30.4 s
+  device march: 1.84 s (set-up 0.5 s, initialisation 21.7 s, not counted in the march)
+(case = "hill", scheme = "OPT3", cfl = 0.3, geometry = "cut", march = "lumped", corrections = 2, predictor = "centre", dx = 500.0, dt = 0.025, steps = 360, nx = 241, nz = 170, dof = 81940, julia_threads = 8, blas_threads = 8, backend = "CPU", cpu = "Apple M1 Max", ncpu = 8, load_s = 0.9129087924957275, definitions_s = 91.015772791, recipe_uncached_s = NaN, run_s = 52.600379458, rows_s = 0.724541125, march_s = 1.839394375, setup_s = 50.036443958, device = "metal", device_setup_s = 0.485717458, device_init_s = 21.69118875, maxrss_GB = 4.2064208984375, date = "2026-12-20T04:49:38.875")
+  grid 241 × 170, Δx = 500.0 m, Δt = 0.05 s
+  416 cut nodes (252 solid), 164 void nodes merged, 253 extended, 1630 pinned
+selfCheck = (A = 4.921584905628597e-16, L = 9.478607966395822e-16, R = 4.029886824779279e-15)
+  cut-cell rows: 0.4 s
+  condensed lumped march: 38923 material nodes of 40970, worst block condition 1.03e+00, 2 corrections, setup 0.2 s
+  device warm-up (compilation) 0.0 s
+  device march (metal, Float32): 0.99 s, device set-up 0.1 s (+ initialisation 0.0 s)
+  propagation: 1.4 s
+  device march: 0.99 s (set-up 0.3 s, initialisation 0.0 s, not counted in the march)
+(case = "hill", scheme = "OPT3", cfl = 0.6, geometry = "cut", march = "lumped", corrections = 2, predictor = "centre", dx = 500.0, dt = 0.05, steps = 180, nx = 241, nz = 170, dof = 81940, julia_threads = 8, blas_threads = 8, backend = "CPU", cpu = "Apple M1 Max", ncpu = 8, load_s = 0.9129087924957275, definitions_s = 91.015772791, recipe_uncached_s = NaN, run_s = 3.665349208, rows_s = 0.391751792, march_s = 0.985197916, setup_s = 2.2883994999999997, device = "metal", device_setup_s = 0.327489083, device_init_s = 0.009537667, maxrss_GB = 4.31988525390625, date = "2026-12-20T04:49:44.361")
+  grid 241 × 170, Δx = 500.0 m, Δt = 0.075 s
+  416 cut nodes (252 solid), 164 void nodes merged, 253 extended, 1630 pinned
+selfCheck = (A = 4.600652319838327e-16, L = 1.4787811028051743e-15, R = 4.029886824779279e-15)
+  cut-cell rows: 0.2 s
+  condensed lumped march: 38923 material nodes of 40970, worst block condition 1.07e+00, 2 corrections, setup 0.3 s
+  device warm-up (compilation) 0.0 s
+  device march (metal, Float32): 0.70 s, device set-up 0.1 s (+ initialisation 0.0 s)
+  propagation: 1.1 s
+  device march: 0.7 s (set-up 0.4 s, initialisation 0.0 s, not counted in the march)
+(case = "hill", scheme = "OPT3", cfl = 0.9, geometry = "cut", march = "lumped", corrections = 2, predictor = "centre", dx = 500.0, dt = 0.075, steps = 120, nx = 241, nz = 170, dof = 81940, julia_threads = 8, blas_threads = 8, backend = "CPU", cpu = "Apple M1 Max", ncpu = 8, load_s = 0.9129087924957275, definitions_s = 91.015772791, recipe_uncached_s = NaN, run_s = 3.3033405, rows_s = 0.239180333, march_s = 0.703899542, setup_s = 2.3602606249999996, device = "metal", device_setup_s = 0.351158542, device_init_s = 0.006019792, maxrss_GB = 4.4248046875, date = "2026-12-20T04:49:47.857")

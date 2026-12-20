@@ -293,10 +293,13 @@ function fig_cost()
               ("flexOPT OPT3 cut-cell", "lu", SCHEME_STYLE["OPT3"].color, :circle, "OPT3, LU march"),
               ("flexOPT OPT5 cut-cell", "lu", SCHEME_STYLE["OPT5"].color, :circle, "OPT5, LU march"),
               ("flexOPT OPT3 cut-cell", "lumped", SCHEME_STYLE["OPT3"].color, :utriangle, "OPT3, lumped explicit"),
-              ("flexOPT OPT5 cut-cell", "lumped", SCHEME_STYLE["OPT5"].color, :utriangle, "OPT5, lumped explicit")]
+              ("flexOPT OPT5 cut-cell", "lumped", SCHEME_STYLE["OPT5"].color, :utriangle, "OPT5, lumped explicit"),
+              # 20 Dec 2026: same lumped march on the GPU of the laptop (Metal, Float32)
+              ("flexOPT OPT3 cut-cell", "gpu", SCHEME_STYLE["OPT3"].color, :diamond, "OPT3, lumped explicit, GPU"),
+              ("flexOPT OPT5 cut-cell", "gpu", SCHEME_STYLE["OPT5"].color, :diamond, "OPT5, lumped explicit, GPU")]
     # lumped = predictor-corrector with k >= 2 corrections; k = 1 (16 Dec runs) is stable but not converged: not plotted
     marchof(r) = startswith(r.code, "SPECFEM") ? "lu" : (r.march isa String && startswith(r.march, "lumped") ?
-        (r.march == "lumped1" ? "k1" : "lumped") : "lu")
+        (r.march == "lumped1" ? "k1" : endswith(r.march, "-gpu") ? "gpu" : "lumped") : "lu")
     for (j, (xcol, xlab)) in enumerate(((:march_s, "time-marching wall time (s)"), (:total_s, "construction + march wall time (s)"),
                                        (:dof, "degrees of freedom")))
         ax = Axis(fig[1, j]; xscale=log10, yscale=log10, xlabel=xlab,
@@ -308,7 +311,7 @@ function fig_cost()
                 r.err_shallow < 1 && r.err_deep < 1, rows)   # drops runs that grew without blowing up
             isempty(rs) && continue
             # lumped: one point per Δx, the fastest stable run (largest stable CFL)
-            if march == "lumped"
+            if march in ("lumped", "gpu")
                 rs = [argmin(r -> r.march_s, filter(r -> r.h_m == h, rs)) for h in unique(r.h_m for r in rs)]
             end
             rs = sort(rs; by=r -> r.h_m)
@@ -319,7 +322,16 @@ function fig_cost()
                 for (i, r) in enumerate(rs)
                     m = filter(q -> q.case == r.case && q.code == r.code && q.march == r.march &&
                         q.resolution == r.resolution && isapprox(Float64(q.cfl), Float64(r.cfl); rtol=1e-3), splitRows)
-                    xs[i] = isempty(m) ? NaN : Float64(m[1].rows_s + m[1].assembly_s + m[1].march_s)
+                    if march == "gpu"
+                        # GPU: the construction is the same CPU code as the CPU lumped run of this grid
+                        # (taken from it: the GPU runs started a new process per grid, with JIT in it)
+                        c = filter(q -> q.case == r.case && q.code == r.code && q.march == "lumped2" &&
+                            q.resolution == r.resolution, splitRows)
+                        xs[i] = (isempty(m) || isempty(c)) ? NaN :
+                            Float64(minimum(q -> q.rows_s + q.assembly_s, c) + m[1].march_s)
+                    else
+                        xs[i] = isempty(m) ? NaN : Float64(m[1].rows_s + m[1].assembly_s + m[1].march_s)
+                    end
                 end
             end
             if startswith(code, "SPECFEM")   # march time and dof of the 1 km run are only in table_cost_split
@@ -330,16 +342,16 @@ function fig_cost()
                 end
             end
             scatterlines!(ax, xs, [(r.err_deep + r.err_shallow) / 2 for r in rs];
-                color=col, marker=mk, markersize=5, linestyle=march == "lumped" ? :dash : :solid, label=lab)
+                color=col, marker=mk, markersize=5, linestyle=march == "lumped" ? :dash : march == "gpu" ? :dot : :solid, label=lab)
         end
         ref = filter(r -> r.case == "tilt0" && r.resolution == "element 0.5 km", rows)
         isempty(ref) || vlines!(ax, [Float64(ref[1][xcol])]; color=(:black, 0.5), linestyle=:dot, linewidth=0.8)
         letter!(fig, (1, j), 'a' + j - 1)
     end
-    Legend(fig[2, 1:3], vcat([[LineElement(color=g[3], linestyle=g[2] == "lumped" ? :dash : :solid),
+    Legend(fig[2, 1:3], vcat([[LineElement(color=g[3], linestyle=g[2] == "lumped" ? :dash : g[2] == "gpu" ? :dot : :solid),
             MarkerElement(color=g[3], marker=g[4])] for g in groups],
             [[LineElement(color=(:black, 0.5), linestyle=:dot)]]),
-        vcat([g[5] for g in groups], ["SPECFEM2D 0.5 km (reference)"]); orientation=:horizontal, nbanks=2)
+        vcat([g[5] for g in groups], ["SPECFEM2D 0.5 km (reference)"]); orientation=:horizontal, nbanks=3)
     colgap!(fig.layout, 6); rowgap!(fig.layout, 2)
     savefig(fig, "fig_cost")
 end

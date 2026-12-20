@@ -42,7 +42,7 @@ rows = NamedTuple[]
 for f in sort(filter(f -> startswith(f, "flex_") && endswith(f, ".jld2"), readdir(COST)))
     tm = load(joinpath(COST, f))["timing"]
     tm.julia_threads == 8 || continue
-    mname = tm.march == "lu" ? "lu" : "$(tm.march)$(tm.corrections)"
+    mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(tm.corrections)") * (get(tm, :device, "") == "" ? "" : "-gpu")
     cfl = 6000 * tm.dt / tm.dx
     m = filter(r -> startswith(r.code, "flexOPT $(tm.scheme)") && r.case == tm.case && r.march == mname &&
                     r.h_m == tm.dx && r.threads == 8 && abs(r.cfl - cfl) < 1e-3, costRows)
@@ -50,8 +50,8 @@ for f in sort(filter(f -> startswith(f, "flex_") && endswith(f, ".jld2"), readdi
     (err[2] > 1 || err[1] > 1) && continue                      # grew without blowing up: dropped
     push!(rows, (; case=tm.case, code="flexOPT $(tm.scheme) cut-cell", march=mname, cfl, h_m=tm.dx,
         resolution=@sprintf("Δx = %d m", tm.dx), dof=tm.dof, steps=tm.steps, threads=8,
-        recipe_s=tm.definitions_s, rows_s=tm.rows_s, assembly_s=tm.setup_s, mesher_s=NaN, prepare_s=NaN,
-        construction_s=tm.definitions_s + tm.rows_s + tm.setup_s, march_s=tm.march_s,
+        recipe_s=tm.definitions_s, rows_s=tm.rows_s, assembly_s=tm.setup_s - get(tm, :device_init_s, 0.0), mesher_s=NaN, prepare_s=NaN,
+        construction_s=tm.definitions_s + tm.rows_s + tm.setup_s - get(tm, :device_init_s, 0.0), march_s=tm.march_s,
         ms_per_step=1e3 * tm.march_s / tm.steps, total_s=tm.load_s + tm.definitions_s + tm.run_s,
         err_deep=err[1], err_shallow=err[2]))
 end

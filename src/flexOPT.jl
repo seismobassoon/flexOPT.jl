@@ -104,8 +104,9 @@ module flexOPT
     # Metal, CUDA) -- Claude-authored, Dec 2026, moved from dev/matrixFree3D on 20 Dec 2026
     include("../src/numSolvers/matrixFree/mfOperator.jl")
     include("../src/numSolvers/matrixFree/mfDevice.jl")
+    include("../src/numSolvers/matrixFree/deviceLumped.jl")   # assembled condensed march on a device (any dimension)
     export MFStencils, MFOperator, MFAr, MFLr, mfPreparedStub, mfStencils, mfCerjanWeights, mfBuild,
-           mfPredictors, mfSourceMatrix, mfCondensation, mfDeviceMarch, near27Stencil
+           mfPredictors, mfSourceMatrix, mfCondensation, mfDeviceMarch, near27Stencil, deviceCondensedMarch
     export prepareNumericalOperators,timeMarchingSchemePrepared,prepareLinearSystem,evaluateLinearSystem!,evaluateLinearSystem,timeMarchingSchemeLinear,propagateLinearSystem,overlapBoundaryLinearSystem
     export prepareLumpedFuturePredictor,applyLumpedFuturePredictor!
 

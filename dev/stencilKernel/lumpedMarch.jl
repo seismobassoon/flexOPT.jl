@@ -22,6 +22,18 @@ using SparseArrays, LinearAlgebra, Printf
 # ENV FLEXOPT_DUMP_AR=<file> saves A_r for dev/numericRecipe/predictor.jl.
 const LUMPED_PREDICTOR = get(ENV, "FLEXOPT_PREDICTOR", "centre") in ("near", "near9", "near27") ? "near" : "centre"
 const LUMPED_SWEEPS = parse(Int, get(ENV, "FLEXOPT_P27_SWEEPS", "1"))
+# 20 Dec 2026 (owner: "2-D sur GPU: oui"): ENV FLEXOPT_GPU = cpu | metal | cuda -> the same march on a
+# KernelAbstractions device (flexOPT.deviceCondensedMarch, src/numSolvers/matrixFree/deviceLumped.jl),
+# FLEXOPT_GPU_FLOAT = 32 | 64 (default 32 on Metal, 64 otherwise)
+const LUMPED_GPU = get(ENV, "FLEXOPT_GPU", "")
+const LUMPED_GPU_FLOAT = get(ENV, "FLEXOPT_GPU_FLOAT", LUMPED_GPU == "metal" ? "32" : "64")
+if LUMPED_GPU == "metal"
+    @eval using Metal
+elseif LUMPED_GPU == "cuda"
+    @eval using CUDA
+end
+lumpedBackend() = LUMPED_GPU == "metal" ? Base.invokelatest(() -> Metal.MetalBackend()) :
+    LUMPED_GPU == "cuda" ? Base.invokelatest(() -> CUDA.CUDABackend()) : flexOPT.KA.CPU()
 
 "Entries of each row of A moved to the nearest of the 3^d points around its node; true diagonal blocks."
 function nearPredictor(A::SparseMatrixCSC, NF::Int, NP::Int, idx::Vector{<:Tuple})
@@ -118,6 +130,22 @@ function condensedLumpedPropagate(system, solid::AbstractArray{Bool}, aggregatio
         err < 1e-12 || error("b_fun! differs from -L u + R f (rel. $err)")
     end
 
+    if LUMPED_GPU != ""
+        FT = LUMPED_GPU_FLOAT == "32" ? Float32 : Float64
+        g = flexOPT.deviceCondensedMarch(Ar, Lr, Rr, E, P.inverse_blocks,
+            LUMPED_PREDICTOR == "near" ? (Pn=Pn, D=Dn.inverse_blocks) : nothing, sourceFull, Nt, dt;
+            NP=NP, NF=NF, Ns=Ns, T=T, output_stride=output_stride, corrections=corrections,
+            sweeps=LUMPED_SWEEPS, backend=lumpedBackend(), FT=FT)
+        verbose && @printf("  device march (%s, %s): %.2f s, device set-up %.1f s (+ initialisation %.1f s)\n",
+            LUMPED_GPU, FT, g.marchTime, g.setupTime, g.initTime)
+        hist = reshape(g.snapshots, shape..., NF, size(g.snapshots, 2))
+        maxamp = maximum(abs, g.snapshots)
+        stoppedG = !g.finite || maxamp > blowup_limit
+        stoppedG && @warn "device lumped march: blow-up" maxamp
+        return (; history=hist, times=g.times, stored_steps=g.stored_steps, dt=Float64(dt), stopped_early=stoppedG,
+            residuals=Float64[], timing=(setup_s=setup + g.setupTime, marching_wall_time_s=g.marchTime, Ar_s=NaN,
+            rhs_s=NaN, device_init_s=g.initTime), nMaterial=Ns)
+    end
     nr = Ns * NF
     ur = zeros(nr); urm1 = zeros(nr); rhs = zeros(nr); r = zeros(nr); y = zeros(nr)
     u = zeros(NP * NF)

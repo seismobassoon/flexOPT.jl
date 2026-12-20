@@ -1,0 +1,9 @@
+[04:31:36] tilt0 OPT3 dx=500 cfl=0.3,0.6,0.9
+[04:33:22] tilt0 OPT5 dx=500 cfl=0.3,0.6,0.9
+[04:35:41] tilt0 OPT3 dx=375 cfl=0.9
+[04:37:23] tilt0 OPT5 dx=375 cfl=0.9
+[04:39:45] tilt0 OPT3 dx=250 cfl=0.9
+[04:42:26] tilt0 OPT5 dx=250 cfl=0.45,0.6,0.9
+[04:47:13] hill OPT3 dx=500 cfl=0.3,0.6,0.9
+[04:49:48] hill OPT5 dx=500 cfl=0.3,0.6
+[04:53:11] queue done
