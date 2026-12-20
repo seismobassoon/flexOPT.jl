@@ -186,7 +186,10 @@ function runTiltedPlane(case)
     Dict{String,Any}("theta" => θdeg, "times" => Float64.(propagation.times), "traces" => traces,
         "selfCheck" => selfCheck, "nCut" => length(cut), "nMerged" => nMerged,
         "nExtended" => length(aggregation) - nMerged, "rowsTime" => rowsTime, "marchTime" => marchTime,
-        "deviceSetupTime" => deviceSetup, "deviceInitTime" => deviceInit)
+        "deviceSetupTime" => deviceSetup, "deviceInitTime" => deviceInit,
+        # running DFT of the whole field (FLEXOPT_DFT_FREQS, device march): (nx, nz, 2, nf)
+        (hasproperty(propagation, :freqs) && !isempty(propagation.freqs) ?
+            ("spectrum" => propagation.spectrum, "freqs" => propagation.freqs, "x" => x, "z" => z, "solid" => solid) : ())...)
 end
 
 "Cache parameters of a flexOPT topography run (unchanged keys for the tilt cases)."

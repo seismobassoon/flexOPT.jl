@@ -1,0 +1,41 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: device march in Float32: MetalBackend does not run Float64 kernels (see src/numSolvers/matrixFree/README.md: CFL <= 0.75 for OPT5 in Float32)
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 1)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 2)
+(vars, iVars) = ((ρ(x, y), λ(x, y), μ(x, y)), 3)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 1)
+(vars, iVars) = (((f(x, y, t))[1], (f(x, y, t))[2]), 2)
+ 40.601656 seconds (115.49 M allocations: 5.373 GiB, 2.49% gc time, 90.98% compilation time: <1% of which was recompilation)
+scheme2D.maxDegree = 9
+scheme2D.pointsShape = (3, 3, 3)
+  grid 241 × 170, Δx = 500.0 m, Δt = 0.05 s
+  416 cut nodes (252 solid), 164 void nodes merged, 253 extended, 1630 pinned
+selfCheck = (A = 4.921584905628597e-16, L = 9.478607966395822e-16, R = 4.029886824779279e-15)
+  cut-cell rows: 0.8 s
+  condensed lumped march: 38923 material nodes of 40970, worst block condition 1.03e+00, 2 corrections, setup 0.4 s
+  device warm-up (compilation) 2.7 s
+  device march (metal, Float32): 0.96 s, device set-up 0.5 s (+ initialisation 22.4 s)
+  running DFT at 0.3, 0.65, 1.0 Hz: rel. diff. to the DFT of the stored snapshots 1.45e-02 (stride 2)
+  propagation: 33.4 s
+  device march: 0.96 s (set-up 0.9 s, initialisation 22.4 s, not counted in the march)
+(case = "hill", scheme = "OPT3", cfl = 0.6, geometry = "cut", march = "lumped", corrections = 2, predictor = "centre", dx = 500.0, dt = 0.05, steps = 180, nx = 241, nz = 170, dof = 81940, julia_threads = 8, blas_threads = 8, backend = "CPU", cpu = "Apple M1 Max", ncpu = 8, load_s = 1.314018964767456, definitions_s = 102.833314583, recipe_uncached_s = NaN, run_s = 56.51990425, rows_s = 0.804984958, march_s = 0.96437825, setup_s = 54.750541042, device = "metal", device_setup_s = 0.850144708, device_init_s = 22.388307375, maxrss_GB = 4.3426513671875, date = "2026-12-20T11:07:25.101")
+  frequency-domain field: /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/helpers/cmame/outputs/cost/dft_OPT3_hill_dx500_lumped2_gpumetal_cfl0.6.jld2 -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/helpers/cmame/outputs/cost/dft_OPT3_hill_dx500_lumped2_gpumetal_cfl0.6.png
