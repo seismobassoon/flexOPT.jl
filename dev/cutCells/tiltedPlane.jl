@@ -159,6 +159,14 @@ function runTiltedPlane(case)
             steps, dt; sourceFull=source, output_stride=stride, corrections=TILT_K, blowup_limit=1e8)
     propagation.stopped_early && error("propagation stopped early (blow-up) for $case")
     println("  propagation: $(round(marchTime; digits=1)) s")
+    # device march (FLEXOPT_GPU, 20 Dec 2026): march time without the device initialisation and set-up
+    deviceSetup = 0.0; deviceInit = 0.0
+    if hasproperty(propagation, :timing) && hasproperty(propagation.timing, :device_init_s)
+        deviceInit = propagation.timing.device_init_s
+        deviceSetup = propagation.timing.setup_s
+        marchTime = propagation.timing.marching_wall_time_s
+        println("  device march: $(round(marchTime; digits=2)) s (set-up $(round(deviceSetup; digits=1)) s, initialisation $(round(deviceInit; digits=1)) s, not counted in the march)")
+    end
     history = propagation.history                 # (nx, nz, 2, nt)
 
     # receivers, rotated components, first return from an artificial edge
@@ -177,7 +185,8 @@ function runTiltedPlane(case)
     end
     Dict{String,Any}("theta" => θdeg, "times" => Float64.(propagation.times), "traces" => traces,
         "selfCheck" => selfCheck, "nCut" => length(cut), "nMerged" => nMerged,
-        "nExtended" => length(aggregation) - nMerged, "rowsTime" => rowsTime, "marchTime" => marchTime)
+        "nExtended" => length(aggregation) - nMerged, "rowsTime" => rowsTime, "marchTime" => marchTime,
+        "deviceSetupTime" => deviceSetup, "deviceInitTime" => deviceInit)
 end
 
 "Cache parameters of a flexOPT topography run (unchanged keys for the tilt cases)."

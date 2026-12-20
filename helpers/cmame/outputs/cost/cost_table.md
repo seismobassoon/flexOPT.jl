@@ -9,10 +9,15 @@
 | hill | flexOPT OPT3 cut-cell | lumped2 | 0.300 | Δx = 500 m | 81940 | 360 | 8 | 70.0 | 5.4 | 76.1 | 4.07 | 20.14 % | 7.30 % |
 | hill | flexOPT OPT3 cut-cell | lumped2 | 0.600 | Δx = 500 m | 81940 | 180 | 8 | 57.6 | 1.5 | 59.7 | 4.07 | 20.40 % | 7.36 % |
 | hill | flexOPT OPT3 cut-cell | lumped2 | 0.900 | Δx = 500 m | 81940 | 120 | 8 | 57.4 | 1.2 | 59.2 | 4.52 | 20.69 % | 7.69 % |
+| hill | flexOPT OPT3 cut-cell | lumped2-gpu | 0.300 | Δx = 500 m | 81940 | 360 | 8 | 120.1 | 1.8 | 144.5 | 4.21 | 20.14 % | 7.30 % |
+| hill | flexOPT OPT3 cut-cell | lumped2-gpu | 0.600 | Δx = 500 m | 81940 | 180 | 8 | 93.7 | 1.0 | 95.6 | 4.32 | 20.40 % | 7.36 % |
+| hill | flexOPT OPT3 cut-cell | lumped2-gpu | 0.900 | Δx = 500 m | 81940 | 120 | 8 | 93.6 | 0.7 | 95.2 | 4.42 | 20.69 % | 7.69 % |
 | hill | flexOPT OPT5 cut-cell | lu | 0.071 | Δx = 500 m | 81940 | 1528 | 8 | 89.3 | 81.3 | 171.3 | 7.87 | 2.37 % | 1.54 % |
 | hill | flexOPT OPT5 cut-cell | lumped1 | 0.300 | Δx = 500 m | 81940 | 360 | 8 | 88.7 | 7.4 | 96.7 | 6.62 | 28.12 % | 11.91 % |
 | hill | flexOPT OPT5 cut-cell | lumped2 | 0.300 | Δx = 500 m | 81940 | 360 | 8 | 84.5 | 8.4 | 93.6 | 6.22 | 0.67 % | 2.51 % |
 | hill | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 500 m | 81940 | 180 | 8 | 72.3 | 3.1 | 76.0 | 6.37 | 0.92 % | 2.70 % |
+| hill | flexOPT OPT5 cut-cell | lumped2-gpu | 0.300 | Δx = 500 m | 81940 | 360 | 8 | 148.4 | 3.0 | 176.5 | 6.09 | 0.67 % | 2.51 % |
+| hill | flexOPT OPT5 cut-cell | lumped2-gpu | 0.600 | Δx = 500 m | 81940 | 180 | 8 | 116.9 | 1.5 | 119.4 | 6.56 | 0.92 % | 2.70 % |
 | tilt0 | SPECFEM2D (NGLL 5) | explicit | – | element 2.0 km | 77602.0 | 1528.0 | 1 | 0.2 | 3.8 | 4.0 | – | 0.22 % | 0.12 % |
 | tilt0 | SPECFEM2D (NGLL 5) | explicit | – | element 1.0 km | NaN | NaN | 1 | – | – | 24.0 | – | 0.01 % | 0.01 % |
 | tilt0 | SPECFEM2D (NGLL 5) | explicit | – | element 0.5 km | NaN | NaN | 1 | – | – | 154.0 | – | 0.00 % | 0.00 % |
@@ -29,6 +34,11 @@
 | tilt0 | flexOPT OPT3 cut-cell | lumped2 | 0.900 | Δx = 500 m | 79048 | 120 | 8 | 60.6 | 1.0 | 62.4 | 5.21 | 21.56 % | 9.07 % |
 | tilt0 | flexOPT OPT3 cut-cell | lumped2 | 0.900 | Δx = 375 m | 140392 | 160 | 8 | 71.5 | 4.8 | 77.0 | 5.10 | 13.66 % | 4.62 % |
 | tilt0 | flexOPT OPT3 cut-cell | lumped2 | 0.900 | Δx = 250 m | 311688 | 240 | 8 | 73.9 | 9.9 | 84.5 | 8.11 | 6.26 % | 2.09 % |
+| tilt0 | flexOPT OPT3 cut-cell | lumped2-gpu | 0.300 | Δx = 500 m | 79048 | 360 | 8 | 82.0 | 1.1 | 98.7 | 4.02 | 21.00 % | 8.57 % |
+| tilt0 | flexOPT OPT3 cut-cell | lumped2-gpu | 0.600 | Δx = 500 m | 79048 | 180 | 8 | 63.9 | 0.7 | 65.2 | 4.09 | 21.26 % | 8.65 % |
+| tilt0 | flexOPT OPT3 cut-cell | lumped2-gpu | 0.900 | Δx = 500 m | 79048 | 120 | 8 | 63.7 | 0.5 | 64.8 | 4.24 | 21.56 % | 9.07 % |
+| tilt0 | flexOPT OPT3 cut-cell | lumped2-gpu | 0.900 | Δx = 375 m | 140392 | 160 | 8 | 83.4 | 0.7 | 99.6 | 5.25 | 13.66 % | 4.62 % |
+| tilt0 | flexOPT OPT3 cut-cell | lumped2-gpu | 0.900 | Δx = 250 m | 311688 | 240 | 8 | 131.8 | 2.3 | 157.5 | 7.97 | 6.26 % | 2.09 % |
 | tilt0 | flexOPT OPT5 cut-cell | lu | 0.071 | Δx = 500 m | 79048 | 1528 | 8 | 89.3 | 80.7 | 170.7 | 8.13 | 2.48 % | 0.70 % |
 | tilt0 | flexOPT OPT5 cut-cell | lu | 0.150 | Δx = 500 m | 79048 | 720 | 8 | 86.8 | 40.4 | 127.9 | 7.80 | 2.50 % | 0.70 % |
 | tilt0 | flexOPT OPT5 cut-cell | lu | 0.300 | Δx = 500 m | 79048 | 360 | 8 | 71.4 | 19.5 | 91.7 | 7.80 | 2.50 % | 0.70 % |
@@ -49,6 +59,14 @@
 | tilt0 | flexOPT OPT5 cut-cell | lumped2 | 0.450 | Δx = 250 m | 311688 | 480 | 8 | 94.3 | 32.8 | 127.8 | 16.20 | 0.32 % | 0.19 % |
 | tilt0 | flexOPT OPT5 cut-cell | lumped2 | 0.600 | Δx = 250 m | 311688 | 360 | 8 | 82.7 | 23.1 | 106.5 | 16.20 | 0.33 % | 0.19 % |
 | tilt0 | flexOPT OPT5 cut-cell | lumped2 | 0.900 | Δx = 250 m | 311688 | 240 | 8 | 82.7 | 15.7 | 99.0 | 16.20 | 0.35 % | 1536151.37 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.300 | Δx = 500 m | 79048 | 360 | 8 | 95.5 | 1.6 | 112.7 | 6.02 | 0.68 % | 0.68 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.600 | Δx = 500 m | 79048 | 180 | 8 | 77.7 | 0.8 | 79.2 | 6.87 | 0.93 % | 0.69 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.900 | Δx = 500 m | 79048 | 120 | 8 | 76.5 | 0.5 | 77.6 | 8.39 | 1.42 % | 792.95 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.600 | Δx = 375 m | 140392 | 240 | 8 | 152.3 | 2.2 | 173.5 | 7.78 | 1.38 % | 1.13 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.750 | Δx = 375 m | 140392 | 192 | 8 | 113.9 | 1.1 | 116.0 | 8.59 | 1.42 % | 1.14 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.900 | Δx = 375 m | 140392 | 160 | 8 | 120.4 | 1.8 | 139.3 | 8.33 | 1.48 % | 2493.15 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.450 | Δx = 250 m | 311688 | 480 | 8 | 159.1 | 9.7 | 191.5 | 14.89 | 0.33 % | 0.19 % |
+| tilt0 | flexOPT OPT5 cut-cell | lumped2-gpu | 0.600 | Δx = 250 m | 311688 | 360 | 8 | 135.0 | 7.0 | 142.9 | 15.39 | 0.33 % | 0.19 % |
 | tilt0 | flexOPT OPT5 cut-cell | lumped4 | 0.150 | Δx = 500 m | 79048 | 720 | 8 | 254.6 | 18.0 | 273.3 | 6.57 | 2.48 % | 0.71 % |
 | tilt0 | flexOPT OPT5 cut-cell | lumped4 | 0.300 | Δx = 500 m | 79048 | 360 | 8 | 226.5 | 7.9 | 235.1 | 6.57 | 2.48 % | 0.71 % |
 | tilt0 | flexOPT OPT5 cut-cell | lumped4 | 0.600 | Δx = 500 m | 79048 | 180 | 8 | 241.9 | 6.4 | 249.0 | 5.46 | 2.50 % | 0.70 % |

@@ -88,12 +88,13 @@ function main()
         ref = specRef(startswith(tm.case, "tilt") ? "tilt0" : tm.case, 500)
         w = Dict(k => v.tReturn for (k, v) in d["traces"])
         e = ref === nothing ? Dict("deep" => NaN, "shallow" => NaN) : lineErrors(d["times"], d["traces"], ref, w)
-        mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)") * (get(tm, :predictor, "centre") == "centre" ? "" : "-near9")
+        mname = (tm.march == "lu" ? "lu" : "$(tm.march)$(hasproperty(tm, :corrections) ? tm.corrections : 2)") * (get(tm, :predictor, "centre") == "centre" ? "" : "-near9") *
+            (get(tm, :device, "") == "" ? "" : "-gpu")   # 20 Dec 2026: march on a device (FLEXOPT_GPU)
         cfl = hasproperty(tm, :cfl) ? tm.cfl : 6000 * tm.dt / tm.dx
         push!(rows, (; code="flexOPT $(tm.scheme) $(get(tm, :geometry, "cut") == "zigzag" ? "staircase" : "cut-cell")", case=tm.case, march=mname, cfl,
             resolution="Δx = $(Int(tm.dx)) m",
             h_m=tm.dx, dof=tm.dof, steps=tm.steps, threads=tm.julia_threads,
-            prep_s=tm.definitions_s + tm.setup_s + tm.rows_s, recipe_uncached_s=tm.recipe_uncached_s,
+            prep_s=tm.definitions_s + tm.setup_s - get(tm, :device_init_s, 0.0) + tm.rows_s, recipe_uncached_s=tm.recipe_uncached_s,
             march_s=tm.march_s, total_s=tm.load_s + tm.definitions_s + tm.run_s,
             maxrss_GB=tm.maxrss_GB, err_deep=e["deep"], err_shallow=e["shallow"]))
     end

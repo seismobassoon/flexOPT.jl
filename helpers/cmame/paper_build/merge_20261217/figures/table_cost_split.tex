@@ -1,0 +1,28 @@
+% Compact version (Claude, 17 Dec 2026; construction = rows_s + assembly_s, without recipe/loading, 17 Dec evening): selected rows of helpers/cmame/paper_figures/costSplit.jl output
+% (full table: helpers/cmame/outputs/cost/cost_table.md). Needs booktabs.
+\begin{tabular}{llrrrrrrrr}
+\toprule
+ & & & & construction & \multicolumn{3}{c}{time marching} & \multicolumn{2}{c}{error (\%)} \\
+\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+method & march & grid & DOF & (s) & steps & CPU (s) & GPU (s) & deep & shallow \\
+\midrule
+\multicolumn{10}{l}{\emph{flat free surface}} \\
+SPECFEM2D & explicit & el.\ 2 km & 77\,602 & 0.2 & 1528 & 3.8 & -- & 0.22 & 0.12 \\
+SPECFEM2D & explicit & el.\ 1 km & 308\,802 & 1.7 & 3055 & 22 & -- & 0.01 & 0.01 \\
+SPECFEM2D (ref.) & explicit & el.\ 0.5 km & 1\,232\,002 & 7.3 & 6110 & 147 & -- & -- & -- \\
+OPT3 & implicit LU & 500 m & 79\,048 & 8.2 & 1528 & 27 & -- & 22.3 & 9.4 \\
+OPT3 & lumped, CFL 0.6 & 500 m & 79\,048 & 1.7 & 180 & 1.5 & 0.70 & 21.3 & 8.7 \\
+OPT5 & implicit LU & 500 m & 79\,048 & 18 & 1528 & 82 & -- & 2.5 & 0.7 \\
+OPT5 & implicit LU & 250 m & 311\,688 & 37 & 3055 & 1042 & -- & 0.38 & 0.14 \\
+OPT5 & lumped, CFL 0.6 & 500 m & 79\,048 & 10 & 180 & 3.0 & 0.80 & 0.93 & 0.69 \\
+OPT5 & lumped, CFL 0.9 & 375 m & 140\,392 & 20 & 160 & 7.2 & 1.1$^{a}$ & 1.5 & 1.2 \\
+OPT5 & lumped, CFL 0.6 & 250 m & 311\,688 & 23 & 360 & 23 & 7.0 & 0.33 & 0.19 \\
+\midrule
+\multicolumn{10}{l}{\emph{Gaussian hill}} \\
+SPECFEM2D & explicit & el.\ 2 km & 77\,602 & 1.2 & 1528 & 3.8 & -- & 0.57 & 1.54 \\
+SPECFEM2D (ref.) & explicit & el.\ 0.5 km & 1\,232\,002 & 7.5 & 6110 & 147 & -- & -- & -- \\
+OPT3 & lumped, CFL 0.6 & 500 m & 81\,940 & 2.0 & 180 & 1.5 & 0.99 & 20.4 & 7.4 \\
+OPT5 & implicit LU & 500 m & 81\,940 & 19 & 1528 & 81 & -- & 2.4 & 1.5 \\
+OPT5 & lumped, CFL 0.6 & 500 m & 81\,940 & 12 & 180 & 3.0 & 1.5 & 0.92 & 2.7 \\
+\bottomrule
+\end{tabular}

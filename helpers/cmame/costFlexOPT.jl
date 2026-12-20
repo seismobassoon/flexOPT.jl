@@ -32,7 +32,7 @@ t_definitions = @elapsed include(joinpath(flexopt_root, "dev", "cutCells", "tilt
 # (0.2/(2√2) ≈ 0.0707). Several values run one after the other in this process (the first
 # one carries the JIT); a blow-up is logged and the scan goes on (stops after 2 blow-ups).
 const CFLS = haskey(ENV, "CMAME_CFL") ? parse.(Float64, split(ENV["CMAME_CFL"], ",")) : [NaN]
-const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)" * (get(ENV, "FLEXOPT_PREDICTOR", "centre") == "centre" ? "" : "_near9s$(get(ENV, "FLEXOPT_P27_SWEEPS", "1"))")
+const MARCH_TAG = TILT_MARCH == "lu" ? "" : "_$(TILT_MARCH)$(TILT_K)" * (get(ENV, "FLEXOPT_PREDICTOR", "centre") == "centre" ? "" : "_near9s$(get(ENV, "FLEXOPT_P27_SWEEPS", "1"))") * (get(ENV, "FLEXOPT_GPU", "") == "" ? "" : "_gpu$(get(ENV, "FLEXOPT_GPU", ""))")
 
 t_recipe_uncached = NaN
 if get(ENV, "CMAME_UNCACHED_RECIPE", "0") == "1"
@@ -63,6 +63,8 @@ for cfl in CFLS
         load_s=T_LOADED - T_START, definitions_s=t_definitions, recipe_uncached_s=t_recipe_uncached,
         run_s=t_run, rows_s=result["rowsTime"], march_s=result["marchTime"],
         setup_s=t_run - result["rowsTime"] - result["marchTime"],
+        device=get(ENV, "FLEXOPT_GPU", ""), device_setup_s=get(result, "deviceSetupTime", 0.0),
+        device_init_s=get(result, "deviceInitTime", 0.0),
         maxrss_GB=Sys.maxrss() / 2^30, date=string(now()))
     println(out)
     dir = joinpath(@__DIR__, "outputs", "cost")
