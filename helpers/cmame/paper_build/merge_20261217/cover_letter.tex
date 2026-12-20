@@ -1,0 +1,34 @@
+% Cover letter for CMAME (draft v1, Claude, 20 Dec 2026, to be revised by the authors)
+% [ ... ] = to fill or check against the journal's Guide for Authors
+\documentclass[11pt,a4paper]{letter}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{hyperref}
+\signature{Nobuaki Fuji, on behalf of both authors}
+\address{Nobuaki Fuji\\Université Paris Cité, Institut de physique du globe de Paris, CNRS\\F-75005 Paris, France\\[email]}
+\begin{document}
+\begin{letter}{The Editors\\Computer Methods in Applied Mechanics and Engineering}
+\opening{Dear Editors,}
+
+We submit the manuscript \emph{``Optimally accurate operators for partial differential equations''} by Nobuaki Fuji and Thibault Duretz for consideration as a research article in \emph{Computer Methods in Applied Mechanics and Engineering}.
+
+Optimally accurate operators, introduced by Geller and Takeuchi for seismic waves, are compact and markedly more accurate than conventional discretisations, but each one has so far been derived by hand, for one equation at a time, and heterogeneous media have been treated by ad hoc averaging. The manuscript removes these limits:
+\begin{itemize}
+\item it shows that these operators form a finite-element method that is not of Galerkin type (locally supported test functions, a Taylor reconstruction of the field and of the coefficients around each node, natural boundary conditions incorporated through the outer divergence only);
+\item it turns this into an algorithm that derives the operator of any linear partial differential equation, in any dimension and with heterogeneous coefficients, and reproduces the published Geller--Takeuchi operators exactly, in rational arithmetic;
+\item it treats the test function as a design variable: the truncation error depends on it only through a few moments, so that a mixture of two hat functions with closed-form positive weights gains two orders for variable coefficients;
+\item it validates the predicted orders for the Poisson, acoustic and elastic equations, a spherically symmetric Earth, and a free surface represented by cut cells on a regular grid, against spectral-element references in raw waveforms, with costs measured against SPECFEM2D/3D, including a matrix-free GPU implementation.
+\end{itemize}
+We believe the work fits the scope of the journal: it gives a general construction of a class of discretisations, an analysis of their errors, and a reproducible implementation (the open-source Julia package flexOPT.jl [repository link]) for problems of applied mechanics, from seismology to geodynamics.
+
+\paragraph{On the length.} The manuscript is long: 78 pages in the preprint layout (about 48 pages in the journal layout), 17 figures and 9 tables. We considered splitting it and concluded that the parts are inseparable. The theory (Sections 2--3) makes claims, namely any equation, any dimension, heterogeneous coefficients and exact recovery of the known operators, that only the systematic validation of Section~4 supports; the validation in turn uses operators that only the general derivation can produce, in particular the mixed test functions and the cut-cell rows. A theory paper without the tests, or a numerical paper relying on an unpublished derivation, would each be incomplete. The paper is organised so that it can be read selectively: the method and the test functions (Sections 2--3) stand on their own, Section~4 is a sequence of self-contained benchmarks of increasing complexity, and the correspondence with the implementation is given in an appendix. Should the editors or reviewers prefer, we are ready to move part of the benchmarks of Section~4 to supplementary material.
+
+The manuscript has not been published and is not under consideration elsewhere. Both authors have approved the submission and declare no competing interests. [Declaration of the use of generative AI tools: to state as required by the journal.] [Data and code availability: flexOPT.jl and the scripts that produce every figure and table, repository link / archive DOI.]
+
+[Suggested reviewers, if requested: name, affiliation, e-mail, field (three to five).]
+
+\closing{Yours sincerely,}
+\end{letter}
+\end{document}
