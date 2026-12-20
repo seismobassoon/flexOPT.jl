@@ -16,8 +16,8 @@ authors:
     orcid: "https://orcid.org/0000-0002-0886-0510"
     affiliation: "Institut de physique du globe de Paris (IPGP), Université Paris Cité"
 license: GPL-3.0-or-later
-repository-code: "https://github.com/seismobassoon/flexOPT"
-url: "https://github.com/seismobassoon/flexOPT"
+repository-code: "https://github.com/seismobassoon/flexOPT.jl"
+url: "https://github.com/seismobassoon/flexOPT.jl"
 keywords:
   - optimally accurate operators
   - partial differential equations
