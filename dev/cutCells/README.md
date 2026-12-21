@@ -401,3 +401,6 @@ A real topography passes very close to some nodes. Default: a tolerance eps; a n
 (φ = 0, the node belongs to the solid). Option for the user: regularised least squares instead.
 Plan: prototype in dev/ (snapping of the sampled level set), scan of the distance 1e-1 … 1e-8 Δx on a plane and on the hill (ρ, long march,
 misfit) to choose eps, then src/ (levelSets.jl, ghostBoundaries.jl) after his OK on the exact change.
+Future paper (N. Fuji, 21 Dec 2026): sliding normals, i.e. a surface continuous through the cube instead of one facet per tetrahedron. In the recipe
+only the moments (and the normals used by the ghosts) change; at present the moments use the level set linear in each Kuhn tetrahedron.
+Question to settle with OPT5 at 250 m (`helpers/cmame/runPh3Dfine.sh`): does the boundary lower the order (Mizutani's remark)?
