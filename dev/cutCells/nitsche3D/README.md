@@ -1,0 +1,20 @@
+# dev/cutCells/nitsche3D — Nitsche-OPT for a welded interface in 3-D (21 Dec 2026)
+
+Asked by N. Fuji (20 Dec 2026, 21:12Z): "Nitsche-OPT n'existe pas encore en 3D → important aussi pour le futur Rawil". Time domain,
+elastic, OPT3 / OPT5, matrix-free, CPU and GPU. Nothing in `src/` is changed.
+
+* `nitsche3D.jl` — boundary blocks of the recipe (flux, value, test gradient), 3-D boundary moments on the Kuhn tetrahedra (same Γ_h as
+  the volume moments), continuation of each field across Γ, assembly of the interface rows and of the transposed rows, insertion in
+  `flexOPT.MFOperator` (cut-row slots and ghost slots: the marches of `src/numSolvers/matrixFree` run unchanged).
+* `test3D.jl` — exactness (static piecewise-linear field, continuous traction) and long marches in a small box.
+* `compareLayer.jl` — misfits of layer3D runs against SPECFEM3D (set `ph`).
+* In `run3D.jl`: `FLEXOPT_NITSCHE=1` with `layer3D` (options `FLEXOPT_NITSCHE_GAMMA` 10, `_SYM` 1, `_Q` 2, `_CONT` joint).
+
+## Result 1: the continuation decides the stability
+Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for OPT5).
+* `:own` = one-sided least squares as in the 1-D test of 20 Dec (bar1D.jl). Exact (1e-13), but the weights reach Σ|w| = 17 and the 3-level
+  scheme is **unstable in time**, even implicit, for γ = 0, 3, 10, 30 (12³ box, OPT3); centre predictor ρ(I − QA) = 2.4–27.
+* `:joint` (default) = u_s(J) = u(J) + (p_s − p_o)(J), with (p_A, p_B) fitted to the nodes of both sides under the jump conditions
+  [u] = 0, [σ·n] = 0 and [∇·σ/ρ] = 0. It is for the interface what the σ·n = 0 ghosts are for the free surface; equal materials give
+  back the standard rows. Exact (1.7e-14 near Γ) with the Nitsche terms, 3.5e-5 without them. ρ(I − QA) = 0.68 with the plain centre
+  predictor, implicit and explicit (k = 2, 4) marches of 2000 steps bounded (|u₂₀₀₀|/|u₁₀₀| = 0.99–1.07; interface at 0 and 0.37 of a cell).

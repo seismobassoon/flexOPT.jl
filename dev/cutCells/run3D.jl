@@ -100,6 +100,15 @@ include(joinpath(@__DIR__, "cutRowsDedup.jl"))
 GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
 GUESS3D in ("extrap", "pb") || error("FLEXOPT_GUESS must be extrap or pb")
 MARCH_LABEL3D = MARCH3D == "bicgstab" ? "bicgstab" : GUESS3D == "pb" ? "lumped$(CORRECTIONS3D)" : "lumpedX$(CORRECTIONS3D)"
+SPAI3D = nothing                       # set in run3D by FLEXOPT_P27_SPAI
+get(ENV, "FLEXOPT_P27_SPAI", "") != "" && include(joinpath(@__DIR__, "spaiPredictor.jl"))
+# 21 Dec 2026 (N. Fuji): FLEXOPT_NITSCHE=1 (layer3D, matrix-free): the interface is a cut interface welded by Nitsche-OPT
+# (dev/cutCells/nitsche3D), each side with its own point material, instead of averaged moduli
+const NITSCHE3D = get(ENV, "FLEXOPT_NITSCHE", "0") == "1"
+if NITSCHE3D
+    ENV["FLEXOPT_MATERIAL_POINT"] = "1"
+    include(joinpath(@__DIR__, "nitsche3D", "nitsche3D.jl"))
+end
 PREDICTOR3D == "near27" && MARCH3D == "lumped" && (MARCH_LABEL3D *= "_near27s$(P27SWEEPS3D)")
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
@@ -584,8 +593,20 @@ function run3D(case)
             stMF, levelOfMF = mfStencils(scheme3D, modelsWhole, Nwhole, stubMF)
             solidPtsMF, EMF = mfCondensation(solid, aggregation, Nwhole, NF)
             GHOST3D && (EMF = Eghost)
+            niI = nothing; cutMF = cut
+            if NITSCHE3D
+                case == "layer3D" || error("FLEXOPT_NITSCHE=1: layer3D only")
+                tNi = @elapsed begin
+                    mod3(m) = (r = m[3]; (r / GC3.rho, r * (m[1]^2 - 2m[2]^2) / GC3.rho * scale2, r * m[2]^2 / GC3.rho * scale2))
+                    niI = nitscheInterface3D(optParameters3D, scheme3D, (g.xw, g.yw, g.zw), (x, y, z) -> z + GL3.depth, p -> (p[1], p[2], -GL3.depth),
+                        solid, mod3((GC3.vp, GC3.vs, GC3.rho)), mod3((GL3.vp, GL3.vs, GL3.rho)), stubMF; planar=true)
+                    cutMF = vcat(collect(cut), nitscheMergeRows!(rowsRaw, niI))
+                end
+                @printf("  Nitsche-OPT interface rows %.1f s\n", tNi)
+            end
             wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
-            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
+            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cutMF, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
+            NITSCHE3D && (mfOp = nitscheAppendVoid(mfOp, niI))
             mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
             # 20 Dec 2026 (Nobu): near27 including the transposed void rows G = gT gAᵀ E (curved 3-D surface);
             # the src near27 keeps them only in the centre row sums. Test option, off by default (FLEXOPT_P27_GHOST=1: on; diverges on the hill).
@@ -643,6 +664,29 @@ function run3D(case)
                 if haskey(rowsRaw.A, (LinearIndices(Nwhole)[G] - 1) * NF + e)]
             mfP27, mfD27, mfCentre = near27Variant(mfOp, ENV["FLEXOPT_P27_VARIANT"], solid, mfCentre.inverse_blocks, vrowsV)
         end
+        # hybrid predictor study (dev/cutCells/spaiPredictor.jl, 21 Dec 2026): FLEXOPT_P27_SPAI="band,r" uses SPAI rows within
+        # band Δx of Γ (patch (2r+1)³) in the CPU march; FLEXOPT_DUMP_MF=<file> saves the complete condensed operator (ghosts and
+        # transposed void rows included) and the predictors, then stops. Small boxes: the operator is assembled.
+        if MF3D && (get(ENV, "FLEXOPT_DUMP_MF", "") != "" || get(ENV, "FLEXOPT_P27_SPAI", "") != "")
+            Ns_ = length(solidPtsMF); Et_ = sparse(transpose(EMF)); Id = Int[]; Jd = Int[]; Vd = Float64[]
+            irrIndex = Dict(r => j for (j, r) in enumerate(mfOp.irrRows))
+            for k in 1:Ns_, e in 1:NF
+                flexOPT.mfEachCondensed(mfOp, Et_, Ns_, k, e, irrIndex, (kc, f, v) -> (push!(Id, (k - 1) * NF + e); push!(Jd, kc + (f - 1) * Ns_); push!(Vd, v)))
+            end
+            Ad = sparse(Id, Jd, Vd, Ns_ * NF, Ns_ * NF)
+            size(mfOp.gT, 2) > 0 && (Ad += mfOp.gT * (sparse(transpose(mfOp.gA)) * EMF))
+            xt = randn(Ns_ * NF); yt = similar(xt); mul!(yt, MFAr(mfOp), xt)
+            @printf("  condensed operator assembled: check vs matrix-free product %.1e\n", norm(Ad * xt - yt) / norm(yt))
+            CId = CartesianIndices(Nwhole); nodes = [Tuple(CId[p]) for p in solidPtsMF]
+            dist = [φ(g.xw[I[1]], g.yw[I[2]], g.zw[I[3]]) / dx for I in nodes]
+            if get(ENV, "FLEXOPT_DUMP_MF", "") != ""
+                JLD2.jldsave(ENV["FLEXOPT_DUMP_MF"]; A=Ad, P27=mfP27, D27=mfD27, centre=mfCentre.inverse_blocks, nodes, NF, Ns=Ns_, dist, shape=Tuple(Nwhole))
+                exit(0)
+            end
+            bwS, rS = parse.(Float64, split(ENV["FLEXOPT_P27_SPAI"], ","))
+            spaiQ, spaiMask = spaiMatrix(Ad, nodes, dist, Ns_, NF, bwS, Int(rS))
+            global SPAI3D = (Q=flexOPT.fastSpMV(spaiQ, "csr"), mask=spaiMask); Ad = nothing
+        end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
         flush(stdout)
     end
@@ -655,7 +699,8 @@ function run3D(case)
         if MARCH3D == "lumped" && PREDICTOR3D == "near27"
             P27op = flexOPT.fastSpMV(mfP27, "csr")
             tmp27 = zeros(Ns * NF); res27 = zeros(Ns * NF)
-            marchPredictor = (y, r) -> applyNear27!(y, r, predictor, P27op, mfD27, P27SWEEPS3D, tmp27, res27)
+            marchPredictor = SPAI3D === nothing ? ((y, r) -> applyNear27!(y, r, predictor, P27op, mfD27, P27SWEEPS3D, tmp27, res27)) :
+                hybridPredictor(predictor.inverse_blocks, mfD27.inverse_blocks, P27op, SPAI3D.Q, SPAI3D.mask, P27SWEEPS3D, Ns, NF)
             @printf("  near27 predictor (matrix-free set-up): nnz %.0f per row, %d Jacobi sweeps\n", nnz(mfP27) / (Ns * NF), P27SWEEPS3D)
         end
         ArOp, LrOp = MFAr(mfOp), MFLr(mfOp)
@@ -956,6 +1001,8 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
     (CMAME_3D_SET == "standard" ? () : ("set" => CMAME_3D_SET,))...,
+    (get(ENV, "FLEXOPT_P27_SPAI", "") == "" ? () : ("spai" => ENV["FLEXOPT_P27_SPAI"],))...,
+    (NITSCHE3D ? ("nitsche" => string(Nitsche3DOptions()),) : ())...,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,

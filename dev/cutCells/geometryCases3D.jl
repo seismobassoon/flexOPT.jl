@@ -30,8 +30,19 @@ using LinearAlgebra
 # node sums of the low moments are exact to ~1e-5), source at 3 km depth, receivers at 2 km and 1 km depth (cubic interpolation needs two nodes below the surface at 500 m) with offsets up to
 # 4 km, box ±12 km and 9 km below the source, 4 s: P, S, the surface reflections and the Rayleigh wave arrive
 # before the first possible return from the absorbing layers.
+# ph (N. Fuji, 20 Dec 2026 night: "seismologists like to see phases, show P, S, ..."): source function of hf, force
+# inclined at 45° in the (x, z) plane (P and S both radiated towards the receivers), nine receivers at offsets
+# 3–9 km (every 750 m) along x, at 1 km (above the interface of layer3D) and 4 km depth (below it), box
+# -12 … 19.5 km × ±13.5 km, 13.5 km below the source, 5 s: S - P reaches 1.1 s at 9 km.
 const CMAME_3D_SET = get(ENV, "CMAME_3D_SET", "standard")
-const GC3 = CMAME_3D_SET == "hf" ?
+CMAME_3D_SET in ("standard", "hf", "ph") || error("CMAME_3D_SET = $CMAME_3D_SET (standard | hf | ph)")
+const HF3D = CMAME_3D_SET in ("hf", "ph")
+const GC3 = CMAME_3D_SET == "ph" ?
+    (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
+    duration=5.0, force=1e10, sigma=375.0, cutoff=3.5,
+    sourceDepth=3e3, deepDepth=4e3, shallowDepth=1e3,
+    lineOffsets=collect(3e3:750.0:9e3), crossOffsets=Float64[],
+    halfWidth=13.5e3, below=13.5e3, voidCapCells=3, cerjanCells=10, azimuth=30.0) : CMAME_3D_SET == "hf" ?
     (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
     duration=4.0, force=1e10, sigma=375.0, cutoff=3.5,
     sourceDepth=3e3, deepDepth=2e3, shallowDepth=1e3,
@@ -43,8 +54,8 @@ const GC3 = CMAME_3D_SET == "hf" ?
     lineOffsets=[-5e3, -2.5e3, 0.0, 2.5e3, 5e3], crossOffsets=[-5e3, -2.5e3, 2.5e3, 5e3],
     halfWidth=8e3, below=8e3, voidCapCells=3, cerjanCells=10, azimuth=30.0)
 
-gc3Frequency() = CMAME_3D_SET == "hf" ? 1.0 : 1.5 * GC3.vs / (16 * 500.0)   # 0.649500 Hz, as in 2-D
-gc3Delay() = (CMAME_3D_SET == "hf" ? 1.2 : 1.5) / gc3Frequency()             # 2.309469 s (standard)
+gc3Frequency() = HF3D ? 1.0 : 1.5 * GC3.vs / (16 * 500.0)   # 0.649500 Hz, as in 2-D
+gc3Delay() = (HF3D ? 1.2 : 1.5) / gc3Frequency()             # 2.309469 s (standard)
 function gc3Ricker(t)
     a = π * gc3Frequency() * (t - gc3Delay())
     (1 - 2a^2) * exp(-a^2)
@@ -62,7 +73,7 @@ case3DTheta(case) = case in ("flat3D", "layer3D", "hill3D") ? 0.0 : case == "obl
 # receivers in the layer). The interface is a mesh boundary for SPECFEM3D; flexOPT samples the
 # material at the nodes (a node exactly on the interface takes the half-space).
 # hf set: a 2.5 km layer, so that the source (3 km depth) stays in the half-space and the receivers (1, 2 km) in the layer
-const GL3 = (depth=CMAME_3D_SET == "hf" ? 2.5e3 : 4e3, vp=4800.0, vs=2771.0, rho=2500.0)
+const GL3 = (depth=HF3D ? 2.5e3 : 4e3, vp=4800.0, vs=2771.0, rho=2500.0)
 "Material (vp, vs, ρ) at height z (m, z ≤ 0 in the solid) for a 3-D case."
 case3DMaterial(case, z) = (case == "layer3D" && z > -GL3.depth) ? (GL3.vp, GL3.vs, GL3.rho) :
     (GC3.vp, GC3.vs, GC3.rho)
@@ -120,7 +131,7 @@ function case3DSurface(case)
     # hf set (box ±12 km): the Gaussian tail lies millimetres above the node plane z = 0 far from the hill, which makes
     # the ghost least-squares fits there degenerate (LAPACK gesdd failures); the tail below ε = 1 m is cut,
     # h̃ = max(0, h − ε) H / (H − ε), for flexOPT and SPECFEM3D alike
-    case == "hill3D" && CMAME_3D_SET == "hf" && return (x, y) -> begin
+    case == "hill3D" && HF3D && return (x, y) -> begin
         h = GH3.height * exp(-((x - GH3.centre[1])^2 + (y - GH3.centre[2])^2) / (2GH3.width^2))
         max(0.0, h - 1.0) * GH3.height / (GH3.height - 1.0)
     end
@@ -129,7 +140,7 @@ function case3DSurface(case)
     (x, y) -> -(n[1] * x + n[2] * y) / n[3]
 end
 case3DSource(case) = case3DToGrid(case, (0.0, 0.0, -GC3.sourceDepth))
-case3DForce(case) = case3DNormal(case)
+case3DForce(case) = CMAME_3D_SET == "ph" ? [1.0, 0.0, 1.0] ./ sqrt(2) : case3DNormal(case)
 
 "Receivers: Dict(:deep|:shallow => [(x', y', grid point)]) in the order of the header."
 function case3DReceivers(case)
@@ -152,7 +163,8 @@ function case3DGrid(case; dx=GC3.dx, padding=GC3.cerjanCells, halfWidth=GC3.half
     snap(v) = round(v / dx) * dx
     cx, cy, cz = snap(s[1]), snap(s[2]), snap(s[3])
     W = halfWidth
-    x = collect((cx - W):dx:(cx + W))
+    # ph: the receivers lie on one side of the source, so does the longer half of the box
+    x = CMAME_3D_SET == "ph" && W == GC3.halfWidth ? collect((cx - 12e3):dx:(cx + 19.5e3)) : collect((cx - W):dx:(cx + W))
     y = collect((cy - W):dx:(cy + W))
     P = padding * dx
     zs = case3DSurface(case)
