@@ -1,4 +1,4 @@
-# dev/cutCells/nitsche3D/layerWaveforms.jl (Claude, 21 Dec 2026): raw traces of the 3-D layer against SPECFEM3D 0.5 km -> outputs/nitsche3D/layer_waveforms.png
+# dev/cutCells/nitsche3D/layerWaveforms.jl (Claude, 21 Dec 2026): raw traces of the 3-D layer against SPECFEM3D 0.5 km -> outputs/nitsche3D/layer_waveforms_500_375.png
 # helpers/cmame/paper_figures/make_ph3D.jl   (Claude-authored, 20 Dec 2026 evening)
 # 3-D benchmark with separated phases (CMAME_3D_SET=ph: Ricker 1 Hz, σ = 375 m, force at 45° at 3 km depth, nine
 # receivers at offsets 3-9 km, 5 s; runs of helpers/cmame/runPh3D.sh): cost/error table and raw record sections with
@@ -96,36 +96,34 @@ function phases(case, X, zr)
 end
 
 rdlog(f) = (m = match(r"-> (\S+run3D_[0-9a-f]+\.jld2)", read(joinpath(LOG, f), String)); m === nothing ? nothing : (d = load(m[1]); haskey(d, "traces") ? d : first(values(d))))
-case = "layer3D"; R = sfRef(case, REF_EL, 8)
-runs = filter(r -> r[1] !== nothing, [(rdlog("layer3D_OPT3_dx500_lumped.log"), "OPT3 500 m", GREEN, :solid), (rdlog("layer3D_OPT5_dx500_lumped.log"), "OPT5 500 m, harmonic average", BLUE, :solid),
-    (rdlog("nitsche_layer3D_OPT5_500_implicit.log"), "OPT5 500 m, Nitsche", colorant"#CC79A7", :dash), (rdlog("layer3D_OPT5_dx375_lumped.log"), "OPT5 375 m, harmonic average", RED, :solid)])
-# error per receiver
-for (D, lab, _, _) in runs, line in ("deep", "shallow")
-    v = [(k = "$(line)_$i"; tt = filter(<=(min(windowEnd(case, k), R["times"][end])), D["times"]);
-        sqrt(sum(sum(abs2, [at(R["times"], getproperty(R["traces"][k], c), t) - at(D["times"], getproperty(D["traces"][k], c), t) for t in tt]) for c in (:u1, :u2, :un)) /
-             sum(sum(abs2, [at(R["times"], getproperty(R["traces"][k], c), t) for t in tt]) for c in (:u1, :u2, :un)))) for i in 1:9]
-    println(rpad(lab, 32), rpad(line, 8), join([@sprintf("%5.1f", 100x) for x in v], " "), "  mean ", @sprintf("%.1f", 100mean(v)))
-    # best time shift (diagnosis only, not used in the errors): phase error at the last receiver
-    k = "$(line)_9"; tt = filter(<=(min(windowEnd(case, k), R["times"][end]) - 0.1), D["times"]); mis(s) = sum(sum(abs2, [at(R["times"], getproperty(R["traces"][k], c), t) - at(D["times"], getproperty(D["traces"][k], c), t + s) for t in tt]) for c in (:u1, :u2, :un))
-    ss = -0.1:0.002:0.1; s = ss[argmin(mis.(ss))]; println("      best shift at 9 km: ", round(1000s), " ms, misfit left ", @sprintf("%.1f %%", 100sqrt(mis(s) / mis(NaN === 0 ? 0 : 0.0)) * v[9]))
+
+case = "layer3D"; R = sfRef(case, REF_EL, 8); const VS = 2771.0                      # S velocity of the layer (m/s)
+have(f) = isfile(joinpath(LOG, f)) ? rdlog(f) : nothing
+curves(dx, nit5) = [("OPT3, harmonic average", have("layer3D_OPT3_dx$(dx)_lumped.log"), GREEN, :solid),
+    ("OPT5, harmonic average", have("layer3D_OPT5_dx$(dx)_lumped.log"), RED, :solid), ("OPT5, Nitsche", have(nit5), BLUE, :dash)]
+grids = [(500, curves(500, "nitsche_layer3D_OPT5_500_implicit.log")), (375, curves(375, "nitsche_layer3D_OPT5_375_implicit.log"))]
+function misfit(D, line)
+    100mean(map(1:9) do i
+        k = "$(line)_$i"; tt = filter(<=(min(windowEnd(case, k), R["times"][end])), D["times"]); cs = (:u1, :u2, :un)
+        r(c) = [at(R["times"], getproperty(R["traces"][k], c), t) for t in tt]; d(c) = [at(D["times"], getproperty(D["traces"][k], c), t) for t in tt]
+        sqrt(sum(sum(abs2, r(c) .- d(c)) for c in cs) / sum(sum(abs2, r(c)) for c in cs))
+    end)
 end
-fig = Figure(size=(W2, 1.45W2)); firstAx = nothing
-for (j, (line, zr)) in enumerate((("deep", 4.0), ("shallow", 1.0))), (row, comp, clab) in ((1, :un, "vertical"), (2, :u1, "horizontal"))
-    ks = ["$(line)_$(k)" for k in 1:9]; gain = 0.95 / maximum(maximum(abs, getproperty(R["traces"][k], comp)) for k in ks)
-    ax = Axis(fig[row, j]; xlabel="time (s)", ylabel=j == 1 ? "offset (km)" : "", yticks=3:9, title="$(clab), receivers at $(round(Int, zr)) km depth", titlesize=FS, titlefont=:regular)
-    global firstAx = firstAx === nothing ? ax : firstAx
-    for (X, k) in zip(OFF, ks)
-        te = windowEnd(case, k); y(D) = X .+ gain .* getproperty(D["traces"][k], comp); tp(D) = D["times"] .<= te
-        lines!(ax, R["times"][tp(R)], y(R)[tp(R)]; color=:black, linewidth=2.0, label=k == ks[1] ? "SPECFEM3D 0.5 km (reference)" : nothing)
-        for (D, lab, c, ls) in runs; lines!(ax, D["times"][tp(D)], y(D)[tp(D)]; color=c, linestyle=ls, linewidth=0.9, label=k == ks[1] ? lab : nothing); end
+fig = Figure(size=(1.25W2, 2.15W2)); ax1 = nothing
+for (j, (dx, cs)) in enumerate(grids)
+    Label(fig[1, j], "Δx = $dx m: $(@sprintf("%.1f", VS / dx)) points per S wavelength in the layer at 1 Hz, $(@sprintf("%.1f", VS / 2 / dx)) at 2 Hz"; fontsize=FS, font=:bold, tellwidth=false)
+    for (r, (line, depth, comp, clab)) in enumerate((("deep", 4, :un, "vertical"), ("shallow", 1, :un, "vertical"), ("deep", 4, :u1, "horizontal"), ("shallow", 1, :u1, "horizontal")))
+        ks = ["$(line)_$k" for k in 1:9]; gain = 0.95 / maximum(maximum(abs, getproperty(R["traces"][k], comp)) for k in ks)
+        ax = Axis(fig[r+1, j]; xlabel=r == 4 ? "time (s)" : "", ylabel=j == 1 ? "offset (km)" : "", yticks=3:9, title="$clab, $depth km depth", titlesize=FS, titlefont=:regular)
+        global ax1 = ax1 === nothing ? ax : ax1
+        for (X, k) in zip(OFF, ks)
+            te = windowEnd(case, k); draw(D; kw...) = (m = D["times"] .<= te; lines!(ax, D["times"][m], X .+ gain .* getproperty(D["traces"][k], comp)[m]; kw...))
+            draw(R; color=:black, linewidth=2.2, label=k == ks[1] ? "SPECFEM3D, 0.5 km elements" : nothing)
+            for (lab, D, c, ls) in cs; D === nothing || draw(D; color=c, linestyle=ls, linewidth=0.9, label=k == ks[1] ? lab : nothing); end
+        end
+        xlims!(ax, 0.5, 5.0); ylims!(ax, 1.9, 10.5)
     end
-    xlims!(ax, 0.5, 5.0); ylims!(ax, 1.9, 10.5)
+    for (lab, D, _, _) in cs; println("$dx m  ", rpad(lab, 26), D === nothing ? "no run" : @sprintf("4 km %.1f %%   1 km %.1f %%", misfit(D, "deep"), misfit(D, "shallow"))); end
 end
-for (j, line) in enumerate(("deep", "shallow"))
-    k = "$(line)_9"; ax = Axis(fig[3, j]; xlabel="time (s)", ylabel=j == 1 ? "displacement (m)" : "", title="vertical, offset 9 km (raw)", titlesize=FS, titlefont=:regular); te = windowEnd(case, k); tp(D) = D["times"] .<= te
-    lines!(ax, R["times"][tp(R)], R["traces"][k].un[tp(R)]; color=:black, linewidth=2.2)
-    for (D, lab, c, ls) in runs; lines!(ax, D["times"][tp(D)], D["traces"][k].un[tp(D)]; color=c, linestyle=ls, linewidth=1.1); end
-    xlims!(ax, 1.5, 5.0)
-end
-Legend(fig[4, 1:2], firstAx; orientation=:horizontal, tellwidth=false, nbanks=2)
-mkpath(joinpath(ROOT, "dev/cutCells/outputs/nitsche3D")); save(joinpath(ROOT, "dev/cutCells/outputs/nitsche3D/layer_waveforms.png"), fig; px_per_unit=300 / 72); println("saved")
+Legend(fig[6, 1:2], ax1; orientation=:horizontal, tellwidth=false, nbanks=2)
+mkpath(joinpath(ROOT, "dev/cutCells/outputs/nitsche3D")); save(joinpath(ROOT, "dev/cutCells/outputs/nitsche3D/layer_waveforms_500_375.png"), fig; px_per_unit=300 / 72); println("saved")
