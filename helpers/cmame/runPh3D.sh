@@ -14,15 +14,20 @@ sf() { say "SPECFEM3D $1 el=$2 np=$3"
 fx() { local case=$1 sch=$2 dx=$3 march=$4; shift 4; calm; say "flexOPT $case $sch dx=$dx $march $*"
   env FLEXOPT_PKG=1 FLEXOPT_CPU_RECIPE=1 FLEXOPT_MARCH=$march FLEXOPT_CORRECTIONS=2 FLEXOPT_CUT_SCHEME=$sch \
     FLEXOPT_OPERATOR_CACHE=0 FLEXOPT_ROWS_CACHE=0 FLEXOPT_3D_DX=$dx CMAME_CFL=0.3 FLEXOPT_MATRIX_FREE=1 \
-    FLEXOPT_REC_INTERP=cubic FLEXOPT_GHOST=1 FLEXOPT_MATERIAL_AVG=harmonic "$@" \
+    FLEXOPT_REC_INTERP=cubic FLEXOPT_GHOST=1 FLEXOPT_ROWS_RECIPE=1 FLEXOPT_MATERIAL_AVG=harmonic "$@" \
     /usr/bin/time -l julia --project=. -t 8 dev/cutCells/run3D.jl $case --redo > $LOG/${case}_${sch}_dx${dx}_${march}.log 2>&1 || echo "  FAILED" >> $Q; }
 if [ "$1" = refs ]; then for c in flat3D layer3D hill3D; do sf $c 500 4,2; done; say "references done"; exit; fi
-for c in flat3D layer3D hill3D; do for el in 1500 1000; do calm; sf $c $el 1,1; done; done
+# SKIP="flat3D_1500 ...": SPECFEM3D runs already timed
+for c in flat3D layer3D hill3D; do for el in 1500 1000; do [[ " $SKIP " == *" ${c}_$el "* ]] && continue; calm; sf $c $el 1,1; done; done
 G="FLEXOPT_GPU=metal"; N="FLEXOPT_PREDICTOR=near27"
 for c in flat3D layer3D; do
-  for dx in 500 375 250; do fx $c OPT3 $dx lumped $G; done
+  for dx in 500 375 250 187.5; do fx $c OPT3 $dx lumped $G; done
   for dx in 500 375; do fx $c OPT5 $dx lumped $G $N; done
 done
 for dx in 500 375 250; do fx hill3D OPT3 $dx bicgstab; done
 fx hill3D OPT5 500 bicgstab; fx hill3D OPT5 375 bicgstab
+say "main runs done"
+# finer OPT3 (N. Fuji, 21 Dec: more accuracy with OPT3 in the table and the waveforms)
+for c in flat3D layer3D; do fx $c OPT3 125 lumped $G; done
+fx hill3D OPT3 187.5 bicgstab
 say "queue done"

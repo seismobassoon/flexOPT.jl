@@ -384,3 +384,14 @@ on the hill (a key per configuration gains nothing there; it would on a plane).
 * Explicit march k = 2 (`FLEXOPT_P27_SPAI=2,1`, CPU): small box, 4 s: 8.4e-4 from the implicit march (3 Δx, 5³: 6.1e-4), 22 s against 46 s.
 * Without sponge (closed box) bounded: OPT3 small 1200 steps, OPT3 tiny 4000 steps, OPT5 tiny 1200 steps (3 Δx, 5³).
 * Prototype: the condensed operator is assembled (small boxes); the GPU march does not know the SPAI rows yet (src/ change, to be decided).
+
+## General recipe for the cut rows (21 Dec 2026, asked by N. Fuji) — `cutRowsRecipe.jl`, `FLEXOPT_ROWS_RECIPE=1`
+Question: one semi-symbolic recipe for a plane anywhere in the 5³ (later 7³) cube, stored once, instead of one computation per configuration.
+Answer: the row is **linear in the moments of the cells**: row = Q · t(moments). Q depends on the scheme and the material only; the geometry (n, η of a
+plane, a curved surface, several planes) enters through the moments alone, so no dictionary over n and η is needed.
+Uniform material over the stencil: only 2 of the 1715 material Taylor coefficients of OPT5 contribute; the general contraction of `src` sums all of them.
+* Same rows as `flexOPT._cutCellRowsWithMoments`: 8e-16 (OPT3), 3e-15 (OPT5) with a different random plane in every cell.
+* hill3D (set hf), OPT5, 500 m, 7190 cut nodes: 64 s (6 threads; Q 7.6 s, 499 MB) against 2971 s (8 threads); all rows equal to 5e-15.
+* Falls back to the general construction when the material varies over the stencils of the cut nodes. Not in `src/` (to be decided).
+* `momentRecipe/momentRecipe.jl`: explicit table T (row = T m) for OPT3 (2187 × 8000, 140 MB, 3.4 s); too large for OPT5 (about 14 GB), hence the factored form.
+* Next: the same for the interface blocks (Nitsche: flux, value, test gradient), fluid–solid and fluid–fluid; OPT 7³ not tested.
