@@ -395,3 +395,9 @@ Uniform material over the stencil: only 2 of the 1715 material Taylor coefficien
 * Falls back to the general construction when the material varies over the stencils of the cut nodes. Not in `src/` (to be decided).
 * `momentRecipe/momentRecipe.jl`: explicit table T (row = T m) for OPT3 (2187 × 8000, 140 MB, 3.4 s); too large for OPT5 (about 14 GB), hence the factored form.
 * Next: the same for the interface blocks (Nitsche: flux, value, test gradient), fluid–solid and fluid–fluid; OPT 7³ not tested.
+
+## Nodes grazed by the surface — decision of N. Fuji (21 Dec 2026), not implemented yet
+A real topography passes very close to some nodes. Default: a tolerance eps; a node closer than eps·Δx to Γ is put on the surface
+(φ = 0, the node belongs to the solid). Option for the user: regularised least squares instead.
+Plan: prototype in dev/ (snapping of the sampled level set), scan of the distance 1e-1 … 1e-8 Δx on a plane and on the hill (ρ, long march,
+misfit) to choose eps, then src/ (levelSets.jl, ghostBoundaries.jl) after his OK on the exact change.
