@@ -687,7 +687,8 @@ function run3D(case)
             xt = randn(Ns_ * NF); yt = similar(xt); mul!(yt, MFAr(mfOp), xt)
             @printf("  condensed operator assembled: check vs matrix-free product %.1e\n", norm(Ad * xt - yt) / norm(yt))
             CId = CartesianIndices(Nwhole); nodes = [Tuple(CId[p]) for p in solidPtsMF]
-            dist = [φ(g.xw[I[1]], g.yw[I[2]], g.zw[I[3]]) / dx for I in nodes]
+            # Nitsche: band around the welded interface (near27 converges at the flat free surface)
+            dist = NITSCHE3D ? [(g.zw[I[3]] + GL3.depth) / dx for I in nodes] : [φ(g.xw[I[1]], g.yw[I[2]], g.zw[I[3]]) / dx for I in nodes]
             if get(ENV, "FLEXOPT_DUMP_MF", "") != ""
                 JLD2.jldsave(ENV["FLEXOPT_DUMP_MF"]; A=Ad, P27=mfP27, D27=mfD27, centre=mfCentre.inverse_blocks, nodes, NF, Ns=Ns_, dist, shape=Tuple(Nwhole))
                 exit(0)

@@ -61,11 +61,11 @@ function _slots!(t::Array{Float64,3}, R::NTuple{3,Array{Float64,3}}, K::Cartesia
 end
 
 "Rows of `nodes` (Dict row => [(column, value)], as flexOPT._cutCellRowsWithMoments); `mat` = (ρ, λ, μ) uniform; `lookup(cell)` = moments."
-function cutCellRowsRecipe(scheme, lookup, nodes, mat, prepared)
+function cutCellRowsRecipe(scheme, lookup, nodes, mat, prepared; verbose=true)
     T = prepared.timePointsUsedForOneStep; NP, NF, NFF = prepared.NpointsSpace, prepared.NField, prepared.NForceField
     LI = LinearIndices(prepared.spaceShape); ν = CartesianIndex(Tuple(scheme.ν[1:3]))
     pts = [CartesianIndex(Tuple(Int.(pt[1:3]))) - ν for pt in scheme.pointsIndices]; tim = [Int(pt[end]) for pt in scheme.pointsIndices]
-    tQ = @elapsed blocks = [(RecipeBlock(b, mat), r) for (b, r) in vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)])]
+    tQ = @elapsed blocks = [(RecipeBlock(b, mat), r) for (b, r) in vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)]) if !isempty(b.alphaNodes)]
     nodes = collect(nodes); fullS = lookup(CartesianIndex(typemin(Int) ÷ 4, 1, 1))      # outside the grid: full cell
     fullT = [vec([(t = zeros(size.(b.R, 1)); _slots!(t, b.R, K, fullS); t) for K in CartesianIndices(b.nK)]) for (b, _) in blocks]
     parts = Vector{Any}(undef, length(nodes)); nb = BLAS.get_num_threads(); BLAS.set_num_threads(1)
@@ -96,7 +96,7 @@ function cutCellRowsRecipe(scheme, lookup, nodes, mat, prepared)
     for (ig, G) in enumerate(nodes), e in 1:NF
         r = (LI[G] - 1) * NF + e; out.A[r] = parts[ig][1][e]; out.L[r] = parts[ig][2][e]; out.R[r] = parts[ig][3][e]
     end
-    @printf("  recipe rows: fixed matrices %.1f s (%.1f MB), %d nodes %.1f s\n", tQ,
+    verbose && @printf("  recipe rows: fixed matrices %.1f s (%.1f MB), %d nodes %.1f s\n", tQ,
         sum(sizeof(q) for (b, _) in blocks for q in values(b.Q)) / 1e6, length(nodes), tR); flush(stdout)
     out
 end

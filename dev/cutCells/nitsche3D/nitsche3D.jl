@@ -16,6 +16,7 @@
 # the ghost slots (gA, gL, gT) of the MFOperator, so that the CPU and GPU marches run unchanged.
 using SparseArrays, LinearAlgebra, StaticArrays, Printf, Serialization
 using DrWatson: datadir
+include(joinpath(@__DIR__, "..", "cutRowsRecipe.jl"))
 
 "CutCellScheme whose l.h.s. blocks are the boundary integrands: :flux (axis d), :value, :testgrad (axis d)."
 function boundaryScheme3D(params::Dict, base, kind::Symbol; axis::Int=1)
@@ -118,7 +119,9 @@ function dedupRows3D(scheme, mom, nodes, mat, stub; label="")
         push!(get!(groups, key, CartesianIndex{N}[]), G)
     end
     reps = [first(v) for v in values(groups)]
-    t = @elapsed rr = flexOPT._cutCellRowsWithMoments(scheme, mom, reps, models, stub)
+    # general recipe (cutRowsRecipe.jl), FLEXOPT_ROWS_RECIPE=0: contraction of src
+    t = @elapsed rr = get(ENV, "FLEXOPT_ROWS_RECIPE", "1") == "0" ? flexOPT._cutCellRowsWithMoments(scheme, mom, reps, models, stub) :
+        cutCellRowsRecipe(scheme, mom, reps, mat, stub; verbose=false)
     out = (A=Dict{Int,Vector{Tuple{Int,Float64}}}(), L=Dict{Int,Vector{Tuple{Int,Float64}}}(), R=Dict{Int,Vector{Tuple{Int,Float64}}}())
     for members in values(groups), G in members, key in (:A, :L, :R)
         R0 = first(members); shift = LI[G] - LI[R0]

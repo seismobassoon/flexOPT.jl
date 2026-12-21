@@ -29,7 +29,13 @@ Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for
 | OPT5 500 m, near27, k = 2 | 9.8 / 20.5 % | **64.8 / 79.8 %** |
 
 * OPT3: dispersion of the volume scheme dominates; the interface treatment changes the misfit by 1 % or less.
-* **OPT5 does not work yet.** The march stays bounded but the result is wrong. Hypothesis, not verified: the correction steps are not
-  converged, ρ(I − QA) = 0.92 with near27 (0.69 for OPT3 with the centre predictor), and the near27 matrix ignores the transposed rows of Γ_I.
-  To do: implicit march on the small box (separates predictor from rows), `FLEXOPT_P27_GHOST=1`, SPAI band, q = 3, exactness for OPT5.
+* **OPT5, cause found (21 Dec): the predictor, not the rows.** Small box (layer3D --small, 3.5 s), raw traces, 12 receivers:
+  | OPT5 march with the Nitsche rows | ρ(I − QA) | difference |
+  |---|---|---|
+  | implicit (BiCGStab) | – | 3.4–6.2 % from the harmonic average (implicit) |
+  | explicit k = 2, near27 | 0.91 | 47–74 % from the implicit march |
+  | explicit k = 2, near27 + SPAI band 3 Δx, 3³ around Γ_I (`FLEXOPT_P27_SPAI=3,1`) | 0.27 | 0.5–1.0 % from the implicit march |
+  Hence: implicit, or SPAI at the interface; never near27 alone. SPAI is CPU and small boxes only (assembled operator). SPAI: 20 s for 5445 nodes.
+* Exactness OPT5, horizontal interface, q = 2: 4.7e-13 (27 nodes).
 * Cost: the interface rows take 216 s (OPT3) and 1284 s (OPT5) at 500 m on a loaded machine; kept on disk by `run3D.jl`.
+* With the general recipe (`../cutRowsRecipe.jl`, default here) the boundary and volume blocks take seconds; the remaining time is the two-sided fit and the assembly.
