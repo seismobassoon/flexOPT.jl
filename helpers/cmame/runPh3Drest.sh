@@ -15,7 +15,7 @@ fx() { local case=$1 sch=$2 dx=$3 march=$4; shift 4; calm; say "flexOPT $case $s
     FLEXOPT_REC_INTERP=cubic FLEXOPT_GHOST=1 FLEXOPT_ROWS_RECIPE=1 FLEXOPT_MATERIAL_AVG=harmonic "$@" \
     /usr/bin/time -l julia --project=. -t 8 dev/cutCells/run3D.jl $case --redo > $LOG/${case}_${sch}_dx${dx}_${march}.log 2>&1 || echo "  FAILED" >> $Q; }
 G="FLEXOPT_GPU=metal"; N="FLEXOPT_PREDICTOR=near27"
-while pgrep -f "dev/cutCells/run3D.jl" > /dev/null; do sleep 10; done
+while pgrep -f "dev/cutCells/run3D.jl|nitsche3D/test3D.jl" > /dev/null; do sleep 10; done
 fx layer3D OPT5 375 lumped $G $N
 for dx in 500 375 250; do fx hill3D OPT3 $dx bicgstab; done
 fx hill3D OPT5 500 bicgstab; fx hill3D OPT5 375 bicgstab

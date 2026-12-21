@@ -67,6 +67,31 @@ function boundarySchemes3D(params, base)
     out
 end
 
+# Gauss rule on a triangle (collapsed square), positive weights, exact for total degree 3p; ∫ = 2|T| Σ w f. (21 Dec 2026: replaces the
+# Grundmann-Möller rule, whose ~10⁴ points with alternating weights made tilted interfaces slow for OPT5, p = 13.)
+const _TRI_RULES = Dict{Int,Tuple{Matrix{Float64},Vector{Float64}}}(); const _TRI_LOCK = ReentrantLock()
+triangleRule(p) = lock(_TRI_LOCK) do
+    get!(_TRI_RULES, p) do
+        n = cld(3p + 2, 2); E = eigen(SymTridiagonal(zeros(n), [k / sqrt(4k^2 - 1) for k in 1:n-1]))
+        x = (E.values .+ 1) ./ 2; g = E.vectors[1, :] .^ 2                      # Gauss-Legendre on [0, 1]
+        L = zeros(n^2, 3); w = zeros(n^2); q = 0
+        for i in 1:n, j in 1:n; q += 1; u, v = x[i], x[j] * (1 - x[i]); L[q, :] .= (1 - u - v, u, v); w[q] = g[i] * g[j] * (1 - x[i]); end
+        L, w
+    end
+end
+function _addTriangle!(B::Vector{Array{Float64,3}}, Λ::Matrix{Float64}, w::Vector{Float64}, P, Q, R, J::Float64, n, p::Int)
+    nq = length(w); pw = [ones(nq, p + 1) for _ in 1:3]
+    for d in 1:3
+        s = 2 .* (Λ[:, 1] .* P[d] .+ Λ[:, 2] .* Q[d] .+ Λ[:, 3] .* R[d]) .- 1
+        for a in 1:p; pw[d][:, a+1] .= pw[d][:, a] .* s; end
+    end
+    M = zeros(p + 1, p + 1); W = zeros(nq, p + 1)
+    for c in 1:p+1
+        W .= (J .* w .* view(pw[3], :, c)) .* pw[2]; mul!(M, transpose(pw[1]), W)
+        view(B[1], :, :, c) .+= M; for d in 1:3; view(B[1+d], :, :, c) .+= n[d] .* M; end
+    end
+end
+
 """
     cellBoundaryMoments3D(φcorners, p) -> (B0, B1, B2, B3)
 
@@ -74,7 +99,7 @@ end
 """
 function cellBoundaryMoments3D(φc::AbstractArray{<:Real,3}, p::Int)
     B = [zeros(p + 1, p + 1, p + 1) for _ in 1:4]
-    Λ, w = flexOPT._gmRuleMatrix(2, flexOPT.gmParameterForTensorDegree(3, p))     # exact for total degree 3p on a triangle
+    Λ, w = triangleRule(p)
     for verts in flexOPT.kuhnSimplices(3)
         V = [SVector{3,Float64}(Float64.(v)) for v in verts]
         f = [Float64(φc[CartesianIndex(v .+ 1)]) for v in verts]
@@ -89,15 +114,7 @@ function cellBoundaryMoments3D(φc::AbstractArray{<:Real,3}, p::Int)
         for (P, Q, R) in tris
             area = norm(cross(Q - P, R - P)) / 2
             area < 1e-15 && continue
-            for q in eachindex(w)
-                s = 2 .* (Λ[q, 1] .* P .+ Λ[q, 2] .* Q .+ Λ[q, 3] .* R) .- 1
-                wq = w[q] * 2 * area                           # weights of the rule: ∫ = 2! |T| Σ w f
-                for c in 0:p, b in 0:p, a in 0:p
-                    v = wq * s[1]^a * s[2]^b * s[3]^c
-                    B[1][a+1, b+1, c+1] += v
-                    for d in 1:3; B[1+d][a+1, b+1, c+1] += v * n[d]; end
-                end
-            end
+            _addTriangle!(B, Λ, w, P, Q, R, 2area, n, p)
         end
     end
     B

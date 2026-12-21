@@ -25,10 +25,11 @@ Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for
 | run | harmonic average | Nitsche-OPT |
 |---|---|---|
 | OPT3 500 m | 23.8 / 40.8 % | 23.4 / 39.8 % |
-| OPT3 375 m | not run yet | 14.2 / 27.9 % |
-| OPT5 500 m, near27, k = 2 | 9.8 / 20.5 % | **64.8 / 79.8 %** |
+| OPT3 375 m | 14.9 / 28.0 % | 14.2 / 27.9 % |
+| OPT5 500 m, near27, k = 2 | 9.8 / 20.5 % | **64.8 / 79.8 %** (corrections not converged) |
+| OPT5 500 m, implicit | not run | 8.9 / 20.9 % |
 
-* OPT3: dispersion of the volume scheme dominates; the interface treatment changes the misfit by 1 % or less.
+* OPT3: dispersion of the volume scheme dominates; the interface treatment changes the misfit by about 1 point or less.
 * **OPT5, cause found (21 Dec): the predictor, not the rows.** Small box (layer3D --small, 3.5 s), raw traces, 12 receivers:
   | OPT5 march with the Nitsche rows | ρ(I − QA) | difference |
   |---|---|---|
@@ -36,6 +37,10 @@ Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for
   | explicit k = 2, near27 | 0.91 | 47–74 % from the implicit march |
   | explicit k = 2, near27 + SPAI band 3 Δx, 3³ around Γ_I (`FLEXOPT_P27_SPAI=3,1`) | 0.27 | 0.5–1.0 % from the implicit march |
   Hence: implicit, or SPAI at the interface; never near27 alone. SPAI is CPU and small boxes only (assembled operator). SPAI: 20 s for 5445 nodes.
-* Exactness OPT5, horizontal interface, q = 2: 4.7e-13 (27 nodes).
+* SPAI band 2 Δx, 3³ (asked by N. Fuji): ρ = 0.28, 0.4–0.7 % from the implicit march, 12 s for 3267 nodes: enough.
+* Exactness OPT5, q = 2: horizontal 4.7e-13, tilted (0.3, 0.2, 1) 2.6e-12 (27 nodes each). Largest weights Σ|w| 14 and 39: round-off level,
+  but the long march of OPT5 on a tilted interface is not tested.
+* Boundary moments: Gauss rule with positive weights instead of Grundmann–Möller (OPT5: 2 ms instead of 12 s per cell, and the old rule had
+  round-off errors up to 1e-9).
 * Cost: the interface rows take 216 s (OPT3) and 1284 s (OPT5) at 500 m on a loaded machine; kept on disk by `run3D.jl`.
 * With the general recipe (`../cutRowsRecipe.jl`, default here) the boundary and volume blocks take seconds; the remaining time is the two-sided fit and the assembly.
