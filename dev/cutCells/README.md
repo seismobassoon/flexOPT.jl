@@ -404,3 +404,6 @@ misfit) to choose eps, then src/ (levelSets.jl, ghostBoundaries.jl) after his OK
 Future paper (N. Fuji, 21 Dec 2026): sliding normals, i.e. a surface continuous through the cube instead of one facet per tetrahedron. In the recipe
 only the moments (and the normals used by the ghosts) change; at present the moments use the level set linear in each Kuhn tetrahedron.
 Question to settle with OPT5 at 250 m (`helpers/cmame/runPh3Dfine.sh`): does the boundary lower the order (Mizutani's remark)?
+
+**Decision (N. Fuji, 21 Dec 2026):** the general recipe (`cutRowsRecipe.jl`) may go into `src/cutCells/cutCellOperators.jl`, used when the material
+is uniform over the stencils of the cut nodes, the present construction kept as fallback. To do after the timed 3-D queue (it runs on this src).

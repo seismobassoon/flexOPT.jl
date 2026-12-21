@@ -44,3 +44,6 @@ Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for
   round-off errors up to 1e-9).
 * Cost: the interface rows take 216 s (OPT3) and 1284 s (OPT5) at 500 m on a loaded machine; kept on disk by `run3D.jl`.
 * With the general recipe (`../cutRowsRecipe.jl`, default here) the boundary and volume blocks take seconds; the remaining time is the two-sided fit and the assembly.
+* Layer misfit is mostly dispersion, not the interface (21 Dec, `layerWaveforms.jl`): the late arrivals at 1 km depth come too early and the
+  error grows with offset; Nitsche and harmonic average nearly coincide. Mean misfit deep/shallow, harmonic average, layer:
+  OPT3 500 m 23.8/40.8, 250 m 6.9/13.8, 187.5 m 4.2/8.7 %; OPT5 500 m 9.8/20.5, 375 m 3.7/9.4 %. No layer: OPT5 5.7/11.0, 1.8/5.1 %.
