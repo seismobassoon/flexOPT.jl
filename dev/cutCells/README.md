@@ -344,3 +344,20 @@ unchanged, and translates them to the others. `FLEXOPT_ROWS_DEDUP=1` (default) i
 * Next (owner): a "quasi-symbolic" cut-cell recipe — the rows are linear in the cell moments, and
   the moments are polynomials of the intersections of the surface with the cell edges; the map
   moments → coefficients can be precomputed once (geometry-independent) and shipped with the recipe.
+
+## 3-D benchmark v2, "hf" set (21 Dec 2026, CMAME Table 8, Figs. cost3D/cost3Dlayer/cost3Dhill)
+
+* Asked by N. Fuji (20 Dec evening): more phases and a higher frequency in a box without absorbing-boundary trouble.
+  `CMAME_3D_SET=hf` (geometryCases3D.jl): Ricker 1 Hz, σ = 375 m, source 3 km, receivers 1/2 km, box ±12 km, 4 s;
+  layer 2.5 km thick. The old set stays the default. Runs: `helpers/cmame/runHF3D.sh`, `runHF3D_layer.sh`;
+  table and figures: `helpers/cmame/paper_figures/make_hf3D.jl`; logs in `helpers/cmame/outputs/hf3D/`.
+* Reference = SPECFEM3D 0.5 km elements (8 MPI). The 375 m elements are not used: their DT was written rounded
+  (0.000469 for 0.00046875, `%.6f`) while the source function used the exact DT, a 0.4 % misfit; now `%.10f`.
+* Hill in the large box: the Gaussian tail lay millimetres above the node plane z = 0 and the ghost least-squares
+  fits failed (LAPACK gesdd). The tail below 1 m is cut (hf only), in flexOPT and SPECFEM3D alike.
+* Results: at 1 Hz (2.8–3.7 points per shortest S wavelength at 500–375 m) OPT3 is dispersion-limited (15–21 % at
+  500 m); OPT5 375 m: 2.1/2.9 % flat, 3.9/5.6 % layer (GPU march 11–14 s), 1.5/1.9 % hill (implicit, 253 s).
+  OPT5 on the hill works with ghosts + implicit BiCGStab; its cost is the cut-cell rows (4583 / 7999 configurations
+  at 500 / 375 m, 50 / 82 min on 8 threads, against 25 configurations on the flat surface).
+* Explicit lumped OPT3 on the hf hill (500 m, 160 steps) stayed bounded and differs from the implicit march by 3 %:
+  not used (convergence of the corrections not established, ρ > 1 on the small hill).

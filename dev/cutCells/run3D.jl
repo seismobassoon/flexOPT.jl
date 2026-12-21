@@ -955,6 +955,7 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "geometry" => CUT_GEOMETRY, "extension" => String(CUT_EXTENSION), "dx" => GC3.dx,
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
+    (CMAME_3D_SET == "standard" ? () : ("set" => CMAME_3D_SET,))...,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,

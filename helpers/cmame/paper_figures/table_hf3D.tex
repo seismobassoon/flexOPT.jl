@@ -1,0 +1,34 @@
+% helpers/cmame/paper_figures/make_hf3D.jl (20 Dec 2026)
+\begin{tabular}{llrrrrrrr}\toprule
+ & & & & \multicolumn{2}{c}{wall time (s)} & memory & \multicolumn{2}{c}{error (\%)}\\\cmidrule(lr){5-6}\cmidrule(lr){8-9}
+code & resolution & unknowns & steps & constr. & march & (GB) & deep & shallow\\\midrule
+\multicolumn{9}{l}{\emph{Flat free surface}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 126\,075 & 2134 & 10 & 24 & -- & 1.3 & 0.83\\
+SPECFEM3D, 1 core & 1.0 km el. & 413\,031 & 3200 & 9.0 & 113 & -- & 0.06 & 0.04\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 3\,313\,032 & 6400 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 540\,000 & 160 & 22 & 2.1 & 5.5 & 15.3 & 20.6\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 1\,000\,000 & 214 & 26 & 3.1 & 6.9 & 10.3 & 12.4\\
+flexOPT OPT3, GPU & $\Delta x=250$ m & 2\,550\,000 & 320 & 41 & 8.0 & 8.8 & 5.2 & 5.9\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 540\,000 & 160 & 122 & 6.4 & 15 & 4.7 & 7.0\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 1\,000\,000 & 214 & 152 & 14 & 20 & 2.1 & 2.9\\
+\midrule
+\multicolumn{9}{l}{\emph{Flat free surface, 2.5 km low-velocity layer}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 136\,161 & 2134 & 11 & 37 & -- & 1.8 & 1.4\\
+SPECFEM3D, 1 core & 1.0 km el. & 435\,357 & 3200 & 10 & 179 & -- & 0.13 & 0.08\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 3\,313\,032 & 6400 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 540\,000 & 160 & 22 & 2.3 & 5.5 & 19.2 & 29.8\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 1\,000\,000 & 214 & 26 & 2.9 & 6.4 & 13.1 & 19.9\\
+flexOPT OPT3, GPU & $\Delta x=250$ m & 2\,550\,000 & 320 & 39 & 7.1 & 9.3 & 6.6 & 10.4\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 540\,000 & 160 & 120 & 6.1 & 17 & 7.7 & 12.1\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 1\,000\,000 & 214 & 149 & 11 & 23 & 3.9 & 5.6\\
+\midrule
+\multicolumn{9}{l}{\emph{Gaussian hill}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 126\,075 & 2134 & 10 & 28 & -- & 1.3 & 1.7\\
+SPECFEM3D, 1 core & 1.0 km el. & 413\,031 & 3200 & 9.3 & 144 & -- & 0.30 & 0.50\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 3\,313\,032 & 6400 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, implicit & $\Delta x=500$ m & 610\,000 & 160 & 115 & 61 & 7.2 & 12.0 & 17.4\\
+flexOPT OPT3, implicit & $\Delta x=375$ m & 1\,150\,000 & 214 & 222 & 140 & 7.6 & 7.7 & 10.7\\
+flexOPT OPT3, implicit & $\Delta x=250$ m & 2\,960\,000 & 320 & 412 & 464 & 12 & 3.7 & 5.2\\
+flexOPT OPT5, implicit & $\Delta x=500$ m & 610\,000 & 160 & 3084 & 138 & 14 & 3.3 & 5.1\\
+flexOPT OPT5, implicit & $\Delta x=375$ m & 1\,150\,000 & 214 & 5110 & 253 & 17 & 1.5 & 1.9\\
+\bottomrule\end{tabular}

@@ -24,14 +24,27 @@ using LinearAlgebra
 
 # ENV FLEXOPT_3D_DX (m, default 500): grid spacing of flexOPT (cost study, Dec 2026); the source
 # Gaussian (σ = 500 m) is then sampled on these nodes. Leave it unset for the SPECFEM3D runs.
-const GC3 = (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
+# ENV CMAME_3D_SET = standard (default: the runs of the submitted tables up to 20 Dec 2026) | hf.
+# hf (N. Fuji, 20 Dec 2026 evening: "more signal, higher frequency, a box without absorbing-boundary trouble"):
+# Ricker 1 Hz (delay 1.2 s), Gaussian σ = 375 m truncated at 3.5σ (sampled at h <= 1.33σ: by Poisson summation the
+# node sums of the low moments are exact to ~1e-5), source at 3 km depth, receivers at 2 km and 1 km depth (cubic interpolation needs two nodes below the surface at 500 m) with offsets up to
+# 4 km, box ±12 km and 9 km below the source, 4 s: P, S, the surface reflections and the Rayleigh wave arrive
+# before the first possible return from the absorbing layers.
+const CMAME_3D_SET = get(ENV, "CMAME_3D_SET", "standard")
+const GC3 = CMAME_3D_SET == "hf" ?
+    (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
+    duration=4.0, force=1e10, sigma=375.0, cutoff=3.5,
+    sourceDepth=3e3, deepDepth=2e3, shallowDepth=1e3,
+    lineOffsets=[-4e3, -2e3, 0.0, 2e3, 4e3], crossOffsets=[-4e3, -2e3, 2e3, 4e3],
+    halfWidth=12e3, below=9e3, voidCapCells=3, cerjanCells=10, azimuth=30.0) :
+    (vp=6000.0, vs=3464.0, rho=2700.0, dx=parse(Float64, get(ENV, "FLEXOPT_3D_DX", "500")),
     duration=6.0, force=1e10, sigma=500.0, cutoff=2.0,
     sourceDepth=6e3, deepDepth=3e3, shallowDepth=1e3,
     lineOffsets=[-5e3, -2.5e3, 0.0, 2.5e3, 5e3], crossOffsets=[-5e3, -2.5e3, 2.5e3, 5e3],
     halfWidth=8e3, below=8e3, voidCapCells=3, cerjanCells=10, azimuth=30.0)
 
-gc3Frequency() = 1.5 * GC3.vs / (16 * 500.0)          # 0.649500 Hz, as in 2-D
-gc3Delay() = 1.5 / gc3Frequency()                    # 2.309469 s
+gc3Frequency() = CMAME_3D_SET == "hf" ? 1.0 : 1.5 * GC3.vs / (16 * 500.0)   # 0.649500 Hz, as in 2-D
+gc3Delay() = (CMAME_3D_SET == "hf" ? 1.2 : 1.5) / gc3Frequency()             # 2.309469 s (standard)
 function gc3Ricker(t)
     a = π * gc3Frequency() * (t - gc3Delay())
     (1 - 2a^2) * exp(-a^2)
@@ -48,7 +61,8 @@ case3DTheta(case) = case in ("flat3D", "layer3D", "hill3D") ? 0.0 : case == "obl
 # low-velocity layer of thickness GL3.depth over the half-space of GC3 (source in the half-space,
 # receivers in the layer). The interface is a mesh boundary for SPECFEM3D; flexOPT samples the
 # material at the nodes (a node exactly on the interface takes the half-space).
-const GL3 = (depth=4e3, vp=4800.0, vs=2771.0, rho=2500.0)
+# hf set: a 2.5 km layer, so that the source (3 km depth) stays in the half-space and the receivers (1, 2 km) in the layer
+const GL3 = (depth=CMAME_3D_SET == "hf" ? 2.5e3 : 4e3, vp=4800.0, vs=2771.0, rho=2500.0)
 "Material (vp, vs, ρ) at height z (m, z ≤ 0 in the solid) for a 3-D case."
 case3DMaterial(case, z) = (case == "layer3D" && z > -GL3.depth) ? (GL3.vp, GL3.vs, GL3.rho) :
     (GC3.vp, GC3.vs, GC3.rho)
@@ -103,6 +117,13 @@ case3DPhi(case) = case == "hill3D" ? ((x, y, z) -> z - case3DSurface(case)(x, y)
     (x, y, z) -> dot(case3DNormal(case), (x, y, z))
 "Surface height z_s(x, y)."
 function case3DSurface(case)
+    # hf set (box ±12 km): the Gaussian tail lies millimetres above the node plane z = 0 far from the hill, which makes
+    # the ghost least-squares fits there degenerate (LAPACK gesdd failures); the tail below ε = 1 m is cut,
+    # h̃ = max(0, h − ε) H / (H − ε), for flexOPT and SPECFEM3D alike
+    case == "hill3D" && CMAME_3D_SET == "hf" && return (x, y) -> begin
+        h = GH3.height * exp(-((x - GH3.centre[1])^2 + (y - GH3.centre[2])^2) / (2GH3.width^2))
+        max(0.0, h - 1.0) * GH3.height / (GH3.height - 1.0)
+    end
     case == "hill3D" && return (x, y) -> GH3.height * exp(-((x - GH3.centre[1])^2 + (y - GH3.centre[2])^2) / (2GH3.width^2))
     n = case3DNormal(case)
     (x, y) -> -(n[1] * x + n[2] * y) / n[3]

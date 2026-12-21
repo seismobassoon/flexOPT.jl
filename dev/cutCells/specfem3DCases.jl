@@ -28,13 +28,14 @@ using JLD2, Printf
 # ENV FLEXOPT_SF3_ELEMENT (m, default 2000): element size; DT scaled with it (2.5 ms at 2 km).
 # With FLEXOPT_SF3_ELEMENT set, the run goes to its own directory and reference file (suffix _el<size>m).
 const SF3_ELEMENT = parse(Float64, get(ENV, "FLEXOPT_SF3_ELEMENT", "2000"))
-const SF3 = (element=SF3_ELEMENT, lateral=25e3, below=25e3, dt=0.0025 * SF3_ELEMENT / 2000)
+const SF3 = CMAME_3D_SET == "hf" ? (element=SF3_ELEMENT, lateral=15e3, below=15e3, dt=0.0025 * SF3_ELEMENT / 2000) :
+    (element=SF3_ELEMENT, lateral=25e3, below=25e3, dt=0.0025 * SF3_ELEMENT / 2000)
 # ENV FLEXOPT_SF3_NPROC = "px,py" (default "1,1"): MPI partition of the internal mesher (NEX must be
 # divisible by px and py); every executable is started with `mpirun -np px*py` (an Open MPI 5
 # build crashes when started as a singleton without mpirun). ENV SPECFEM3D_MPIRUN = mpirun command.
 const SF3_NPROC = Tuple(parse.(Int, split(get(ENV, "FLEXOPT_SF3_NPROC", "1,1"), ",")))
 const SF3_TAG = (haskey(ENV, "FLEXOPT_SF3_ELEMENT") ? "_el$(round(Int, SF3_ELEMENT))m" : "") *
-    (prod(SF3_NPROC) > 1 ? "_np$(prod(SF3_NPROC))" : "")
+    (prod(SF3_NPROC) > 1 ? "_np$(prod(SF3_NPROC))" : "") * (CMAME_3D_SET == "hf" ? "_hf" : "")
 specfem3DRoot() = get(ENV, "SPECFEM3D_ROOT", normpath(joinpath(flexopt_root, "..", "othersPackages", "specfem3d")))
 
 "Set `KEY = value` lines of a SPECFEM parameter file (keys must exist)."
@@ -144,7 +145,7 @@ function prepareSpecfem3DCase(case, dir)
     par = read(joinpath(root, "DATA", "Par_file"), String)
     par = setParameters!(par, Dict(
         "SUPPRESS_UTM_PROJECTION" => ".true.", "NPROC" => string(prod(SF3_NPROC)), "NSTEP" => string(nstep),
-        "DT" => @sprintf("%.6f", SF3.dt), "MODEL" => "default", "TOPOGRAPHY" => ".false.",
+        "DT" => @sprintf("%.10f", SF3.dt), "MODEL" => "default", "TOPOGRAPHY" => ".false.",
         "ATTENUATION" => ".false.", "PML_CONDITIONS" => ".false.", "STACEY_ABSORBING_CONDITIONS" => ".true.",
         "STACEY_INSTEAD_OF_FREE_SURFACE" => ".false.", "USE_SOURCES_RECEIVERS_Z" => ".true.",
         "USE_FORCE_POINT_SOURCE" => ".true.", "USE_RICKER_TIME_FUNCTION" => ".false.",
@@ -154,14 +155,16 @@ function prepareSpecfem3DCase(case, dir)
         "LOCAL_PATH" => "./DATABASES_MPI"))
     write(joinpath(data, "Par_file"), par)
 
-    # source time function sampled at (it - 1) DT, the time SPECFEM3D applies it at
+    # source time function sampled at (it - 1) DT, the time SPECFEM3D applies it at (DT written with 10 decimals:
+    # with 6, 375 m elements gave DT 0.000469 for 0.00046875, a 0.05 % time stretch)
     open(joinpath(data, "stf_ricker.txt"), "w") do io
         for it in 1:nstep
             @printf(io, "%.10e\n", gc3Ricker((it - 1) * SF3.dt))
         end
     end
     # one force per node of the 500 m grid inside the Gaussian support (same as flexOPT)
-    g = case3DGrid(case)
+    # hf: the Gaussian sampled on a 187.5 m lattice (σ/2), independent of the grids of flexOPT
+    g = CMAME_3D_SET == "hf" ? case3DGrid(case; dx=187.5) : case3DGrid(case)
     weights = case3DSourceWeights(case, g.x, g.y, g.z)
     n = case3DForce(case)
     open(joinpath(data, "FORCESOLUTION"), "w") do io
