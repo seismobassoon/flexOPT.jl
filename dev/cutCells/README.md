@@ -405,5 +405,15 @@ Future paper (N. Fuji, 21 Dec 2026): sliding normals, i.e. a surface continuous 
 only the moments (and the normals used by the ghosts) change; at present the moments use the level set linear in each Kuhn tetrahedron.
 Question to settle with OPT5 at 250 m (`helpers/cmame/runPh3Dfine.sh`): does the boundary lower the order (Mizutani's remark)?
 
-**Decision (N. Fuji, 21 Dec 2026):** the general recipe (`cutRowsRecipe.jl`) may go into `src/cutCells/cutCellOperators.jl`, used when the material
-is uniform over the stencils of the cut nodes, the present construction kept as fallback. To do after the timed 3-D queue (it runs on this src).
+**In src since 21 Dec 2026 (agreed by N. Fuji):** the general recipe is in `src/cutCells/cutCellOperators.jl` (`_cutCellRowsRecipe`), used in 3-D
+for the nodes whose whole stencil sees one material (one group per material, 16 nodes or more); variable material, 2-D and small groups keep the
+former construction (`_cutCellRowsGeneral`, or `recipe=false`). Checks (`testRecipeSrc.jl`, ph grid, 500 m, random cut nodes), max |Δ| relative to the row:
+| | nodes | A | L | R | recipe / former (8 threads) |
+|---|---|---|---|---|---|
+| OPT3 flat | 2000 | 1.9e-15 | 1.2e-15 | 1.2e-15 | 1.8 / 44 s |
+| OPT3 flat, variable material | 100 | 1.7e-15 | 1.2e-15 | 1.2e-15 | |
+| OPT3 hill | 2000 | 7.6e-15 | 4.6e-15 | 6.7e-15 | 2.6 / 44 s |
+| OPT5 flat | 250 | 3.0e-15 | 1.9e-15 | 2.2e-15 | 24 / 150 s |
+| OPT5 flat, variable material | 100 | 3.0e-15 | 1.9e-15 | 2.2e-15 | |
+| OPT5 hill | 250 | 8.3e-15 | 9.7e-15 | 5.3e-14 | 25 / 146 s |
+The 5.3e-14 is a source row of 2e-10 times the largest entry of R (round-off); relative to the matrix, the largest difference is 5.3e-15.

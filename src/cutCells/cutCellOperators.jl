@@ -358,8 +358,30 @@ function cutCellSelfCheck(scheme::CutCellScheme, prepared, models, node::Cartesi
     (A=errors[1], L=errors[2], R=errors[3])
 end
 
+"""
+Rows of `nodes` from the cell moments `lookup(cell)`. In 3-D, the nodes whose whole stencil sees one
+material use the recipe `row = Q * t(moments)` (`_cutCellRowsRecipe`), one group per material; the
+others (variable material, 2-D, groups smaller than `RECIPE_MIN_NODES`) use the general construction.
+`recipe=false`: general construction everywhere.
+"""
 function _cutCellRowsWithMoments(scheme::CutCellScheme, lookup, nodes, models, prepared;
-                                 model2whole=identity)
+                                 model2whole=identity, recipe::Bool=true)
+    general(list) = _cutCellRowsGeneral(scheme, lookup, list, models, prepared; model2whole=model2whole)
+    nodeList = collect(nodes)
+    (recipe && scheme.nSpace == 3 && length(nodeList) >= RECIPE_MIN_NODES) || return general(nodeList)
+    scheme.pointsShape[end] == prepared.timePointsUsedForOneStep || return general(nodeList)   # error raised there
+    groups, others = _uniformMaterialGroups(scheme, nodeList, models)
+    isempty(groups) && return general(nodeList)
+    out = general(others)
+    for (material, group) in groups
+        part = _cutCellRowsRecipe(scheme, lookup, group, material, prepared; model2whole=model2whole)
+        merge!(out.A, part.A); merge!(out.L, part.L); merge!(out.R, part.R)
+    end
+    out
+end
+
+function _cutCellRowsGeneral(scheme::CutCellScheme, lookup, nodes, models, prepared;
+                             model2whole=identity)
     N = scheme.nSpace
     T = prepared.timePointsUsedForOneStep
     scheme.pointsShape[end] == T || throw(DimensionMismatch(
@@ -567,6 +589,191 @@ function _nodeValue(node, vars, models, point, nVars, cache, iα, block)
             Float64(Symbolics.value(Symbolics.substitute(node, substitution)))
         end
     end
+end
+
+# ---------------------------------------------------------------------------------------------
+# Uniform material (Dec 2026, agreed by N. Fuji): one recipe for any cut, linear in the cell moments,
+#     row[point, field, equation] = Σ_slots Q[point, slot] · t[slot],
+#     t[slot] = Σ_cells ∫_{cell ∩ side} (trial × test polynomial),
+# Q = small matrix fixed by the scheme and the material (not by the geometry), t = the cell moments
+# contracted axis by axis. Summed over the material points, the Taylor coefficients of a uniform
+# material keep their constant term only (2 of 1715 for OPT5), so that almost all the entries of the
+# general contraction vanish. Same rows as `_cutCellRowsGeneral` to round-off.
+# Checks: dev/cutCells/testRecipeSrc.jl.
+# ---------------------------------------------------------------------------------------------
+
+"Smallest group of nodes for which building the matrices Q pays (OPT5: about 20 general nodes)."
+const RECIPE_MIN_NODES = 16
+
+struct _RecipeBlock
+    R::NTuple{3,Array{Float64,3}}              # per axis: (used slot, cell, power + 1)
+    used::Vector{Int}                          # linear indices of the used slots in the 3-axis tensor
+    Q::Dict{Tuple{Int,Int},Matrix{Float64}}    # (field, expr) => (stencil point, used slot)
+    offsets::Vector{CartesianIndex{3}}         # support cells relative to the node
+    nCells::NTuple{3,Int}
+end
+
+"Nodes whose whole stencil (clamped to the model as in the general construction) sees one material, per material; the others."
+function _uniformMaterialGroups(scheme, nodes, models)
+    shape = size(models[1])
+    ν = CartesianIndex(Tuple(scheme.ν[1:3]))
+    stencil = unique([CartesianIndex(Tuple(Int.(pt[1:3]))) - ν for pt in scheme.pointsIndices])
+    at(G) = CartesianIndex(ntuple(d -> clamp(G[d], 1, shape[d]), 3))
+    groups = Dict{Vector{Float64},Vector{eltype(nodes)}}()
+    others = eltype(nodes)[]
+    for G in nodes
+        first_ = at(G + stencil[1])
+        uniform = all(m -> (v = m[first_]; all(o -> m[at(G + o)] == v, stencil)), models)
+        uniform ? push!(get!(() -> eltype(nodes)[], groups, [Float64(m[first_]) for m in models]), G) : push!(others, G)
+    end
+    for (material, group) in collect(groups)
+        length(group) >= RECIPE_MIN_NODES && continue
+        append!(others, group); delete!(groups, material)
+    end
+    groups, others
+end
+
+"Entries (column of C, slot per axis) => value of one α, over the material monomials that do not vanish."
+function _recipeEntries!(entries::Dict{NTuple{4,Int},Float64}, table::AbstractMatrix{Int32}, tableμ::Matrix{Int32},
+                         tableμᶜ::Matrix{Int32}, timeIntegral::Array{Float64,4}, c̄::Vector{Float64}, tol::Float64,
+                         L::Int, shapes::NTuple{3,NTuple{4,Int}}, w::Float64)
+    slot(q, a, b, c, d) = a + q[1] * (b - 1 + q[2] * (c - 1 + q[3] * (d - 1)))
+    active = [any(abs(c̄[l+(mc-1)*L]) > tol for mc in axes(tableμᶜ, 2)) for l in 1:L]
+    @inbounds for i in axes(table, 2)
+        lc = Int(table[1, i])
+        (lc > 0 && active[lc]) || continue
+        l = Int(table[2, i])
+        l > 0 || continue
+        all(q -> table[q, i] > 0, 3:10) || continue
+        kt, lpt = table[6, i], table[10, i]
+        for mc in axes(tableμᶜ, 2), m in axes(tableμ, 2)
+            f = timeIntegral[lpt, kt, tableμ[4, m], tableμᶜ[4, mc]] * c̄[lc+(mc-1)*L]
+            f == 0.0 && continue
+            s(d) = slot(shapes[d], Int(table[6+d, i]), Int(table[2+d, i]), Int(tableμ[d, m]), Int(tableμᶜ[d, mc]))
+            key = (l + (m - 1) * L, s(1), s(2), s(3))
+            entries[key] = get(entries, key, 0.0) + w * f
+        end
+    end
+    entries
+end
+
+function _RecipeBlock(b::CutCellBlock, material::Vector{Float64})
+    P, L = size(b.C, 1), size(b.C, 2)
+    C = reshape(b.C, P, :)
+    c̄ = vec(sum(reshape(b.Cc, P, :); dims=1))
+    tol = 1e-13 * maximum(abs, c̄)
+    shapes = ntuple(d -> size(b.spacePieces[d])[1:4], 3)
+    onePoint = [[v] for v in material]
+    nVars = min(length(b.vars), length(material))
+    cache = Dict{Any,Float64}()
+    all_ = Dict{Tuple{Int,Int},Dict{NTuple{4,Int},Float64}}()
+    for iα in eachindex(b.alphaNodes)
+        w = _nodeValue(b.alphaNodes[iα], b.vars, onePoint, 1, nVars, cache, iα, b)
+        w == 0 && continue
+        entries = get!(() -> Dict{NTuple{4,Int},Float64}(), all_, (b.alphaField[iα], b.alphaExpr[iα]))
+        _recipeEntries!(entries, view(b.table, :, :, iα), b.tableμ, b.tableμᶜ, b.timeIntegral, c̄, tol, L, shapes, w)
+    end
+    slots = [sort!(unique(k[d+1] for a in values(all_) for k in keys(a))) for d in 1:3]
+    position = [Dict(s => i for (i, s) in enumerate(slots[d])) for d in 1:3]
+    R = ntuple(3) do d
+        q = b.spacePieces[d]
+        reshape(q, prod(shapes[d]), size(q, 5), size(q, 6))[slots[d], :, :]
+    end
+    tensor = LinearIndices(Tuple(length.(slots)))
+    index(k) = tensor[position[1][k[2]], position[2][k[3]], position[3][k[4]]]
+    used = sort!(unique(index(k) for a in values(all_) for k in keys(a)))
+    column = Dict(s => i for (i, s) in enumerate(used))
+    Q = Dict{Tuple{Int,Int},Matrix{Float64}}()
+    for (key, entries) in all_
+        g = zeros(size(C, 2), length(used))
+        for (k, v) in entries
+            g[k[1], column[index(k)]] += v
+        end
+        Q[key] = C * g
+    end
+    nCells = Tuple(length.(b.cellOffsets))
+    offsets = vec([CartesianIndex(ntuple(d -> b.cellOffsets[d][K[d]], 3)) for K in CartesianIndices(nCells)])
+    _RecipeBlock(R, used, Q, offsets, nCells)
+end
+
+"Add the contribution of support cell `K`, of moments `A`, to the slot tensor `t`."
+function _addCellSlots!(t::Array{Float64,3}, R::NTuple{3,Array{Float64,3}}, K::CartesianIndex{3}, A::Array{Float64,3})
+    s1, s2, s3 = size(t)
+    n = min(size(A, 1), size(R[1], 3))
+    M1, M2, M3 = R[1][:, K[1], 1:n], R[2][:, K[2], 1:n], R[3][:, K[3], 1:n]
+    B = reshape(M1 * reshape(A[1:n, 1:n, 1:n], n, n * n), s1, n, n)
+    B2 = zeros(s1 * s2, n)
+    for c in 1:n
+        mul!(reshape(view(B2, :, c), s1, s2), view(B, :, :, c), transpose(M2))
+    end
+    mul!(reshape(t, s1 * s2, s3), B2, transpose(M3), 1.0, 1.0)
+    t
+end
+
+function _cutCellRowsRecipe(scheme::CutCellScheme, lookup, nodes, material::Vector{Float64}, prepared;
+                            model2whole=identity)
+    T = prepared.timePointsUsedForOneStep
+    NP, NF, NFF = prepared.NpointsSpace, prepared.NField, prepared.NForceField
+    pointLinear = LinearIndices(prepared.spaceShape)
+    ν = CartesianIndex(Tuple(scheme.ν[1:3]))
+    stencilSpace = [CartesianIndex(Tuple(Int.(pt[1:3]))) - ν for pt in scheme.pointsIndices]
+    stencilTime = [Int(pt[end]) for pt in scheme.pointsIndices]
+    blocks = [(_RecipeBlock(b, material), isRHS)
+              for (b, isRHS) in vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)]) if !isempty(b.alphaNodes)]
+    # full cells are the most frequent: their contributions are computed once
+    fullS = _sMoments(fullCellMoments(3, scheme.maxDegree))
+    slotShape(b) = ntuple(d -> size(b.R[d], 1), 3)
+    fullSlots = [[_addCellSlots!(zeros(slotShape(b)), b.R, K, fullS) for K in vec(collect(CartesianIndices(b.nCells)))]
+                 for (b, _) in blocks]
+    entries() = [Tuple{Int,Float64}[] for _ in 1:NF]
+    parts = Vector{Any}(undef, length(nodes))
+    blasThreads = BLAS.get_num_threads()
+    BLAS.set_num_threads(1)
+    try
+        Threads.@threads :dynamic for ig in eachindex(nodes)
+            G = nodes[ig]
+            rowA, rowL, rowR = entries(), entries(), entries()
+            for (ib, (b, isRHS)) in enumerate(blocks)
+                t = zeros(slotShape(b))
+                for (k, K) in enumerate(CartesianIndices(b.nCells))
+                    A = lookup(G + b.offsets[k])
+                    if A == fullS
+                        t .+= fullSlots[ib][k]
+                    elseif any(!iszero, A)
+                        _addCellSlots!(t, b.R, K, A)
+                    end
+                end
+                v = t[b.used]
+                for ((iField, iExpr), Q) in b.Q
+                    y = Q * v
+                    for p in eachindex(stencilSpace)
+                        iszero(y[p]) && continue
+                        J = G + stencilSpace[p]
+                        checkbounds(Bool, pointLinear, model2whole(J)) || continue
+                        lp, iT = pointLinear[model2whole(J)], stencilTime[p]
+                        if isRHS
+                            push!(rowR[iExpr], (lp + (iField - 1) * NP + (iT - 1) * NP * NFF, y[p]))
+                        elseif iT == T
+                            push!(rowA[iExpr], (lp + (iField - 1) * NP, y[p]))
+                        else
+                            push!(rowL[iExpr], (lp + (iField - 1) * NP + (iT - 1) * NP * NF, y[p]))
+                        end
+                    end
+                end
+            end
+            parts[ig] = (rowA, rowL, rowR)
+        end
+    finally
+        BLAS.set_num_threads(blasThreads)
+    end
+    rowsA = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    rowsL = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    rowsR = Dict{Int,Vector{Tuple{Int,Float64}}}()
+    for (ig, G) in enumerate(nodes), iExpr in 1:NF
+        row = (pointLinear[model2whole(G)] - 1) * NF + iExpr
+        rowsA[row], rowsL[row], rowsR[row] = parts[ig][1][iExpr], parts[ig][2][iExpr], parts[ig][3][iExpr]
+    end
+    (A=rowsA, L=rowsL, R=rowsR)
 end
 
 """
