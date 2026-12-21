@@ -28,14 +28,14 @@ using JLD2, Printf
 # ENV FLEXOPT_SF3_ELEMENT (m, default 2000): element size; DT scaled with it (2.5 ms at 2 km).
 # With FLEXOPT_SF3_ELEMENT set, the run goes to its own directory and reference file (suffix _el<size>m).
 const SF3_ELEMENT = parse(Float64, get(ENV, "FLEXOPT_SF3_ELEMENT", "2000"))
-const SF3 = CMAME_3D_SET == "hf" ? (element=SF3_ELEMENT, lateral=15e3, below=15e3, dt=0.0025 * SF3_ELEMENT / 2000) :
+const SF3 = CMAME_3D_SET == "ph" ? (element=SF3_ELEMENT, lateral=21e3, below=18e3, dt=0.0025 * SF3_ELEMENT / 2000) : CMAME_3D_SET == "hf" ? (element=SF3_ELEMENT, lateral=15e3, below=15e3, dt=0.0025 * SF3_ELEMENT / 2000) :
     (element=SF3_ELEMENT, lateral=25e3, below=25e3, dt=0.0025 * SF3_ELEMENT / 2000)
 # ENV FLEXOPT_SF3_NPROC = "px,py" (default "1,1"): MPI partition of the internal mesher (NEX must be
 # divisible by px and py); every executable is started with `mpirun -np px*py` (an Open MPI 5
 # build crashes when started as a singleton without mpirun). ENV SPECFEM3D_MPIRUN = mpirun command.
 const SF3_NPROC = Tuple(parse.(Int, split(get(ENV, "FLEXOPT_SF3_NPROC", "1,1"), ",")))
 const SF3_TAG = (haskey(ENV, "FLEXOPT_SF3_ELEMENT") ? "_el$(round(Int, SF3_ELEMENT))m" : "") *
-    (prod(SF3_NPROC) > 1 ? "_np$(prod(SF3_NPROC))" : "") * (CMAME_3D_SET == "hf" ? "_hf" : "")
+    (prod(SF3_NPROC) > 1 ? "_np$(prod(SF3_NPROC))" : "") * (HF3D ? "_$(CMAME_3D_SET)" : "")
 specfem3DRoot() = get(ENV, "SPECFEM3D_ROOT", normpath(joinpath(flexopt_root, "..", "othersPackages", "specfem3d")))
 
 "Set `KEY = value` lines of a SPECFEM parameter file (keys must exist)."
@@ -164,7 +164,7 @@ function prepareSpecfem3DCase(case, dir)
     end
     # one force per node of the 500 m grid inside the Gaussian support (same as flexOPT)
     # hf: the Gaussian sampled on a 187.5 m lattice (σ/2), independent of the grids of flexOPT
-    g = CMAME_3D_SET == "hf" ? case3DGrid(case; dx=187.5) : case3DGrid(case)
+    g = HF3D ? case3DGrid(case; dx=187.5) : case3DGrid(case)
     weights = case3DSourceWeights(case, g.x, g.y, g.z)
     n = case3DForce(case)
     open(joinpath(data, "FORCESOLUTION"), "w") do io
