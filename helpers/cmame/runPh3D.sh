@@ -1,13 +1,13 @@
 #!/bin/bash
 # helpers/cmame/runPh3D.sh (Claude, 21 Dec 2026): 3-D benchmark with separated phases (CMAME_3D_SET=ph,
 # dev/cutCells/geometryCases3D.jl; N. Fuji: "show benchmarks where one sees P, S, ..."). Same conventions as runHF3D.sh.
-# Stage 1: references SPECFEM3D 0.5 km (8 MPI, not timed). Stage 2 (one run at a time, 1-min load < 6 or 20 min of
+# Stage 1: references SPECFEM3D 0.5 km (8 MPI, not timed). Stage 2 (one run at a time, 1-min load < 4 or 20 min of
 # waiting; the load is written in queue.log): SPECFEM3D 1 core, flexOPT flat and layer (GPU), hill (implicit, 8 threads).
 cd "$(dirname "$0")/../.."
 export CMAME_3D_SET=ph SPECFEM3D_ROOT=${SPECFEM3D_ROOT:-/Users/nobuaki/Documents/Github/othersPackages/specfem3d}
 LOG=helpers/cmame/outputs/ph3D; Q=$LOG/queue.log; mkdir -p $LOG
 load1() { uptime | sed 's/.*averages: //' | awk '{print int($1)}'; }
-calm() { for i in $(seq 1 40); do [ "$(load1)" -lt 6 ] && break; sleep 30; done; }
+calm() { for i in $(seq 1 40); do [ "$(load1)" -lt 4 ] && break; sleep 30; done; }
 say() { echo "[$(date +%T)] $* (load $(uptime | sed 's/.*averages: //'))" >> $Q; }
 sf() { say "SPECFEM3D $1 el=$2 np=$3"
   FLEXOPT_REDO_SPECFEM=1 FLEXOPT_SF3_ELEMENT=$2 FLEXOPT_SF3_NPROC=$3 julia --project=. dev/cutCells/specfem3DCases.jl $1 > $LOG/sf3_$1_el$2.log 2>&1 || echo "  FAILED" >> $Q; }

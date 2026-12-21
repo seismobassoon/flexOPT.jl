@@ -598,8 +598,17 @@ function run3D(case)
                 case == "layer3D" || error("FLEXOPT_NITSCHE=1: layer3D only")
                 tNi = @elapsed begin
                     mod3(m) = (r = m[3]; (r / GC3.rho, r * (m[1]^2 - 2m[2]^2) / GC3.rho * scale2, r * m[2]^2 / GC3.rho * scale2))
-                    niI = nitscheInterface3D(optParameters3D, scheme3D, (g.xw, g.yw, g.zw), (x, y, z) -> z + GL3.depth, p -> (p[1], p[2], -GL3.depth),
-                        solid, mod3((GC3.vp, GC3.vs, GC3.rho)), mod3((GL3.vp, GL3.vs, GL3.rho)), stubMF; planar=true)
+                    # the interface rows are kept on disk (FLEXOPT_NITSCHE_CACHE=0: recomputed, for construction times)
+                    fNi = datadir("dev/cutCells/nitsche3D", "interface_$(commonBatchs.hash_parameters(Dict{String,Any}("scheme" => CUT_SCHEME, "dx" => dx, "dt" => dt,
+                        "whole" => collect(Nwhole), "z" => g.zw[1], "depth" => GL3.depth, "opt" => string(Nitsche3DOptions())))).jls")
+                    if isfile(fNi) && get(ENV, "FLEXOPT_NITSCHE_CACHE", "1") == "1"
+                        niI = deserialize(fNi)
+                    else
+                        niI = nitscheInterface3D(optParameters3D, scheme3D, (g.xw, g.yw, g.zw), (x, y, z) -> z + GL3.depth, p -> (p[1], p[2], -GL3.depth),
+                            solid, mod3((GC3.vp, GC3.vs, GC3.rho)), mod3((GL3.vp, GL3.vs, GL3.rho)), stubMF; planar=true)
+                        niI = (; (k => getfield(niI, k) for k in keys(niI) if k != :pre)...)
+                        mkpath(dirname(fNi)); serialize(fNi, niI)
+                    end
                     cutMF = vcat(collect(cut), nitscheMergeRows!(rowsRaw, niI))
                 end
                 @printf("  Nitsche-OPT interface rows %.1f s\n", tNi)

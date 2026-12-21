@@ -18,3 +18,18 @@ Each side needs values of its field beyond Γ (up to 2 cells for OPT3, 3–4 for
   [u] = 0, [σ·n] = 0 and [∇·σ/ρ] = 0. It is for the interface what the σ·n = 0 ghosts are for the free surface; equal materials give
   back the standard rows. Exact (1.7e-14 near Γ) with the Nitsche terms, 3.5e-5 without them. ρ(I − QA) = 0.68 with the plain centre
   predictor, implicit and explicit (k = 2, 4) marches of 2000 steps bounded (|u₂₀₀₀|/|u₁₀₀| = 0.99–1.07; interface at 0 and 0.37 of a cell).
+* Tilted plane, normal (0.3, 0.2, 1), OPT3: exact (1.5e-14, 8 nodes), ρ = 0.68, 2000 steps bounded (1.02–1.03).
+* Curved interface (`NI_RADIUS=10`, sphere): test written, **no result yet**.
+
+## Result 2: layer3D, set `ph` (1 Hz), relative L2 misfit to SPECFEM3D 0.5 km, deep line (4 km) / shallow line (1 km)
+| run | harmonic average | Nitsche-OPT |
+|---|---|---|
+| OPT3 500 m | 23.8 / 40.8 % | 23.4 / 39.8 % |
+| OPT3 375 m | not run yet | 14.2 / 27.9 % |
+| OPT5 500 m, near27, k = 2 | 9.8 / 20.5 % | **64.8 / 79.8 %** |
+
+* OPT3: dispersion of the volume scheme dominates; the interface treatment changes the misfit by 1 % or less.
+* **OPT5 does not work yet.** The march stays bounded but the result is wrong. Hypothesis, not verified: the correction steps are not
+  converged, ρ(I − QA) = 0.92 with near27 (0.69 for OPT3 with the centre predictor), and the near27 matrix ignores the transposed rows of Γ_I.
+  To do: implicit march on the small box (separates predictor from rows), `FLEXOPT_P27_GHOST=1`, SPAI band, q = 3, exactness for OPT5.
+* Cost: the interface rows take 216 s (OPT3) and 1284 s (OPT5) at 500 m on a loaded machine; kept on disk by `run3D.jl`.
