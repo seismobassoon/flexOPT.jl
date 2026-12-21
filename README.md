@@ -40,14 +40,14 @@ This section will be updated once the peer-reviewed article is published.
 ## Reproducing the figures and tables of the paper (Fuji & Duretz, submitted to CMAME)
 
 Everything is in `helpers/cmame/`; the header of each script says what it reads and writes.
-The code version used for the submitted manuscript is the release tagged `cmame-submission`
+The code version used for the submitted manuscript is the release tagged `beforeSubmission`
 (archived on Zenodo: version used for the manuscript https://doi.org/10.5281/zenodo.25457076, all versions https://doi.org/10.5281/zenodo.25457075).
 
 1. **Figures and tables from the saved results (no computation, minutes):**
 
    ```bash
    julia --project=. helpers/cmame/paper_figures/make.jl            # 1-D, dispersion, 2-D convergence, 2-D cost, spherical
-   julia --project=. helpers/cmame/paper_figures/make_cost3D.jl     # 3-D cost figures
+   julia --project=. helpers/cmame/paper_figures/make_hf3D.jl       # 3-D table and waveforms
    ```
    The other `helpers/cmame/paper_figures/make_*.jl` scripts draw the schematic figures, the wavefield
    snapshots and the 3-D hill. They read the tables and logs kept in git
