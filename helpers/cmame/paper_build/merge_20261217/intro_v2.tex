@@ -21,7 +21,7 @@ uses this understanding to make them more accurate and extend them for the case 
 The story begins with the Direct Solution Method (DSM)~\cite{Geller_1994}, a
 Galerkin finite-element method in which the displacement is expanded on linear
 B-splines (hat functions) and the same hats are used as test functions.  For
-the one-dimensional SH equation in the frequency domain, Geller and Takeuchi
+the one-dimensional SH (shear-horizontal) equation in the frequency domain, Geller and Takeuchi
 (1995, hereafter GT95)~\cite{Geller_1995} observed that the error of this
 conventional scheme is not uniform: it peaks sharply at the eigenfrequencies
 of the system.  Analysing the error in the normal-mode basis, they showed that
@@ -70,10 +70,10 @@ evaluated to the order permitted by the stencil.  Seen this way, the errors of
 the mass and stiffness terms do not need to cancel; each term is simply
 computed more accurately than in the Galerkin scheme, whose hat-function
 expansion of $u$ truncates the integrals too early.  This reading reproduces
-the operators of GT95 and of Geller and Takeuchi (1998) coefficient by
+the operators of GT95 and of Geller and Takeuchi (1998, hereafter GT98) coefficient by
 coefficient, without any normal-mode argument, and it turns the derivation
 into an algorithm.  We implemented it in Julia: the equation is written
-with Symbolics.jl~\cite{Gowda_2021}, and, given a linear PDE, a stencil and a test
+with Symbolics.jl~\cite{Gowda_2021}, and, given a linear partial differential equation (PDE), a stencil and a test
 function, the code produces the operator automatically, for any number of
 dimensions, for time- or frequency-domain problems, and for heterogeneous
 coefficients.  To our knowledge this is the first systematic derivation of
@@ -125,7 +125,7 @@ is exact for the Taylor polynomials of the stencil, integrals computed in
 closed form, and a test function chosen for accuracy.
 
 \paragraph{Structured grids without meshing: cut cells}
-Finite-element, spectral-element methods \citep{Komatisch_1998}, distributional FDM \citep{Masson_2022}, full staggered grid FDM \citep{delaPuente2014May} or SBB-SAT method \citep{Plessix2026May} handle topography and internal
+Finite-element, spectral-element methods \citep{Komatisch_1998}, distributional finite-difference methods (FDM) \citep{Masson_2022}, full staggered-grid FDM \citep{delaPuente2014May} or summation-by-parts finite differences with simultaneous approximation terms (SBP-SAT) \citep{Plessix2026May} handle topography and internal
 interfaces by fitting a mesh to them.  Building such meshes for realistic
 geological models can be costly and fragile, and it must be repeated whenever the
 geometry changes, for instance at each iteration of a structural inversion or
@@ -162,7 +162,7 @@ to three dimensions (Section~\ref{sec:numerical-validation});
 (vi) a cut-cell treatment of the free surface on a regular grid, compared with
 the staircase representation (Section~\ref{sec:num-freesurface});
 (vii) the open-source Julia package flexOPT.jl, which implements the derivation,
-a multithreaded construction of the operators and a matrix-free march on CPU or GPU,
+a multithreaded construction of the operators and a matrix-free march on central or graphics processing units (CPU, GPU),
 and all the examples of this paper (\ref{app:flexOPT}).
 Because the theory is general and therefore abstract, \ref{app:GT}
 applies the theory to the one-dimensional SH equation and shows that it reproduces the homogeneous operators of GT95 and GT98 exactly.
