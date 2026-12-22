@@ -114,7 +114,7 @@ tab = String(take!(io)); write(joinpath(HERE, "table_ph3D.tex"), tab); println(t
 
 
 # ---------------- record sections ----------------
-const GREEN = colorant"#009E73"; const BLUE = colorant"#0072B2"; const RED = colorant"#D55E00"
+const GREEN = colorant"#009E73"; const BLUE = colorant"#0072B2"; const RED = colorant"#D55E00"; const PURPLE = colorant"#CC79A7"
 const OFF = GC3.lineOffsets ./ 1e3; const ZS = GC3.sourceDepth / 1e3
 # travel times (s, + delay of the Ricker peak) of the rays drawn on the sections; X offset, zr receiver depth (km).
 # flat: direct, surface-reflected, Rayleigh; layer: direct rays through the interface (Fermat); hill: direct.
@@ -136,7 +136,8 @@ for case in ("flat3D", "layer3D", "hill3D")
     march = case == "hill3D" ? "bicgstab" : "lumped"
     get1(sch, dx) = (F = fxRun(case, sch, dx, march); F === nothing ? nothing : F.d)
     runs = filter(r -> r[1] !== nothing, [(get1("OPT3", 250), "flexOPT OPT3, 250 m", GREEN, :solid),
-        (get1("OPT5", 500), "flexOPT OPT5, 500 m", BLUE, :solid), (get1("OPT5", 375), "flexOPT OPT5, 375 m", RED, :dash)])
+        (get1("OPT5", 500), "flexOPT OPT5, 500 m", BLUE, :solid), (get1("OPT5", 375), "flexOPT OPT5, 375 m", RED, :dash),
+        (get1("OPT5", 250), "flexOPT OPT5, 250 m", PURPLE, :dot)])
     fig = Figure(size=(W2, 1.2W2)); firstAx = nothing
     for (j, (line, zr)) in enumerate((("deep", GC3.deepDepth / 1e3), ("shallow", GC3.shallowDepth / 1e3))), (row, comp, clab) in ((1, :un, "vertical"), (2, :u1, "horizontal"))
         ks = ["$(line)_$(k)" for k in 1:9]
@@ -152,9 +153,9 @@ for case in ("flat3D", "layer3D", "hill3D")
         for name in first.(phases(case, 9.0, zr))
             Xs = range(2.4, 9.75; length=40); ts = [Dict(phases(case, X, zr))[name] + gc3Delay() for X in Xs]
             lines!(ax, ts, Xs; color=(:black, 0.45), linestyle=:dot, linewidth=0.9)
-            ts[end] < 5.0 && text!(ax, ts[end], 9.8; text=name, fontsize=FS, align=(:center, :bottom))
+            ts[end] < 4.9 && text!(ax, ts[end], 9.8; text=name, fontsize=FS, align=(:center, :bottom))
         end
-        xlims!(ax, 0.5, 5.0); ylims!(ax, 1.9, 10.5)
+        xlims!(ax, 0.9, 4.9)   # 22 Dec 2026 (N. Fuji): time axis tightened to the signal and the window; ylims!(ax, 1.9, 10.5)
         Label(fig[row, j, TopLeft()], "($('a' + 2(row - 1) + j - 1))"; fontsize=FS + 1, font=:bold, padding=(0, 4, 2, 0), halign=:left)
     end
     Legend(fig[3, 1:2], firstAx; orientation=:horizontal, tellwidth=false, nbanks=2)
