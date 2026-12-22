@@ -10,13 +10,13 @@ Ce mémo explique comment calculer toi-même, sur ton cluster, la matrice $A$ de
 
 ![Étapes du travail](figures/fig1_workflow_fr.png)
 
-*Figure 1 : les étapes. Cadres en tirets : tes données et tes choix ; bleu : flexOPT ; vert : inversion et résolution, en Python.*
+*Figure 1 : les étapes. Cadres en tirets : tes données et tes choix ; bleu : flexOPT ; vert : inversion et résolution. Tout est en Julia.*
 
 1. **Mesurer** les décalages de temps $d$ (et les amplitudes) par corrélation croisée, avec une fenêtre pour chaque « séisme – station – composante – phase ».
 2. **Choisir** le filtre, le modèle 1D et les voxels, dans un seul fichier de configuration.
 3. **Calculer les SGT** (tenseurs de Green en déformation). Leur fréquence maximale dépend de ton filtre.
 4. **Calculer $A$ à la volée** : le noyau « banana-doughnut » de chaque donnée est calculé, intégré sur les voxels, puis oublié. On ne garde que $A$, dans un fichier HDF5 par séisme.
-5. **Inverser**, puis calculer la **résolution**. Ces étapes sont rapides et n'ont plus besoin de flexOPT.
+5. **Inverser**, puis calculer la **résolution**. Ces étapes n'ont plus besoin des SGT.
 
 $$d_i=\sum_j A_{ij}\,m_j,\qquad A_{ij}=\int_{V_j}K_i(\mathbf r)\,dV$$
 
@@ -192,29 +192,31 @@ Il y a un job par SGT, puis un job par séisme. Nous n'avons pas pu essayer ce s
 | | `parameter`, `voxel` | l'inconnue $j$ : 1 = $\delta\ln V_p$, 2 = $\delta\ln V_s$ ; numéro du voxel |
 | | `config`, `commit` | ta configuration et la version de flexOPT |
 
-L'ordre des inconnues est : d'abord tous les $\delta\ln V_p$, puis tous les $\delta\ln V_s$. En Python :
+L'ordre des inconnues est : d'abord tous les $\delta\ln V_p$, puis tous les $\delta\ln V_s$. En Julia :
 
-```python
-import h5py
-with h5py.File("A/EXAMPLE_1.h5") as f:
-    A, d = f["A_dT"][:], f["dT_s"][:]      # A : (données, N)
+```julia
+using JLD2
+A, d = jldopen(f -> (f["A_dT"], f["dT_s"]), "A/EXAMPLE_1.h5")      # A : (N, données)
 ```
+
+En Julia, chaque **colonne** est donc une mesure. En Python (h5py), les mêmes fichiers se lisent dans l'autre sens : (données, $N$).
 
 ## 7. L'inversion
 
 $$\hat m=\left(A^TC_d^{-1}A+C_m^{-1}+\lambda^2D^TD\right)^{-1}A^TC_d^{-1}d$$
 
-Le script `invert_and_filter.py` (numpy, scipy, h5py) résout ce système par LSQR, sans former $A^TC_d^{-1}A$ :
+Le script `invert_and_filter.jl` résout ce système par LSQR, sans former $A^TC_d^{-1}A$ :
 
 ```sh
-python dev/forWenche/invert_and_filter.py DOSSIER invert --sigma-m 0.01 --lam 100 --out modele.h5
+julia +1.12 --project=. -t 32 dev/forWenche/invert_and_filter.jl invert DOSSIER \
+      --sigma-m=0.01 --lam=100 --out=modele.h5
 ```
 
 - `DOSSIER` est ton `outDir`. `--sigma-m` est l'écart-type a priori de $\delta\ln V$ ($C_m=\sigma_m^2 I$), `--lam` le poids $\lambda$ des différences $D$ entre voxels voisins. Les valeurs ci-dessus ne sont que des exemples : trace la courbe en L pour choisir.
 - $C_d=\mathrm{diag}(\sigma_i^2)$ vient du CSV. On peut estimer $\sigma_i$ à partir du rapport signal sur bruit, du coefficient de corrélation ou de la cohérence entre stations voisines.
-- Un terme par séisme (temps origine, position) et un terme par station sont inversés en même temps. `--event-term 0 --station-term 0` les supprime.
-- `--observable dT`, `dlnA` ou `both` choisit les données.
-- Le script charge toute la matrice $A$ en mémoire. Si elle ne tient pas, il faut la répartir sur plusieurs nœuds ou regrouper des voxels.
+- Un terme par séisme (temps origine, position) et un terme par station sont inversés en même temps. `--event-term=0 --station-term=0` les supprime.
+- `--observable=dT`, `dlnA` ou `both` choisit les données.
+- **Mémoire** : $A$ n'a pas besoin de tenir en mémoire. Le système garde ce qui tient et relit le reste sur le disque à chaque itération. Sur notre machine à 4 cœurs et 15 Go, avec la grille d'exemple, une itération prend environ 0,3 s pour 10 Go en mémoire, et 13 s pour 20 Go relus sur le disque. Il faut souvent des centaines d'itérations : prends si possible un nœud qui a plus de mémoire que la taille de $A$.
 
 **Ce que tu peux changer sans refaire $A$** : $C_d$, les données rejetées, les poids par phase, les termes de séisme et de station, $C_m$, le lissage. **Ce qui oblige à refaire $A$** : le filtre, les fenêtres, la fonction source, le modèle 1D, des voxels plus fins.
 
@@ -229,17 +231,26 @@ $R$ est la **matrice de résolution**. Pour comparer un modèle 3D (géodynamiqu
 **On n'a pas besoin de former $R$.** Avec $N\approx270\,000$, elle occuperait environ 600 Go. Il suffit de calculer des données synthétiques $d_{syn}=A\,m_{3D}$, puis de les inverser **exactement comme les vraies données** : le résultat est $R\,m_{3D}$.
 
 ```sh
-python dev/forWenche/invert_and_filter.py DOSSIER filter --input m3d.npy --sigma-m 0.01 --lam 100 --out filtre.h5
+julia +1.12 --project=. -t 32 dev/forWenche/invert_and_filter.jl filter DOSSIER \
+      --input=m3d.h5 --sigma-m=0.01 --lam=100 --out=filtre.h5
 ```
 
-- `m3d.npy` : $N$ valeurs, $\delta\ln V_p$ puis $\delta\ln V_s$, moyennées sur les voxels, **par rapport au même modèle 1D** que les noyaux. La fonction `voxel_average` du script fait cette moyenne.
+- `m3d.h5` contient un vecteur `m` : $N$ valeurs, $\delta\ln V_p$ puis $\delta\ln V_s$, moyennées sur les voxels, **par rapport au même modèle 1D** que les noyaux. La fonction `voxelAverage` du script fait cette moyenne (exemple ci-dessous).
 - Utilise les mêmes $C_d$, $\sigma_m$, $\lambda$ et termes de séisme et de station que pour l'inversion réelle : $R$ dépend de tous ces choix.
 - `--noise` ajoute un bruit gaussien d'écart-type $\sigma_i$. En répétant avec plusieurs `--seed`, on voit quelles structures filtrées résistent au bruit (Freissler et al., 2020).
 
+Pour préparer `m3d.h5` à partir de deux fonctions `dlnVp(r, lat, lon)` et `dlnVs(r, lat, lon)` (km, degrés) :
+
+```julia
+include(abspath("dev/forWenche/invert_and_filter.jl"))
+b = readData("DOSSIER/voxels.h5", "bounds")
+jldsave("m3d.h5"; m = vcat(voxelAverage(dlnVp, b), voxelAverage(dlnVs, b)))
+```
+
 Deux autres usages :
 
-- `spike --lat 0 --lon 180 --radius 3600 --par Vs` : réponse à une anomalie dans un seul voxel (une colonne de $R$). On voit dans quelles directions elle s'étale, et combien de Vs passe dans Vp.
-- `matrix` : $R$ complète, pour une petite grille (moins de 30 000 inconnues environ).
+- `spike DOSSIER --lat=0 --lon=180 --radius=3600 --par=Vs` : réponse à une anomalie dans un seul voxel (une colonne de $R$). On voit dans quelles directions elle s'étale, et combien de Vs passe dans Vp.
+- `matrix DOSSIER` : $R$ complète, pour une petite grille (moins de 30 000 inconnues environ).
 
 **Limite** : ce filtre suppose que la théorie qui a servi à calculer $A$ est exacte (perturbation linéaire autour d'un modèle 1D). Il ne contient pas les erreurs dues à une forte hétérogénéité 3D. Pour les évaluer, il faut des sismogrammes synthétiques 3D, mesurés comme les données.
 
@@ -264,7 +275,7 @@ Le test `w3` additionne une ligne de $A$ sur tous les voxels d'une région, et l
 - **Choisis des fenêtres propres.** La corrélation croisée et la formule linéaire diffèrent de 0,3 à 4 % sur les phases bien isolées, et de 7 à 13 % pour S sur Z.
 - **Amplitude** : bonne dans le manteau inférieur (0,1 à 10 %), **fausse si on inclut le voxel qui contient la source** (37 à 53 % sur la somme). La déformation y est singulière. Sans la couche de la source, P sur Z revient à 0,4 %. Dans chaque ligne d'amplitude, mets donc à zéro les voxels qui entourent la source de ce séisme.
 - Les effets croisés (Vs sur P, Vp sur S/T) sont très petits ; leur valeur relative n'est pas fiable.
-- La chaîne complète, du CSV au fichier HDF5 lu en Python, a été exécutée sur un petit exemple. Le filtre est identique à celui de `scipy`. Le filtrage tomographique par LSQR redonne $R\,m$ calculé explicitement à $3\times10^{-5}$ près, sur un problème synthétique de 624 inconnues.
+- La chaîne complète, du CSV aux fichiers HDF5 de $A$, a été exécutée sur un petit exemple. Le filtre est identique à celui de `scipy`. Le filtrage tomographique par LSQR redonne $R\,m$ calculé explicitement à $3\times10^{-5}$ près, sur un problème synthétique de 624 inconnues.
 
 **Pas encore vérifié** : les périodes plus courtes que 50 s, ScS, les ondes diffractées (Pdiff, Sdiff), le script Slurm, macOS et Windows. Avant le calcul complet, lance `w3` chez toi, puis un seul séisme dans ta bande de fréquence avec deux valeurs de `quadKm` (100 et 60, par exemple) : $A$ ne doit presque pas changer.
 

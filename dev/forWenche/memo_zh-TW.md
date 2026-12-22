@@ -10,13 +10,13 @@
 
 ![工作流程](figures/fig1_workflow_zh-TW.png)
 
-*圖 1：工作流程。虛線框是你的資料和選擇；藍色是 flexOPT；綠色是用 Python 做的反演和解析度分析。*
+*圖 1：工作流程。虛線框是你的資料和選擇；藍色是 flexOPT；綠色是反演和解析度分析。全部都用 Julia。*
 
 1. **量測**：用互相關量測走時差 $d$（和振幅），並為每個「地震–測站–分量–震相」準備一個時間窗。
 2. **選擇**濾波器、一維模型和體素，全部寫在同一個設定檔裡。
 3. **計算 SGT**（應變格林張量）。需要的最高頻率取決於你的濾波器。
 4. **即時（on the fly）計算 $A$**：算出每筆資料的香蕉甜甜圈核，對體素積分，然後丟掉核。只保留 $A$，每個地震一個 HDF5 檔。
-5. **反演**，再計算**解析度**。這兩步很快，而且不再需要 flexOPT。
+5. **反演**，再計算**解析度**。這兩步不再需要 SGT。
 
 $$d_i=\sum_j A_{ij}\,m_j,\qquad A_{ij}=\int_{V_j}K_i(\mathbf r)\,dV$$
 
@@ -192,29 +192,31 @@ bash dev/forWenche/slurm/submit.sh my_config.jl SGT的數目 地震的數目
 | | `parameter`、`voxel` | 第 $j$ 個未知數：1 = $\delta\ln V_p$，2 = $\delta\ln V_s$；體素編號 |
 | | `config`、`commit` | 你的設定和 flexOPT 的版本 |
 
-未知數的順序是：先是全部的 $\delta\ln V_p$，再來是全部的 $\delta\ln V_s$。用 Python 讀取：
+未知數的順序是：先是全部的 $\delta\ln V_p$，再來是全部的 $\delta\ln V_s$。用 Julia 讀取：
 
-```python
-import h5py
-with h5py.File("A/EXAMPLE_1.h5") as f:
-    A, d = f["A_dT"][:], f["dT_s"][:]      # A：（資料筆數, N）
+```julia
+using JLD2
+A, d = jldopen(f -> (f["A_dT"], f["dT_s"]), "A/EXAMPLE_1.h5")      # A：（N, 資料筆數）
 ```
+
+所以在 Julia 裡，每一**直行**（column）是一筆量測。用 Python（h5py）讀同樣的檔案時，方向相反：（資料筆數, $N$）。
 
 ## 7. 反演
 
 $$\hat m=\left(A^TC_d^{-1}A+C_m^{-1}+\lambda^2D^TD\right)^{-1}A^TC_d^{-1}d$$
 
-`invert_and_filter.py`（需要 numpy、scipy、h5py）用 LSQR 解這個系統，不會形成 $A^TC_d^{-1}A$：
+`invert_and_filter.jl` 用 LSQR 解這個系統，不會形成 $A^TC_d^{-1}A$：
 
 ```sh
-python dev/forWenche/invert_and_filter.py 資料夾 invert --sigma-m 0.01 --lam 100 --out model.h5
+julia +1.12 --project=. -t 32 dev/forWenche/invert_and_filter.jl invert 資料夾 \
+      --sigma-m=0.01 --lam=100 --out=model.h5
 ```
 
 - 「資料夾」就是你的 `outDir`。`--sigma-m` 是 $\delta\ln V$ 的先驗標準差（$C_m=\sigma_m^2 I$），`--lam` 是相鄰體素差 $D$ 的權重 $\lambda$。上面的數值只是例子，請畫 L 曲線來選擇。
 - $C_d=\mathrm{diag}(\sigma_i^2)$ 來自 CSV。$\sigma_i$ 可以由訊噪比、互相關係數或鄰近測站的一致性估計。
-- 每個地震一個修正項（發震時刻、位置），每個測站也有一個修正項，會同時反演。加上 `--event-term 0 --station-term 0` 就可以去掉。
-- `--observable` 可以選 `dT`、`dlnA` 或 `both`。
-- 程式會把整個 $A$ 讀進記憶體。如果放不下，就要分散到幾個節點，或合併體素。
+- 每個地震一個修正項（發震時刻、位置），每個測站也有一個修正項，會同時反演。加上 `--event-term=0 --station-term=0` 就可以去掉。
+- `--observable=` 可以選 `dT`、`dlnA` 或 `both`。
+- **記憶體**：$A$ 不必整個放進記憶體。放得下的部分由系統留在記憶體裡，其餘的在每次疊代時從磁碟重新讀取。在我們 4 核心、15 GB 記憶體的機器上，用範例網格，10 GB 的 $A$ 全部在記憶體裡時，每次疊代大約 0.3 秒；20 GB 的 $A$ 要從磁碟重讀時，大約 13 秒。通常需要幾百次疊代，所以請盡量用記憶體大於 $A$ 的節點。
 
 **不必重算 $A$ 就能改變的**：$C_d$、刪除壞資料、各震相的權重、地震與測站修正項、$C_m$、平滑。**必須重算 $A$ 的**：濾波器、時間窗、震源時間函數、一維模型、更細的體素。
 
@@ -229,17 +231,26 @@ $R$ 就是**解析度矩陣**。要拿一個三維模型（例如地球動力學
 **不需要真的算出 $R$。** $N\approx270\,000$ 時，它大約佔 600 GB。只要先算出合成資料 $d_{syn}=A\,m_{3D}$，再用**和真實資料完全相同的方式**反演，結果就是 $R\,m_{3D}$。
 
 ```sh
-python dev/forWenche/invert_and_filter.py 資料夾 filter --input m3d.npy --sigma-m 0.01 --lam 100 --out filtered.h5
+julia +1.12 --project=. -t 32 dev/forWenche/invert_and_filter.jl filter 資料夾 \
+      --input=m3d.h5 --sigma-m=0.01 --lam=100 --out=filtered.h5
 ```
 
-- `m3d.npy`：$N$ 個數值，先 $\delta\ln V_p$ 再 $\delta\ln V_s$，是每個體素內的平均值，而且**必須相對於核所用的同一個一維模型**。程式裡的 `voxel_average` 函數可以計算這個平均。
+- `m3d.h5` 裡有一個向量 `m`：$N$ 個數值，先 $\delta\ln V_p$ 再 $\delta\ln V_s$，是每個體素內的平均值，而且**必須相對於核所用的同一個一維模型**。程式裡的 `voxelAverage` 函數可以計算這個平均（例子見下面）。
 - $C_d$、$\sigma_m$、$\lambda$、地震與測站修正項都要和真正的反演相同，因為 $R$ 取決於所有這些選擇。
 - `--noise` 會加上標準差為 $\sigma_i$ 的高斯雜訊。用不同的 `--seed` 重複幾次，就能看出過濾後的哪些構造不受雜訊影響（Freissler et al., 2020）。
 
+如果有兩個函數 `dlnVp(r, lat, lon)` 和 `dlnVs(r, lat, lon)`（單位是 km 和度），可以這樣準備 `m3d.h5`：
+
+```julia
+include(abspath("dev/forWenche/invert_and_filter.jl"))
+b = readData("資料夾/voxels.h5", "bounds")
+jldsave("m3d.h5"; m = vcat(voxelAverage(dlnVp, b), voxelAverage(dlnVs, b)))
+```
+
 另外兩種用法：
 
-- `spike --lat 0 --lon 180 --radius 3600 --par Vs`：只有一個體素有異常時的結果（$R$ 的一行，column）。可以看到它往哪些方向擴散，以及有多少 Vs 漏到 Vp。
-- `matrix`：完整的 $R$，只適合小網格（大約 30 000 個未知數以下）。
+- `spike 資料夾 --lat=0 --lon=180 --radius=3600 --par=Vs`：只有一個體素有異常時的結果（$R$ 的一個直行，column）。可以看到它往哪些方向擴散，以及有多少 Vs 漏到 Vp。
+- `matrix 資料夾`：完整的 $R$，只適合小網格（大約 30 000 個未知數以下）。
 
 **限制**：這個濾波假設計算 $A$ 的理論是正確的（在一維模型附近的線性擾動），不包含強烈三維不均勻性造成的誤差。要評估這種誤差，需要三維合成地震圖，並用和資料相同的方法量測。
 
@@ -264,7 +275,7 @@ python dev/forWenche/invert_and_filter.py 資料夾 filter --input m3d.npy --sig
 - **請選乾淨的時間窗。** 對孤立的震相，互相關和線性公式相差 0.3 到 4 %；對 Z 分量的 S 波則相差 7 到 13 %。
 - **振幅**：在下部地函很好（0.1 到 10 %），但是**如果包含震源所在的體素就不正確**（總和相差 37 到 53 %），因為那裡的應變是奇異的。去掉震源所在的那一層，Z 分量的 P 波就回到 0.4 %。所以在每一列振幅資料裡，請把該地震震源周圍體素的值設為零。
 - 交叉影響（Vs 對 P 波、Vp 對 T 分量的 S 波）非常小，它們的相對值不可靠。
-- 從 CSV 到 HDF5、再用 Python 讀取的完整流程，已經用一個小例子跑過。濾波器和 `scipy` 的結果相同。在一個 624 個未知數的合成問題上，用 LSQR 做的層析濾波和直接算出的 $R\,m$ 相差 $3\times10^{-5}$。
+- 從 CSV 到 $A$ 的 HDF5 檔的完整流程，已經用一個小例子跑過。濾波器和 `scipy` 的結果相同。在一個 624 個未知數的合成問題上，用 LSQR 做的層析濾波和直接算出的 $R\,m$ 相差 $3\times10^{-5}$。
 
 **還沒有檢查的**：比 50 秒更短的週期、ScS、繞射波（Pdiff、Sdiff）、Slurm 腳本、macOS 和 Windows。在正式計算之前，請先在你的機器上執行 `w3`，再用你的頻帶計算一個地震，`quadKm` 取兩個值（例如 100 和 60）：$A$ 應該幾乎不變。
 
