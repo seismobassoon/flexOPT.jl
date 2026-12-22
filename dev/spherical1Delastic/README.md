@@ -19,3 +19,8 @@ both orders gives identical pole coefficients (l ≤ 5).
 `momentTensor(M; order)` does the reading (also for the stage literals k1, k3, k4, k5, v1). Bitwise check (22 Dec 2026,
 `checkMomentOrder.jl`, PREM, source 500 km, DSMconv h = 20 km, f ≤ 0.01 Hz): the spectra ur, uθ, uφ (33 frequencies × 17
 stations) of the old code (old order) and of the new one (new order) are identical bit for bit.
+Full check (22 Dec 2026, `checkMomentOrderFull.jl`): p8 example (PREM, 500 km, OPT5 h = 10 km, Γ source, lmax = ωR/2.5 + 250,
+i.e. 411 at 0.01 Hz), old order (`order=:rowwise`, old tuple) and new default in the same pass: max |old − new| = 0 on ur, uθ, uφ
+(33 frequencies × 17 stations), bitwise identical.
+Spherical recipes: `recipeForm` = :symbolic by default (SPH_RECIPE_FORM), because the numerical default of da70aee fails on the
+spherical weak form (makeOPTrecette.jl:296 adds a symbolic term to an affine one). The src fix awaits N. Fuji's OK.
