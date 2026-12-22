@@ -293,6 +293,8 @@ function makeOPTsemiSymbolic(params::Dict)
 
     Ajiννᶜ = copy(referenceLHS.matrix)
     for result in Iterators.drop(lhsResults, 1)
+        (eltype(Ajiννᶜ) <: Symbolics.Num) == (eltype(result.matrix) <: Symbolics.Num) ||
+            error("makeOPTsemiSymbolic: a weak-form term is not affine in the material variables (e.g. ω²ρ, a product of two variables) while another is, so the affine recipe cannot add them. Split the non-affine term into a recipe of its own (as the stiffness/mass recipes of dev/spherical1Delastic/lib/stiffnessMass1D.jl), or use recipeForm=:symbolic.")
         Ajiννᶜ .+= result.matrix
     end
     Ulocal = referenceLHS.localFields
