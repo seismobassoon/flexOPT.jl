@@ -96,19 +96,20 @@ for (case, name) in (("flat3D", "Flat free surface"), ("layer3D", "Flat free sur
         println(io, "$lab & $(el/1000) km el. & $(grp(3inf.npts)) & $(fmt(inf.nstep)) & $(np > 1 ? "--" : fmt(inf.mesh)) & $(np > 1 ? "--" : fmt(inf.loop)) & -- & ",
             e === nothing ? "\\multicolumn{2}{c}{reference}" : "$(pc(e["deep"])) & $(pc(e["shallow"]))", "\\\\")
     end
-    for (sch, dx, march) in (("OPT3", 500, "lumped"), ("OPT3", 375, "lumped"), ("OPT3", 250, "lumped"),
-                             ("OPT5", 500, "lumped"), ("OPT5", 375, "lumped"),
-                             ("OPT3", 500, "bicgstab"), ("OPT3", 375, "bicgstab"), ("OPT3", 250, "bicgstab"),
-                             ("OPT5", 500, "bicgstab"), ("OPT5", 375, "bicgstab"))
+    for (sch, dx, march) in [(s, d, m) for m in ("lumped", "bicgstab") for (s, d) in (("OPT3", 500), ("OPT3", 375), ("OPT3", 250),
+                             ("OPT3", 187.5), ("OPT3", 125), ("OPT5", 500), ("OPT5", 375), ("OPT5", 250))]
         (case != "hill3D" && march == "bicgstab") && continue
         (case == "hill3D" && march == "lumped") && continue
         F = fxRun(case, sch, dx, march); F === nothing && continue
         e = lineErrors(case, F.d, R); results["$(case)_$(sch)_$(dx)"] = (F..., e=e)
-        println(io, "flexOPT $sch, $(march == "lumped" ? "GPU" : "implicit") & \$\\Delta x=$(dx)\$ m & $(grp(F.dof)) & $(F.steps) & $(fmt(F.prep)) & $(fmt(F.march)) & $(fmt(F.rss)) & $(pc(e["deep"])) & $(pc(e["shallow"]))\\\\")
+        # 21 Dec 2026: runs that exceeded the memory of the laptop (peak footprint near 64 GB, swap) or overlapped other jobs: times not representative
+        bad = (sch == "OPT5" && dx == 250) || (sch == "OPT3" && dx in (125, 187.5) && !(case == "flat3D" && dx == 187.5) && !(case == "layer3D" && dx == 187.5))
+        tm(x) = bad ? "($(fmt(x)))\$^\\dagger\$" : fmt(x)
+        println(io, "flexOPT $sch, $(march == "lumped" ? "GPU" : "implicit") & \$\\Delta x=$(dx)\$ m & $(grp(F.dof)) & $(F.steps) & $(tm(F.prep)) & $(tm(F.march)) & $(fmt(F.rss)) & $(pc(e["deep"])) & $(pc(e["shallow"]))\\\\")
     end
     case != "hill3D" && println(io, raw"\midrule")
 end
-println(io, raw"\bottomrule\end{tabular}")
+println(io, raw"\bottomrule\multicolumn{9}{l}{$^\dagger$ memory near or above the 64~GB of the laptop (swap): times not representative.}\end{tabular}")
 tab = String(take!(io)); write(joinpath(HERE, "table_ph3D.tex"), tab); println(tab)
 
 
@@ -134,7 +135,7 @@ for case in ("flat3D", "layer3D", "hill3D")
     R = sfRef(case, REF_EL, 8); R === nothing && continue
     march = case == "hill3D" ? "bicgstab" : "lumped"
     get1(sch, dx) = (F = fxRun(case, sch, dx, march); F === nothing ? nothing : F.d)
-    runs = filter(r -> r[1] !== nothing, [(get1("OPT3", 500), "flexOPT OPT3, 500 m", GREEN, :solid),
+    runs = filter(r -> r[1] !== nothing, [(get1("OPT3", 250), "flexOPT OPT3, 250 m", GREEN, :solid),
         (get1("OPT5", 500), "flexOPT OPT5, 500 m", BLUE, :solid), (get1("OPT5", 375), "flexOPT OPT5, 375 m", RED, :dash)])
     fig = Figure(size=(W2, 1.2W2)); firstAx = nothing
     for (j, (line, zr)) in enumerate((("deep", GC3.deepDepth / 1e3), ("shallow", GC3.shallowDepth / 1e3))), (row, comp, clab) in ((1, :un, "vertical"), (2, :u1, "horizontal"))

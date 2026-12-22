@@ -1,0 +1,80 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+274.223720 seconds (2.80 G allocations: 104.861 GiB, 3.39% gc time, 1.94% compilation time: <1% of which was recompilation)
+  threads: Julia 5, BLAS 1
+
+== 3-D OPT5: flat3D (θ = 0.0°, φ = 30.0°)
+  model (64, 55, 37), whole (84, 75, 47) (0.30 M nodes, 0.89 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 9171192 of 13340988 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 9171192 entries, 0 void rows nodes, 18.1 s
+  geometry 1 s: 6300 cut nodes (6300 solid), 0 void merged, 0 extended, 18900 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 6300 nodes ...
+  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_979b56a2.jld2
+  cut-cell rows 3 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 125 points, 47 z levels -> 5 distinct rows (34.7 s)
+  ghosts (transposed test): 0 void rows, 0 without a cut row (empty), gT nnz 0
+  matrix-free operator: 277200 material nodes, 6300 irregular (cut / aggregated), 38640 near the grid edges
+  matrix-free set-up 48.9 s, live 9.9 GB, max RSS 9.9 GB
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_acfd2706.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_acfd2706.jld2 saved.
+  condensed system (matrix-free): 277200 material nodes, worst block condition 1.01e+00
+  sponge: velocity, 157520 condensed padding nodes
+  step    10 / 200  t = 0.25 s  max|u| 1.25e-08  solver it 12 res 4.3e-11  (13 s, ETA 238 s)
+  step    20 / 200  t = 0.50 s  max|u| 5.81e-07  solver it 11 res 6.2e-11  (24 s, ETA 212 s)
+  step    30 / 200  t = 0.75 s  max|u| 6.35e-06  solver it 10 res 6.6e-11  (34 s, ETA 192 s)
+  step    40 / 200  t = 1.00 s  max|u| 8.82e-06  solver it 10 res 6.9e-11  (43 s, ETA 174 s)
+  step    50 / 200  t = 1.25 s  max|u| 2.15e-05  solver it 9 res 8.5e-11  (53 s, ETA 160 s)
+  step    60 / 200  t = 1.50 s  max|u| 1.09e-05  solver it 9 res 7.7e-11  (63 s, ETA 147 s)
+  step    70 / 200  t = 1.75 s  max|u| 1.16e-05  solver it 9 res 6.1e-11  (72 s, ETA 134 s)
+  step    80 / 200  t = 2.00 s  max|u| 6.07e-06  solver it 8 res 9.6e-11  (81 s, ETA 122 s)
+  step    90 / 200  t = 2.25 s  max|u| 7.27e-06  solver it 7 res 6.2e-11  (89 s, ETA 109 s)
+  step   100 / 200  t = 2.50 s  max|u| 6.74e-06  solver it 7 res 8.2e-11  (98 s, ETA 98 s)
+  step   110 / 200  t = 2.75 s  max|u| 5.31e-06  solver it 7 res 9.8e-11  (105 s, ETA 86 s)
+  step   120 / 200  t = 3.00 s  max|u| 4.61e-06  solver it 8 res 3.5e-11  (114 s, ETA 76 s)
+  step   130 / 200  t = 3.25 s  max|u| 4.25e-06  solver it 8 res 4.0e-11  (122 s, ETA 66 s)
+  step   140 / 200  t = 3.50 s  max|u| 4.07e-06  solver it 8 res 4.3e-11  (130 s, ETA 56 s)
+  step   150 / 200  t = 3.75 s  max|u| 3.83e-06  solver it 8 res 4.6e-11  (138 s, ETA 46 s)
+  step   160 / 200  t = 4.00 s  max|u| 3.53e-06  solver it 8 res 4.8e-11  (148 s, ETA 37 s)
+  step   170 / 200  t = 4.25 s  max|u| 3.22e-06  solver it 8 res 5.0e-11  (156 s, ETA 28 s)
+  step   180 / 200  t = 4.50 s  max|u| 3.02e-06  solver it 8 res 5.2e-11  (164 s, ETA 18 s)
+  step   190 / 200  t = 4.75 s  max|u| 2.84e-06  solver it 8 res 5.9e-11  (173 s, ETA 9 s)
+  step   200 / 200  t = 5.00 s  max|u| 2.71e-06  solver it 8 res 7.2e-11  (181 s, ETA 0 s)
+  march 181.1 s = BiCGStab 122.9 s [Ar products 109.4 s (3537, 30.93 ms each), predictor 2.4 s, vectors 11.1 s]
+        + right-hand side 10.2 s [Lr products 9.9 s (49.60 ms each)] + rest of the step 47.9 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.543 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_acfd2706.jld2

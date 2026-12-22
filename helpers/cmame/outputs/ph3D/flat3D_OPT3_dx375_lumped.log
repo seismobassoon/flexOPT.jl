@@ -1,0 +1,102 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 51.919055 seconds (408.26 M allocations: 16.177 GiB, 3.17% gc time, 27.75% compilation time: 61% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT3: flat3D (θ = 0.0°, φ = 30.0°)
+  model (85, 73, 48), whole (105, 93, 58) (0.57 M nodes, 1.70 M unknowns), Δx = 375 m, Δt = 0.01875 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 8086125 of 21035925 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 8086125 entries, 0 void rows nodes, 12.6 s
+  geometry 1 s: 9765 cut nodes (9765 solid), 0 void merged, 0 extended, 29295 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 9765 nodes ...
+  recipe rows: fixed matrices 1.1 s (2.2 MB), 9765 nodes 0.7 s
+  cut-cell rows 7 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 58 z levels -> 3 distinct rows (3.3 s)
+  ghosts (transposed test): 0 void rows, 0 without a cut row (empty), gT nnz 0
+  matrix-free operator: 537075 material nodes, 9765 irregular (cut / aggregated), 30933 near the grid edges
+  matrix-free set-up 9.4 s, live 2.6 GB, max RSS 8.5 GB
+  condensed system (matrix-free): 537075 material nodes, worst block condition 1.01e+00
+  sponge: velocity, 257850 condensed padding nodes
+  device march: metal, Float32
+  device initialisation 17.0 s
+  device warm-up (compilation) 2.0 s
+  step    13 / 267  max|u| 1.09e-08  (0.8 s)
+  step    26 / 267  max|u| 4.85e-07  (1.0 s)
+  step    39 / 267  max|u| 5.52e-06  (1.2 s)
+  step    52 / 267  max|u| 1.01e-05  (1.4 s)
+  step    65 / 267  max|u| 1.80e-05  (1.5 s)
+  step    78 / 267  max|u| 1.36e-05  (1.7 s)
+  step    91 / 267  max|u| 1.12e-05  (1.9 s)
+  step   104 / 267  max|u| 6.08e-06  (2.1 s)
+  step   117 / 267  max|u| 7.74e-06  (2.2 s)
+  step   130 / 267  max|u| 5.95e-06  (2.4 s)
+  step   143 / 267  max|u| 5.22e-06  (2.6 s)
+  step   156 / 267  max|u| 4.44e-06  (2.7 s)
+  step   169 / 267  max|u| 3.66e-06  (2.9 s)
+  step   182 / 267  max|u| 3.44e-06  (3.1 s)
+  step   195 / 267  max|u| 3.23e-06  (3.3 s)
+  step   208 / 267  max|u| 2.98e-06  (3.4 s)
+  step   221 / 267  max|u| 2.80e-06  (3.6 s)
+  step   234 / 267  max|u| 2.63e-06  (3.8 s)
+  step   247 / 267  max|u| 2.44e-06  (3.9 s)
+  step   260 / 267  max|u| 2.23e-06  (4.1 s)
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_e3886b9e.jld2 does not exist. Producing it now...
+[ Info: device march in Float32: MetalBackend does not run Float64 kernels (see src/numSolvers/matrixFree/README.md: CFL <= 0.75 for OPT5 in Float32)
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_e3886b9e.jld2 saved.
+  march 4.2 s on metal (Float32), device set-up 0.2 s (+ initialisation 17.0 s)
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.556 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_e3886b9e.jld2
+  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)
+      143.62 real       184.38 user        13.46 sys
+          8545763328  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              928823  page reclaims
+               21524  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                4189  voluntary context switches
+              483890  involuntary context switches
+       1272834224549  instructions retired
+        483435244416  cycles elapsed
+          6624156680  peak memory footprint
