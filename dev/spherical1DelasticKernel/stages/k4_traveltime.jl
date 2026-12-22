@@ -16,7 +16,7 @@ prem = planet1D.getSet1Dmodel!(:PREM)
 Rp = prem.averagedPlanetRadiusInKilometer
 k4S = PointGeo(Rp - 600.0, π / 2, 0.0)
 k4R = PointGeo(Rp, π / 2, deg2rad(60.0))
-k4M = (0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+k4M = momentTensor((0.0, 0.0, 0.0, 0.0, 0.0, 1.0))   # Mθφ
 k4n = receiverDirection(:T, k4S, k4R)
 sys = kerSystems("PREM", k4Scheme, k4h)
 psv, sh = sys["psv"], sys["sh"]
@@ -52,7 +52,7 @@ Rs, Mp = sourceToPole(:moment, k4M, k4S); θp, φp, Tm = frameOf(Rs, k4R)
 function k4SynthT(model)
     p = elasticGlobalSystem(:PSV, model, elasticRadialGrid(model; h=k4h, region=:all); scheme=k4Scheme, configs=shConfigs, recipes=kerRecipes)
     s = elasticGlobalSystem(:SH, model, elasticRadialGrid(model; h=k4h, region=:outerSolid); scheme=k4Scheme, configs=shConfigs, recipes=kerRecipes)
-    sp = pointSourceSynthetics(p, s, Rp; rs_km=k4S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
+    sp = pointSourceSynthetics(p, s, Rp; rs_km=k4S.r, sources=Dict("MT" => pointSource(M=Mp, order=:upper)),
         radial=(method=:lagrange, p=sourceOrderOf(k4Scheme)), receiversθdeg=[θp], φr=φp, tlen=k4tlen,
         fmax=k4fmax, omegaiTlen=k4Oi, verbose=false)["MT"]
     [dot(collect(k4n), Tm * [sp.ur[i, 1], sp.uθ[i, 1], sp.uφ[i, 1]]) for i in eachindex(sp.ω)]

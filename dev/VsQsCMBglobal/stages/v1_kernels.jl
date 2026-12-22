@@ -17,7 +17,7 @@ prem = planet1D.getSet1Dmodel!(:PREM)
 Rp = prem.averagedPlanetRadiusInKilometer
 v1S = PointGeo(Rp - v1Depth, π / 2, 0.0)
 v1R = PointGeo(Rp, π / 2, deg2rad(v1Δ))
-v1M = (0.0, 0.0, 0.0, 0.0, 1.0, 0.0)     # Mθφ, vertical strike-slip: SH radiated along the equator
+v1M = momentTensor((0.0, 0.0, 0.0, 0.0, 0.0, 1.0))     # Mθφ, vertical strike-slip: SH radiated along the equator
 v1n = receiverDirection(:T, v1S, v1R)
 
 sys = kerSystems("PREM", v1Scheme, v1h)
@@ -68,7 +68,7 @@ function v1ScaledQ(model, ε)
 end
 function v1SynthT(model, tag)
     a = vqAnelastic("PREM", model; tag=tag)
-    sp = pointSourceSynthetics(psv, sh, Rp; rs_km=v1S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
+    sp = pointSourceSynthetics(psv, sh, Rp; rs_km=v1S.r, sources=Dict("MT" => pointSource(M=Mp, order=:upper)),
         radial=(method=:lagrange, p=sourceOrderOf(v1Scheme)), receiversθdeg=[θp], φr=φp, tlen=v1tlen,
         fmax=v1fmax, omegaiTlen=v1Oi, anelastic=a, verbose=false)["MT"]
     [dot(collect(v1n), Tm * [sp.ur[i, 1], sp.uθ[i, 1], sp.uφ[i, 1]]) for i in eachindex(sp.ω)]

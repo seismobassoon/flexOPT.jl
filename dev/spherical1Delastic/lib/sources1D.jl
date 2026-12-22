@@ -27,18 +27,28 @@ using LinearAlgebra, SparseArrays, Printf
 # ---------------------------------------------------------------------------
 
 """
+    momentTensor(M; order=:diagonalFirst) -> (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ)
+
+Reads a moment tensor given by a user (N. Fuji, 22 Dec 2026). Default order: the diagonal first,
+M = (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ), as in the DSM codes and the GCMT catalogue; `order=:upper` reads the former order
+(Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ), the upper triangle row by row (`:rowwise` is accepted for it as well). Returns the
+internal order of the code (upper triangle row by row), used by `pointSource`, `mtMatrix` and the SGT code.
+"""
+function momentTensor(M; order::Symbol=:diagonalFirst)
+    m = Float64.(collect(M)); length(m) == 6 || error("momentTensor: M needs 6 components")
+    order === :diagonalFirst && return Tuple(m[[1, 4, 5, 2, 6, 3]])   # (rr, θθ, φφ, rθ, rφ, θφ) -> (rr, rθ, rφ, θθ, θφ, φφ)
+    order in (:upper, :rowwise) && return Tuple(m)
+    error("momentTensor: order = :diagonalFirst (default) or :upper")
+end
+
+"""
     pointSource(; f=(f_r, f_θ, f_φ), M=(...), order=:diagonalFirst)
 
-Point source: force f and moment tensor M. Order of M (22 Dec 2026, N. Fuji): by default the diagonal first,
-M = (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ), as in the DSM codes; `order=:rowwise` reads M = (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ)
-(upper triangle row by row, the former default). The returned `M` is always stored row-wise (the order of the formulas below).
+Point source: force f and moment tensor M, read by `momentTensor(M; order)` (default (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ),
+`order=:upper` for (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ)). The returned `M` is in the internal order (upper triangle row by row).
 """
-function pointSource(; f=(0.0, 0.0, 0.0), M=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), order::Symbol=:diagonalFirst)
-    m = Float64.(collect(M)); length(m) == 6 || error("pointSource: M needs 6 components")
-    order === :diagonalFirst ? (m = m[[1, 4, 5, 2, 6, 3]]) :          # (rr, θθ, φφ, rθ, rφ, θφ) -> (rr, rθ, rφ, θθ, θφ, φφ)
-        order === :rowwise || error("pointSource: order = :diagonalFirst (default) or :rowwise")
-    (f=Tuple(Float64.(collect(f))), M=Tuple(m))
-end
+pointSource(; f=(0.0, 0.0, 0.0), M=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), order::Symbol=:diagonalFirst) =
+    (f=Tuple(Float64.(collect(f))), M=momentTensor(M; order))
 
 """
     poleSourceCoefficients(l, m, src) -> (P=(F, D, Rr), B=(F, D, Rr), C=(F, D, Rr))
