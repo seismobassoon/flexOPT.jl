@@ -239,6 +239,10 @@ function shRecipe(config; equation="1DsphericalSH_TI_Freq", form=nothing)
         # (coefficientFloat, l. ~500), which leaves a ~1e-7 inexactness in the
         # stencils, amplified as ~eps/(kh)^2 in the residual (Step 2b-ii').
         "recipe_backend" => :cpu,
+        # Historical symbolic recipes (22 Dec 2026): with the numerical default of da70aee the
+        # spherical weak form mixes an affine term and a non-affine (symbolic) one, and
+        # makeOPTrecette.jl:296 fails adding them (Num + AffineCoefficientRecipe).
+        "recipeForm" => get(ENV, "SPH_RECIPE_FORM", "symbolic"),
     )
     # optional extra recipe parameters (e.g. the clipped boundary recipes of
     # Step 3a': nuCentre, trialFunctionRefPoints, testIntegrationBounds, ...)
