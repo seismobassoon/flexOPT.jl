@@ -1,7 +1,9 @@
 cff-version: 1.2.0
 message: >-
   If you use flexOPT.jl, or the optimally accurate operators (OPT) it implements,
-  please cite both the software and the Fuji & Duretz paper below.
+  please cite the GitHub repository, the Zenodo DOI of the software and the
+  Fuji & Duretz paper (arXiv:2505.02320 until the peer-reviewed article is
+  published). Nobuaki Fuji is happy to collaborate: please get in touch.
 type: software
 title: "flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences"
 abstract: >-
@@ -15,6 +17,7 @@ authors:
     given-names: Nobuaki
     orcid: "https://orcid.org/0000-0002-0886-0510"
     affiliation: "Institut de physique du globe de Paris (IPGP), Université Paris Cité"
+doi: "10.5281/zenodo.25457075"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/seismobassoon/flexOPT.jl"
 url: "https://github.com/seismobassoon/flexOPT.jl"
