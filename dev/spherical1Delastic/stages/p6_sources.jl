@@ -20,7 +20,7 @@ CLASSIC_DIR = joinpath(flexopt_root, "tmp", "classicDSM_out")
 p6Depth = 590.0
 p6θ = 10:10:170
 # (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ) in 1e25 dyn·cm, every |m| ≤ 2 excited
-p6Sources = Dict("MT" => pointSource(M=(1.0, 0.6, -0.8, -0.3, 0.4, -0.7)))
+p6Sources = Dict("MT" => pointSource(M=(1.0, -0.3, -0.7, 0.6, -0.8, 0.4)))
 p6OmegaiTlen = 1e-4          # ω_I·tlen = ln 10⁴ (the classic runs use the same)
 
 # ---------------------------------------------------------------------------

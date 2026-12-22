@@ -54,7 +54,7 @@ end
 "Unit point source of `family` for component index `s` (lib/sources1D.jl `pointSource`)."
 function unitSource(family::Symbol, s::Integer)
     v = zeros(family === :moment ? 6 : 3); v[s] = 1.0
-    return family === :moment ? pointSource(M=Tuple(v)) : pointSource(f=Tuple(v))
+    return family === :moment ? pointSource(M=Tuple(v), order=:rowwise) : pointSource(f=Tuple(v))
 end
 
 # ---------------------------------------------------------------------------

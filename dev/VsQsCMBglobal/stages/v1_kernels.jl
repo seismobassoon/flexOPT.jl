@@ -68,7 +68,7 @@ function v1ScaledQ(model, ε)
 end
 function v1SynthT(model, tag)
     a = vqAnelastic("PREM", model; tag=tag)
-    sp = pointSourceSynthetics(psv, sh, Rp; rs_km=v1S.r, sources=Dict("MT" => pointSource(M=Mp)),
+    sp = pointSourceSynthetics(psv, sh, Rp; rs_km=v1S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
         radial=(method=:lagrange, p=sourceOrderOf(v1Scheme)), receiversθdeg=[θp], φr=φp, tlen=v1tlen,
         fmax=v1fmax, omegaiTlen=v1Oi, anelastic=a, verbose=false)["MT"]
     [dot(collect(v1n), Tm * [sp.ur[i, 1], sp.uθ[i, 1], sp.uφ[i, 1]]) for i in eachindex(sp.ω)]

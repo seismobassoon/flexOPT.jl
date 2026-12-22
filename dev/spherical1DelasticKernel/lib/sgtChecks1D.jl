@@ -74,7 +74,7 @@ function checkReciprocity(dS, dR, S::PointGeo, M, Rcv::PointGeo; psv=nothing, sh
     if !isnothing(psv)
         Rs, Mp = sourceToPole(:moment, M, S); θp, φp, T = frameOf(Rs, Rcv)
         oi = isnothing(omegaiTlen) ? exp(-dS.ωI * dS.tlen) : omegaiTlen
-        ref = pointSourceSynthetics(psv, sh, psv.R; rs_km=S.r, sources=Dict("MT" => pointSource(M=Mp)),
+        ref = pointSourceSynthetics(psv, sh, psv.R; rs_km=S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
             radial=(method=:lagrange, p=p), receiversθdeg=[θp], φr=φp, tlen=dS.tlen,
             fmax=maximum(dS.ω) / 2π + 1e-12, omegaiTlen=oi, verbose=false)["MT"]
         worstRef = 0.0
@@ -160,7 +160,7 @@ function bornBruteForceCheck(; buildModel, buildSystems, S::PointGeo, M, Rcv::Po
     Rs, Mp = sourceToPole(:moment, M, S); θp, φp, T = frameOf(Rs, Rcv)
     function synth(x)
         mdl = buildModel(x); ps, ss = buildSystems(mdl)
-        sp = pointSourceSynthetics(ps, ss, R; rs_km=S.r, sources=Dict("MT" => pointSource(M=Mp)),
+        sp = pointSourceSynthetics(ps, ss, R; rs_km=S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
             radial=(method=:lagrange, p=p), receiversθdeg=[θp], φr=φp, tlen=tlen, fmax=fmax,
             omegaiTlen=omegaiTlen, verbose=false)["MT"]
         return [T * [sp.ur[i, 1], sp.uθ[i, 1], sp.uφ[i, 1]] for i in eachindex(sp.ω)]

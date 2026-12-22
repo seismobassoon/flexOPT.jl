@@ -12,7 +12,7 @@ p8tRecipes = Dict{Any,Any}()
 p8tRuns = [("DSMconv", 20.0), ("DSMconv", 10.0), ("DSMconv", 5.0),
            ("OPT3", 20.0), ("OPT3", 10.0), ("OPT3", 5.0),
            ("OPT5", 20.0), ("OPT5", 10.0), ("OPT5", 5.0), ("OPT5", 2.5)]
-p8tSources = Dict("MT" => pointSource(M=(1.0, 0.6, -0.8, -0.3, 0.4, -0.7)))
+p8tSources = Dict("MT" => pointSource(M=(1.0, -0.3, -0.7, 0.6, -0.8, 0.4)))
 p8tGamma = Dict(c.name => sourceGammaStencils(c; verbose=false)
                 for c in filter(c -> c.name in ("OPT3", "OPT5"), shConfigs))
 prem = planet1D.getSet1Dmodel!(:PREM)
