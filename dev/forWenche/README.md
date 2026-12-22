@@ -1,17 +1,26 @@
-# dev/forWenche — handoff memo for Wenche's Vp/Vs tomography
+# dev/forWenche — Vp/Vs tomography kernels for Wenche (A computed on the Taiwan cluster)
 
-Claude-authored. No computation here yet: we wait for Wenche's answers (section 3 of the memo).
+Claude-authored for N. Fuji. Voxel-integrated finite-frequency kernels, traveltime and amplitude, dlnVp and
+dlnVs, components Z, R, T, computed on the fly from SGT disks (`dev/spherical1DelasticKernel/lib`).
+How to use it: `memo_zh-TW.md` (Wenche) or `memo_fr.md` (Frédéric), same content.
+
+```
+julia --project=. -t auto dev/forWenche/run.jl w0 --config=my_config.jl   # plan, sizes, solver matrices
+julia --project=. -t auto dev/forWenche/run.jl w1 --config=my_config.jl   # SGTs   (--job=n: one disk)
+julia --project=. -t auto dev/forWenche/run.jl w2 --config=my_config.jl   # A      (--job=n: one event)
+julia --project=. -t auto dev/forWenche/run.jl w3                         # test against brute force
+python dev/forWenche/invert_and_filter.py OUTDIR invert|filter|spike|matrix --out file.h5
+```
 
 | file | what |
 |---|---|
-| `memo_zh-TW.md` | memo for Wenche (Traditional Chinese, Taiwan) |
-| `memo_fr.md` | same memo in French, for Frédéric |
+| `config_example.jl` | every choice (filter, model, operator, voxels); copy and edit |
 | `pairs_template.csv` | one line per measurement (fictitious values, format only) |
-| `figures/` | workflow, waveform kernel → traveltime kernel (real, `k4` geometry: PREM, OPT3, T ≥ 50 s), voxels and rays |
+| `lib/wencheKernels.jl` | filter and source time function, measurement weights, voxels, SGT store, rows of A |
+| `stages/` | w0 plan, w1 SGTs, w2 A, w3 test (`config_test.jl`) |
+| `slurm/submit.sh` | job arrays (not tried on a real cluster) |
+| `invert_and_filter.py` | LSQR inversion, tomographic filtering R·m, spike tests, explicit R for small grids |
+| `figures/` | figures of the memos |
 
-Plan: kernels on the fly with `dev/spherical1DelasticKernel/lib`, integrated over the voxels; only `A`
-(data × unknowns, Float32, unweighted) and `d` are stored, one HDF5 file per event. Full `AᵀC_d⁻¹A`
-(with its off-diagonal terms) follows from `A`. If there are too many data, accumulate `AᵀC_d⁻¹A` instead.
-
-To write once the answers are in: filter and source time function in the kernel weights, P on Z/R,
-OPT5 kernels, voxel integration, HDF5 output.
+The A files are written by JLD2, which writes HDF5; they were read back with h5py.
+The SGTs do not contain the filter: only their highest frequency depends on it.
