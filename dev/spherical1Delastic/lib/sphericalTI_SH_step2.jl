@@ -239,10 +239,10 @@ function shRecipe(config; equation="1DsphericalSH_TI_Freq", form=nothing)
         # (coefficientFloat, l. ~500), which leaves a ~1e-7 inexactness in the
         # stencils, amplified as ~eps/(kh)^2 in the residual (Step 2b-ii').
         "recipe_backend" => :cpu,
-        # Historical symbolic recipes (22 Dec 2026): with the numerical default of da70aee the
-        # spherical weak form mixes an affine term and a non-affine (symbolic) one, and
-        # makeOPTrecette.jl:296 fails adding them (Num + AffineCoefficientRecipe).
-        "recipeForm" => get(ENV, "SPH_RECIPE_FORM", "symbolic"),
+        # 22 Dec 2026: the stiffness/mass recipes (lib/stiffnessMass1D.jl) are affine, numerical
+        # end to end; the full entries with ω (their node ω²ρr² is not affine) stay symbolic, as the
+        # reference and for the SH-only legacy stages.
+        "recipeForm" => (equation in OMEGA_EQUATIONS ? "symbolic" : "affine"),
     )
     # optional extra recipe parameters (e.g. the clipped boundary recipes of
     # Step 3a': nuCentre, trialFunctionRefPoints, testIntegrationBounds, ...)

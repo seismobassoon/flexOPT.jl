@@ -295,6 +295,8 @@ function makeOPTsemiSymbolic(params::Dict)
     # bring all the terms to the same form before adding them
     lhsMatrices = [result.matrix for result in lhsResults]
     if any(M -> eltype(M) === Num, lhsMatrices)
+        any(M -> eltype(M) !== Num, lhsMatrices) &&
+            @warn "terme non affine, passage en symbolique : sépare-le en une recette à part (comme K/M) pour rester numérique"
         lhsMatrices = [eltype(M) === Num ? M : Num.(affineToSymbolic.(M)) for M in lhsMatrices]
     end
     Ajiννᶜ = copy(first(lhsMatrices))

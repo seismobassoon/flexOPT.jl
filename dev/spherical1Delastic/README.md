@@ -22,5 +22,23 @@ stations) of the old code (old order) and of the new one (new order) are identic
 Full check (22 Dec 2026, `checkMomentOrderFull.jl`): p8 example (PREM, 500 km, OPT5 h = 10 km, Γ source, lmax = ωR/2.5 + 250,
 i.e. 411 at 0.01 Hz), old order (`order=:rowwise`, old tuple) and new default in the same pass: max |old − new| = 0 on ur, uθ, uφ
 (33 frequencies × 17 stations), bitwise identical.
-Spherical recipes: `recipeForm` = :symbolic by default (SPH_RECIPE_FORM), because the numerical default of da70aee fails on the
-spherical weak form (makeOPTrecette.jl:296 adds a symbolic term to an affine one). The src fix awaits N. Fuji's OK.
+
+## Stiffness and mass recipes: ω² out of the recipe (N. Fuji, 22 Dec 2026)
+The node ω²ρr² of the full equations is a product of two recipe variables, not affine, so the numerical (affine) recipe
+could not be built. Now (`lib/stiffnessMass1D.jl`) every zone kind (SH, P-SV, fluid) has two famousEquation entries
+without ω: the stiffness K (the terms at ω = 0) and the mass M (ρr²·u; κr²·q for the fluid), each affine in its own
+materials, so both recipes are numerical end to end. `flexOPTZoneBasis` builds T from M and H0, Hk, HΛ from K (same
+near-boundary rows); the operator is assembled per frequency as in the DSM, A(Ω, l) = Ω²T + H0 + k Hk + Λ HΛ
+(`elasticOperator`, unchanged). The full entries with ω stay, symbolic, as the reference, for the SH-only legacy stages
+(step2/3/3b, p7) and for the source recipe Γ (`1DsphericalSH_TI_Freq_src`, whose LHS is not used); `shRecipe` picks
+`recipeForm` by equation (`OMEGA_EQUATIONS`); the SPH_RECIPE_FORM workaround is gone.
+src: one line only (with N. Fuji's OK), a clear error in `makeOPTrecette.jl` when affine and non-affine weak-form terms are
+added (formerly a MethodError Num + AffineCoefficientRecipe).
+Checks (`checkStiffnessMass.jl`):
+* recipes: K + Ω²M vs the cached symbolic full recipe, random materials and Ω (3 draws each), SH, P-SV, fluid × OPT3, OPT5,
+  interior and near-boundary recipes: max relative difference 6.3e-16;
+* basis matrices T, H0, Hk, HΛ of every PREM zone (h = 10 km), OPT3 and OPT5, new vs former (`lib/oldZoneBasis.jl`): 6.5e-16;
+* spectra of the 500 km example (OPT5 h = 10 km, Γ source, full l, f ≤ 0.01 Hz, 17 stations): max |former − new| / max|u|
+  = 3.5e-12 (ur), 1.8e-12 (uθ), 8.6e-13 (uφ): round-off of the bases amplified by the solves (not bitwise: the affine
+  coefficients sum in another order than the symbolic ones);
+* dev/numericRecipe (2-D elastic OPT3, OPT5): affine = symbolic to 2.2e-16 (unchanged).
