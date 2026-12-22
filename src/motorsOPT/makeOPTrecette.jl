@@ -291,9 +291,15 @@ function makeOPTsemiSymbolic(params::Dict)
     all(result -> size(result.matrix) == size(referenceLHS.matrix),
         lhsResults) || error("weak-term recipe matrices differ in size")
 
-    Ajiννᶜ = copy(referenceLHS.matrix)
-    for result in Iterators.drop(lhsResults, 1)
-        Ajiννᶜ .+= result.matrix
+    # one weak term may fall back to symbolic coefficients (Num) while the others are affine:
+    # bring all the terms to the same form before adding them
+    lhsMatrices = [result.matrix for result in lhsResults]
+    if any(M -> eltype(M) === Num, lhsMatrices)
+        lhsMatrices = [eltype(M) === Num ? M : Num.(affineToSymbolic.(M)) for M in lhsMatrices]
+    end
+    Ajiννᶜ = copy(first(lhsMatrices))
+    for M in Iterators.drop(lhsMatrices, 1)
+        Ajiννᶜ .+= M
     end
     Ulocal = referenceLHS.localFields
     Cˡη = referenceLHS.taylorCoefficients
