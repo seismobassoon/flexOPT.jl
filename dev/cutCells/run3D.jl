@@ -492,6 +492,25 @@ function run3D(case)
     # geometry on the whole grid
     φ = case3DPhi(case)
     ls = flexOPT.levelSetFromFunction(r -> φ(r[1], r[2], r[3]), (g.xw, g.yw, g.zw))
+    # 22 Dec 2026 (N. Fuji, dev/cutCells/README.md "Nodes grazed by the surface"): prototype of the snapping of grazed nodes.
+    # ENV FLEXOPT_SNAP_EPS = ε (fraction of Δx, default 0 = off): a node whose distance |φ|/|∇φ| to Γ is below ε Δx gets
+    # φ = 0, i.e. it lies on the surface and belongs to the solid.
+    SNAP_EPS = parse(Float64, get(ENV, "FLEXOPT_SNAP_EPS", "0"))
+    if SNAP_EPS > 0
+        nSnap = 0; hgr = 1e-3dx; dmin = Inf
+        for I in CartesianIndices(ls.φ)
+            v = ls.φ[I]; abs(v) < 10SNAP_EPS * dx || continue
+            q = (g.xw[I[1]], g.yw[I[2]], g.zw[I[3]])
+            gn = sqrt(((φ(q[1] + hgr, q[2], q[3]) - φ(q[1] - hgr, q[2], q[3])) / 2hgr)^2 + ((φ(q[1], q[2] + hgr, q[3]) - φ(q[1], q[2] - hgr, q[3])) / 2hgr)^2 +
+                      ((φ(q[1], q[2], q[3] + hgr) - φ(q[1], q[2], q[3] - hgr)) / 2hgr)^2)
+            d = abs(v) / gn; v != 0 && (dmin = min(dmin, d / dx))
+            d < SNAP_EPS * dx && v != 0 && (ls.φ[I] = 0.0; nSnap += 1)
+        end
+        @printf("  snapping: %d nodes within %.0e Δx of Γ put on Γ (closest non-zero distance %.1e Δx)\n", nSnap, SNAP_EPS, dmin)
+    else
+        dmin = minimum(abs(v) for v in ls.φ if v != 0; init=Inf) / dx
+        @printf("  no snapping; smallest non-zero |φ| at a node: %.1e Δx\n", dmin)
+    end
     tGeom = @elapsed geom = flexOPT.CutCellGeometry(ls; maxDegree=scheme3D.maxDegree, zigzag=(CUT_GEOMETRY == "zigzag"))
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
@@ -679,23 +698,32 @@ function run3D(case)
         if MF3D && (get(ENV, "FLEXOPT_DUMP_MF", "") != "" || get(ENV, "FLEXOPT_P27_SPAI", "") != "")
             Ns_ = length(solidPtsMF); Et_ = sparse(transpose(EMF)); Id = Int[]; Jd = Int[]; Vd = Float64[]
             irrIndex = Dict(r => j for (j, r) in enumerate(mfOp.irrRows))
-            for k in 1:Ns_, e in 1:NF
-                flexOPT.mfEachCondensed(mfOp, Et_, Ns_, k, e, irrIndex, (kc, f, v) -> (push!(Id, (k - 1) * NF + e); push!(Jd, kc + (f - 1) * Ns_); push!(Vd, v)))
-            end
-            Ad = sparse(Id, Jd, Vd, Ns_ * NF, Ns_ * NF)
-            size(mfOp.gT, 2) > 0 && (Ad += mfOp.gT * (sparse(transpose(mfOp.gA)) * EMF))
-            xt = randn(Ns_ * NF); yt = similar(xt); mul!(yt, MFAr(mfOp), xt)
-            @printf("  condensed operator assembled: check vs matrix-free product %.1e\n", norm(Ad * xt - yt) / norm(yt))
             CId = CartesianIndices(Nwhole); nodes = [Tuple(CId[p]) for p in solidPtsMF]
             # Nitsche: band around the welded interface (near27 converges at the flat free surface)
             dist = NITSCHE3D ? [(g.zw[I[3]] + GL3.depth) / dx for I in nodes] : [φ(g.xw[I[1]], g.yw[I[2]], g.zw[I[3]]) / dx for I in nodes]
+            # 22 Dec 2026: for SPAI only the rows of the patches around the band are assembled (|dist| < band + r + 1),
+            # so that the set-up no longer needs the whole condensed operator (FLEXOPT_DUMP_MF: all rows)
+            rowsNeeded = get(ENV, "FLEXOPT_DUMP_MF", "") != "" ? trues(Ns_) :
+                (bwr = parse.(Float64, split(ENV["FLEXOPT_P27_SPAI"], ",")); abs.(dist) .< bwr[1] + bwr[2] + 1)
+            for k in findall(rowsNeeded), e in 1:NF
+                flexOPT.mfEachCondensed(mfOp, Et_, Ns_, k, e, irrIndex, (kc, f, v) -> (push!(Id, (k - 1) * NF + e); push!(Jd, kc + (f - 1) * Ns_); push!(Vd, v)))
+            end
+            Ad = sparse(Id, Jd, Vd, Ns_ * NF, Ns_ * NF)
+            rowSel = [(k - 1) * NF + e for k in findall(rowsNeeded) for e in 1:NF]
+            if size(mfOp.gT, 2) > 0
+                Dsel = sparse(rowSel, rowSel, ones(length(rowSel)), Ns_ * NF, Ns_ * NF)
+                Ad += Dsel * (mfOp.gT * (sparse(transpose(mfOp.gA)) * EMF))
+            end
+            xt = randn(Ns_ * NF); yt = similar(xt); mul!(yt, MFAr(mfOp), xt)
+            @printf("  condensed operator assembled (%d of %d nodes): check vs matrix-free product %.1e\n", count(rowsNeeded), Ns_,
+                norm((Ad * xt - yt)[rowSel]) / norm(yt[rowSel]))
             if get(ENV, "FLEXOPT_DUMP_MF", "") != ""
                 JLD2.jldsave(ENV["FLEXOPT_DUMP_MF"]; A=Ad, P27=mfP27, D27=mfD27, centre=mfCentre.inverse_blocks, nodes, NF, Ns=Ns_, dist, shape=Tuple(Nwhole))
                 exit(0)
             end
             bwS, rS = parse.(Float64, split(ENV["FLEXOPT_P27_SPAI"], ","))
             spaiQ, spaiMask = spaiMatrix(Ad, nodes, dist, Ns_, NF, bwS, Int(rS))
-            global SPAI3D = (Q=flexOPT.fastSpMV(spaiQ, "csr"), mask=spaiMask); Ad = nothing
+            global SPAI3D = (Q=flexOPT.fastSpMV(spaiQ, "csr"), mask=spaiMask, Qraw=spaiQ); Ad = nothing
         end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
         flush(stdout)
@@ -920,7 +948,7 @@ function run3D(case)
         @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
         gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
             corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
-            sponge=spongeR, freqs=(s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ","))))
+            sponge=spongeR, spai=(SPAI3D === nothing ? nothing : (Q=SPAI3D.Qraw, mask=SPAI3D.mask)), freqs=(s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ","))))
         rec = gpu.rec; marchTime = gpu.marchTime
         if !isempty(gpu.freqs)   # check: the running DFT at the receiver nodes vs the DFT of the receiver traces
             for (key, (lps, w)) in Iterators.take(sort(collect(recNodes); by=first), 1), f in gpu.freqs
@@ -1012,6 +1040,9 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
     (CMAME_3D_SET == "standard" ? () : ("set" => CMAME_3D_SET,))...,
     (get(ENV, "FLEXOPT_P27_SPAI", "") == "" ? () : ("spai" => ENV["FLEXOPT_P27_SPAI"],))...,
+    (get(ENV, "FLEXOPT_SNAP_EPS", "0") == "0" ? () : ("snapEps" => ENV["FLEXOPT_SNAP_EPS"],))...,
+    (get(ENV, "FLEXOPT_SURFACE_OFFSET", "0") == "0" ? () : ("surfaceOffset" => ENV["FLEXOPT_SURFACE_OFFSET"],))...,
+    (get(ENV, "FLEXOPT_HILL_TAIL", "0") == "1" && case == "hill3D" ? ("hillTail" => "full",) : ())...,
     (NITSCHE3D ? ("nitsche" => string(Nitsche3DOptions()),) : ())...,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,

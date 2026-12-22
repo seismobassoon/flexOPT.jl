@@ -124,14 +124,17 @@ case3DRotate(case, ux, uy, uz) = begin
 end
 
 "Level set φ(x, y, z) = n · r: material where φ ≤ 0."
+# ENV FLEXOPT_SURFACE_OFFSET = δ (fraction of Δx, default 0; 22 Dec 2026, grazed-node study): plane cases moved by δ Δx along n
+const SURFACE_OFFSET3D = parse(Float64, get(ENV, "FLEXOPT_SURFACE_OFFSET", "0"))
 case3DPhi(case) = case == "hill3D" ? ((x, y, z) -> z - case3DSurface(case)(x, y)) :
-    (x, y, z) -> dot(case3DNormal(case), (x, y, z))
+    (x, y, z) -> dot(case3DNormal(case), (x, y, z)) - SURFACE_OFFSET3D * GC3.dx
 "Surface height z_s(x, y)."
 function case3DSurface(case)
     # hf set (box ±12 km): the Gaussian tail lies millimetres above the node plane z = 0 far from the hill, which makes
     # the ghost least-squares fits there degenerate (LAPACK gesdd failures); the tail below ε = 1 m is cut,
     # h̃ = max(0, h − ε) H / (H − ε), for flexOPT and SPECFEM3D alike
-    case == "hill3D" && HF3D && return (x, y) -> begin
+    # ENV FLEXOPT_HILL_TAIL=1 (22 Dec 2026, grazed-node study): keep the whole Gaussian tail
+    case == "hill3D" && HF3D && get(ENV, "FLEXOPT_HILL_TAIL", "0") != "1" && return (x, y) -> begin
         h = GH3.height * exp(-((x - GH3.centre[1])^2 + (y - GH3.centre[2])^2) / (2GH3.width^2))
         max(0.0, h - 1.0) * GH3.height / (GH3.height - 1.0)
     end
