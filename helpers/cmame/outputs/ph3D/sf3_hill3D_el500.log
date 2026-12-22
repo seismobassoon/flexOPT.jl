@@ -1,0 +1,10 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+
+== SPECFEM3D reference: hill3D
+  SPECFEM3D hill3D: 84 × 84 × 42 elements, 1419 forces, 8000 steps
+    running xmeshfem3D
+    running xgenerate_databases
+    running xspecfem3D
+  SPECFEM3D hill3D done in 1850 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.322 (≈ 0)
+  traces -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/outputs/references/specfem3d_hill3D_el500m_np8_ph.jld2

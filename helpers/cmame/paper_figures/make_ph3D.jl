@@ -102,11 +102,14 @@ for (case, name) in (("flat3D", "Flat free surface"), ("layer3D", "Flat free sur
         (case == "hill3D" && march == "lumped") && continue
         F = fxRun(case, sch, dx, march); F === nothing && continue
         e = lineErrors(case, F.d, R); results["$(case)_$(sch)_$(dx)"] = (F..., e=e)
-        println(io, "flexOPT $sch, $(march == "lumped" ? "GPU" : "implicit") & \$\\Delta x=$(dx)\$ m & $(grp(F.dof)) & $(F.steps) & $(fmt(F.prep)) & $(fmt(F.march)) & $(fmt(F.rss)) & $(pc(e["deep"])) & $(pc(e["shallow"]))\\\\")
+        # 21 Dec 2026: runs that exceeded the memory of the laptop (peak footprint near 64 GB, swap) or overlapped other jobs: times not representative
+        bad = (sch == "OPT5" && dx == 250) || (sch == "OPT3" && dx in (125, 187.5) && !(case == "flat3D" && dx == 187.5) && !(case == "layer3D" && dx == 187.5))
+        tm(x) = bad ? "($(fmt(x)))\$^\\dagger\$" : fmt(x)
+        println(io, "flexOPT $sch, $(march == "lumped" ? "GPU" : "implicit") & \$\\Delta x=$(dx)\$ m & $(grp(F.dof)) & $(F.steps) & $(tm(F.prep)) & $(tm(F.march)) & $(fmt(F.rss)) & $(pc(e["deep"])) & $(pc(e["shallow"]))\\\\")
     end
     case != "hill3D" && println(io, raw"\midrule")
 end
-println(io, raw"\bottomrule\end{tabular}")
+println(io, raw"\bottomrule\multicolumn{9}{l}{$^\dagger$ memory near or above the 64~GB of the laptop (swap): times not representative.}\end{tabular}")
 tab = String(take!(io)); write(joinpath(HERE, "table_ph3D.tex"), tab); println(tab)
 
 

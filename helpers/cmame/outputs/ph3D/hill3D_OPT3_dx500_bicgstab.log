@@ -1,0 +1,98 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+ 34.849384 seconds (366.35 M allocations: 14.135 GiB, 3.95% gc time, 14.46% compilation time: <1% of which was recompilation)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT3: hill3D (θ = 0.0°, φ = 30.0°)
+  model (64, 55, 42), whole (84, 75, 52) (0.33 M nodes, 0.98 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 7674115 of 23769379 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 7674115 entries, 2212 void rows nodes, 9.8 s
+  geometry 8 s: 8729 cut nodes (6517 solid), 0 void merged, 0 extended, 47455 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 8729 nodes ...
+  recipe rows: fixed matrices 1.2 s (2.2 MB), 8729 nodes 2.0 s
+  cut-cell rows 9 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 27 points, 52 z levels -> 3 distinct rows (3.6 s)
+  ghosts (transposed test): 6636 void rows, 0 without a cut row (empty), gT nnz 1911496
+  matrix-free operator: 277933 material nodes, 6517 irregular (cut / aggregated), 19802 near the grid edges
+  matrix-free set-up 8.9 s, live 3.3 GB, max RSS 8.1 GB
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_99320198.jld2 does not exist. Producing it now...
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_99320198.jld2 saved.
+  condensed system (matrix-free): 277933 material nodes, worst block condition 1.67e+00
+  sponge: velocity, 157520 condensed padding nodes
+  step    10 / 200  t = 0.25 s  max|u| 1.26e-08  solver it 10 res 3.5e-11  (6 s, ETA 120 s)
+  step    20 / 200  t = 0.50 s  max|u| 5.83e-07  solver it 9 res 6.4e-11  (11 s, ETA 103 s)
+  step    30 / 200  t = 0.75 s  max|u| 6.33e-06  solver it 9 res 3.2e-11  (16 s, ETA 92 s)
+  step    40 / 200  t = 1.00 s  max|u| 8.59e-06  solver it 9 res 3.3e-11  (21 s, ETA 83 s)
+  step    50 / 200  t = 1.25 s  max|u| 2.13e-05  solver it 9 res 4.2e-11  (25 s, ETA 76 s)
+  step    60 / 200  t = 1.50 s  max|u| 1.06e-05  solver it 9 res 9.3e-11  (30 s, ETA 71 s)
+  step    70 / 200  t = 1.75 s  max|u| 1.04e-05  solver it 10 res 5.6e-11  (35 s, ETA 66 s)
+  step    80 / 200  t = 2.00 s  max|u| 7.07e-06  solver it 10 res 4.3e-11  (40 s, ETA 61 s)
+  step    90 / 200  t = 2.25 s  max|u| 5.56e-06  solver it 10 res 7.2e-11  (46 s, ETA 56 s)
+  step   100 / 200  t = 2.50 s  max|u| 5.57e-06  solver it 10 res 8.5e-11  (51 s, ETA 51 s)
+  step   110 / 200  t = 2.75 s  max|u| 4.92e-06  solver it 10 res 9.4e-11  (56 s, ETA 45 s)
+  step   120 / 200  t = 3.00 s  max|u| 4.26e-06  solver it 10 res 4.3e-11  (61 s, ETA 40 s)
+  step   130 / 200  t = 3.25 s  max|u| 4.06e-06  solver it 10 res 3.8e-11  (66 s, ETA 35 s)
+  step   140 / 200  t = 3.50 s  max|u| 3.79e-06  solver it 10 res 4.4e-11  (71 s, ETA 30 s)
+  step   150 / 200  t = 3.75 s  max|u| 3.64e-06  solver it 10 res 3.7e-11  (76 s, ETA 25 s)
+  step   160 / 200  t = 4.00 s  max|u| 3.43e-06  solver it 11 res 2.1e-11  (81 s, ETA 20 s)
+  step   170 / 200  t = 4.25 s  max|u| 3.00e-06  solver it 11 res 2.1e-11  (86 s, ETA 15 s)
+  step   180 / 200  t = 4.50 s  max|u| 2.80e-06  solver it 10 res 3.6e-11  (91 s, ETA 10 s)
+  step   190 / 200  t = 4.75 s  max|u| 2.65e-06  solver it 10 res 9.7e-11  (96 s, ETA 5 s)
+  step   200 / 200  t = 5.00 s  max|u| 2.47e-06  solver it 10 res 6.1e-11  (101 s, ETA 0 s)
+  march 101.4 s = BiCGStab 60.8 s [Ar products 46.0 s (3952, 11.63 ms each), predictor 2.6 s, vectors 12.3 s]
+        + right-hand side 2.5 s [Lr products 2.2 s (11.01 ms each)] + rest of the step 38.0 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.380 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_99320198.jld2
+      204.95 real       372.41 user        17.77 sys
+          8074969088  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              832542  page reclaims
+               20028  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+               13454  voluntary context switches
+             1150081  involuntary context switches
+       3791063718852  instructions retired
+        949534741385  cycles elapsed
+          6391519832  peak memory footprint

@@ -1,0 +1,334 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+911.787585 seconds (2.80 G allocations: 104.863 GiB, 0.81% gc time, 0.56% compilation time)
+  threads: Julia 8, BLAS 1
+
+== 3-D OPT5: layer3D (θ = 0.0°, φ = 30.0°)
+  model (85, 73, 48), whole (105, 93, 58) (0.57 M nodes, 1.70 M unknowns), Δx = 375 m, Δt = 0.01875 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 14561025 of 21035925 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 14561025 entries, 0 void rows nodes, 32.4 s
+  geometry 1 s: 9765 cut nodes (9765 solid), 0 void merged, 0 extended, 29295 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 9765 nodes ...
+  cut-cell rows loaded from /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/rows3D_c094f58c.jld2
+  cut-cell rows 3 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 125 points, 58 z levels -> 10 distinct rows (29.5 s)
+    volume, side A          29295 nodes,   75 configurations, 8.7 s
+    volume, side B          29295 nodes,   75 configurations, 7.5 s
+    flux d=3, side A        19530 nodes,   50 configurations, 2.2 s
+    flux d=3, side B        19530 nodes,   50 configurations, 1.8 s
+    value                   19530 nodes,   50 configurations, 0.3 s
+    test gradient d=1 n3    19530 nodes,   50 configurations, 0.4 s
+    test gradient d=2 n3    19530 nodes,   50 configurations, 0.3 s
+    test gradient d=3 n3    19530 nodes,   50 configurations, 0.3 s
+
+======================================================================================
+Information request received. A stacktrace will print followed by a 1.0 second profile
+======================================================================================
+
+signal (29): Information request: 29
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+jl_is_layout_opaque at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:1515 [inlined]
+jl_datatype_layout at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:1523 [inlined]
+ijl_new_bits at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/datatype.c:1127
+ijl_get_nth_field at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/datatype.c:1842
+ijl_get_nth_field_checked at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/datatype.c:1858
+expand at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/nitsche3D/nitsche3D.jl:383
+unknown function (ip: 0x3972d8c4b) at (unknown file)
+#nitscheInterface3D#223 at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/nitsche3D/nitsche3D.jl:389
+unknown function (ip: 0x3964c13b7) at (unknown file)
+nitscheInterface3D at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/nitsche3D/nitsche3D.jl:246
+unknown function (ip: 0x34fd5c59f) at (unknown file)
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:607 [inlined]
+macro expansion at ./timing.jl:461 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:599 [inlined]
+macro expansion at ./timing.jl:461 [inlined]
+run3D at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:591
+#442 at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:1031 [inlined]
+#produce_or_load#38 at /Users/nobuaki/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:108
+produce_or_load at /Users/nobuaki/.julia/packages/DrWatson/2QF5p/src/saving_files.jl:65 [inlined]
+myProduceOrLoad at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/batchFiles/batchDrWatson.jl:52
+unknown function (ip: 0x32a33c23f) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+do_call at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:123
+eval_stmt_value at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:194
+eval_body at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:689
+jl_interpret_toplevel_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/interpreter.c:898
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1035
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:975
+ijl_toplevel_eval at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1047 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/toplevel.c:1092
+eval at ./boot.jl:489
+include_string at ./loading.jl:2874
+_include at ./loading.jl:2934
+include at ./Base.jl:306
+exec_options at ./client.jl:317
+_start at ./client.jl:550
+jfptr__start_29115.1 at /Users/nobuaki/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:971
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/jlapi.c:1139
+unknown function (ip: 0x0) at (unknown file)
+
+==============================================================
+Profile collected. A report will print at the next yield point
+==============================================================
+
+  Nitsche 3-D: 19530 nodes on Γ, rows 29295 (A) + 29295 (B) nodes, joint continuation q = 2, radius 3.5: largest Σ|w| 13.7; 1696 future entries per row
+  Nitsche-OPT interface rows 2623.7 s
+  ghosts (transposed test): 0 void rows, 0 without a cut row (empty), gT nnz 0
+  matrix-free operator: 537075 material nodes, 48825 irregular (cut / aggregated), 60658 near the grid edges
+  Nitsche 3-D: 58590 transposed rows appended, gA nnz 98.6 M, gL nnz 197.1 M
+  matrix-free set-up 2809.6 s, live 183.3 GB, max RSS 29.8 GB
+
+[40009] signal 15: Terminated: 15
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/run3D.jl:1027
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+== at ./promotion.jl:637 [inlined]
+iterate at ./range.jl:921 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:244 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+getindex at ./essentials.jl:920 [inlined]
+getindex at ./array.jl:929 [inlined]
+getindex at ./abstractarray.jl:1345 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:241 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+== at ./promotion.jl:637 [inlined]
+iterate at ./range.jl:921 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:244 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+kevent at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+== at ./promotion.jl:637 [inlined]
+iterate at ./range.jl:921 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:244 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+== at ./promotion.jl:637 [inlined]
+iterate at ./range.jl:921 [inlined]
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:244 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:249 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+macro expansion at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/src/numSolvers/matrixFree/mfOperator.jl:244 [inlined]
+#_mfStencilProduct!##2 at ./threadingconstructs.jl:279
+#_mfStencilProduct!##0 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x712c3c85db) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/./julia.h:2391 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/default-honeycrisp-HL2F7YQ3XH.0/build/default-honeycrisp-HL2F7YQ3XH-0/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+Allocations: 18634220904 (Pool: 18634218452; Big: 2452); GC: 1359
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_04949d8b.jld2 does not exist. Producing it now...
+┌ Warning: There were no samples collected in one or more groups.
+│ This may be due to idle threads, or you may need to run your
+│ program longer (perhaps by running it multiple times),
+│ or adjust the delay between samples with `Profile.init()`.
+└ @ Profile ~/.julia/juliaup/julia-1.12.6+0.aarch64.apple.darwin14/Julia-1.12.app/Contents/Resources/julia/share/julia/stdlib/v1.12/Profile/src/Profile.jl:1361
+Overhead ╎ [+additional indent] Count File:Line  Function
+=========================================================
+Thread 1 (interactive) Task 0x000000010f7a4010 Total snapshots: 328. Utilization: 100%
+  ╎280 @Base/client.jl:550  _start()
+  ╎ 280 @Base/client.jl:317  exec_options(opts::Base.JLOptions)
+  ╎  280 @Base/Base.jl:306  include(mod::Module, _path::String)
+  ╎   280 @Base/loading.jl:2934  _include(mapexpr::Function, mod::Module, _path…
+  ╎    280 @Base/loading.jl:2874  include_string(mapexpr::typeof(identity), mod…
+63╎     280 @Base/boot.jl:489  eval(m::Module, e::Any)
+  ╎    ╎ 216 @flexOPT/…hDrWatson.jl:52  myProduceOrLoad(functionName::var"#442#…
+  ╎    ╎  216 @DrWatson/…g_files.jl:65  produce_or_load
+  ╎    ╎   216 @DrWatson/…_files.jl:108  produce_or_load(f::var"#442#443"{Strin…
+  ╎    ╎    216 @flexOPT/…s/run3D.jl:1031  #442
+  ╎    ╎     216 @flexOPT/…s/run3D.jl:591  run3D(case::String)
+  ╎    ╎    ╎ 216 @Base/timing.jl:461  macro expansion
+  ╎    ╎    ╎  216 @flexOPT/…/run3D.jl:599  macro expansion
+  ╎    ╎    ╎   216 @Base/timing.jl:461  macro expansion
+  ╎    ╎    ╎    216 @flexOPT/…run3D.jl:607  macro expansion
+  ╎    ╎    ╎     216 @flexOPT/…che3D.jl:246  kwcall(::@NamedTuple{planar::Bool…
+  ╎    ╎    ╎    ╎ 216 @flexOPT/…he3D.jl:389  nitscheInterface3D(params::Dict{S…
+82╎    ╎    ╎    ╎  216 @flexOPT/…he3D.jl:383  (::var"#expand#363"{Bool, Vector…
+26╎    ╎    ╎    ╎   26  @Base/array.jl:901  iterate(A::Vector{Tuple{Int64, Flo…
+  ╎    ╎    ╎    ╎   6   @Base/array.jl:1289  push!
+  ╎    ╎    ╎    ╎    3   @Base/array.jl:1292  _push!
+ 3╎    ╎    ╎    ╎     3   @Base/array.jl:1130  _growend!
+  ╎    ╎    ╎    ╎    3   @Base/array.jl:1293  _push!
+ 3╎    ╎    ╎    ╎     3   @Base/array.jl:1010  __safe_setindex!
+50╎    ╎    ╎    ╎   102 @Base/tuple.jl:162  indexed_iterate(t::Tuple{Int64, Fl…
+52╎    ╎    ╎    ╎    52  @Base/tuple.jl:162  indexed_iterate
+
+Thread 2 (default) Task 0x00000003415386a0 Total snapshots: 328. Utilization: 0%
+
+Thread 3 (default) Task 0x00000003415382e0 Total snapshots: 328. Utilization: 0%
+
+Thread 4 (default) Task 0x0000000341538100 Total snapshots: 328. Utilization: 0%
+
+Thread 5 (default) Task 0x00000003415385b0 Total snapshots: 328. Utilization: 0%
+
+Thread 6 (default) Task 0x00000003415384c0 Total snapshots: 328. Utilization: 0%
+
+Thread 7 (default) Task 0x00000003415383d0 Total snapshots: 328. Utilization: 0%
+
+Thread 8 (default) Task 0x0000000341538010 Total snapshots: 328. Utilization: 0%
+
+Thread 9 (default) Task 0x00000003415381f0 Total snapshots: 328. Utilization: 0%
+
+Thread 10 (foreign: gc) Task 0x0000000113788010 Total snapshots: 328. Utilization: 100%
+
+Thread 11 (foreign: gc) Task 0x000000011377c010 Total snapshots: 328. Utilization: 100%
+
+Thread 12 (foreign: gc) Task 0x0000000113778010 Total snapshots: 328. Utilization: 100%
+
+Thread 13 (foreign: gc) Task 0x0000000113774010 Total snapshots: 328. Utilization: 100%
+
+Thread 14 (foreign: gc) Task 0x0000000113770010 Total snapshots: 328. Utilization: 100%
+
+Thread 15 (foreign: gc) Task 0x000000011376c010 Total snapshots: 328. Utilization: 100%
+
+Thread 16 (foreign: gc) Task 0x0000000113768010 Total snapshots: 328. Utilization: 100%
+
+  condensed system (matrix-free): 537075 material nodes, worst block condition 1.15e+00
+  sponge: velocity, 257850 condensed padding nodes
+  step    13 / 267  t = 0.24 s  max|u| 1.12e-08  solver it 10 res 6.0e-11  (85 s, ETA 1657 s)
+  step    26 / 267  t = 0.49 s  max|u| 5.04e-07  solver it 9 res 7.3e-11  (185 s, ETA 1713 s)
+  step    39 / 267  t = 0.73 s  max|u| 5.86e-06  solver it 8 res 7.3e-11  (1231 s, ETA 7195 s)
+  step    52 / 267  t = 0.97 s  max|u| 1.17e-05  solver it 8 res 6.5e-11  (1287 s, ETA 5320 s)
+  step    65 / 267  t = 1.22 s  max|u| 1.79e-05  solver it 7 res 7.1e-11  (1348 s, ETA 4190 s)
+  step    78 / 267  t = 1.46 s  max|u| 1.84e-05  solver it 8 res 4.2e-11  (1442 s, ETA 3493 s)
+  step    91 / 267  t = 1.71 s  max|u| 1.05e-05  solver it 7 res 5.3e-11  (1629 s, ETA 3151 s)
+  step   104 / 267  t = 1.95 s  max|u| 8.80e-06  solver it 6 res 7.0e-11  (1679 s, ETA 2632 s)
+  step   117 / 267  t = 2.19 s  max|u| 8.72e-06  solver it 6 res 9.9e-11  (2655 s, ETA 3404 s)
+  step   130 / 267  t = 2.44 s  max|u| 9.98e-06  solver it 7 res 3.9e-11  (2706 s, ETA 2852 s)
+  step   143 / 267  t = 2.68 s  max|u| 8.52e-06  solver it 7 res 4.5e-11  (2756 s, ETA 2390 s)
+  step   156 / 267  t = 2.92 s  max|u| 6.97e-06  solver it 7 res 5.1e-11  (2807 s, ETA 1997 s)
+  step   169 / 267  t = 3.17 s  max|u| 6.16e-06  solver it 7 res 5.5e-11  (2863 s, ETA 1660 s)
+  step   182 / 267  t = 3.41 s  max|u| 5.64e-06  solver it 7 res 5.6e-11  (2945 s, ETA 1376 s)
+  step   195 / 267  t = 3.66 s  max|u| 5.10e-06  solver it 7 res 6.0e-11  (3701 s, ETA 1366 s)
+time: command terminated abnormally
+     8557.35 real      4316.90 user       321.23 sys
+         39760429056  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            46161578  page reclaims
+              102349  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+             1128781  voluntary context switches
+             6845459  involuntary context switches
+      38056936399538  instructions retired
+      10435884886863  cycles elapsed
+        122527810952  peak memory footprint
