@@ -20,7 +20,7 @@ prem = planet1D.getSet1Dmodel!(:PREM)
 Rp = prem.averagedPlanetRadiusInKilometer
 k1S = pointFromLatLon(Rp, k1Depth, 40.0, 20.0)          # source, 600 km deep
 k1R = pointFromLatLon(Rp, 0.0, -15.0, 75.0)              # receiver at the surface
-k1M = (1.0, 0.6, -0.8, -0.3, 0.4, -0.7)                  # (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ), 1e25 dyn·cm
+k1M = momentTensor((1.0, -0.3, -0.7, 0.6, -0.8, 0.4))                  # read as (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ), 1e25 dyn·cm
 k1rQ = 5000.0                                            # radius of the ZC-route check
 @printf("source-receiver distance %.2f°\n", epicentralDeg(k1S, k1R))
 
