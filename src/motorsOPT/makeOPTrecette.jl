@@ -291,11 +291,17 @@ function makeOPTsemiSymbolic(params::Dict)
     all(result -> size(result.matrix) == size(referenceLHS.matrix),
         lhsResults) || error("weak-term recipe matrices differ in size")
 
-    Ajiννᶜ = copy(referenceLHS.matrix)
-    for result in Iterators.drop(lhsResults, 1)
-        (eltype(Ajiννᶜ) <: Symbolics.Num) == (eltype(result.matrix) <: Symbolics.Num) ||
-            error("makeOPTsemiSymbolic: a weak-form term is not affine in the material variables (e.g. ω²ρ, a product of two variables) while another is, so the affine recipe cannot add them. Split the non-affine term into a recipe of its own (as the stiffness/mass recipes of dev/spherical1Delastic/lib/stiffnessMass1D.jl), or use recipeForm=:symbolic.")
-        Ajiννᶜ .+= result.matrix
+    # one weak term may fall back to symbolic coefficients (Num) while the others are affine:
+    # bring all the terms to the same form before adding them
+    lhsMatrices = [result.matrix for result in lhsResults]
+    if any(M -> eltype(M) === Num, lhsMatrices)
+        any(M -> eltype(M) !== Num, lhsMatrices) &&
+            @warn "terme non affine, passage en symbolique : sépare-le en une recette à part (comme K/M) pour rester numérique"
+        lhsMatrices = [eltype(M) === Num ? M : Num.(affineToSymbolic.(M)) for M in lhsMatrices]
+    end
+    Ajiννᶜ = copy(first(lhsMatrices))
+    for M in Iterators.drop(lhsMatrices, 1)
+        Ajiννᶜ .+= M
     end
     Ulocal = referenceLHS.localFields
     Cˡη = referenceLHS.taylorCoefficients
