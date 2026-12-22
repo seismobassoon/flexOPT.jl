@@ -24,3 +24,5 @@ i.e. 411 at 0.01 Hz), old order (`order=:rowwise`, old tuple) and new default in
 (33 frequencies × 17 stations), bitwise identical.
 Spherical recipes: `recipeForm` = :symbolic by default (SPH_RECIPE_FORM), because the numerical default of da70aee fails on the
 spherical weak form (makeOPTrecette.jl:296 adds a symbolic term to an affine one). The src fix awaits N. Fuji's OK.
+Planned (N. Fuji, 22 Dec 2026): the src fix of makeOPTrecette.jl:296 (mixed symbolic/affine weak-form terms) this afternoon,
+after the submission; until then the dev workaround (symbolic spherical recipes) stays.
