@@ -26,9 +26,19 @@ using LinearAlgebra, SparseArrays, Printf
 # 1. pole coefficients
 # ---------------------------------------------------------------------------
 
-"Point source: force f = (f_r, f_θ, f_φ), moment tensor M = (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ)."
-pointSource(; f=(0.0, 0.0, 0.0), M=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)) =
-    (f=Tuple(Float64.(collect(f))), M=Tuple(Float64.(collect(M))))
+"""
+    pointSource(; f=(f_r, f_θ, f_φ), M=(...), order=:diagonalFirst)
+
+Point source: force f and moment tensor M. Order of M (22 Dec 2026, N. Fuji): by default the diagonal first,
+M = (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ), as in the DSM codes; `order=:rowwise` reads M = (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ)
+(upper triangle row by row, the former default). The returned `M` is always stored row-wise (the order of the formulas below).
+"""
+function pointSource(; f=(0.0, 0.0, 0.0), M=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), order::Symbol=:diagonalFirst)
+    m = Float64.(collect(M)); length(m) == 6 || error("pointSource: M needs 6 components")
+    order === :diagonalFirst ? (m = m[[1, 4, 5, 2, 6, 3]]) :          # (rr, θθ, φφ, rθ, rφ, θφ) -> (rr, rθ, rφ, θθ, θφ, φφ)
+        order === :rowwise || error("pointSource: order = :diagonalFirst (default) or :rowwise")
+    (f=Tuple(Float64.(collect(f))), M=Tuple(m))
+end
 
 """
     poleSourceCoefficients(l, m, src) -> (P=(F, D, Rr), B=(F, D, Rr), C=(F, D, Rr))

@@ -31,7 +31,7 @@ const RDEPTHS = [0.0, 300.0, 500.0]
 const H = parse(Float64, get(ENV, "DS_H", "2.5"))
 const LCAP = 3200
 const θdeg = 10:10:170
-const SRC = pointSource(M=(1.0, 0.6, -0.8, -0.3, 0.4, -0.7))
+const SRC = pointSource(M=(1.0, -0.3, -0.7, 0.6, -0.8, 0.4))   # (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ)
 const RATL = 1e-5
 const VS_SURF = 3.2
 

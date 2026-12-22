@@ -52,7 +52,7 @@ Rs, Mp = sourceToPole(:moment, k4M, k4S); θp, φp, Tm = frameOf(Rs, k4R)
 function k4SynthT(model)
     p = elasticGlobalSystem(:PSV, model, elasticRadialGrid(model; h=k4h, region=:all); scheme=k4Scheme, configs=shConfigs, recipes=kerRecipes)
     s = elasticGlobalSystem(:SH, model, elasticRadialGrid(model; h=k4h, region=:outerSolid); scheme=k4Scheme, configs=shConfigs, recipes=kerRecipes)
-    sp = pointSourceSynthetics(p, s, Rp; rs_km=k4S.r, sources=Dict("MT" => pointSource(M=Mp)),
+    sp = pointSourceSynthetics(p, s, Rp; rs_km=k4S.r, sources=Dict("MT" => pointSource(M=Mp, order=:rowwise)),
         radial=(method=:lagrange, p=sourceOrderOf(k4Scheme)), receiversθdeg=[θp], φr=φp, tlen=k4tlen,
         fmax=k4fmax, omegaiTlen=k4Oi, verbose=false)["MT"]
     [dot(collect(k4n), Tm * [sp.ur[i, 1], sp.uθ[i, 1], sp.uφ[i, 1]]) for i in eachindex(sp.ω)]

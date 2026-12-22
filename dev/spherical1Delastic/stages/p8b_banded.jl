@@ -44,7 +44,7 @@ for (scheme, h) in (get(ENV, "SPH_P8B_PROFILE", "0") == "1" ? () : (("DSMconv", 
     radial = scheme == "DSMconv" ? (method=:lagrange, p=2) :
              (method=:gamma, p=sourceOrderOf(scheme), gamma=p8bGamma[scheme])
     run(solver) = pointSourceSynthetics(psv, sh, Rprem; rs_km=Rprem - 500.0,
-        sources=Dict("MT" => pointSource(M=(1.0, 0.6, -0.8, -0.3, 0.4, -0.7))), radial=radial,
+        sources=Dict("MT" => pointSource(M=(1.0, -0.3, -0.7, 0.6, -0.8, 0.4))), radial=radial,
         receiversθdeg=10:10:170, φr=π / 2, tlen=3276.8, fmax=0.02, omegaiTlen=1e-4,
         lmaxOf=ω -> ceil(Int, ω * Rprem / 2.5) + 250, verbose=false, solver=solver)
     run(:lu); run(:banded)                      # compilation
