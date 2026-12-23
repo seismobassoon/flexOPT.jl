@@ -795,3 +795,141 @@ function famousEquation(::Val{:eq_3DsismoTimeAnisoHetero})
     ∂, ∂² = usefulPartials(coordinates)
     return exprs, fields, vars, extexprs, extexprs, extexprs, coordinates, ∂, ∂²
 end
+
+# ---------------------------------------------------------------------------
+# 3-D equations for the joint interpretation under the Caroline plate (added 2026-12-23):
+# Stokes flow, electromagnetic induction and heat with advection. The 3-D Poisson equation of
+# gravity and the geoid needs no new entry: it is "3DresistivityERT" with σ = 1, f = 4πG δρ.
+# Same conventions as above: material fields are spatial, sources are `ext`.
+# ---------------------------------------------------------------------------
+
+"""
+3-D Stokes flow with variable viscosity (mantle flow, dynamic topography):
+
+    -∇·(η(∇v + ∇vᵀ)) + ∇p = F                (F = δρ g)
+    -∇·v - s p + ∇·(τ ∇p) = F₄                (F₄ = 0)
+
+η(x,y,z) is the viscosity. s is a compressibility (s = 0: incompressible). τ stabilises the
+pressure, which lives on the same nodes as v and would otherwise show a checkerboard
+(Brezzi & Pitkäranta 1984): take τ = h²/(c η), h the grid spacing and c ≈ 10, so that the added
+term vanishes as h². With s = 0, p is known up to a constant: fix it at one node.
+Dynamic topography is post-processing: (2η ∂z v_z - p)/(Δρ g) at the surface.
+The terms ∇p and ∇·v carry no material: they are in EVERY per-variable assembly
+(see dev/pegs_dec2026/README.md).
+"""
+function famousEquation(::Val{:eq_3DstokesIsoHetero})
+    @variables η(x,y,z) s(x,y,z) τ(x,y,z) v(x,y,z)[1:3] p(x,y,z) F(x,y,z)[1:4]
+    ∇ = (∂x, ∂y, ∂z)
+    traction = [sum(∇[j](η * (∇[j](v[i]) + ∇[i](v[j]))) for j in 1:3) for i in 1:3]
+
+    exprs = (-traction[1] + ∂x(p),
+             -traction[2] + ∂y(p),
+             -traction[3] + ∂z(p),
+             -(∂x(v[1]) + ∂y(v[2]) + ∂z(v[3])) - s*p + ∂x(τ*∂x(p)) + ∂y(τ*∂y(p)) + ∂z(τ*∂z(p)))
+    fields = (v[1], v[2], v[3], p)
+    vars = (η, s, τ)
+    extexprs = ntuple(i -> F[i], 4)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
+"""
+3-D electromagnetic induction in the diffusive (quasi-static) regime, frequency domain (e^{iωt}),
+for magnetotellurics, geomagnetic depth sounding and tidal magnetic signals. Potentials (A, Ψ)
+with E = -iω(A + ∇Ψ), B = ∇×A, Coulomb gauge, uniform magnetic permeability μ₀:
+
+    -∇·(ν ∇A_i) + m (A_i + ∂_i Ψ) = J_i         (Ampère)
+    -∇·(m (A + ∇Ψ)) = J₄                          (∇·(total current) = 0; J₄ = -∇·J)
+
+ν = 1/μ₀ (uniform, kept as a field for scaling) and m = iωσ, σ(x,y,z) the electrical conductivity.
+J is the imposed current (ionosphere, magnetosphere, or σ u×B for the ocean tides).
+All unknowns are continuous, also across a jump of σ (∇Ψ carries the jump of E), which a
+nodal E would not be. The operator is linear in (ν, m): A(ω) = K[ν] + iω M[σ], two real
+assemblies for all frequencies. In the air use a small σ > 0 (10⁻⁸ S/m), never 0: Ψ would be
+undetermined there.
+"""
+function famousEquation(::Val{:eq_3DinductionAPsiFreq})
+    @variables ν(x,y,z) m(x,y,z) A(x,y,z)[1:3] Ψ(x,y,z) J(x,y,z)[1:4]
+    ∇ = (∂x, ∂y, ∂z)
+    diffusion = [sum(∇[j](ν * ∇[j](A[i])) for j in 1:3) for i in 1:3]
+    current = [m * (A[i] + ∇[i](Ψ)) for i in 1:3]
+
+    exprs = (-diffusion[1] + current[1],
+             -diffusion[2] + current[2],
+             -diffusion[3] + current[3],
+             -(∂x(current[1]) + ∂y(current[2]) + ∂z(current[3])))
+    fields = (A[1], A[2], A[3], Ψ)
+    vars = (ν, m)
+    extexprs = ntuple(i -> J[i], 4)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
+
+"""
+3-D heat equation with advection by a known flow (plume temperature, surface heat flow):
+
+    m T + q·∇T - ∇·(k ∇T) = H
+
+k conductivity, q = ρc v (v from "3DstokesIsoHetero"), H heat production. One entry for three uses:
+steady state (m = 0), frequency domain (m = iωρc), or one implicit time step
+(m = ρc/Δt and H + ρc T_old/Δt on the right). Upwinding is not included: keep the cell Péclet
+number |q| h/k below 2. Never self-adjoint when q ≠ 0: the adjoint needs its own assembly.
+"""
+function famousEquation(::Val{:eq_3DheatAdvectionFreq})
+    @variables m(x,y,z) k(x,y,z) qx(x,y,z) qy(x,y,z) qz(x,y,z) T(x,y,z) H(x,y,z)
+    exprs = m*T + qx*∂x(T) + qy*∂y(T) + qz*∂z(T) -
+        ∂x(k*∂x(T)) - ∂y(k*∂y(T)) - ∂z(k*∂z(T))
+    fields = T
+    vars = (m, k, qx, qy, qz)
+    extexprs = H
+    extfields = H
+    extvars = H
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars, coordinates, ∂, ∂²
+end
+
+
+"""
+Same as "3DinductionAPsiFreq" with two conductivities, vertical (z) and horizontal (x, y):
+
+    -∇·(ν ∇A_i) + m_i (A_i + ∂_i Ψ) = J_i        m_x = m_y = mh = iωσh,  m_z = mv = iωσv
+    -∇·(m (A + ∇Ψ)) = J₄                          (J₄ = -∇·J)
+
+Two uses: a truly anisotropic medium, and a horizontal conductivity jump (sea water over rock).
+At a jump, give the nodes next to it effective values that keep, over the cells, the integral of σ
+for σh (horizontal current) and the integral of 1/σ for σv (vertical current), as in Backus
+averaging. With σh = σv it is "3DinductionAPsiFreq".
+Limit: for the vertical current the gain fades when ωμ₀σL² of the resistive side is not small
+(a spurious A_z appears at the jump). A sharp or tilted interface then needs Nitsche-OPT.
+The assembled matrix is not symmetric when σ varies strongly: use its transpose for the adjoint.
+"""
+function famousEquation(::Val{:eq_3DinductionAPsiVTIFreq})
+    @variables ν(x,y,z) mh(x,y,z) mv(x,y,z) A(x,y,z)[1:3] Ψ(x,y,z) J(x,y,z)[1:4]
+    ∇ = (∂x, ∂y, ∂z)
+    m = (mh, mh, mv)
+    diffusion = [sum(∇[j](ν * ∇[j](A[i])) for j in 1:3) for i in 1:3]
+    current = [m[i] * (A[i] + ∇[i](Ψ)) for i in 1:3]
+
+    exprs = (-diffusion[1] + current[1],
+             -diffusion[2] + current[2],
+             -diffusion[3] + current[3],
+             -(∂x(current[1]) + ∂y(current[2]) + ∂z(current[3])))
+    fields = (A[1], A[2], A[3], Ψ)
+    vars = (ν, mh, mv)
+    extexprs = ntuple(i -> J[i], 4)
+    extfields = extexprs
+    extvars = extexprs
+    coordinates = (x, y, z)
+    ∂, ∂² = usefulPartials(coordinates)
+    return exprs, fields, vars, extexprs, extfields, extvars,
+        coordinates, ∂, ∂²
+end
