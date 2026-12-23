@@ -7,12 +7,15 @@ working copy `intelligent-elgamal-3cf525`. Nothing in `src/` changes.
 | File | Role |
 |---|---|
 | `nitscheInduction.jl` | interface terms, the two corrections below, assembly for a flat interface |
-| `tilted.jl` | same for a plane tilted in x-z (nothing varies along y), exact 2-D solution; `julia tilted.jl 15 "9 17"` |
+| `plane.jl` | library for a tilted or curved interface φ(x,z) = 0 (nothing varies along y in its shape; fields 2-D or 3-D) |
+| `tilted.jl` | tilted plane or circle against an exact 2-D solution; `julia tilted.jl 15 "9 17"`; seventh argument: radius |
+| `adjoint_tilted.jl` | adjoint against finite differences, tilted interface, one σ per node |
+| `emg3d_reference.py`, `compare_emg3d.jl` | 3-D fields against emg3d 1.10.0 |
 | `saut.jl`, `recup.jl` | flat interface against exact solutions; sea current when A_z and ∂_zΨ cancel |
 | `adjoint.jl` | derivative with respect to σ of each side: adjoint against finite differences (flat interface) |
 | `test.jl` | cut rows = volume rows when nothing is cut; static current in balance |
 | `cutCellOperators_freq.jl` | copy of `src/cutCells/cutCellOperators.jl` of that working copy (accepts frequency recipes, main does not yet), loaded over the module here only |
-| `resultats.txt` | outputs |
+| `results.md` | outputs of the curved, adjoint and emg3d runs |
 
 ## Two corrections for the cancellation of A and ∇Ψ
 
@@ -37,11 +40,19 @@ Sea current error, flat interface, N = 9 / 17 / 25 nodes: 330 / 111 / 51 % witho
 These are maxima over all edges, with currents varying in x and z; this exact solution is harder than the 1-D one.
 With σ at the nodes the errors hardly change from N = 17 to 25 (0, 15 and 30°): 17-58 % in the rock, 270-650 % in the sea.
 
+## Curved interface (circle, radius = box side), rock / sea
+
+N = 17: 38 / 27 %, N = 25: 7.0 / 16 %, N = 33: 3.6 / 9.8 %. σ at the nodes: 44-47 / 197-264 %.
+
+## Against emg3d 128^3, relative rms, rock / sea, 9^3 / 13^3 / 17^3 free nodes
+
+Flat: 1.3/44, 2.2/15, 1.4/3.2 %. Tilted 15 deg: 4.6/17, 4.4/18, 4.2/8.7 %. σ at the nodes, 17^3: 8.8/166 and 10/91 %.
+emg3d itself changes by 0.4/1.0 % (flat) and 4.4/4.0 % (tilted) from 64^3 to 128^3. The outer four layers of nodes take
+emg3d values, so the source and the outer boundary are not tested.
+
 ## Limits
 
 - N = 9 is too coarse for the tilted case (up to 55 % in the rock).
-- Flat interface, horizontal current: 2.2 / 0.12 / 0.02 % (N = 9 / 17 / 25).
-- The matrix is not symmetric (26 % with the corrections, 10 % without): use its transpose for the adjoint. Checked
-  against finite differences to 2e-7 for the flat interface only.
-- Not done: curved floor, tilt in two directions, σ varying inside a side for the tilted case, adjoint of the tilted case,
-  comparison with a known induction code, solution without LU.
+- The matrix is not symmetric (26 % flat, 13 % tilted): use its transpose for the adjoint. Checked against finite
+  differences: 2e-7 flat, 1e-8 to 2e-6 at 15 and 30 degrees.
+- Not done: interface varying along y, several interfaces in one cell, solution without LU, real data.
