@@ -147,6 +147,11 @@ function gamma_sum(recipe)
                     for j in axes(compiled, 1)))
 end
 
+"`s` times one coefficient; affine recipes (default since 17 Dec 2026) are scaled number by number."
+scaled_coefficient(s, c) = s * c
+scaled_coefficient(s, c::flexOPT.AffineCoefficientRecipe) =
+    flexOPT.AffineCoefficientRecipe(c.vars, s .* c.weights, s * c.constant)
+
 function combine_recipes(recipes, weights)
     reference = first(recipes)
     for r in recipes
@@ -154,8 +159,8 @@ function combine_recipes(recipes, weights)
             error("component recipes have different stencils")
     end
     scales = [w / gamma_sum(r) for (r, w) in zip(recipes, weights)]
-    A = sum(scale .* r.lhs.Ajiννᶜ for (r, scale) in zip(recipes, scales))
-    G = sum(scale .* r.rhs.Γjiννᶜ for (r, scale) in zip(recipes, scales))
+    A = sum(scaled_coefficient.(scale, r.lhs.Ajiννᶜ) for (r, scale) in zip(recipes, scales))
+    G = sum(scaled_coefficient.(scale, r.rhs.Γjiννᶜ) for (r, scale) in zip(recipes, scales))
     return merge(reference, (
         lhs=merge(reference.lhs, (; Ajiννᶜ=A)),
         rhs=merge(reference.rhs, (; Γjiννᶜ=G)),
