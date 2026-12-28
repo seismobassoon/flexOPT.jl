@@ -70,6 +70,13 @@ The test root path must contain `famousReorgRoot`, because makeMirror deletes it
   - `checks/nitscheCMBICB.jl` (light): on circles of CMB-like and ICB-like radius (32.8 and 11.5 cells), dev boundaryMoments2D
     (the one spherical25DLayered.jl uses) and `flexOPT.nitscheBoundaryMoments2D` are identical for p = 2, 3, 5; the welded
     combination of boundaryMomentTerms25D equals `nitscheWeldedBlocks(…; symmetric = false)` (max |Δ| 0).
+- **Step B4 done (28 Dec, N. Fuji's OK on the card "Oui, B4 dans ce worktree", 17:07):** new file `src/motorsOPT/famousProblems.jl`
+  (the mirror, only the three header lines changed) and one include line in `src/flexOPT.jl` after fluidSolidCut.jl (backup
+  `~/flexOPT_backups_20261223/flexOPT.jl.pre_B4_20261228`). Checks on the real root (`checks/problems.jl`, `assembleProblem1D.jl`,
+  `assembleProblemUP.jl`): flexOPT loads; the 11 problems build with all their entries and BCs; describeProblem prints;
+  problemMassFields as expected; assembleCoupled vs the dense reference max |Δ| 0; assembleProblem 1-D bar 2.119e-1 … 6.997e-5
+  at ppw 6–32 (as before); assembleProblem u + p vs the direct src call, tilted sea floor, 1440 × 1440: |Δ|max 0 at 0.1 and 0.3 Hz.
+  With B4 the four phase-B steps are in src; dev/famousReorg_dec2026 keeps the checks and the history.
 - **Anisotropic block:** since 28 Dec, makeMirror appends the anisotropic entries of the local main commit f596d7d (`VTI_REV`; read with `git show`, nothing merged here) after the src content.
   Their alias line for `3DelasticTimeAnisoHetero` is dropped, because the mirror renames the entry itself (one definition). `3DelasticTimeAnisoHomo` comes from that block, not from `homogenizedEntry`.
   Before B1, the src base must be the famousEquations.jl of f596d7d plus this worktree's changes.

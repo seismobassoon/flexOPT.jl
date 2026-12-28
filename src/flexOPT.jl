@@ -126,6 +126,7 @@ module flexOPT
     include("fluidSolid/fluidSolidCut.jl")      # sea floor (fluid–solid interface) as cut cells, needs cutCells
     using .FluidSolidCut
     export FluidSolidCut, CutUPParts, cutUPParts, cutUPOperator, interfaceMatrix
+    include("motorsOPT/famousProblems.jl")   # problems composed of gallery entries (28 Dec 2026, N. Fuji's OK)
 
     # Precompilation workload (only run while the package is precompiled; a no-op when
     # this file is include'd): the symbolic preparation of the OPT3 cut-cell scheme of the
