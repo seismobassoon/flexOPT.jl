@@ -1,0 +1,8 @@
+[05:18:41] SPECFEM3D flat3D el=500 np=4,2 (load 2.35 2.74 4.40)
+[05:39:33] SPECFEM3D layer3D el=500 np=4,2 (load 60.09 41.61 25.58)
+[06:04:02] SPECFEM3D hill3D el=500 np=4,2 (load 40.93 58.51 53.23)
+[06:34:56] references done (load 76.34 75.96 65.05)
+[06:55:30] SPECFEM3D flat3D el=1500 np=1,1 (load 4.68 6.03 19.12)
+[07:02:53] SPECFEM3D flat3D el=1000 np=1,1 (load 5.55 7.06 14.50)
+[07:11:23] SPECFEM3D layer3D el=1500 np=1,1 (load 5.13 8.91 12.55)
+[07:13:56] SPECFEM3D layer3D el=1000 np=1,1 (load 5.73 7.67 11.44)

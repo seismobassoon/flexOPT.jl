@@ -86,6 +86,12 @@ end
     end
 end
 
+# x[idx[i]] = 0 (rows of the SPAI band, kept by the near27 sweeps)
+@kernel function _k_zero_idx!(x, @Const(idx))
+    i = @index(Global)
+    @inbounds x[idx[i]] = zero(eltype(x))
+end
+
 @kernel function _k_weight!(kw, @Const(x), @Const(w), NP::Int32)
     j = @index(Global)
     @inbounds kw[j] = w[(j - Int32(1)) % NP + Int32(1)] * x[j]
@@ -171,11 +177,16 @@ end
 Same arithmetic as the CPU lumped march of run3D.jl (extrapolated start, `corrections` Richardson
 corrections, near27: centre guess + `sweeps` block-Jacobi sweeps).
 `freqs` (Hz): running DFT of the whole field u (deviceDFT.jl), returned as `spectrum` (NP NF, nf).
+`spai` (22 Dec 2026, owner's OK; with `near27`): `(Q=SparseMatrixCSC, mask=BitVector)`, a sparse approximate
+inverse for the nodes with `mask[k]` (a band around Γ, dev/cutCells/spaiPredictor.jl): rows field-major
+(k + Ns (f-1)), columns point-major like the residual. These rows replace the centre guess, and the near27 sweeps
+leave them unchanged (same arithmetic as `hybridPredictor` of spaiPredictor.jl).
 """
 function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale, wavelet, recNodes, steps, dt;
         corrections=2, sweeps=2, near27=false, backend=KA.CPU(), T=Float64, sponge=(idx=Int[], G=Float64[]),
-        freqs=Float64[])
+        freqs=Float64[], spai=nothing)
     NP, NF, Ns = op.NP, op.NF, length(op.pts)
+    spai === nothing || near27 || error("device march: spai needs near27")
     NF == 3 || error("device march: NF = 3 only")
     dev(v) = (a = KA.allocate(backend, eltype(v), length(v)); copyto!(a, v); a)
     zer(n) = KA.zeros(backend, T, n)
@@ -224,6 +235,12 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
                 P = devCSR(backend, T, P27)
             end
         end
+        if spai !== nothing
+            bandRows = [k + (f - 1) * Ns for f in 1:NF for k in findall(spai.mask)]
+            Qs = devCSR(backend, T, spai.Q[bandRows, :]; rowmap=bandRows); bandIdx = dev(Int32.(bandRows))
+            kz = _k_zero_idx!(backend, 256)
+            @printf("  SPAI rows on the device: %d nodes, nnz %.0f per row\n", count(spai.mask), nnz(spai.Q) / max(length(bandRows), 1))
+        end
         R = devCSR(backend, T, Rsrc)
         keysRec = sort(collect(keys(recNodes)))
         Ri, Rj, Rv = Int[], Int[], Float64[]
@@ -256,6 +273,7 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
     function Q!(yy, rr)
         kbl(yy, Bc, rr, Int32(Ns); ndrange=Ns)
         near27 || return yy
+        spai === nothing || csr!(backend, yy, Qs, rr, one_, zero_)       # SPAI rows in the band
         for _ in 1:sweeps
             res .= rr
             if mfNear27Stencil()                                          # res -= P27 y: stencil + CSR rows
@@ -264,7 +282,9 @@ function mfDeviceMarch(op, centre, P27, D27, Rsrc, srcVals, slotOf, sourceScale,
                     Int32(NP), Int32(27), Int32(1), -one_, one_; ndrange=Ns)
             end
             csr!(backend, res, P, yy, -one_, one_)        # res = r - P27 y
-            kbl(tmp, Bd, res, Int32(Ns); ndrange=Ns); yy .+= tmp
+            kbl(tmp, Bd, res, Int32(Ns); ndrange=Ns)
+            spai === nothing || isempty(bandRows) || kz(tmp, bandIdx; ndrange=length(bandRows))   # band values kept
+            yy .+= tmp
         end
         yy
     end

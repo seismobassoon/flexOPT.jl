@@ -1,15 +1,30 @@
 # flexOPT.jl
 
+> [!IMPORTANT]
+> **Using flexOPT.jl? Please cite it, and come and talk to us.**
+>
+> Any article, thesis, report, talk or product that uses flexOPT.jl, its results, or ideas taken from its code is expected to cite **all three**:
+>
+> 1. the code: https://github.com/seismobassoon/flexOPT.jl
+> 2. the archived software: https://doi.org/10.5281/zenodo.25457075
+> 3. the theory: Fuji & Duretz, https://arxiv.org/abs/2505.02320 (until the peer-reviewed article is published)
+>
+> If you redistribute flexOPT.jl or build on its code, even in part, modified or translated to another language, the [licence](LICENSE) (GPL-3.0-or-later, with an attribution term under section 7(b)) **requires** you to keep the attribution to Nobuaki Fuji and to pass your version on under the same licence, with its source code.
+>
+> **Nobuaki Fuji is happy to collaborate**: if flexOPT.jl is useful for your project, please get in touch, for example by [opening an issue](https://github.com/seismobassoon/flexOPT.jl/issues).
+
+Ready-to-paste sentence and BibTeX: [How to cite flexOPT.jl](#how-to-cite-flexoptjl).
+
 flexOPT.jl is implemented in Julia. For a long time, it has been a hand-made code but from July 2026, I allowed myself to use Codex-chatGPT to prepare notebooks, to debug and to harmonise the codes.
 Actually flexOPT.jl can read various types of Earth and planet 1D models, pictures and propose optimally accurate operators (Fuji & Duretz 2025) for any (linear) partial differential equations with boundary conditions, and compute neutrino oscillation using realistic flux and detector effects.
 
 The notebooks in `notebooks/` provide demos and exploratory workflows.
 
-## How to cite flexOPT.jl (mandatory)
+## How to cite flexOPT.jl
 
 If you use flexOPT.jl in any work (article, thesis, report, poster, talk), please include the following sentence in your methods section, completing the bracket with what you computed, and cite both references below:
 
-> For the computation of [*e.g. synthetic seismograms / the Poisson problem / neutrino oscillation probabilities / …*], we used flexOPT.jl (Fuji & Duretz, 2025; https://github.com/seismobassoon/flexOPT.jl), an open-source Julia package that automatically derives optimally accurate operators for arbitrary linear partial differential equations with boundary conditions, and couples them with 1-D, 2-D and 3-D Earth and planetary models, seismic waveform modelling and neutrino oscillation computations.
+> For the computation of [*e.g. synthetic seismograms / the Poisson problem / neutrino oscillation probabilities / …*], we used flexOPT.jl (Fuji & Duretz, 2025; https://github.com/seismobassoon/flexOPT.jl; https://doi.org/10.5281/zenodo.25457075), an open-source Julia package that automatically derives optimally accurate operators for arbitrary linear partial differential equations with boundary conditions, and couples them with 1-D, 2-D and 3-D Earth and planetary models, seismic waveform modelling and neutrino oscillation computations.
 
 Please also state the commit hash you used (`git rev-parse --short HEAD`) so that results can be reproduced.
 
@@ -30,6 +45,7 @@ Please also state the commit hash you used (`git rev-parse --short HEAD`) so tha
   title        = {flexOPT.jl: a Julia platform for optimally accurate operators applied to Earth and planetary sciences},
   year         = {2026},
   howpublished = {\url{https://github.com/seismobassoon/flexOPT.jl}},
+  doi          = {10.5281/zenodo.25457075},
   note         = {Commit <hash>}
 }
 ```
@@ -39,14 +55,14 @@ This section will be updated once the peer-reviewed article is published.
 ## Reproducing the figures and tables of the paper (Fuji & Duretz, submitted to CMAME)
 
 Everything is in `helpers/cmame/`; the header of each script says what it reads and writes.
-The code version used for the submitted manuscript is the release tagged `cmame-submission`
-(archived on Zenodo; the DOI is given in the paper's code availability statement).
+The code version used for the submitted manuscript is the release tagged `beforeSubmission`
+(archived on Zenodo: version used for the manuscript https://doi.org/10.5281/zenodo.25457076, all versions https://doi.org/10.5281/zenodo.25457075).
 
 1. **Figures and tables from the saved results (no computation, minutes):**
 
    ```bash
    julia --project=. helpers/cmame/paper_figures/make.jl            # 1-D, dispersion, 2-D convergence, 2-D cost, spherical
-   julia --project=. helpers/cmame/paper_figures/make_cost3D.jl     # 3-D cost figures
+   julia --project=. helpers/cmame/paper_figures/make_hf3D.jl       # 3-D table and waveforms
    ```
    The other `helpers/cmame/paper_figures/make_*.jl` scripts draw the schematic figures, the wavefield
    snapshots and the 3-D hill. They read the tables and logs kept in git

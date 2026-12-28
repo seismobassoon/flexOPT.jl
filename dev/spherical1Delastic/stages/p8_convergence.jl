@@ -16,7 +16,7 @@
 p8Recipes = Dict{Any,Any}()
 p8Depth = 500.0
 p8θ = 10:10:170
-p8Sources = Dict("MT" => pointSource(M=(1.0, 0.6, -0.8, -0.3, 0.4, -0.7)))
+p8Sources = Dict("MT" => pointSource(M=(1.0, -0.3, -0.7, 0.6, -0.8, 0.4)))
 p8ClassicDir = joinpath(flexopt_root, "tmp", "classicDSM_out", "conv500")
 p8Runs = [("DSMconv", 20.0), ("DSMconv", 10.0), ("DSMconv", 5.0),
           ("OPT3", 20.0), ("OPT3", 10.0), ("OPT3", 5.0),

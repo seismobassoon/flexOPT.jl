@@ -8,6 +8,7 @@
 #   shift of every point index (rows and columns are written relative to the node).
 # Near the grid edges the key also holds which stencil points are in the grid (those outside are dropped).
 using flexOPT
+include(joinpath(@__DIR__, "cutRowsRecipe.jl"))
 
 function cutCellRowsDedup(scheme, geom::flexOPT.CutCellGeometry{N}, nodes, models, prepared) where {N}
     p = scheme.maxDegree
@@ -38,6 +39,13 @@ function cutCellRowsDedup(scheme, geom::flexOPT.CutCellGeometry{N}, nodes, model
     # with clamped indices as in cutCellRows
     mshape = size(models[1])
     clampI(J) = CartesianIndex(ntuple(d -> clamp(J[d], 1, mshape[d]), N))
+    # FLEXOPT_ROWS_RECIPE=1 (21 Dec 2026): general recipe (cutRowsRecipe.jl) for every node whose stencil sees one material
+    if N == 3 && get(ENV, "FLEXOPT_ROWS_RECIPE", "0") == "1"
+        matAt(G) = Tuple(Float64(m[clampI(G)]) for m in models)
+        uniform = all(G -> all(o -> matAt(G + o) == matAt(first(nodes)), stencil), nodes)
+        uniform && return cutCellRowsRecipe(scheme, lookup, nodes, matAt(first(nodes)), prepared)
+        println("  recipe rows: material not uniform over the cut nodes, general construction")
+    end
     # group the nodes by configuration
     groups = Dict{Any,Vector{CartesianIndex{N}}}()
     for G in nodes

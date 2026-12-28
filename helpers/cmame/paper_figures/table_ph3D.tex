@@ -1,0 +1,42 @@
+% helpers/cmame/paper_figures/make_ph3D.jl (20 Dec 2026)
+\begin{tabular}{llrrrrrrr}\toprule
+ & & & & \multicolumn{2}{c}{wall time (s)} & memory & \multicolumn{2}{c}{error (\%)}\\\cmidrule(lr){5-6}\cmidrule(lr){8-9}
+code & resolution & unknowns & steps & constr. & march & (GB) & deep & shallow\\\midrule
+\multicolumn{9}{l}{\emph{Flat free surface}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 282\,663 & 2667 & 6.4 & 65 & -- & 1.0 & 0.71\\
+SPECFEM3D, 1 core & 1.0 km el. & 932\,025 & 4000 & 20 & 322 & -- & 0.10 & 0.06\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 7\,456\,200 & 8000 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 890\,000 & 200 & 23 & 2.3 & 6.9 & 18.1 & 22.9\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 1\,700\,000 & 267 & 30 & 4.2 & 8.5 & 11.1 & 13.5\\
+flexOPT OPT3, GPU & $\Delta x=250$ m & 4\,550\,000 & 400 & 53 & 11 & 13 & 5.7 & 5.6\\
+flexOPT OPT3, GPU & $\Delta x=187.5$ m & 9\,540\,000 & 534 & 88 & 30 & 18 & 3.3 & 3.0\\
+flexOPT OPT3, GPU & $\Delta x=125$ m & 28\,340\,000 & 800 & (1233)$^\dagger$ & (121)$^\dagger$ & 35 & 1.6 & 1.3\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 890\,000 & 200 & 146 & 10 & 22 & 5.7 & 11.0\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 1\,700\,000 & 267 & 212 & 21 & 34 & 1.8 & 5.1\\
+flexOPT OPT5, GPU & $\Delta x=250$ m & 4\,550\,000 & 400 & (873)$^\dagger$ & (378)$^\dagger$ & 36 & 0.43 & 1.5\\
+\midrule
+\multicolumn{9}{l}{\emph{Flat free surface, 2.5 km low-velocity layer}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 302\,157 & 2667 & 6.9 & 102 & -- & 0.74 & 1.2\\
+SPECFEM3D, 1 core & 1.0 km el. & 975\,375 & 4000 & 22 & 502 & -- & 0.10 & 0.17\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 7\,456\,200 & 8000 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, GPU & $\Delta x=500$ m & 890\,000 & 200 & 24 & 2.6 & 6.7 & 23.8 & 40.8\\
+flexOPT OPT3, GPU & $\Delta x=375$ m & 1\,700\,000 & 267 & 31 & 4.8 & 8.9 & 14.9 & 27.9\\
+flexOPT OPT3, GPU & $\Delta x=250$ m & 4\,550\,000 & 400 & 53 & 12 & 14 & 6.9 & 13.8\\
+flexOPT OPT3, GPU & $\Delta x=187.5$ m & 9\,540\,000 & 534 & 90 & 28 & 19 & 4.2 & 8.7\\
+flexOPT OPT3, GPU & $\Delta x=125$ m & 28\,340\,000 & 800 & (221)$^\dagger$ & (1078)$^\dagger$ & 34 & 1.7 & 3.7\\
+flexOPT OPT5, GPU & $\Delta x=500$ m & 890\,000 & 200 & 149 & 10 & 22 & 9.8 & 20.5\\
+flexOPT OPT5, GPU & $\Delta x=375$ m & 1\,700\,000 & 267 & 227 & 23 & 35 & 3.7 & 9.4\\
+flexOPT OPT5, GPU & $\Delta x=250$ m & 4\,550\,000 & 400 & (927)$^\dagger$ & (295)$^\dagger$ & 41 & 1.6 & 2.9\\
+\midrule
+\multicolumn{9}{l}{\emph{Gaussian hill}}\\
+SPECFEM3D, 1 core & 1.5 km el. & 282\,663 & 2667 & 6.5 & 71 & -- & 2.0 & 4.1\\
+SPECFEM3D, 1 core & 1.0 km el. & 932\,025 & 4000 & 20 & 361 & -- & 0.66 & 1.4\\
+SPECFEM3D, 8 proc. & 0.5 km el. & 7\,456\,200 & 8000 & -- & -- & -- & \multicolumn{2}{c}{reference}\\
+flexOPT OPT3, implicit & $\Delta x=500$ m & 980\,000 & 200 & 36 & 101 & 8.1 & 17.0 & 15.0\\
+flexOPT OPT3, implicit & $\Delta x=375$ m & 1\,900\,000 & 267 & 52 & 229 & 11 & 9.9 & 8.7\\
+flexOPT OPT3, implicit & $\Delta x=250$ m & 5\,120\,000 & 400 & 93 & 684 & 15 & 4.8 & 4.2\\
+flexOPT OPT3, implicit & $\Delta x=187.5$ m & 10\,850\,000 & 534 & (160)$^\dagger$ & (7938)$^\dagger$ & 23 & 2.8 & 2.5\\
+flexOPT OPT5, implicit & $\Delta x=500$ m & 980\,000 & 200 & 176 & 207 & 21 & 5.2 & 5.6\\
+flexOPT OPT5, implicit & $\Delta x=375$ m & 1\,900\,000 & 267 & 277 & 687 & 27 & 1.5 & 2.0\\
+flexOPT OPT5, implicit & $\Delta x=250$ m & 5\,120\,000 & 400 & (619)$^\dagger$ & (1450)$^\dagger$ & 38 & 0.43 & 0.68\\
+\bottomrule\multicolumn{9}{l}{$^\dagger$ memory near or above the 64~GB of the laptop (swap): times not representative.}\end{tabular}

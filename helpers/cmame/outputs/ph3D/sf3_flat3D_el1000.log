@@ -1,0 +1,10 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+
+== SPECFEM3D reference: flat3D
+  SPECFEM3D flat3D: 42 × 42 × 21 elements, 1419 forces, 4000 steps
+    running xmeshfem3D
+    running xgenerate_databases
+    running xspecfem3D
+  SPECFEM3D flat3D done in 349 s
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.538 (≈ 0)
+  traces -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/outputs/references/specfem3d_flat3D_el1000m_ph.jld2

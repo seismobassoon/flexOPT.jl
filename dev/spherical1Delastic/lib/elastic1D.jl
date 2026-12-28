@@ -31,7 +31,10 @@ const SH_EQUATION = "1DsphericalSH_TI_Freq"
 const PSV_EQUATION = "1DsphericalPSV_TI_Freq"
 const FLUID_EQUATION = "1DsphericalFluidQ_Freq"
 # bump when the corresponding famousEquation entry changes (enters the recipe cache key)
-const EQUATION_REVISIONS = Dict(SH_EQUATION => "v1", PSV_EQUATION => "v1", FLUID_EQUATION => "v1")
+const EQUATION_REVISIONS = Dict(SH_EQUATION => "v1", PSV_EQUATION => "v1", FLUID_EQUATION => "v1",
+    # stiffness / mass recipes (lib/stiffnessMass1D.jl, 22 Dec 2026)
+    "1DsphericalSH_TI_K" => "v1", "1DsphericalSH_TI_M" => "v1", "1DsphericalPSV_TI_K" => "v1",
+    "1DsphericalPSV_TI_M" => "v1", "1DsphericalFluidQ_K" => "v1", "1DsphericalFluidQ_M" => "v1")
 
 # ---------------------------------------------------------------------------
 # materials, zones, grids
@@ -215,23 +218,19 @@ function flexOPTZoneBasis(kind::Symbol, config, recipes, model, seg; configs,
                           materials=elasticMaterials)
     nearRows in (:fallback, :movingNu, :clippedFamily) ||
         error("nearRows must be :fallback, :movingNu or :clippedFamily")
-    eq = _equationOf(kind); nf = _nfields(kind); n = length(seg.ξ)
-    sets, firstIdx = zoneModelSets(kind, model, seg; materials=materials)
-    base = getRecipe!(recipes, config, eq)
-    rec = nearRows === :movingNu ?
-        elasticRecipe(withRecipeExtras(config, Dict("nuGeometryMode" => :all)), eq) : base
+    nf = _nfields(kind); n = length(seg.ξ)
+    fullSets, fullFirstIdx = zoneModelSets(kind, model, seg; materials=materials)
+    # ω² out of the recipes (22 Dec 2026): T from the mass recipe M, H0/Hk/HΛ from the stiffness
+    # recipe K (lib/stiffnessMass1D.jl), both affine; A(Ω, l) = Ω²T + H0 + k Hk + Λ HΛ per frequency
+    sets, keepK = stiffnessMassSets(fullSets, kind)
+    firstIdxK = [findfirst(==(i), keepK) for i in fullFirstIdx]
+    eqK, eqM = stiffnessMassEquations(kind)
     fbConfig = only(filter(c -> c.name == fallbackName, configs))
-    fbRec = getRecipe!(recipes, fbConfig, eq)
     σ = config.orderBspace == -1 ? 2.0 : 1.0
-    offs = recipeOffsets(base)
+    offs = recipeOffsets(getRecipe!(recipes, config, eqK))
     Jtop = max(maximum(offs), 1); Jbot = max(-minimum(offs), 1)   # rows to replace at each end
     bad = union(collect(1:(-minimum(offs))), collect((n - maximum(offs) + 1):n))
     inner = nearRows === :fallback ? setdiff(bad, [1, n]) : Int[]
-    # :clippedFamily -- row j (0 = end row) from the end: the scheme's own
-    # near-boundary recipe (nearBoundaryConfig), bottom rows from the mirrored segment
-    famRecs = nearRows === :clippedFamily ?
-        [getRecipe!(recipes, nearBoundaryConfig(config; j=j), eq) for j in 0:max(Jtop, Jbot)-1] :
-        [getRecipe!(recipes, shClippedBoundaryConfig(fbConfig; p=clipP), eq)]
     nTop = nearRows === :clippedFamily ? Jtop : 1
     nBot = nearRows === :clippedFamily ? Jbot : 1
     n >= 2 * max(nTop, nBot) + 1 || error("segment too short ($(n) nodes) for the near-boundary rows")
@@ -239,12 +238,27 @@ function flexOPTZoneBasis(kind::Symbol, config, recipes, model, seg; configs,
     scale = fill(σ * seg.hξ, nf * n)
     scale[rowsOf(inner)] .= seg.hξ
     scale[rowsOf(vcat(collect(1:nBot), collect(n-nTop+1:n)))] .= seg.hξ
+    function recipesOf(eq)
+        base = getRecipe!(recipes, config, eq)
+        rec = nearRows === :movingNu ?
+            elasticRecipe(withRecipeExtras(config, Dict("nuGeometryMode" => :all)), eq) : base
+        fbRec = getRecipe!(recipes, fbConfig, eq)
+        # :clippedFamily -- row j (0 = end row) from the end: the scheme's own
+        # near-boundary recipe (nearBoundaryConfig), bottom rows from the mirrored segment
+        famRecs = nearRows === :clippedFamily ?
+            [getRecipe!(recipes, nearBoundaryConfig(config; j=j), eq) for j in 0:max(Jtop, Jbot)-1] :
+            [getRecipe!(recipes, shClippedBoundaryConfig(fbConfig; p=clipP), eq)]
+        return (; rec, fbRec, famRecs)
+    end
+    recs = Dict(:M => recipesOf(eqM), :K => recipesOf(eqK))
     out = Dict{Symbol,Matrix{Float64}}()
     for key in (:T, :H0, :Hk, :HΛ)
         m = getfield(sets, key)
         if isnothing(m)
             out[key] = zeros(nf * n, nf * n); continue
         end
+        (; rec, fbRec, famRecs) = recs[key === :T ? :M : :K]
+        firstIdx = key === :T ? Int[] : firstIdxK
         A = flexOPTOperator(rec, m, nf)
         if !isempty(inner)
             Fb = flexOPTOperator(fbRec, m, nf)

@@ -32,7 +32,7 @@ k5Stride = 4                                 # section radii every k5Stride·h =
 k5θstep = 0.25                               # section / disk θ step (°)
 k5λ = -15.0:k5θstep:165.0                    # section longitudes (°)
 k5Depth = 150.0; k5Δ = 150.0
-k5M = (1.0, 0.6, -0.8, -0.3, 0.4, -0.7)      # (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ) × 1e25 dyn·cm (same MT as p6/p8)
+k5M = momentTensor((1.0, -0.3, -0.7, 0.6, -0.8, 0.4))      # read as (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ) × 1e25 dyn·cm (same MT as p6/p8)
 k5tlen = 2048.0; k5fmax = 0.1; k5Oi = 1e-3   # periods ≥ 10 s (flat to 0.08 Hz, cosine taper to 0.1 Hz)
 k5Taper = 0.2
 k5Times = 1120.0:0.5:1240.0                  # movie frames (s)

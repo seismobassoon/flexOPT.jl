@@ -1,0 +1,143 @@
+→ Using CPU backend (no GPU detected)
+Selected backend type: CPU
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 1)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 2)
+(vars, iVars) = (((F(x, y, z, t))[1], (F(x, y, z, t))[2], (F(x, y, z, t))[3]), 3)
+283.034408 seconds (2.84 G allocations: 106.864 GiB, 2.91% gc time, 5.24% compilation time: 58% of which was recompilation)
+  threads: Julia 4, BLAS 1
+
+== 3-D OPT5: layer3D (θ = 0.0°, φ = 30.0°)
+  model (64, 55, 37), whole (84, 75, 47) (0.30 M nodes, 0.89 M unknowns), Δx = 500 m, Δt = 0.02500 s
+  matrix-free: no volume operator
+  ghost rows read by a stencil: 9171192 of 13340988 entries kept
+  ghosts (σ·n = 0, q = 2, band 5.0): 9171192 entries, 0 void rows nodes, 17.5 s
+  geometry 1 s: 6300 cut nodes (6300 solid), 0 void merged, 0 extended, 18900 pinned
+selfCheck = Dict(:A => 0.0)
+  computing cut-cell rows for 6300 nodes ...
+  6300 cut nodes in 25 configurations
+  cut-cell rows 51 s (0 L entries Cerjan-weighted)
+  matrix-free stencils: 125 points, 47 z levels -> 10 distinct rows (28.5 s)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 1)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 2)
+(vars, iVars) = ((ρ(x, y, z), λ(x, y, z), μ(x, y, z)), 3)
+  boundary schemes built in 334 s
+    volume, side A          12600 nodes,   50 configurations, 52.4 s
+    volume, side B          18900 nodes,   75 configurations, 73.2 s
+    flux d=3, side A        12600 nodes,   50 configurations, 13.5 s
+    flux d=3, side B        12600 nodes,   50 configurations, 16.5 s
+    value                   12600 nodes,   50 configurations, 2.4 s
+    test gradient d=1 n3    12600 nodes,   50 configurations, 2.4 s
+    test gradient d=2 n3    12600 nodes,   50 configurations, 2.6 s
+    test gradient d=3 n3    12600 nodes,   50 configurations, 2.6 s
+  Nitsche 3-D: 12600 nodes on Γ, rows 12600 (A) + 18900 (B) nodes, joint continuation q = 2, radius 3.5: largest Σ|w| 12.8; 1322 future entries per row
+  Nitsche-OPT interface rows 1284.2 s
+  ghosts (transposed test): 0 void rows, 0 without a cut row (empty), gT nnz 0
+  matrix-free operator: 277200 material nodes, 31500 irregular (cut / aggregated), 38640 near the grid edges
+  Nitsche 3-D: 18900 transposed rows appended, gA nnz 29.5 M, gL nnz 58.5 M
+  matrix-free set-up 1396.1 s, live 23.9 GB, max RSS 40.0 GB
+  near27 predictor (matrix-free set-up): nnz 78 per row, 2 Jacobi sweeps
+  rho(I-QA) it 50: 0.9097
+  rho(I-QA) it 100: 0.9156
+  rho(I-QA) = 0.9156; dominant mode max at φ = -1.00 Δx, 46 % of its energy within 3 Δx of Γ
+  condensed system (matrix-free): 277200 material nodes, worst block condition 1.01e+00
+  sponge: velocity, 157520 condensed padding nodes
+  device march: metal, Float32
+  device initialisation 17.9 s
+  near27 as a 27-point stencil: 204480 of 277200 nodes (73.8 %), 218160 rows kept in CSR
+  device warm-up (compilation) 2.1 s
+  step    10 / 200  max|u| 1.27e-08  (3.1 s)
+  step    20 / 200  max|u| 5.85e-07  (5.8 s)
+  step    30 / 200  max|u| 6.32e-06  (8.4 s)
+  step    40 / 200  max|u| 1.22e-05  (11.1 s)
+  step    50 / 200  max|u| 1.93e-05  (13.7 s)
+  step    60 / 200  max|u| 2.81e-05  (16.4 s)
+  step    70 / 200  max|u| 1.50e-05  (19.2 s)
+  step    80 / 200  max|u| 1.85e-05  (21.9 s)
+  step    90 / 200  max|u| 1.14e-05  (24.7 s)
+  step   100 / 200  max|u| 8.41e-06  (27.4 s)
+  step   110 / 200  max|u| 9.11e-06  (30.1 s)
+  step   120 / 200  max|u| 7.47e-06  (32.9 s)
+  step   130 / 200  max|u| 6.73e-06  (35.6 s)
+  step   140 / 200  max|u| 7.93e-06  (38.6 s)
+  step   150 / 200  max|u| 5.49e-06  (41.4 s)
+  step   160 / 200  max|u| 6.38e-06  (44.3 s)
+  step   170 / 200  max|u| 4.85e-06  (47.1 s)
+  step   180 / 200  max|u| 4.46e-06  (49.9 s)
+  step   190 / 200  max|u| 4.73e-06  (52.7 s)
+  step   200 / 200  max|u| 3.08e-06  (55.6 s)
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_55f1b2b0.jld2 does not exist. Producing it now...
+[ Info: device march in Float32: MetalBackend does not run Float64 kernels (see src/numSolvers/matrixFree/README.md: CFL <= 0.75 for OPT5 in Float32)
+┌ Warning: The Git repository ('/Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581') is dirty! Appending -dirty to the commit ID.
+└ @ DrWatson ~/.julia/packages/DrWatson/2QF5p/src/saving_tools.jl:71
+[ Info: File /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_55f1b2b0.jld2 saved.
+  march 55.6 s on metal (Float32), device set-up 3.7 s (+ initialisation 17.9 s)
+  check above the source: max(|u_1|,|u_2|)/max|u_n| = 0.463 (≈ 0)
+  -> /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/dev/cutCells/run3D_55f1b2b0.jld2
+  (no BiCGStab reference cached: run without FLEXOPT_MARCH first)

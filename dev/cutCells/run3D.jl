@@ -100,6 +100,15 @@ include(joinpath(@__DIR__, "cutRowsDedup.jl"))
 GUESS3D = get(ENV, "FLEXOPT_GUESS", "extrap")
 GUESS3D in ("extrap", "pb") || error("FLEXOPT_GUESS must be extrap or pb")
 MARCH_LABEL3D = MARCH3D == "bicgstab" ? "bicgstab" : GUESS3D == "pb" ? "lumped$(CORRECTIONS3D)" : "lumpedX$(CORRECTIONS3D)"
+SPAI3D = nothing                       # set in run3D by FLEXOPT_P27_SPAI
+get(ENV, "FLEXOPT_P27_SPAI", "") != "" && include(joinpath(@__DIR__, "spaiPredictor.jl"))
+# 21 Dec 2026 (N. Fuji): FLEXOPT_NITSCHE=1 (layer3D, matrix-free): the interface is a cut interface welded by Nitsche-OPT
+# (dev/cutCells/nitsche3D), each side with its own point material, instead of averaged moduli
+const NITSCHE3D = get(ENV, "FLEXOPT_NITSCHE", "0") == "1"
+if NITSCHE3D
+    ENV["FLEXOPT_MATERIAL_POINT"] = "1"
+    include(joinpath(@__DIR__, "nitsche3D", "nitsche3D.jl"))
+end
 PREDICTOR3D == "near27" && MARCH3D == "lumped" && (MARCH_LABEL3D *= "_near27s$(P27SWEEPS3D)")
 
 # ------------------------------------------------------------------ recipe and cut-cell scheme
@@ -189,6 +198,116 @@ function near27Predictor(A::SparseMatrixCSC, NF::Int, NP::Int, points::Vector{In
     P27 = sparse(I_, J_, V_, size(A)...)
     return P27, predictorBlocks(A, NF, NP, trues(NP))
 end
+
+"""
+    near27Variant(op, variant, solid, centreBlocks, vrows) -> (P27, D, centre)
+
+20 Dec 2026 (Nobu): near27 predictor of the ghost-reduced operator with the rows near Γ simplified (the complete
+operator stays in the corrector). Near Γ = rows that read a non-material point. Variants for these rows:
+(a) the entries at void points dropped (no extension, no transposed void rows); (b) as (a), then each row rescaled,
+per field, to the row sums of the complete reduced row (transposed void rows included); (c) negative extension
+weights set to 0 and each extension row rescaled to keep its sums, transposed void rows with the same extension;
+(d) the uncut interior stencil of the node, restricted to the material points. Other rows: near27 as usual.
+P27: entries moved to the nearest of the 27 points; D: diagonal blocks of the variant rows; centre: their row sums.
+"""
+function near27Variant(op, variant::String, solid, centreBlocks, vrows)
+    NP, NF = op.NP, op.NF; Ns = length(op.pts)
+    LI = LinearIndices(op.shape); CI = CartesianIndices(op.shape)
+    reduced = zeros(Int, NP); reduced[op.pts] .= 1:Ns
+    isSolidPt(p) = solid[CI[p]]
+    E = op.E
+    if variant == "c"
+        I_, J_, V_ = findnz(E)
+        grp = Dict{Tuple{Int,Int},Tuple{Float64,Float64}}()      # (row, field) -> (sum, positive sum)
+        for n in eachindex(I_)
+            key = (I_[n], (J_[n] - 1) ÷ Ns + 1); s0, sp = get(grp, key, (0.0, 0.0))
+            grp[key] = (s0 + V_[n], sp + max(V_[n], 0.0))
+        end
+        for n in eachindex(I_)
+            s0, sp = grp[(I_[n], (J_[n] - 1) ÷ Ns + 1)]
+            V_[n] = V_[n] > 0 && sp > 0 ? V_[n] * s0 / sp : 0.0
+        end
+        E = dropzeros!(sparse(I_, J_, V_, size(op.E)...))
+    end
+    Et = sparse(transpose(E))
+    irrIndex = Dict(r => j for (j, r) in enumerate(op.irrRows))
+    ijk = [CI[p] for p in op.pts]; pos = Dict(ijk[k] => k for k in 1:Ns)
+    # transposed void rows: only (c) keeps them, with the clipped extension
+    Gc = nothing
+    if variant == "c" && size(op.gT, 2) > 0
+        gI, gJ, gV = Int[], Int[], Float64[]
+        for (j, vrow) in enumerate(vrows)            # vrow: point-major full row of void row j (as mfBuild)
+            Gp = (vrow - 1) ÷ NF + 1; ev = (vrow - 1) % NF + 1
+            for kk in nzrange(Et, Gp + (ev - 1) * NP)
+                c = rowvals(Et)[kk]; k = (c - 1) % Ns + 1; f = (c - 1) ÷ Ns + 1
+                push!(gI, (k - 1) * NF + f); push!(gJ, j); push!(gV, nonzeros(Et)[kk])
+            end
+        end
+        gTc = sparse(gI, gJ, gV, Ns * NF, size(op.gT, 2))
+        Gc = gTc * (sparse(transpose(op.gA)) * E)
+        GcT[] = sparse(transpose(Gc))
+        @printf("  variant c: %d void rows, G nnz %d\n", length(vrows), nnz(Gc))
+    end
+    blocksFull = similar(centreBlocks); for k in 1:Ns; blocksFull[:, :, k] .= inv(centreBlocks[:, :, k]); end
+    I_, J_, V_ = Int[], Int[], Float64[]
+    D = zeros(NF, NF, Ns); C = zeros(NF, NF, Ns); nNear = 0
+    rowEntries = Tuple{Int,Float64}[]                 # (full column, value)
+    acc = Dict{Int,Float64}()
+    for k in 1:Ns, e in 1:NF
+        empty!(rowEntries); empty!(acc)
+        G = ijk[k]; l = op.level[k]
+        stencilRow!() = for (q, o) in enumerate(op.cioff)
+            J = G + o; checkbounds(Bool, LI, J) || continue
+            for f in 1:NF; v = op.st.A[e, f, q, l]; v != 0 && push!(rowEntries, (LI[J] + (f - 1) * NP, v)); end
+        end
+        if op.irregular[k] && variant != "d"
+            j = irrIndex[(k - 1) * NF + e]
+            for kk in nzrange(op.SA, j); push!(rowEntries, (rowvals(op.SA)[kk], nonzeros(op.SA)[kk])); end
+        else
+            stencilRow!()
+        end
+        near = any(t -> !isSolidPt((t[1] - 1) % NP + 1), rowEntries) || op.irregular[k]
+        near && e == 1 && (nNear += 1)
+        add!(kk, f, v) = (col = kk + Ns * (f - 1); acc[col] = get(acc, col, 0.0) + v)
+        if !near || variant == "c"
+            for (c, v) in rowEntries, kk in nzrange(Et, c)
+                cc = rowvals(Et)[kk]; add!((cc - 1) % Ns + 1, (cc - 1) ÷ Ns + 1, v * nonzeros(Et)[kk])
+            end
+            if Gc !== nothing
+                r = (k - 1) * NF + e
+                for kk in nzrange(GcT[], r); cc = rowvals(GcT[])[kk]; add!((cc - 1) % Ns + 1, (cc - 1) ÷ Ns + 1, nonzeros(GcT[])[kk]); end
+            end
+        else                                          # (a), (b), (d): material points only
+            for (c, v) in rowEntries
+                p = (c - 1) % NP + 1; f = (c - 1) ÷ NP + 1
+                isSolidPt(p) && reduced[p] > 0 && add!(reduced[p], f, v)
+            end
+            if variant == "b"                        # rescale per field to the complete row sums
+                sums = zeros(NF); for (col, v) in acc; sums[(col - 1) ÷ Ns + 1] += v; end
+                for (col, v) in acc
+                    f = (col - 1) ÷ Ns + 1
+                    fac = abs(sums[f]) > 1e-14 * maximum(abs, sums) ? blocksFull[e, f, k] / sums[f] : 1.0
+                    (0.2 <= fac <= 5) && (acc[col] = v * fac)      # no rescaling where the sum nearly vanishes or flips
+                end
+            end
+        end
+        row = (k - 1) * NF + e
+        for (col, v) in acc
+            kk = (col - 1) % Ns + 1; f = (col - 1) ÷ Ns + 1
+            C[e, f, k] += v; kk == k && (D[e, f, k] += v)
+            o = CartesianIndex(clamp.(Tuple(ijk[kk] - G), -1, 1))
+            t = get(pos, G + o, k)
+            push!(I_, row); push!(J_, t + Ns * (f - 1)); push!(V_, v)
+        end
+    end
+    inv3!(B) = (for k in axes(B, 3); B[:, :, k] .= inv(B[:, :, k]); end; B)
+    worst = maximum(cond(C[:, :, k]) for k in 1:Ns)
+    @printf("  near27 variant (%s): %d rows near Γ of %d, worst lumped block condition %.2e\n", variant, nNear, Ns, worst)
+    P27 = sparse(I_, J_, V_, Ns * NF, Ns * NF)
+    P27, (npoints=Ns, nfield=NF, inverse_blocks=inv3!(D), worstCondition=NaN),
+        (npoints=Ns, nfield=NF, inverse_blocks=inv3!(C), worstCondition=worst)
+end
+const GcT = Ref{Any}(nothing)
 
 "Q r ≈ P27⁻¹ r: centre (lumped) guess, then `sweeps` block-Jacobi sweeps with the true diagonal blocks."
 function applyNear27!(y, r, centre, P27op, D, sweeps, tmp, res)
@@ -373,6 +492,25 @@ function run3D(case)
     # geometry on the whole grid
     φ = case3DPhi(case)
     ls = flexOPT.levelSetFromFunction(r -> φ(r[1], r[2], r[3]), (g.xw, g.yw, g.zw))
+    # 22 Dec 2026 (N. Fuji, dev/cutCells/README.md "Nodes grazed by the surface"): prototype of the snapping of grazed nodes.
+    # ENV FLEXOPT_SNAP_EPS = ε (fraction of Δx, default 0 = off): a node whose distance |φ|/|∇φ| to Γ is below ε Δx gets
+    # φ = 0, i.e. it lies on the surface and belongs to the solid.
+    SNAP_EPS = parse(Float64, get(ENV, "FLEXOPT_SNAP_EPS", "0"))
+    if SNAP_EPS > 0
+        nSnap = 0; hgr = 1e-3dx; dmin = Inf
+        for I in CartesianIndices(ls.φ)
+            v = ls.φ[I]; abs(v) < 10SNAP_EPS * dx || continue
+            q = (g.xw[I[1]], g.yw[I[2]], g.zw[I[3]])
+            gn = sqrt(((φ(q[1] + hgr, q[2], q[3]) - φ(q[1] - hgr, q[2], q[3])) / 2hgr)^2 + ((φ(q[1], q[2] + hgr, q[3]) - φ(q[1], q[2] - hgr, q[3])) / 2hgr)^2 +
+                      ((φ(q[1], q[2], q[3] + hgr) - φ(q[1], q[2], q[3] - hgr)) / 2hgr)^2)
+            d = abs(v) / gn; v != 0 && (dmin = min(dmin, d / dx))
+            d < SNAP_EPS * dx && v != 0 && (ls.φ[I] = 0.0; nSnap += 1)
+        end
+        @printf("  snapping: %d nodes within %.0e Δx of Γ put on Γ (closest non-zero distance %.1e Δx)\n", nSnap, SNAP_EPS, dmin)
+    else
+        dmin = minimum(abs(v) for v in ls.φ if v != 0; init=Inf) / dx
+        @printf("  no snapping; smallest non-zero |φ| at a node: %.1e Δx\n", dmin)
+    end
     tGeom = @elapsed geom = flexOPT.CutCellGeometry(ls; maxDegree=scheme3D.maxDegree, zigzag=(CUT_GEOMETRY == "zigzag"))
     solid = flexOPT.sideMask(geom.levelSet)
     cut = flexOPT.cutNodes(geom)
@@ -474,8 +612,29 @@ function run3D(case)
             stMF, levelOfMF = mfStencils(scheme3D, modelsWhole, Nwhole, stubMF)
             solidPtsMF, EMF = mfCondensation(solid, aggregation, Nwhole, NF)
             GHOST3D && (EMF = Eghost)
+            niI = nothing; cutMF = cut
+            if NITSCHE3D
+                case == "layer3D" || error("FLEXOPT_NITSCHE=1: layer3D only")
+                tNi = @elapsed begin
+                    mod3(m) = (r = m[3]; (r / GC3.rho, r * (m[1]^2 - 2m[2]^2) / GC3.rho * scale2, r * m[2]^2 / GC3.rho * scale2))
+                    # the interface rows are kept on disk (FLEXOPT_NITSCHE_CACHE=0: recomputed, for construction times)
+                    fNi = datadir("dev/cutCells/nitsche3D", "interface_$(commonBatchs.hash_parameters(Dict{String,Any}("scheme" => CUT_SCHEME, "dx" => dx, "dt" => dt,
+                        "whole" => collect(Nwhole), "z" => g.zw[1], "depth" => GL3.depth, "opt" => string(Nitsche3DOptions())))).jls")
+                    if isfile(fNi) && get(ENV, "FLEXOPT_NITSCHE_CACHE", "1") == "1"
+                        niI = deserialize(fNi)
+                    else
+                        niI = nitscheInterface3D(optParameters3D, scheme3D, (g.xw, g.yw, g.zw), (x, y, z) -> z + GL3.depth, p -> (p[1], p[2], -GL3.depth),
+                            solid, mod3((GC3.vp, GC3.vs, GC3.rho)), mod3((GL3.vp, GL3.vs, GL3.rho)), stubMF; planar=true)
+                        niI = (; (k => getfield(niI, k) for k in keys(niI) if k != :pre)...)
+                        mkpath(dirname(fNi)); serialize(fNi, niI)
+                    end
+                    cutMF = vcat(collect(cut), nitscheMergeRows!(rowsRaw, niI))
+                end
+                @printf("  Nitsche-OPT interface rows %.1f s\n", tNi)
+            end
             wCMF = SPONGE3D == "rows" ? mfCerjanWeights(Nwhole, padLower, Nmodel, damping) : ones(NP)
-            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cut, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
+            mfOp, irrRMF = mfBuild(stMF, levelOfMF, rowsRaw, aggregation, solid, cutMF, EMF, solidPtsMF, wCMF, stubMF; ghostVoid=ghostVoid)
+            NITSCHE3D && (mfOp = nitscheAppendVoid(mfOp, niI))
             mfCentre, mfP27, mfD27 = mfPredictors(mfOp; near27=(PREDICTOR3D == "near27"))
             # 20 Dec 2026 (Nobu): near27 including the transposed void rows G = gT gAᵀ E (curved 3-D surface);
             # the src near27 keeps them only in the centre row sums. Test option, off by default (FLEXOPT_P27_GHOST=1: on; diverges on the hill).
@@ -497,6 +656,75 @@ function run3D(case)
                 @printf("  near27 with the transposed void rows: G nnz %d\n", nnz(Gv))
             end
         end
+        # 20 Dec 2026 (Nobu): near27 truncated near the cut cells (it is only the predictor; one that converges fast is wanted).
+        # FLEXOPT_P27_TRUNC = r (in Δx): rows of nodes with |φ| < r Δx keep only their own 3×3 block ("diag", the true
+        # diagonal block, transposed void rows included with FLEXOPT_P27_GHOST=1) or all their entries lumped to the node
+        # ("lump", FLEXOPT_P27_TRUNC_MODE=lump); the other rows keep the 27-point redistribution.
+        if MF3D && PREDICTOR3D == "near27" && get(ENV, "FLEXOPT_P27_TRUNC", "") != ""
+            rT = parse(Float64, ENV["FLEXOPT_P27_TRUNC"]); modeT = get(ENV, "FLEXOPT_P27_TRUNC_MODE", "diag")
+            Ns_ = length(solidPtsMF); CIt = CartesianIndices(Nwhole)
+            band = [abs(φ(g.xw[CIt[p][1]], g.yw[CIt[p][2]], g.zw[CIt[p][3]])) < rT * dx for p in solidPtsMF]
+            It, Jt, Vt = findnz(mfP27)
+            for n in eachindex(It)
+                pr = (It[n] - 1) ÷ NF + 1
+                band[pr] || continue
+                q = (Jt[n] - 1) % Ns_ + 1; f = (Jt[n] - 1) ÷ Ns_ + 1
+                q == pr && continue
+                modeT == "lump" ? (Jt[n] = pr + Ns_ * (f - 1)) : (Vt[n] = 0.0)
+            end
+            mfP27 = dropzeros!(sparse(It, Jt, Vt, size(mfP27)...))
+            if modeT == "lump"     # the Jacobi sweeps of the band rows use their lumped blocks
+                Draw = similar(mfD27.inverse_blocks)
+                for k in 1:Ns_; Draw[:, :, k] .= inv(mfD27.inverse_blocks[:, :, k]); end
+                rvP, nzP = rowvals(mfP27), nonzeros(mfP27)
+                L = zeros(NF, NF, Ns_)
+                for c in 1:size(mfP27, 2), kk in nzrange(mfP27, c)
+                    r = rvP[kk]; pr = (r - 1) ÷ NF + 1
+                    band[pr] && (L[(r - 1) % NF + 1, (c - 1) ÷ Ns_ + 1, pr] += nzP[kk])
+                end
+                for k in 1:Ns_; band[k] && (Draw[:, :, k] .= L[:, :, k]); Draw[:, :, k] .= inv(Draw[:, :, k]); end
+                mfD27 = (npoints=Ns_, nfield=NF, inverse_blocks=Draw, worstCondition=NaN)
+            end
+            @printf("  near27 truncated (%s) within %.1f Δx of Γ: %d of %d rows\n", modeT, rT, count(band), Ns_)
+        end
+        if MF3D && PREDICTOR3D == "near27" && get(ENV, "FLEXOPT_P27_VARIANT", "") != ""
+            vrowsV = ghostVoid === nothing ? Int[] : [(LinearIndices(Nwhole)[G] - 1) * NF + e for G in ghostVoid for e in 1:NF
+                if haskey(rowsRaw.A, (LinearIndices(Nwhole)[G] - 1) * NF + e)]
+            mfP27, mfD27, mfCentre = near27Variant(mfOp, ENV["FLEXOPT_P27_VARIANT"], solid, mfCentre.inverse_blocks, vrowsV)
+        end
+        # hybrid predictor study (dev/cutCells/spaiPredictor.jl, 21 Dec 2026): FLEXOPT_P27_SPAI="band,r" uses SPAI rows within
+        # band Δx of Γ (patch (2r+1)³) in the CPU march; FLEXOPT_DUMP_MF=<file> saves the complete condensed operator (ghosts and
+        # transposed void rows included) and the predictors, then stops. Small boxes: the operator is assembled.
+        if MF3D && (get(ENV, "FLEXOPT_DUMP_MF", "") != "" || get(ENV, "FLEXOPT_P27_SPAI", "") != "")
+            Ns_ = length(solidPtsMF); Et_ = sparse(transpose(EMF)); Id = Int[]; Jd = Int[]; Vd = Float64[]
+            irrIndex = Dict(r => j for (j, r) in enumerate(mfOp.irrRows))
+            CId = CartesianIndices(Nwhole); nodes = [Tuple(CId[p]) for p in solidPtsMF]
+            # Nitsche: band around the welded interface (near27 converges at the flat free surface)
+            dist = NITSCHE3D ? [(g.zw[I[3]] + GL3.depth) / dx for I in nodes] : [φ(g.xw[I[1]], g.yw[I[2]], g.zw[I[3]]) / dx for I in nodes]
+            # 22 Dec 2026: for SPAI only the rows of the patches around the band are assembled (|dist| < band + r + 1),
+            # so that the set-up no longer needs the whole condensed operator (FLEXOPT_DUMP_MF: all rows)
+            rowsNeeded = get(ENV, "FLEXOPT_DUMP_MF", "") != "" ? trues(Ns_) :
+                (bwr = parse.(Float64, split(ENV["FLEXOPT_P27_SPAI"], ",")); abs.(dist) .< bwr[1] + bwr[2] + 1)
+            for k in findall(rowsNeeded), e in 1:NF
+                flexOPT.mfEachCondensed(mfOp, Et_, Ns_, k, e, irrIndex, (kc, f, v) -> (push!(Id, (k - 1) * NF + e); push!(Jd, kc + (f - 1) * Ns_); push!(Vd, v)))
+            end
+            Ad = sparse(Id, Jd, Vd, Ns_ * NF, Ns_ * NF)
+            rowSel = [(k - 1) * NF + e for k in findall(rowsNeeded) for e in 1:NF]
+            if size(mfOp.gT, 2) > 0
+                Dsel = sparse(rowSel, rowSel, ones(length(rowSel)), Ns_ * NF, Ns_ * NF)
+                Ad += Dsel * (mfOp.gT * (sparse(transpose(mfOp.gA)) * EMF))
+            end
+            xt = randn(Ns_ * NF); yt = similar(xt); mul!(yt, MFAr(mfOp), xt)
+            @printf("  condensed operator assembled (%d of %d nodes): check vs matrix-free product %.1e\n", count(rowsNeeded), Ns_,
+                norm((Ad * xt - yt)[rowSel]) / norm(yt[rowSel]))
+            if get(ENV, "FLEXOPT_DUMP_MF", "") != ""
+                JLD2.jldsave(ENV["FLEXOPT_DUMP_MF"]; A=Ad, P27=mfP27, D27=mfD27, centre=mfCentre.inverse_blocks, nodes, NF, Ns=Ns_, dist, shape=Tuple(Nwhole))
+                exit(0)
+            end
+            bwS, rS = parse.(Float64, split(ENV["FLEXOPT_P27_SPAI"], ","))
+            spaiQ, spaiMask = spaiMatrix(Ad, nodes, dist, Ns_, NF, bwS, Int(rS))
+            global SPAI3D = (Q=flexOPT.fastSpMV(spaiQ, "csr"), mask=spaiMask, Qraw=spaiQ); Ad = nothing
+        end
         @printf("  matrix-free set-up %.1f s, live %.1f GB, max RSS %.1f GB\n", tMF, Base.gc_live_bytes() / 1e9, Sys.maxrss() / 1e9)
         flush(stdout)
     end
@@ -509,7 +737,8 @@ function run3D(case)
         if MARCH3D == "lumped" && PREDICTOR3D == "near27"
             P27op = flexOPT.fastSpMV(mfP27, "csr")
             tmp27 = zeros(Ns * NF); res27 = zeros(Ns * NF)
-            marchPredictor = (y, r) -> applyNear27!(y, r, predictor, P27op, mfD27, P27SWEEPS3D, tmp27, res27)
+            marchPredictor = SPAI3D === nothing ? ((y, r) -> applyNear27!(y, r, predictor, P27op, mfD27, P27SWEEPS3D, tmp27, res27)) :
+                hybridPredictor(predictor.inverse_blocks, mfD27.inverse_blocks, P27op, SPAI3D.Q, SPAI3D.mask, P27SWEEPS3D, Ns, NF)
             @printf("  near27 predictor (matrix-free set-up): nnz %.0f per row, %d Jacobi sweeps\n", nnz(mfP27) / (Ns * NF), P27SWEEPS3D)
         end
         ArOp, LrOp = MFAr(mfOp), MFLr(mfOp)
@@ -719,7 +948,7 @@ function run3D(case)
         @printf("  device march: %s, %s\n", MFGPU3D, gpuT); flush(stdout)
         gpu = mfDeviceMarch(mfOp, mfCentre, mfP27, mfD27, Rsrc, srcVals, slotOf, sourceScale, gc3Ricker, recNodes, steps, dt;
             corrections=CORRECTIONS3D, sweeps=P27SWEEPS3D, near27=(PREDICTOR3D == "near27"), backend=gpuBackend, T=gpuT,
-            sponge=spongeR, freqs=(s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ","))))
+            sponge=spongeR, spai=(SPAI3D === nothing ? nothing : (Q=SPAI3D.Qraw, mask=SPAI3D.mask)), freqs=(s = get(ENV, "FLEXOPT_DFT_FREQS", ""); isempty(s) ? Float64[] : parse.(Float64, split(s, ","))))
         rec = gpu.rec; marchTime = gpu.marchTime
         if !isempty(gpu.freqs)   # check: the running DFT at the receiver nodes vs the DFT of the receiver traces
             for (key, (lps, w)) in Iterators.take(sort(collect(recNodes); by=first), 1), f in gpu.freqs
@@ -809,6 +1038,12 @@ params3D(case) = Dict{String,Any}("stage" => "run3D", "case" => case, "scheme" =
     "geometry" => CUT_GEOMETRY, "extension" => String(CUT_EXTENSION), "dx" => GC3.dx,
     "halfWidth" => size3D.halfWidth, "below" => size3D.below, "padding" => size3D.padding,
     "duration" => size3D.duration, "codeVersion" => RUN3D_VERSION,
+    (CMAME_3D_SET == "standard" ? () : ("set" => CMAME_3D_SET,))...,
+    (get(ENV, "FLEXOPT_P27_SPAI", "") == "" ? () : ("spai" => ENV["FLEXOPT_P27_SPAI"],))...,
+    (get(ENV, "FLEXOPT_SNAP_EPS", "0") == "0" ? () : ("snapEps" => ENV["FLEXOPT_SNAP_EPS"],))...,
+    (get(ENV, "FLEXOPT_SURFACE_OFFSET", "0") == "0" ? () : ("surfaceOffset" => ENV["FLEXOPT_SURFACE_OFFSET"],))...,
+    (get(ENV, "FLEXOPT_HILL_TAIL", "0") == "1" && case == "hill3D" ? ("hillTail" => "full",) : ())...,
+    (NITSCHE3D ? ("nitsche" => string(Nitsche3DOptions()),) : ())...,
     (isnan(CFL3D) ? () : ("cfl" => CFL3D,))...,
     (MARCH3D == "bicgstab" ? () : ("march" => MARCH_LABEL3D,))...,
     (REC_INTERP3D == "cubic" ? ("receivers" => "cubic",) : ())...,

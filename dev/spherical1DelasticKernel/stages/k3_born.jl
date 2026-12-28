@@ -20,7 +20,7 @@ k3Model(; dvs3=0.0, dvp1=0.0, drho3=0.0) = layeredPSVModel(; R=k3R,
     Vs=[0.0, 7.0, 6.8 * (1 + dvs3), [5.0, 0.5, 0.0, 0.0]])
 k3S = PointGeo(k3R - 600.0, deg2rad(50.0), deg2rad(20.0))
 k3Rc = PointGeo(k3R, deg2rad(95.0), deg2rad(-30.0))
-k3M = (1.0, 0.6, -0.8, -0.3, 0.4, -0.7)
+k3M = momentTensor((1.0, -0.3, -0.7, 0.6, -0.8, 0.4))   # (Mrr, Mθθ, Mφφ, Mrθ, Mrφ, Mθφ)
 xg, wg = gaussLegendre(6); k3rM = 4750.0 .+ 250.0 .* xg; k3wM = 250.0 .* wg
 xf, wf = gaussLegendre(24); k3rF = 1740.0 .+ 1740.0 .* xf; k3wF = 1740.0 .* wf
 k3m0 = k3Model()

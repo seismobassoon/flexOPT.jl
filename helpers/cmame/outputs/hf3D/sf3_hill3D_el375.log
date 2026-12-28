@@ -1,0 +1,27 @@
+  Activating project at `~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581`
+ERROR: LoadError: SPECFEM3D hill3D did not finish (see /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/data/specfem3d_benchmarks/cutcells3d_hill3D_el375m_np8_hf/OUTPUT_FILES)
+Stacktrace:
+ [1] error(s::String)
+   @ Base ./error.jl:44
+ [2] runSpecfem3DCase(case::String; redo::Bool)
+   @ Main ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/specfem3DCases.jl:222
+ [3] runSpecfem3DCase
+   @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/specfem3DCases.jl:204 [inlined]
+ [4] top-level scope
+   @ ~/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/specfem3DCases.jl:259
+ [5] include(mod::Module, _path::String)
+   @ Base ./Base.jl:306
+ [6] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:317
+ [7] _start()
+   @ Base ./client.jl:550
+in expression starting at /Users/nobuaki/Documents/Github/flexOPT/.claude/worktrees/elegant-joliot-a31581/dev/cutCells/specfem3DCases.jl:256
+
+== SPECFEM3D reference: hill3D
+  SPECFEM3D hill3D: 80 × 80 × 48 elements, 1419 forces, 8534 steps
+    running xmeshfem3D
+    running xgenerate_databases
+    (xgenerate_databases: non-zero exit)
+    running xspecfem3D
+    (xspecfem3D: non-zero exit)
+  SPECFEM3D hill3D done in 248 s

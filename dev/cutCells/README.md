@@ -429,3 +429,76 @@ src changed): `GhostFit`, `ghostMapElastic` (σ·n = 0), `ghostMapScalar` (∂n 
 * Existing checks: `freeEnd1D` unchanged (new code is not called); the `geometry` step fails in sliverAggregation
   (maxSteps, the tilted case) with and without the new file (pre-existing).
 * Solid–solid (contrast) stays a prototype (interfaceEigen.jl, open); not needed for Paul (StagYY never cut).
+
+## 3-D benchmark v2, "hf" set (21 Dec 2026, CMAME Table 8, Figs. cost3D/cost3Dlayer/cost3Dhill)
+
+* Asked by N. Fuji (20 Dec evening): more phases and a higher frequency in a box without absorbing-boundary trouble.
+  `CMAME_3D_SET=hf` (geometryCases3D.jl): Ricker 1 Hz, σ = 375 m, source 3 km, receivers 1/2 km, box ±12 km, 4 s;
+  layer 2.5 km thick. The old set stays the default. Runs: `helpers/cmame/runHF3D.sh`, `runHF3D_layer.sh`;
+  table and figures: `helpers/cmame/paper_figures/make_hf3D.jl`; logs in `helpers/cmame/outputs/hf3D/`.
+* Reference = SPECFEM3D 0.5 km elements (8 MPI). The 375 m elements are not used: their DT was written rounded
+  (0.000469 for 0.00046875, `%.6f`) while the source function used the exact DT, a 0.4 % misfit; now `%.10f`.
+* Hill in the large box: the Gaussian tail lay millimetres above the node plane z = 0 and the ghost least-squares
+  fits failed (LAPACK gesdd). The tail below 1 m is cut (hf only), in flexOPT and SPECFEM3D alike.
+* Results: at 1 Hz (2.8–3.7 points per shortest S wavelength at 500–375 m) OPT3 is dispersion-limited (15–21 % at
+  500 m); OPT5 375 m: 2.1/2.9 % flat, 3.9/5.6 % layer (GPU march 11–14 s), 1.5/1.9 % hill (implicit, 253 s).
+  OPT5 on the hill works with ghosts + implicit BiCGStab; its cost is the cut-cell rows (4583 / 7999 configurations
+  at 500 / 375 m, 50 / 82 min on 8 threads, against 25 configurations on the flat surface).
+* Explicit lumped OPT3 on the hf hill (500 m, 160 steps) stayed bounded and differs from the implicit march by 3 %:
+  not used (convergence of the corrections not established, ρ > 1 on the small hill).
+
+## Hybrid predictor near27 + SPAI on the hill (21 Dec 2026, asked by N. Fuji) — `spaiPredictor.jl`
+Explicit march of the 3-D hill with ghosts. Inside: near27. In a band |φ| < 2 or 3 Δx: one row q per unknown, least-squares minimum of
+‖q A_patch − e_i‖ over the equations of the 3³ or 5³ patch, A = complete condensed rows (ghosts and transposed void rows). Start = centre
+blocks inside and q in the band; the Jacobi sweeps (near27) update the inside nodes only. ρ(I − QA), hill3D, 500 m, CFL 0.3:
+
+| box, scheme | band, patch | 0 / 1 / 2 sweeps | time of the q |
+|---|---|---|---|
+| tiny, OPT3 | near27 everywhere | 1.61 / 5.74 / 5.17 | |
+| | 2 Δx, 3³ · 5³ | 0.68 / 0.38 / 0.36 · 0.68 / 0.31 / 0.24 | 1.7 · 8.7 s (450 nodes) |
+| | 3 Δx, 3³ · 5³ | 0.68 / 0.39 / 0.39 · 0.68 / 0.31 / 0.16 | 2.0 · 14.9 s (675 nodes) |
+| tiny, OPT5 | near27 everywhere | 1.51 / 5.94 / 5.20 | |
+| | 2 Δx, 3³ · 5³ | 0.76 / 0.44 / 0.36 · 0.76 / 0.44 / 0.27 | 2.3 · 11.8 s |
+| | 3 Δx, 3³ · 5³ | 0.76 / 0.44 / 0.39 · 0.76 / 0.44 / 0.27 | 2.8 · 22.1 s |
+| small, OPT3 | near27 everywhere | 1.11 / 3.32 / 3.00 | |
+| | 2 Δx, 3³ · 5³ | 0.68 / 0.33 / 0.32 · 0.68 / 0.32 / 0.15 | 11.2 · 75 s (2178 nodes) |
+| | 3 Δx, 3³ · 5³ | 0.68 / 0.32 / 0.31 · 0.68 / 0.32 / 0.15 | 16.7 · 129 s (3267 nodes) |
+
+(3–4 threads, loaded machine.) First predictor with ρ < 1 on a curved 3-D free surface. Two Δx and 3³ are enough. No two patches are equal
+on the hill (a key per configuration gains nothing there; it would on a plane).
+* Explicit march k = 2 (`FLEXOPT_P27_SPAI=2,1`, CPU): small box, 4 s: 8.4e-4 from the implicit march (3 Δx, 5³: 6.1e-4), 22 s against 46 s.
+* Without sponge (closed box) bounded: OPT3 small 1200 steps, OPT3 tiny 4000 steps, OPT5 tiny 1200 steps (3 Δx, 5³).
+* Prototype: the condensed operator is assembled (small boxes); the GPU march does not know the SPAI rows yet (src/ change, to be decided).
+
+## General recipe for the cut rows (21 Dec 2026, asked by N. Fuji) — `cutRowsRecipe.jl`, `FLEXOPT_ROWS_RECIPE=1`
+Question: one semi-symbolic recipe for a plane anywhere in the 5³ (later 7³) cube, stored once, instead of one computation per configuration.
+Answer: the row is **linear in the moments of the cells**: row = Q · t(moments). Q depends on the scheme and the material only; the geometry (n, η of a
+plane, a curved surface, several planes) enters through the moments alone, so no dictionary over n and η is needed.
+Uniform material over the stencil: only 2 of the 1715 material Taylor coefficients of OPT5 contribute; the general contraction of `src` sums all of them.
+* Same rows as `flexOPT._cutCellRowsWithMoments`: 8e-16 (OPT3), 3e-15 (OPT5) with a different random plane in every cell.
+* hill3D (set hf), OPT5, 500 m, 7190 cut nodes: 64 s (6 threads; Q 7.6 s, 499 MB) against 2971 s (8 threads); all rows equal to 5e-15.
+* Falls back to the general construction when the material varies over the stencils of the cut nodes. Not in `src/` (to be decided).
+* `momentRecipe/momentRecipe.jl`: explicit table T (row = T m) for OPT3 (2187 × 8000, 140 MB, 3.4 s); too large for OPT5 (about 14 GB), hence the factored form.
+* Next: the same for the interface blocks (Nitsche: flux, value, test gradient), fluid–solid and fluid–fluid; OPT 7³ not tested.
+
+## Nodes grazed by the surface — decision of N. Fuji (21 Dec 2026), not implemented yet
+A real topography passes very close to some nodes. Default: a tolerance eps; a node closer than eps·Δx to Γ is put on the surface
+(φ = 0, the node belongs to the solid). Option for the user: regularised least squares instead.
+Plan: prototype in dev/ (snapping of the sampled level set), scan of the distance 1e-1 … 1e-8 Δx on a plane and on the hill (ρ, long march,
+misfit) to choose eps, then src/ (levelSets.jl, ghostBoundaries.jl) after his OK on the exact change.
+Future paper (N. Fuji, 21 Dec 2026): sliding normals, i.e. a surface continuous through the cube instead of one facet per tetrahedron. In the recipe
+only the moments (and the normals used by the ghosts) change; at present the moments use the level set linear in each Kuhn tetrahedron.
+Question to settle with OPT5 at 250 m (`helpers/cmame/runPh3Dfine.sh`): does the boundary lower the order (Mizutani's remark)?
+
+**In src since 21 Dec 2026 (agreed by N. Fuji):** the general recipe is in `src/cutCells/cutCellOperators.jl` (`_cutCellRowsRecipe`), used in 3-D
+for the nodes whose whole stencil sees one material (one group per material, 16 nodes or more); variable material, 2-D and small groups keep the
+former construction (`_cutCellRowsGeneral`, or `recipe=false`). Checks (`testRecipeSrc.jl`, ph grid, 500 m, random cut nodes), max |Δ| relative to the row:
+| | nodes | A | L | R | recipe / former (8 threads) |
+|---|---|---|---|---|---|
+| OPT3 flat | 2000 | 1.9e-15 | 1.2e-15 | 1.2e-15 | 1.8 / 44 s |
+| OPT3 flat, variable material | 100 | 1.7e-15 | 1.2e-15 | 1.2e-15 | |
+| OPT3 hill | 2000 | 7.6e-15 | 4.6e-15 | 6.7e-15 | 2.6 / 44 s |
+| OPT5 flat | 250 | 3.0e-15 | 1.9e-15 | 2.2e-15 | 24 / 150 s |
+| OPT5 flat, variable material | 100 | 3.0e-15 | 1.9e-15 | 2.2e-15 | |
+| OPT5 hill | 250 | 8.3e-15 | 9.7e-15 | 5.3e-14 | 25 / 146 s |
+The 5.3e-14 is a source row of 2e-10 times the largest entry of R (round-off); relative to the matrix, the largest difference is 5.3e-15.
