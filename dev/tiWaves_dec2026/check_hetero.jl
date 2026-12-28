@@ -23,7 +23,7 @@ function force(X, k)
     [real((m0 * ph[i] * v[i] - (d(Y -> real(stress(Y, k)[i, 1]), 1) + im * d(Y -> imag(stress(Y, k)[i, 1]), 1)) -
         im * k * s[i, 2] - (d(Y -> real(stress(Y, k)[i, 3]), 2) + im * d(Y -> imag(stress(Y, k)[i, 3]), 2))) / ph[i]) for i in 1:3]
 end
-for (eqn, comps, k) in (("2DsismoFreqAnisoHetero", [1, 3], 0.0), ("2p5DsismoFreqAnisoHetero", [1, 2, 3], ky))
+for (eqn, comps, k) in (("2DelasticPSVFreqAnisoHetero", [1, 3], 0.0), ("2p5DelasticFreqAnisoHetero", [1, 2, 3], ky))
     rec, ch = tiRecipe(eqn); errs = Float64[]
     for N in (16, 32, 64)
         h = 1 / N; n = N + 1; X = [[(i - 1) * h, (j - 1) * h] for i in 1:n, j in 1:n]
@@ -45,6 +45,6 @@ for (eqn, comps, k) in (("2DsismoFreqAnisoHetero", [1, 3], 0.0), ("2p5DsismoFreq
 end
 n = 11; λ = [2 + 0.3sin(i) for i in 1:n, j in 1:n]; μ = [1 + 0.2cos(j) for i in 1:n, j in 1:n]; ms = fill(-0.3, n, n)
 r1, c1 = tiRecipe("2DsismoFreqIsoHetero"); a1 = tiAssemble(r1, [ms, λ, μ]).A_unknown
-r2, c2 = tiRecipe("2DsismoFreqAnisoHetero")
+r2, c2 = tiRecipe("2DelasticPSVFreqAnisoHetero")
 a2 = tiAssemble(r2, tiModels(c2.vars; A=λ .+ 2μ, C=λ .+ 2μ, F=λ, L=μ, N=μ, axis=(0.3, 0, 0.7), inertia=ms)).A_unknown
 @printf("isotropic limit: |A_aniso - A_iso| / |A_iso| = %.1e\n", norm(a1 - a2) / norm(a1))

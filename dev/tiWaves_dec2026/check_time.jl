@@ -23,7 +23,7 @@ const recNodes = [(round(Int, r[1] / h), round(Int, r[2] / h)) for r in receiver
 @printf("G = %.0f, h = %.4f, dt = %.5f, %d² nodes, %d steps\n", G, h, dt, n, Nt)
 
 function march(visco; scheme=:direct)
-    name = visco ? "2DsismoTimeAnisoViscoL$(Lm)Hetero" : "2DsismoTimeAnisoHetero"
+    name = visco ? "2DviscoelasticPSVTimeAnisoL$(Lm)Hetero" : "2DelasticPSVTimeAnisoHetero"
     rec, ch = tiRecipe(name)
     s = (dt / h)^2; full(M) = fill(M * s, n, n)
     kw = visco ? (yields=[map(full, d) for d in yields], rates=rates .* dt) : (;)

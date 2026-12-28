@@ -7,7 +7,7 @@ const relaxAll = [(A=0.25, C=0.40, F=0.05, L=0.12, N=0.10), (A=0.45, C=0.20, F=0
 const ratesAll = [0.2, 0.6, 1.8]          # relative to ω = 1
 for eqn in ARGS
     tRec = @elapsed (rec, ch) = tiRecipe(eqn)
-    m = match(r"ViscoL(\d)", eqn); Lq = m === nothing ? 0 : parse(Int, m[1])
+    m = match(r"AnisoL(\d)|GeneralL(\d)", eqn); Lq = m === nothing ? 0 : parse(Int, something(m[1], m[2]))
     is2 = startswith(eqn, "2D"); is25 = startswith(eqn, "2p5"); general = occursin("General", eqn)
     ax = is2 ? (sind(35), 0, cosd(35)) : (is25 && !general) ? (sind(35), 0, cosd(35)) : (0.3, 0.5, 0.81)
     comps = is2 ? [1, 3] : [1, 2, 3]; sd = length(ch.coordinates) - 1; n = 5

@@ -53,16 +53,22 @@ _breaksMirror(I, J) = (I in (4, 6)) != (J in (4, 6))
 
 Arrays in the order of `vars = famousEquations(name)[1].vars`. `stiffness` and each entry of
 `relaxation` are arrays of 6×6 matrices (one per node), `inertia` the array of ρ (time) or m
-(frequency), `rates` the numbers ω_l. On the grid Δ = 1 everything is to be scaled before.
+(frequency), `rates` the numbers ω_l. For a "Homo" entry the same arguments give one number per material. On the grid Δ = 1 everything is to be scaled before.
 """
 function anisotropicModels(vars, stiffness, inertia; k=0.0, relaxation=[], rates=Float64[])
     names = [_variableName(v) for v in vars]
     length(relaxation) == length(rates) || throw(ArgumentError("one rate per relaxation array"))
     used = Set{Tuple{Int,Int}}()
+    # "Homo" entries: the materials do not depend on position, one number each
+    constant(name, a) = homogeneous[name] ? only(unique(a)) : a
+    homogeneous = Dict(zip(names, .!occursin.('(', string.(vars))))
+    if any(values(homogeneous)) && !all(allequal, (stiffness, inertia, relaxation...))
+        throw(ArgumentError("this entry is for a homogeneous medium: take the Hetero one"))
+    end
     models = map(names) do name
-        name in ("ρ", "m") && return inertia
+        name in ("ρ", "m") && return constant(name, inertia)
         if (r = match(r"^ω(\d+)$", name)) !== nothing
-            return fill(rates[parse(Int, r[1])], size(inertia))
+            return constant(name, fill(rates[parse(Int, r[1])], size(inertia)))
         end
         r = match(r"^([cqs])(\d)(\d)(?:_(\d+))?$", name)
         r === nothing && error("unknown material name $name")
@@ -70,7 +76,7 @@ function anisotropicModels(vars, stiffness, inertia; k=0.0, relaxation=[], rates
         push!(used, (I, J))
         source = r[4] === nothing ? stiffness : relaxation[parse(Int, r[4])]
         factor = k^(findfirst(==(r[1]), ("c", "q", "s")) - 1)
-        return [factor * m[I, J] for m in source]
+        return constant(name, [factor * m[I, J] for m in source])
     end
     # refuse a symmetry vector that the chosen equation cannot carry
     general = any(p -> _breaksMirror(p...), used)

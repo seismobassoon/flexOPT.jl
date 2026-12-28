@@ -939,19 +939,21 @@ end
 # Transverse isotropy (VTI, or tilted along any unit vector n) is given through the Voigt
 # constants c_IJ(A, C, F, L, N, n): C_ijkl contains products such as (L-N) n_j n_l, which are not
 # affine in the materials, whereas the c_IJ are. One recipe then serves every symmetry vector,
-# constant or varying in space. helpers/transverseIsotropy.jl fills the c_IJ arrays.
+# constant or varying in space (names in "Hetero"); the "Homo" versions take the same constants
+# without dependence on position: cheaper recipes. helpers/transverseIsotropy.jl fills the c_IJ arrays.
 #
-# The elastic 3-D time-domain case is "3DsismoTimeAnisoHetero" above.
+# Names: elastic / viscoelastic, PSV in 2-D, Time / Freq, L<n> mechanisms, Homo / Hetero (N. Fuji, 28 Dec 2026).
+# The elastic 3-D time-domain Hetero case is "3DsismoTimeAnisoHetero" above, also reachable under the new name.
 # ---------------------------------------------------------------------------
 
 const _VOIGT = [1 6 5; 6 2 4; 5 4 3]                      # Voigt index of (i, j)
 
-"Symbolic material field `name` depending on the spatial coordinates."
-_materialField(name, coords) =
+"Symbolic material `name`: a field of the coordinates, or a constant if `coords` is empty."
+_materialField(name, coords) = isempty(coords) ? Symbolics.variable(Symbol(name)) :
     only(@variables $(Symbol(name))(coords...))
 
 """
-    _anisotropicSystem(dim; domain, L=0, copies=1)
+    _anisotropicSystem(dim; domain, L=0, copies=1, homogeneous=false)
 
 Common construction of the anisotropic gallery entries.
 
@@ -974,7 +976,8 @@ copies 2.5-D only. Unknowns (u_x, u_y/i, u_z): the system is real when the plane
 2.5-D: a product k c_IJ is not affine, so it is a field of its own, as in "2p5DresistivityERT":
 cIJ, qIJ = k c_IJ and sIJ = k² c_IJ, filled numerically for each wavenumber.
 """
-function _anisotropicSystem(dim::String; domain::Symbol=:time, L::Int=0, copies::Int=1)
+function _anisotropicSystem(dim::String; domain::Symbol=:time, L::Int=0, copies::Int=1,
+        homogeneous::Bool=false)
     space = dim == "3D" ? (x, y, z) : (x, z)
     coordinates = domain === :time ? (space..., t) : space
     components = dim == "2D" ? (1, 3) : (1, 2, 3)
@@ -986,7 +989,7 @@ function _anisotropicSystem(dim::String; domain::Symbol=:time, L::Int=0, copies:
     materials = Dict{String,Any}()
     material(name) = get!(materials, name) do
         push!(materialNames, name)
-        _materialField(name, space)
+        _materialField(name, homogeneous ? () : space)
     end
     derivative(j) = j == 1 ? ∂x : j == 3 ? ∂z : (dim == "3D" ? ∂y : nothing)
 
@@ -1055,39 +1058,28 @@ function _anisotropicSystem(dim::String; domain::Symbol=:time, L::Int=0, copies:
     return Tuple(exprs), fields, vars, extexprs, extfields, extfields, coordinates, ∂, ∂²
 end
 
-"""
-2-D (x,z) P-SV waves, anisotropic, time domain. vars = (ρ, c11, c15, c13, c55, c35, c33)
-(order as in `famousEquations(...)[1].vars`). Symmetry vector in the x-z plane; an out-of-plane
-vector couples P-SV and SH: use the 2.5-D entry with two copies and k = 0.
-"""
-famousEquation(::Val{:eq_2DsismoTimeAnisoHetero}) = _anisotropicSystem("2D")
-"2-D P-SV, frequency domain: m u - ∇·(C:∇u) = F. Complex c_IJ(ω): viscoelastic."
-famousEquation(::Val{:eq_2DsismoFreqAnisoHetero}) = _anisotropicSystem("2D"; domain=:freq)
-
-"""
-2.5-D (x,z medium, e^{iky}) anisotropic waves, time domain, three components (u_x, u_y/i, u_z).
-Symmetry vector in the x-z plane or along y (the system is then real).
-"""
-famousEquation(::Val{:eq_2p5DsismoTimeAnisoHetero}) = _anisotropicSystem("2p5D")
-"Same with any symmetry vector: real and imaginary parts are coupled, twice as many unknowns."
-famousEquation(::Val{:eq_2p5DsismoTimeAnisoGeneralHetero}) = _anisotropicSystem("2p5D"; copies=2)
-"2.5-D, frequency domain, symmetry vector in the x-z plane or along y."
-famousEquation(::Val{:eq_2p5DsismoFreqAnisoHetero}) = _anisotropicSystem("2p5D"; domain=:freq)
-"2.5-D, frequency domain, any symmetry vector."
-famousEquation(::Val{:eq_2p5DsismoFreqAnisoGeneralHetero}) =
-    _anisotropicSystem("2p5D"; domain=:freq, copies=2)
-
-"3-D, frequency domain, 21 constants. Complex c_IJ(ω): viscoelastic."
-famousEquation(::Val{:eq_3DsismoFreqAnisoHetero}) = _anisotropicSystem("3D"; domain=:freq)
-
-# Viscoelastic, time domain, L = 1, 2, 3 relaxation mechanisms: "2DsismoTimeAnisoViscoL2Hetero", ...
-for L in 1:3
-    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2DsismoTimeAnisoViscoL$(L)Hetero")))}) =
-        _anisotropicSystem("2D"; L=$L)
-    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2p5DsismoTimeAnisoViscoL$(L)Hetero")))}) =
-        _anisotropicSystem("2p5D"; L=$L)
-    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2p5DsismoTimeAnisoGeneralViscoL$(L)Hetero")))}) =
-        _anisotropicSystem("2p5D"; L=$L, copies=2)
-    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_3DsismoTimeAnisoViscoL$(L)Hetero")))}) =
-        _anisotropicSystem("3D"; L=$L)
+# Frequency domain: m u - ∇·(C:∇u) = F, m = -ρω² filled for each frequency; complex c_IJ(ω) make it viscoelastic.
+# 2-D: vars = (ρ, c11, c15, c13, c55, c35, c33), symmetry vector in the x-z plane. A vector out of that plane
+#      couples P-SV and SH: take the 2.5-D "General" entry with k = 0.
+# 2.5-D: components (u_x, u_y/i, u_z), symmetry vector in the x-z plane or along y (real system);
+#      "General": any vector, real and imaginary parts coupled, twice as many unknowns.
+for (suffix, homogeneous) in (("Hetero", false), ("Homo", true))
+    entry(name, dim; kw...) = @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_", name, suffix)))}) =
+        _anisotropicSystem($dim; homogeneous=$homogeneous, $((Expr(:kw, k, v) for (k, v) in kw)...))
+    for (tag, domain) in (("Time", :time), ("Freq", :freq))
+        domain = QuoteNode(domain)
+        entry("2DelasticPSV$(tag)Aniso", "2D"; domain)
+        entry("2p5Delastic$(tag)Aniso", "2p5D"; domain)
+        entry("2p5Delastic$(tag)AnisoGeneral", "2p5D"; domain, copies=2)
+    end
+    entry("3DelasticFreqAniso", "3D"; domain=QuoteNode(:freq))
+    for L in 1:3
+        entry("2DviscoelasticPSVTimeAnisoL$(L)", "2D"; L)
+        entry("2p5DviscoelasticTimeAnisoL$(L)", "2p5D"; L)
+        entry("2p5DviscoelasticTimeAnisoGeneralL$(L)", "2p5D"; L, copies=2)
+        entry("3DviscoelasticTimeAnisoL$(L)", "3D"; L)
+    end
 end
+"3-D, time domain, 21 constants."
+famousEquation(::Val{:eq_3DelasticTimeAnisoHetero}) = famousEquation(Val(:eq_3DsismoTimeAnisoHetero))
+famousEquation(::Val{:eq_3DelasticTimeAnisoHomo}) = _anisotropicSystem("3D"; homogeneous=true)
