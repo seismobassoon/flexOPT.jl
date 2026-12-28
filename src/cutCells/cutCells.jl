@@ -32,6 +32,8 @@ include("cutNodes.jl")
 (@isdefined(CUTCELLS_GEOMETRY_ONLY) && CUTCELLS_GEOMETRY_ONLY) || include("cutCellOperators.jl")
 # boundary / interface conditions through ghosts with exact normals, fluid–solid u–χ coupling (Dec 2026)
 include("ghostBoundaries.jl")
+# Nitsche-OPT interface terms (boundary moments; 28 Dec 2026, N. Fuji's OK)
+include("nitscheInterfaces.jl")
 
 export CutLevelSet, levelSetFromFunction, levelSetFromHeight
 export levelSetFromPointsNormals, interfaceFromLocalCoords
