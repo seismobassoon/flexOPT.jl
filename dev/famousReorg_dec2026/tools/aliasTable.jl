@@ -1,0 +1,31 @@
+# old => new for the entries of src whose content is unchanged (renamed), and the frozen legacy entries
+const ALIASES = Dict(
+    "2Dgoundwater" => "2DgroundwaterTimeHetero",
+    "2DacousticHomoTime" => "2DacousticTimeVpHomo",
+    "2DacousticTime" => "2DacousticTimeVpHetero",
+    "2DacousticVarDensityTime" => "2DacousticTimeHetero",
+    "3DacousticTime" => "3DacousticTimeVpHetero",
+    "2DacousticFreq" => "2DacousticFreqHetero",
+    "1DsismoTimeHomo" => "1DelasticSHTimeHomo",
+    "1DsismoTime" => "1DelasticSHTimeHetero",
+    "2DsismoTimeIsoHomo" => "2DelasticPSVTimeIsoHomoMomentTensor",
+    "2DsismoTimeIsoHetero" => "2DelasticPSVTimeIsoHeteroMomentTensor",
+    "2DsismoTimeIsoHeteroForce" => "2DelasticPSVTimeIsoHetero",
+    "2DsismoTimeIsoHeteroSingleForce" => "2DelasticPSVTimeIsoHeteroSingleForce",
+    "2DsismoTimeIsoHeteroSingleForceExplicit" => "2DelasticPSVTimeIsoHeteroSingleForceExplicit",
+    "3DsismoTimeIso" => "3DelasticTimeIsoHeteroMomentTensor",
+    "3DsismoTimeIsoHeteroForce" => "3DelasticTimeIsoHetero",
+    "3DsismoTimeAnisoHetero" => "3DelasticTimeAnisoHetero",
+    "2DsismoFreqIsoHetero" => "2DelasticPSVFreqIsoHetero",
+    "3DsismoFreqIsoHetero" => "3DelasticFreqIsoHetero",
+    "3DelastostaticIsoHetero" => "3DelasticStaticIsoHetero",
+    "2DsismoFreqSelfGravity" => "2DelasticPSVFreqIsoSelfGravityHetero",
+    "2DrayleighBenardLinear" => "2DrayleighBenardTimeLinearHomo",
+    "2DradarTMTime" => "2DradarTMTimeHetero",
+    "2DradarTMFreq" => "2DradarTMFreqHetero")
+const FROZEN = Dict(
+    "1DpoissonHomo" => "1DpoissonStaticHomo", "1DpoissonHetero" => "1DpoissonStaticHetero",
+    "2DpoissonHomo" => "2DpoissonStaticHomo", "2DpoissonHetero" => "2DpoissonStaticHetero",
+    "1DsismoFreqHomo" => "1DelasticSHFreqHomo", "1DsismoFreqHetero" => "1DelasticSHFreqHetero",
+    "2DsismoSHFreq" => "2DelasticSHFreqHetero",
+    "3DresistivityERT" => "3DresistivityStaticHetero", "2p5DresistivityERT" => "2p5DresistivityStaticHetero")

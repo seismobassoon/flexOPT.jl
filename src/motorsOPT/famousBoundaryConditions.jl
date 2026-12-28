@@ -206,6 +206,165 @@ function famousBoundaryCondition(::Val{:bc_elasticTractionFree3D})
     )
 end
 
+# ------------------------------------------------------------------------------------------------
+# Interface and boundary conditions of the gallery (added 2026-12-20 with Nobuaki Fuji's OK). Same
+# NamedTuple pattern as above: `residuals` vanish ON Γ; `normals` is the unit normal n (its direction is
+# stated per entry); `sides` names the side of each field when Γ separates two media; `implementation`
+# says where flexOPT imposes the condition. Every condition is written with the exact normal: on a
+# curved or tilted Γ nothing is assumed about the grid axes.
+
+"2-D local stress of an isotropic medium (helper of the entries below)"
+function _stress2D(λ, μ, ux, uz, x, z)
+    d = Differential(x)(ux) + Differential(z)(uz)
+    return (λ * d + 2μ * Differential(x)(ux), λ * d + 2μ * Differential(z)(uz),
+            μ * (Differential(z)(ux) + Differential(x)(uz)))          # σxx, σzz, σxz
+end
+
+function famousBoundaryCondition(::Val{:bc_fluidSolidUChi2D})
+    # solid u (side s) | fluid displacement potential χ (side f), u_f = ∇χ, p = −ρ_f ∂t²χ; n points from the
+    # solid into the fluid. Dynamic: σ·n = −p n; kinematic: u_f·n = u·n.
+    @variables x z t
+    @variables λ(x,z) μ(x,z) ρf(x,z) ux(x,z,t) uz(x,z,t) χ(x,z,t) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    χtt = Differential(t)(Differential(t)(χ))
+    residuals = (
+        σxx * nx + σxz * nz - ρf * χtt * nx,
+        σxz * nx + σzz * nz - ρf * χtt * nz,
+        Differential(x)(χ) * nx + Differential(z)(χ) * nz - (ux * nx + uz * nz),
+    )
+    return (residuals=residuals, fields=(ux, uz, χ), sides=(:solid, :solid, :fluid),
+        vars=(λ, μ, ρf, nx, nz), normals=(nx, nz), coordinates=(x, z, t),
+        name=:fluidSolidUChi2D,
+        implementation="src/cutCells/ghostBoundaries.jl (ghosts, uChiSystem)")
+end
+
+function famousBoundaryCondition(::Val{:bc_fluidSolidUPFreq2D})
+    # solid u | fluid pressure p, frequency domain (e^{iωt}); n from the solid into the fluid.
+    # σ·n = −p n;  ∂p/∂n = ρ_f ω² u·n  (Euler equation: ∇p = ρ_f ω² u_f)
+    @variables x z
+    @variables λ(x,z) μ(x,z) ρf(x,z) ω ux(x,z) uz(x,z) p(x,z) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    residuals = (
+        σxx * nx + σxz * nz + p * nx,
+        σxz * nx + σzz * nz + p * nz,
+        Differential(x)(p) * nx + Differential(z)(p) * nz - ρf * ω^2 * (ux * nx + uz * nz),
+    )
+    return (residuals=residuals, fields=(ux, uz, p), sides=(:solid, :solid, :fluid),
+        vars=(λ, μ, ρf, ω, nx, nz), normals=(nx, nz), coordinates=(x, z),
+        name=:fluidSolidUPFreq2D,
+        implementation="src/fluidSolid (fluidSolidUP.jl, fluidSolidCut.jl)")
+end
+
+function famousBoundaryCondition(::Val{:bc_solidSolidWelded2D})
+    # welded contact between solid A and solid B (each with its own λ, μ): [u] = 0, [σ·n] = 0
+    @variables x z t
+    @variables λA(x,z) μA(x,z) λB(x,z) μB(x,z) nx(x,z) nz(x,z)
+    @variables uAx(x,z,t) uAz(x,z,t) uBx(x,z,t) uBz(x,z,t)
+    aXX, aZZ, aXZ = _stress2D(λA, μA, uAx, uAz, x, z)
+    bXX, bZZ, bXZ = _stress2D(λB, μB, uBx, uBz, x, z)
+    residuals = (uAx - uBx, uAz - uBz,
+        (aXX - bXX) * nx + (aXZ - bXZ) * nz, (aXZ - bXZ) * nx + (aZZ - bZZ) * nz)
+    return (residuals=residuals, fields=(uAx, uAz, uBx, uBz), sides=(:A, :A, :B, :B),
+        vars=(λA, μA, λB, μB, nx, nz), normals=(nx, nz), coordinates=(x, z, t),
+        name=:solidSolidWelded2D,
+        implementation="prototype (dev/cutCells/interfaceEigen.jl)")
+end
+
+function famousBoundaryCondition(::Val{:bc_oceanMassLoadFreq2D})
+    # sea floor with the ocean replaced by its mass (rigid water column of height h, e^{iωt}), n upward
+    # out of the rock: σ·n = ω² ρ_w h (u·n) n  (no shear traction)
+    @variables x z
+    @variables λ(x,z) μ(x,z) ρw h ω ux(x,z) uz(x,z) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    un = ux * nx + uz * nz
+    residuals = (σxx * nx + σxz * nz + ω^2 * ρw * h * un * nx,
+                 σxz * nx + σzz * nz + ω^2 * ρw * h * un * nz)
+    return (residuals=residuals, fields=(ux, uz), vars=(λ, μ, ρw, h, ω, nx, nz),
+        normals=(nx, nz),
+        coordinates=(x, z), name=:oceanMassLoadFreq2D,
+        implementation="explicit sea-floor rows (dev/geodynamica_dec2026)")
+end
+
+function famousBoundaryCondition(::Val{:bc_symmetryElastic2D})
+    # mirror plane (normal n, tangent t = (−nz, nx)): u·n = 0, t·(σ·n) = 0
+    @variables x z t
+    @variables λ(x,z) μ(x,z) ux(x,z,t) uz(x,z,t) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    tx, tz = -nz, nx
+    residuals = (ux * nx + uz * nz, tx * (σxx * nx + σxz * nz) + tz * (σxz * nx + σzz * nz))
+    return (residuals=residuals, fields=(ux, uz), vars=(λ, μ, nx, nz), normals=(nx, nz),
+        coordinates=(x, z, t), name=:symmetryElastic2D,
+        implementation="mirror (even/odd) node rows")
+end
+
+function famousBoundaryCondition(::Val{:bc_acousticRigid2D})
+    # rigid wall, symmetry axis or cork for a scalar field (pressure, potential): ∂p/∂n = 0
+    @variables x z p(x,z) nx(x,z) nz(x,z)
+    return (residuals=(Differential(x)(p) * nx + Differential(z)(p) * nz,),
+        fields=(p,), vars=(nx, nz),
+        normals=(nx, nz), coordinates=(x, z), name=:acousticRigid2D,
+        implementation="ghostMapScalar (src/cutCells) or mirror rows")
+end
+
+function famousBoundaryCondition(::Val{:bc_pressureRelease2D})
+    # open end (flute foot, embouchure hole) or water surface: p = 0
+    @variables x z p(x,z)
+    return (residuals=(p,), fields=(p,), vars=(), normals=(), coordinates=(x, z),
+        name=:pressureRelease2D,
+        implementation="pinned rows (pinRows)")
+end
+
+function famousBoundaryCondition(::Val{:bc_selfGravityInterface2D})
+    # perturbed potential ψ (units 4πGρ0) of eq_2DsismoFreqSelfGravity across a density jump r⁻ | r⁺, n from − to +:
+    # [ψ] = 0 and [∂ψ/∂n + r u·n] = 0 — the natural flux of ∇²ψ + ∇·(r u) = 0, so a grid running through
+    # the jump with node-value r satisfies it weakly; ψ continues outside the medium (r = 0)
+    @variables x z
+    @variables rm(x,z) rp(x,z) ψm(x,z) ψp(x,z) ux(x,z) uz(x,z) nx(x,z) nz(x,z)
+    un = ux * nx + uz * nz
+    residuals = (ψm - ψp,
+        (Differential(x)(ψp) - Differential(x)(ψm)) * nx +
+        (Differential(z)(ψp) - Differential(z)(ψm)) * nz + (rp - rm) * un)
+    return (residuals=residuals, fields=(ψm, ψp, ux, uz), sides=(:minus, :plus, :both, :both),
+        vars=(rm, rp, nx, nz), normals=(nx, nz), coordinates=(x, z),
+        name=:selfGravityInterface2D,
+        implementation="natural (weak form, ψ solved everywhere)")
+end
+
+function famousBoundaryCondition(::Val{:bc_insulatingSurface3D})
+    # DC resistivity: no current through the ground surface, σ ∂φ/∂n = 0 (n out of the ground);
+    # flexOPT uses the image of the domain above the surface (even extension) for a flat surface
+    @variables x y z σ(x,y,z) φ(x,y,z) n(x,y,z)[1:3]
+    flux = σ * (Differential(x)(φ) * n[1] + Differential(y)(φ) * n[2] +
+                Differential(z)(φ) * n[3])
+    return (residuals=(flux,), fields=(φ,), vars=(σ, Tuple(n)...), normals=Tuple(n),
+        coordinates=(x, y, z),
+        name=:insulatingSurface3D, implementation="image (even) extension, flat surface")
+end
+
+"""
+    famousCouplingSets() -> Dict
+
+Separate, selectable media combinations (one physics per choice, Nobuaki Fuji's rule): each set lists the media
+that are meshed and the boundary / interface conditions that close them. A user who wants no infrasound takes
+"solidFree" or "solidFluid" and neither meshes nor computes the air. Time / frequency variants are named apart.
+"""
+famousCouplingSets() = Dict(
+    "solidFree" => (media = (:solid,), conditions = ["elasticTractionFree2D"]),
+    "solidFluidTime" => (media = (:solid, :fluid), conditions = ["elasticTractionFree2D", "fluidSolidUChi2D"]),
+    "solidFluidFreq" => (media = (:solid, :fluid), conditions = ["elasticTractionFree2D", "fluidSolidUPFreq2D"]),
+    "solidFluidAirTime" => (media = (:solid, :fluid, :air),
+        conditions = ["fluidSolidUChi2D (solid | ocean, solid | core)", "fluidSolidUChi2D (solid | air)",
+                      "acoustic welded ocean | air (continuity of p and u·n)", "absorbing top of the atmosphere"]),
+    "solidFluidAirFreq" => (media = (:solid, :fluid, :air),
+        conditions = ["fluidSolidUPFreq2D (solid | ocean, solid | core)", "fluidSolidUPFreq2D (solid | air)",
+                      "acoustic welded ocean | air", "absorbing top of the atmosphere"]),
+)
+
+"Names of the gallery boundary / interface conditions (for listings)."
+famousBoundaryConditionNames() = ["elasticTractionFree2D", "elasticTractionFree3D", "fluidSolidUChi2D",
+    "fluidSolidUPFreq2D", "solidSolidWelded2D", "oceanMassLoadFreq2D", "symmetryElastic2D", "acousticRigid2D",
+    "pressureRelease2D", "selfGravityInterface2D", "insulatingSurface3D"]
+
 function _surface_height_indices(material::AbstractArray{Bool,2})
     nx, nz = size(material)
     indices = Vector{CartesianIndex{2}}(undef, nx)
@@ -295,4 +454,86 @@ function boundary_geometry(material::AbstractArray{Bool,N},
         material_mask=BitArray(material),
         free_surface_mode=free_surface_mode,
     )
+end
+
+
+# ===============================================================================================================
+# Reorganisation (DRAFT in dev/famousReorg_dec2026, 28 Dec 2026): boundary conditions with R1/R3 mass fields.
+# No ω in @variables: the ω-dependent coefficient is one interface field filled numerically for each ω by the
+# problem (famousProblems), with the same −ω² convention as the entries. The ω versions above are kept unchanged.
+# ===============================================================================================================
+
+function famousBoundaryCondition(::Val{:bc_fluidSolidUPFreq2D_m})
+    # solid u | fluid pressure p, frequency domain (e^{iωt}); n from the solid into the fluid.
+    # σ·n = −p n;  ∂p/∂n + ρfω² u·n = 0  with the field ρfω² = −ρ_f ω²  (Euler: ∇p = ρ_f ω² u_f)
+    @variables x z
+    @variables λ(x,z) μ(x,z) ρfω²(x,z) ux(x,z) uz(x,z) p(x,z) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    residuals = (
+        σxx * nx + σxz * nz + p * nx,
+        σxz * nx + σzz * nz + p * nz,
+        Differential(x)(p) * nx + Differential(z)(p) * nz + ρfω² * (ux * nx + uz * nz),
+    )
+    return (residuals=residuals, fields=(ux, uz, p), sides=(:solid, :solid, :fluid),
+        vars=(λ, μ, ρfω², nx, nz), normals=(nx, nz), coordinates=(x, z),
+        name=:fluidSolidUPFreq2D_m,
+        implementation="src/fluidSolid (fluidSolidUP.jl, fluidSolidCut.jl)")
+end
+
+function famousBoundaryCondition(::Val{:bc_oceanMassLoadFreq2D_m})
+    # sea floor with the ocean replaced by its mass (rigid water column of height h, e^{iωt}), n upward out of
+    # the rock: σ·n − mwh (u·n) n = 0 with the field mwh = −ω² ρ_w h  (no shear traction)
+    @variables x z
+    @variables λ(x,z) μ(x,z) mwh(x,z) ux(x,z) uz(x,z) nx(x,z) nz(x,z)
+    σxx, σzz, σxz = _stress2D(λ, μ, ux, uz, x, z)
+    un = ux * nx + uz * nz
+    residuals = (σxx * nx + σxz * nz - mwh * un * nx,
+                 σxz * nx + σzz * nz - mwh * un * nz)
+    return (residuals=residuals, fields=(ux, uz), vars=(λ, μ, mwh, nx, nz), normals=(nx, nz),
+        coordinates=(x, z), name=:oceanMassLoadFreq2D_m,
+        implementation="explicit sea-floor rows (dev/geodynamica_dec2026)")
+end
+
+function famousBoundaryCondition(::Val{:bc_solidSolidWelded1D})
+    # welded contact of two 1-D layers A | B (each with its own μ), n = +1 from A to B: [u] = 0, [μ u'] = 0
+    @variables x
+    @variables μA(x) μB(x) uA(x) uB(x)
+    residuals = (uA - uB, μA * Differential(x)(uA) - μB * Differential(x)(uB))
+    return (residuals=residuals, fields=(uA, uB), sides=(:A, :B), vars=(μA, μB), normals=(), coordinates=(x,),
+        name=:solidSolidWelded1D, implementation="Nitsche-OPT (src/cutCells/nitscheInterfaces.jl, nitscheWeldedBlocks)")
+end
+
+function famousBoundaryCondition(::Val{:bc_fluidSolidQ1D})
+    # 1-D spherical solid (U, V) | fluid q = P/ω (Geller & Ohminato 1994), at radius r_b, n from the solid into the
+    # fluid: σ_rr = −P = −ω q (r²-weighted: r²σ_rr + ω r² q = 0), σ_rθ = 0, and the fluid's natural flux
+    # r² q'/ρ = ω r² U. The ω of both terms is an interface coefficient filled by the problem (R3).
+    @variables x
+    @variables U(x) q(x) Cr²(x) Fr(x) kFr(x) V(x) Pr²(x) ωr²(x)
+    residuals = (Cr² * Differential(x)(U) + 2 * Fr * U - kFr * V + ωr² * q,
+                 Pr² * Differential(x)(q) - ωr² * U)
+    return (residuals=residuals, fields=(U, V, q), sides=(:solid, :solid, :fluid), vars=(Cr², Fr, kFr, Pr², ωr²),
+        normals=(), coordinates=(x,), name=:fluidSolidQ1D,
+        implementation="shared node, natural terms (dev/spherical1Delastic/lib/elastic1D.jl)")
+end
+
+function famousBoundaryCondition(::Val{:bc_fluidSolidUPFreq3D_m})
+    # 3-D solid u | fluid pressure p, frequency domain; n from the solid into the fluid:
+    # σ·n = −p n,  ∂p/∂n + ρfω² u·n = 0 with ρfω² = −ρ_f ω²
+    @variables x y z
+    @variables λ(x,y,z) μ(x,y,z) ρfω²(x,y,z) u(x,y,z)[1:3] p(x,y,z) n(x,y,z)[1:3]
+    X = (x, y, z)
+    dv = sum(Differential(X[k])(u[k]) for k in 1:3)
+    σ = [(i == j ? λ * dv : 0) + μ * (Differential(X[j])(u[i]) + Differential(X[i])(u[j])) for i in 1:3, j in 1:3]
+    residuals = (ntuple(i -> sum(σ[i, j] * n[j] for j in 1:3) + p * n[i], 3)...,
+        sum(Differential(X[k])(p) * n[k] for k in 1:3) + ρfω² * sum(u[k] * n[k] for k in 1:3))
+    return (residuals=residuals, fields=(Tuple(u)..., p), sides=(:solid, :solid, :solid, :fluid),
+        vars=(λ, μ, ρfω², Tuple(n)...), normals=Tuple(n), coordinates=X, name=:fluidSolidUPFreq3D_m,
+        implementation="to write (3-D cut u–p, after src/fluidSolid/fluidSolidCut.jl)")
+end
+
+function famousBoundaryCondition(::Val{:bc_pressureRelease3D})
+    # water surface or open end in 3-D: p = 0
+    @variables x y z p(x,y,z)
+    return (residuals=(p,), fields=(p,), vars=(), normals=(), coordinates=(x, y, z),
+        name=:pressureRelease3D, implementation="pinned rows (pinRows) or ghostMapScalar")
 end
