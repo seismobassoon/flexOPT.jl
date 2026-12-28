@@ -18,7 +18,8 @@ Code written by an assistant otherwise goes in:
 * Boundaries and solver choice (N. Fuji, 20 Dec 2026, every project: Rawil, Greenland, Japan trench, ...):
   1-D frequency domain = LU; everything else (coupled or not; elastic, acoustic, viscoelastic, others) = cut cells
   with the σ·n = 0 ghosts (`src/cutCells/ghostBoundaries.jl`, band 5) for free surfaces and Nitsche-OPT for
-  interfaces; OPT3 or OPT5 as chosen; CPU / GPU Float32 / GPU Float64 as chosen, proposing the best option per case.
+  interfaces (the standard everywhere, N. Fuji, 21 Dec 2026: solid-solid and fluid-solid, CMB and ICB included;
+  free surfaces keep the ghosts); OPT3 or OPT5 as chosen; CPU / GPU Float32 / GPU Float64 as chosen, proposing the best option per case.
   The old aggregation is in `src/cutCells/legacy/` (explicit `flexOPT.legacyCutCells()` only).
 * GPU / device march: `FLEXOPT_GPU`, and `FLEXOPT_GPU_FLOAT=auto` (Float64 where the device runs it);
   read `src/numSolvers/matrixFree/README.md` before choosing Float32 or Float64.

@@ -118,6 +118,15 @@ module flexOPT
 
     export famousEquations, Ricker
 
+    # frequency-domain fluid–solid coupling, pressure in the fluid and displacement in the solid ("u + P"),
+    # built from the 2DsismoFreqIsoHetero / 3DsismoFreqIsoHetero recipes (added 2026-12-18 with Nobuaki Fuji's OK)
+    include("fluidSolid/fluidSolidUP.jl")
+    using .FluidSolidUP
+    export FluidSolidUP, UPGrid, scalarBlocks, elasticBlocks, upOperator, upIndex, UPSolver, upSolve!
+    include("fluidSolid/fluidSolidCut.jl")      # sea floor (fluid–solid interface) as cut cells, needs cutCells
+    using .FluidSolidCut
+    export FluidSolidCut, CutUPParts, cutUPParts, cutUPOperator, interfaceMatrix
+
     # Precompilation workload (only run while the package is precompiled; a no-op when
     # this file is include'd): the symbolic preparation of the OPT3 cut-cell scheme of the
     # 2-D elastic equation, which is ~90 % compilation the first time it runs.

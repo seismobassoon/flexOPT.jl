@@ -45,9 +45,10 @@ struct CutCellBlock
     Cc::Array{Float64,3}                    # (P, L, Pμᶜ)
     spacePieces::Vector{Array{Float64,6}}   # per space axis: (l_n+1, lᶜ_nᶜ+1, Pμ, Pμᶜ, cell, power+1), × Δ
     cellOffsets::Vector{Vector{Int}}        # per space axis: lower node of each cell relative to ν
-    timeIntegral::Array{Float64,4}          # (l_n+1, lᶜ_nᶜ+1, Pμ, Pμᶜ)
+    timeIntegral::Array{Float64,4}          # (l_n+1, lᶜ_nᶜ+1, Pμ, Pμᶜ); empty for a static recipe
     NExpr::Int
     NField::Int
+    timeMarching::Bool                      # false: static / frequency recipe (no time coordinate)
 end
 
 """
@@ -66,6 +67,7 @@ struct CutCellScheme
     ν::Vector{Int}                          # stencil centre (space..., time)
     nSpace::Int
     maxDegree::Int                          # s-degree needed per axis
+    timeMarching::Bool                      # false: static / frequency recipe (pointsInTime = 1, one level)
 end
 
 function CutCellScheme(params::Dict)
@@ -105,15 +107,18 @@ function CutCellScheme(params::Dict)
     rhs, geometryR = _cutCellBlock(eqR, trial, TOμ, TOμᶜ, Δnum, taylorInverseMode,
         zeros(Int, length(eqR.coordinates)))
     geometryR.pointsShape == geometryRef.pointsShape || error("l.h.s. and r.h.s. stencils differ")
-    nSpace = length(eqL.coordinates) - 1
+    timeMarching = geometryRef.timeMarching
+    nSpace = length(eqL.coordinates) - (timeMarching ? 1 : 0)
     maxDegree = maximum(size(p, 6) - 1 for b in vcat(lhs, rhs) for p in b.spacePieces)
     CutCellScheme(params, lhs, rhs, geometryRef.pointsShape, geometryRef.pointsIndices,
-        geometryRef.ν, nSpace, maxDegree)
+        geometryRef.ν, nSpace, maxDegree, timeMarching)
 end
 
 function _cutCellBlock(eq, trial, TOμ, TOμᶜ, Δnum, taylor_inverse_mode, testDerivativeOrders)
     numbers = numbersOfTheExpression(eq, trial, TOμ, TOμᶜ)
-    numbers.timeMarching || throw(ArgumentError("cut-cell rows are implemented for time-marching recipes"))
+    # Dec 2026 (Nobu's OK, option A): static / frequency recipes too -- no time coordinate, every stencil point
+    # on the one (unknown) level, time factor 1. Time-marching recipes are treated exactly as before.
+    timeMarching = numbers.timeMarching
     _, ordersμ0, configsTaylorμ, ordersμᶜ0, configsTaylorμᶜ = investigateDependencies(eq, numbers, trial, TOμ, TOμᶜ)
     bigα, _, _ = bigαFinder(eq, numbers, ordersμ0)
     level = maximum(ordersμ0.orderBspline)
@@ -153,7 +158,7 @@ function _cutCellBlock(eq, trial, TOμ, TOμᶜ, Δnum, taylor_inverse_mode, tes
             maxNode=pointsIndices[end][iCoord], ν=ν, νRefPoints=νRefPoints, WνOffset=0.0,
             WDerivativeOrder=testDerivativeOrders[iCoord], integrationBounds=nothing,
             lᶜ_nᶜ_max=lᶜ_nᶜ_max, l_n_max=l_n_max, Δ=Δnum[iCoord], ImakeReport=true)
-        if iCoord == nCoordinates
+        if timeMarching && iCoord == nCoordinates
             timeIntegral = WYYKKIntegralNumerical(params1D)[:, :, :, :, 1]
         else
             pieces, offsets = _cutCellPieces1D(params1D)
@@ -213,9 +218,9 @@ function _cutCellBlock(eq, trial, TOμ, TOμᶜ, Δnum, taylor_inverse_mode, tes
     end
 
     block = CutCellBlock(alphaNodes, alphaExpr, alphaField, vars, tableForLoop, tableμ, tableμᶜ,
-        Float64.(C), Float64.(Cc), spacePieces, cellOffsets, timeIntegral, NtypeofExpr, NtypeofFields)
+        Float64.(C), Float64.(Cc), spacePieces, cellOffsets, timeIntegral, NtypeofExpr, NtypeofFields, timeMarching)
     geometry = (pointsShape=size(pointsIndices), pointsIndices=pointsIndices,
-        ν=collect(Int.(pointν)))
+        ν=collect(Int.(pointν)), timeMarching=timeMarching)
     return block, geometry
 end
 
@@ -362,8 +367,12 @@ function _cutCellRowsWithMoments(scheme::CutCellScheme, lookup, nodes, models, p
                                  model2whole=identity)
     N = scheme.nSpace
     T = prepared.timePointsUsedForOneStep
-    scheme.pointsShape[end] == T || throw(DimensionMismatch(
-        "stencil has $(scheme.pointsShape[end]) time levels, the system $T"))
+    if scheme.timeMarching
+        scheme.pointsShape[end] == T || throw(DimensionMismatch(
+            "stencil has $(scheme.pointsShape[end]) time levels, the system $T"))
+    else
+        T == 1 || throw(DimensionMismatch("static / frequency scheme, but the system has $T time levels"))
+    end
     NP = prepared.NpointsSpace
     NF = prepared.NField
     NFF = prepared.NForceField
@@ -372,7 +381,7 @@ function _cutCellRowsWithMoments(scheme::CutCellScheme, lookup, nodes, models, p
     modelShape = size(models[1])
     νspace = CartesianIndex(Tuple(scheme.ν[1:N]))
     stencilSpace = [CartesianIndex(Tuple(Int.(pt[1:N]))) - νspace for pt in scheme.pointsIndices]
-    stencilTime = [Int(pt[end]) for pt in scheme.pointsIndices]
+    stencilTime = scheme.timeMarching ? [Int(pt[end]) for pt in scheme.pointsIndices] : fill(1, length(scheme.pointsIndices))
     blocks = vcat([(b, false) for b in scheme.lhs], [(scheme.rhs, true)])
     entries = [_blockEntries(b, N) for (b, _) in blocks]
 
@@ -449,7 +458,8 @@ Node-independent bookkeeping of a block: for every α, the entries
 of the contraction that `windowContraction!` performs.
 """
 function _blockEntries(block::CutCellBlock, N::Int)
-    nCoord = N + 1
+    tm = block.timeMarching
+    nCoord = N + (tm ? 1 : 0)
     L = size(block.C, 2)
     Pμ, Pμᶜ = size(block.C, 3), size(block.Cc, 3)
     shapes = [size(piece)[1:4] for piece in block.spacePieces]
@@ -461,12 +471,12 @@ function _blockEntries(block::CutCellBlock, N::Int)
             lᶜ = block.table[1, idx, iα]
             l = block.table[2, idx, iα]
             (lᶜ > 0 && l > 0) || continue
-            kt = block.table[2+nCoord, idx, iα]
-            lpt = block.table[2+2nCoord, idx, iα]
+            kt = tm ? block.table[2+nCoord, idx, iα] : 1
+            lpt = tm ? block.table[2+2nCoord, idx, iα] : 1
             (kt > 0 && lpt > 0) || continue
             all(d -> block.table[2+d, idx, iα] > 0 && block.table[2+nCoord+d, idx, iα] > 0, 1:N) || continue
             for iμᶜ in 1:Pμᶜ, iμ in 1:Pμ
-                timeFactor = block.timeIntegral[lpt, kt, block.tableμ[nCoord, iμ], block.tableμᶜ[nCoord, iμᶜ]]
+                timeFactor = tm ? block.timeIntegral[lpt, kt, block.tableμ[nCoord, iμ], block.tableμᶜ[nCoord, iμᶜ]] : 1.0
                 timeFactor == 0.0 && continue
                 slots = ntuple(d -> slotLI[d][block.table[2+nCoord+d, idx, iα], block.table[2+d, idx, iα],
                     block.tableμ[d, iμ], block.tableμᶜ[d, iμᶜ]], N)

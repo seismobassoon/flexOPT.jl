@@ -23,7 +23,7 @@
 # `applyAggregation(...; aggregate_test=false)`.
 
 """
-    sliverAggregation(geom; side=:minus, extension=:linear, reach=1, maxSteps=reach + 1)
+    sliverAggregation(geom; side=:minus, extension=:linear, reach=1, maxSteps=reach + 2)
 
 Void-side nodes (not on `side`) that a cut-cell row can read:
 
@@ -35,7 +35,7 @@ Void-side nodes (not on `side`) that a cut-cell row can read:
   pinned zero there.
 
 The extension follows the grid direction `o` closest to the inward normal:
-`J = I + k o` (k ≤ `maxSteps`, default `reach + 1`; 3-D needs more, since a
+`J = I + k o` (k ≤ `maxSteps`, default `reach + 2` (N. Fuji, 20 Dec 2026); 3-D needs more, since a
 diagonal neighbour of a cut node can sit ~2.8 cells from the material) is the first node on `side`, and u_I is the Lagrange
 extrapolation of degree 0 (:constant), 1 (:linear, u_I = (1+k) u_J - k u_K
 with K = J + o), 2 (:quadratic) or 3 (:cubic) from J, J + o, J + 2o, ...
@@ -44,7 +44,7 @@ matches the scheme: linear for OPT3, cubic for OPT5. Returns a vector of `(node,
 """
 _legacyAggregationWarn(legacy) = nothing    # the warning is given by flexOPT.legacyCutCells()
 function sliverAggregation(geom::CutCellGeometry{N}; side::Symbol=:minus,
-                           extension::Symbol=:linear, reach::Int=1, maxSteps::Int=reach + 1, legacy::Bool=false) where {N}
+                           extension::Symbol=:linear, reach::Int=1, maxSteps::Int=reach + 2, legacy::Bool=false) where {N}
     _legacyAggregationWarn(legacy)
     degree = Dict(:constant => 0, :linear => 1, :quadratic => 2, :cubic => 3)
     haskey(degree, extension) ||

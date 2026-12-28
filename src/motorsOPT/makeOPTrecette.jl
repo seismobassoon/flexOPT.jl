@@ -291,9 +291,22 @@ function makeOPTsemiSymbolic(params::Dict)
     all(result -> size(result.matrix) == size(referenceLHS.matrix),
         lhsResults) || error("weak-term recipe matrices differ in size")
 
-    Ajiννᶜ = copy(referenceLHS.matrix)
-    for result in Iterators.drop(lhsResults, 1)
-        Ajiννᶜ .+= result.matrix
+    # Mixed recipe (23 Dec 2026, N. Fuji's OK): when one weak term fell back to the
+    # symbolic path (not affine in the materials), the affine terms are converted with
+    # affineToSymbolic before the sum, so the whole recipe is symbolic (Num + Affine has
+    # no method). All-affine or all-symbolic recipes are summed as before.
+    _isAffineEntry(x) = x isa AffineCoefficientRecipe
+    _toNum(x) = x isa AffineCoefficientRecipe ? affineToSymbolic(x) : Symbolics.Num(x)
+    lhsMatrices = [result.matrix for result in lhsResults]
+    hasAffine = any(m -> any(_isAffineEntry, m), lhsMatrices)
+    hasSymbolic = any(m -> eltype(m) <: Symbolics.Num ||
+        any(x -> x isa Symbolics.Num, m), lhsMatrices)
+    if hasAffine && hasSymbolic
+        lhsMatrices = [map(_toNum, m) for m in lhsMatrices]
+    end
+    Ajiννᶜ = copy(first(lhsMatrices))
+    for matrix in Iterators.drop(lhsMatrices, 1)
+        Ajiννᶜ .+= matrix
     end
     Ulocal = referenceLHS.localFields
     Cˡη = referenceLHS.taylorCoefficients
