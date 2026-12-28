@@ -933,3 +933,161 @@ function famousEquation(::Val{:eq_3DinductionAPsiVTIFreq})
     return exprs, fields, vars, extexprs, extfields, extvars,
         coordinates, ∂, ∂²
 end
+
+# ---------------------------------------------------------------------------
+# Anisotropic elastic and viscoelastic waves in 2-D, 2.5-D and 3-D (added 2026-12-25).
+# Transverse isotropy (VTI, or tilted along any unit vector n) is given through the Voigt
+# constants c_IJ(A, C, F, L, N, n): C_ijkl contains products such as (L-N) n_j n_l, which are not
+# affine in the materials, whereas the c_IJ are. One recipe then serves every symmetry vector,
+# constant or varying in space. helpers/transverseIsotropy.jl fills the c_IJ arrays.
+#
+# The elastic 3-D time-domain case is "3DsismoTimeAnisoHetero" above.
+# ---------------------------------------------------------------------------
+
+const _VOIGT = [1 6 5; 6 2 4; 5 4 3]                      # Voigt index of (i, j)
+
+"Symbolic material field `name` depending on the spatial coordinates."
+_materialField(name, coords) =
+    only(@variables $(Symbol(name))(coords...))
+
+"""
+    _anisotropicSystem(dim; domain, L=0, copies=1)
+
+Common construction of the anisotropic gallery entries.
+
+dim    "2D" (x,z; P-SV), "2p5D" (x,z and e^{iky}) or "3D" (x,y,z)
+domain :time    ρ ∂t²u - ∇·σ = F
+       :freq    m u - ∇·(C:∇u) = F, m = -ρω² (e^{iωt}); complex c_IJ(ω) make it viscoelastic
+L      number of relaxation mechanisms (time domain only), rates ω_l uniform in space:
+           σ = C:ε(u) - Σ_l D^l:ε(w^l),    ∂t w^l + ω_l (w^l - u) = 0
+       C is the unrelaxed stiffness, D^l the relaxation of mechanism l, so that
+           C(ω) = C - Σ_l D^l ω_l/(iω + ω_l).
+       w^l is a low-passed displacement. It is continuous where u is and carries no spatial
+       derivative of its own, and L×(components of u) unknowns are added instead of L×6 stresses.
+       The memory equation is used in the form ∂t(∂t w + ω_l (w - u)) = 0: on three time levels
+       this is exactly the trapezoidal rule, while the first-order form is unstable
+       (parasitic root close to -1).
+copies 2.5-D only. Unknowns (u_x, u_y/i, u_z): the system is real when the plane y = 0 is a mirror
+       plane of the medium (symmetry vector in the x-z plane or along y), copies = 1.
+       Otherwise real and imaginary parts are coupled, copies = 2.
+
+2.5-D: a product k c_IJ is not affine, so it is a field of its own, as in "2p5DresistivityERT":
+cIJ, qIJ = k c_IJ and sIJ = k² c_IJ, filled numerically for each wavenumber.
+"""
+function _anisotropicSystem(dim::String; domain::Symbol=:time, L::Int=0, copies::Int=1)
+    space = dim == "3D" ? (x, y, z) : (x, z)
+    coordinates = domain === :time ? (space..., t) : space
+    components = dim == "2D" ? (1, 3) : (1, 2, 3)
+    ncomp = length(components)
+    phase = (0, 1, 0)                                    # 2.5-D: u_y = i × (real unknown)
+    letters = ("c", "q", "s")
+
+    materialNames = String[]
+    materials = Dict{String,Any}()
+    material(name) = get!(materials, name) do
+        push!(materialNames, name)
+        _materialField(name, space)
+    end
+    derivative(j) = j == 1 ? ∂x : j == 3 ? ∂z : (dim == "3D" ? ∂y : nothing)
+
+    inertia = material(domain === :time ? "ρ" : "m")
+    unknown(name) = [only(@variables $(Symbol(name, "_", c, "_", a))(coordinates...))
+                     for c in components, a in 1:copies]
+    u = unknown("u")
+    w = [unknown("w$(l)") for l in 1:L]
+    F = unknown("F")
+
+    # ∇·(C:∇v) of equation (component e, copy a); suffix distinguishes C from D^l
+    function divergence(e, a, v, suffix)
+        i = components[e]
+        flux = Dict{Int,Any}(1 => Num(0), 2 => Num(0), 3 => Num(0))
+        body = Num(0)
+        for j in 1:3, (kk, k) in enumerate(components), l in 1:3
+            dim == "2D" && (j == 2 || l == 2) && continue
+            I, J = minmax(_VOIGT[i, j], _VOIGT[k, l])
+            order = dim == "2p5D" ? (j == 2) + (l == 2) : 0
+            power = dim == "2p5D" ? mod(order + phase[k] - phase[i], 4) : 0
+            if isodd(power) && copies == 1
+                continue                                 # zero with the mirror plane y = 0
+            end
+            # i^power (v₁ + i v₂): which copy feeds copy a, and with which sign
+            sign, b = if iseven(power)
+                (power == 0 ? 1 : -1), a
+            else
+                ((power == 1) == (a == 2) ? 1 : -1), 3 - a
+            end
+            c = material(string(letters[order+1], I, J, suffix))
+            Dl = derivative(l)
+            strain = isnothing(Dl) ? v[kk, b] : Dl(v[kk, b])
+            term = sign * c * strain
+            isnothing(derivative(j)) ? (body += term) : (flux[j] += term)
+        end
+        total = body
+        for j in 1:3
+            Dj = derivative(j)
+            isnothing(Dj) || (dim == "2D" && j == 2) || (total += Dj(flux[j]))
+        end
+        return total
+    end
+
+    exprs = Num[]
+    for a in 1:copies, e in 1:ncomp
+        acceleration = domain === :time ? inertia * ∂t²(u[e, a]) : inertia * u[e, a]
+        stress = divergence(e, a, u, "")
+        for l in 1:L
+            stress -= divergence(e, a, w[l], "_$(l)")
+        end
+        push!(exprs, acceleration - stress)
+    end
+    for l in 1:L
+        rate = material("ω$(l)")
+        for a in 1:copies, e in 1:ncomp
+            push!(exprs, ∂t²(w[l][e, a]) + rate * ∂t(w[l][e, a]) - rate * ∂t(u[e, a]))
+        end
+    end
+
+    fields = Tuple(vcat(vec(u), (vec(wl) for wl in w)...))
+    vars = Tuple(materials[name] for name in materialNames)
+    # no force in the memory equations: F has its components first, then zeros
+    extfields = Tuple(vec(F))
+    extexprs = Tuple(vcat(collect(extfields), fill(Num(0), length(exprs) - length(extfields))))
+    ∂, ∂² = usefulPartials(coordinates)
+    return Tuple(exprs), fields, vars, extexprs, extfields, extfields, coordinates, ∂, ∂²
+end
+
+"""
+2-D (x,z) P-SV waves, anisotropic, time domain. vars = (ρ, c11, c15, c13, c55, c35, c33)
+(order as in `famousEquations(...)[1].vars`). Symmetry vector in the x-z plane; an out-of-plane
+vector couples P-SV and SH: use the 2.5-D entry with two copies and k = 0.
+"""
+famousEquation(::Val{:eq_2DsismoTimeAnisoHetero}) = _anisotropicSystem("2D")
+"2-D P-SV, frequency domain: m u - ∇·(C:∇u) = F. Complex c_IJ(ω): viscoelastic."
+famousEquation(::Val{:eq_2DsismoFreqAnisoHetero}) = _anisotropicSystem("2D"; domain=:freq)
+
+"""
+2.5-D (x,z medium, e^{iky}) anisotropic waves, time domain, three components (u_x, u_y/i, u_z).
+Symmetry vector in the x-z plane or along y (the system is then real).
+"""
+famousEquation(::Val{:eq_2p5DsismoTimeAnisoHetero}) = _anisotropicSystem("2p5D")
+"Same with any symmetry vector: real and imaginary parts are coupled, twice as many unknowns."
+famousEquation(::Val{:eq_2p5DsismoTimeAnisoGeneralHetero}) = _anisotropicSystem("2p5D"; copies=2)
+"2.5-D, frequency domain, symmetry vector in the x-z plane or along y."
+famousEquation(::Val{:eq_2p5DsismoFreqAnisoHetero}) = _anisotropicSystem("2p5D"; domain=:freq)
+"2.5-D, frequency domain, any symmetry vector."
+famousEquation(::Val{:eq_2p5DsismoFreqAnisoGeneralHetero}) =
+    _anisotropicSystem("2p5D"; domain=:freq, copies=2)
+
+"3-D, frequency domain, 21 constants. Complex c_IJ(ω): viscoelastic."
+famousEquation(::Val{:eq_3DsismoFreqAnisoHetero}) = _anisotropicSystem("3D"; domain=:freq)
+
+# Viscoelastic, time domain, L = 1, 2, 3 relaxation mechanisms: "2DsismoTimeAnisoViscoL2Hetero", ...
+for L in 1:3
+    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2DsismoTimeAnisoViscoL$(L)Hetero")))}) =
+        _anisotropicSystem("2D"; L=$L)
+    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2p5DsismoTimeAnisoViscoL$(L)Hetero")))}) =
+        _anisotropicSystem("2p5D"; L=$L)
+    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_2p5DsismoTimeAnisoGeneralViscoL$(L)Hetero")))}) =
+        _anisotropicSystem("2p5D"; L=$L, copies=2)
+    @eval famousEquation(::Val{$(QuoteNode(Symbol("eq_3DsismoTimeAnisoViscoL$(L)Hetero")))}) =
+        _anisotropicSystem("3D"; L=$L)
+end
