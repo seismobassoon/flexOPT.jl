@@ -1,69 +1,21 @@
 # dev/new_Paul_models/stages/synthetics.jl
-# Models (PREM, PREM×(1+δ) for each SEISMO_MODELS entry), sources SEISMO_POLES,
-# FD3 runs cached in data/dev/new_Paul_models/fd3_<model>_<pole>_<hash>.jld2.
-include(joinpath(PAUL_STAGES, "seismo_env.jl"))
-S = SEISMO
-planetRadius = planet1D.my1DDSMmodel.averagedPlanetRadiusInKilometer * 1e3
-cmbRadius = planet1D.my1DDSMmodel.averagedPlanetCMBInKilometer * 1e3
-println("planet1D model: ", planet1D.DEFAULT_1D_MODEL[], "  R = ", planetRadius / 1e3, " km, CMB = ", cmbRadius / 1e3, " km")
-seismoDiskGrid = seismoDisk(S.dx, planetRadius, cmbRadius)
-prem = premOnDisk(seismoDiskGrid, planetRadius, S.mohoRadius)
-@show size(seismoDiskGrid.X) count(seismoDiskGrid.material)
-
-# ---- models
-SEISMO_MODEL_NAMES = ["PREM"]
-seismoModels = Dict{String,Any}("PREM" => prem)
-seismoAnomalies = Dict{String,Any}()
-for entry in SEISMO_MODELS
-    files = listStagYYSnapshots(joinpath(PAUL_MODELS_DIR, entry.model, "Output"))[entry.snap]
-    an(code) = stagyyLateralAnomaly(files[code], seismoDiskGrid, planetRadius, cmbRadius;
-        clip = S.clip, seamBlendDeg = PAUL_SEAM_BLEND_DEG)
-    (δvp, exvp), (δvs, exvs), (δρ, exρ) = an("Pvel"), an("Svel"), an("rho")
-    name = "$(entry.model)_$(entry.snap)"
-    @printf("%s: raw δlnVp %+.3f..%+.3f, δlnVs %+.3f..%+.3f, δlnρ %+.3f..%+.3f (clip ±%.2f)\n",
-        name, exvp[1], exvp[2], exvs[1], exvs[2], exρ[1], exρ[2], S.clip)
-    seismoAnomalies[name] = (δvp = δvp, δvs = δvs, δρ = δρ)
-    seismoModels[name] = (ρ = prem.ρ .* (1 .+ δρ), vp = prem.vp .* (1 .+ δvp), vs = prem.vs .* (1 .+ δvs))
-    push!(SEISMO_MODEL_NAMES, name)
-end
-
-# ---- one Δt for every run (identical time axes): PREM vp max × (1 + clip)
-vpMax = 1e3 * maximum(prem.vp) * (1 + S.clip)
-seismoDt = S.cfl / (vpMax * sqrt(2 / S.dx^2))
-Mloc = momentTensorLocal(S.M0, S.dip, S.slip)
-seismoSources = Dict(pole => poleSource(seismoDiskGrid, pole, S.sourceDepth, planetRadius, Mloc)
-    for pole in SEISMO_POLES)
-seismoReceivers = ringReceivers(seismoDiskGrid, planetRadius, S.receiverStepDeg, S.receiverDepth, S.dx)
-@printf("dt = %.4f s, %d steps per run, %d stations, Mloc = %s\n", seismoDt,
-    ceil(Int, S.duration / seismoDt), length(seismoReceivers.φ), string(Mloc))
-runCfg = (dx = S.dx, dt = seismoDt, duration = S.duration, period = S.period,
-    outputSampling = S.outputSampling, surfaceDamping = S.surfaceDamping, snapshotTimes = S.snapshotTimes)
-
-# ---- runs (cached)
-seismoResults = Dict{Tuple{String,Symbol},Any}()
-for name in SEISMO_MODEL_NAMES, pole in SEISMO_POLES
-    params = Dict{String,Any}(
-        "stage" => "fd3", "codeVersion" => CODE_VERSION["fd3"],
-        "model" => name, "pole" => string(pole), "planet1D" => string(planet1D.DEFAULT_1D_MODEL[]),
-        "dx" => S.dx, "dt" => seismoDt, "duration" => S.duration, "period" => S.period,
-        "cfl" => S.cfl, "surfaceDamping" => S.surfaceDamping, "outputSampling" => S.outputSampling,
-        "snapshotTimes" => collect(S.snapshotTimes), "mohoRadius" => S.mohoRadius,
-        "clip" => S.clip, "seamBlendDeg" => PAUL_SEAM_BLEND_DEG,
-        "sourceDepth" => S.sourceDepth, "M0" => S.M0, "dip" => S.dip, "slip" => string(S.slip),
-        "receiverStepDeg" => S.receiverStepDeg, "receiverDepth" => S.receiverDepth,
-        "dataDir" => name == "PREM" ? "" : basename(PAUL_MODELS_DIR))
-    prefix = "fd3_$(name)_$(pole)"
-    devRedo!("fd3", params, SEISMO_CACHE_DIR, prefix)
-    println("---- ", prefix, "  -> ", devCacheFile(params, SEISMO_CACHE_DIR, prefix))
-    seismoResults[(name, pole)] = myProduceOrLoad(params, SEISMO_CACHE_DIR, prefix) do cfg
-        runSeismoFD3(seismoModels[name], seismoDiskGrid, seismoSources[pole], seismoReceivers, runCfg;
-            label = "$name $pole")
-    end
-    # runs cached before the 2026-11-15 fix have an uninitialised first sample
-    # (uz = similar(ux)); u(t = 0) = 0 exactly, so set it instead of recomputing.
-    for key in ("uVert", "uHoriz")
-        seismoResults[(name, pole)][key][1, :] .= 0
-    end
+# Synthetics of PREM and PREM×(1+δ) (Paul's StagYY models) for the sources SEISMO_POLES, computed with OPT5
+# (stages/synthetics_opt5.jl: surface, CMB and ICB cut on their exact circles, outer core in u–χ; runs cached in
+# data/dev/new_Paul_models/opt5_<model>_<pole>_<hash>.jld2, --redo=opt5). The FD3 engine that this stage ran until
+# 20 Dec 2026 is removed. The names below (seismoResults, seismoModels, seismoDiskGrid, …) are those the phases,
+# features and neutrinos stages read.
+PAUL_OPT5_AS_MAIN = true
+include(joinpath(PAUL_STAGES, "synthetics_opt5.jl"))
+SEISMO_MODEL_NAMES = opt5ModelNames
+seismoResults = opt5Results
+seismoModels = opt5ModelSet
+seismoAnomalies = opt5Anomalies
+seismoDiskGrid = optDisk
+prem = premOPT
+seismoDt = opt5Dt
+all(p -> p in O.poles, SEISMO_POLES) || error("PAUL_OPT5_POLES must contain every SEISMO_POLES entry for the downstream stages")
+for key in keys(seismoResults), comp in ("uVert", "uHoriz")
+    seismoResults[key][comp][1, :] .= 0
 end
 
 # ---- all synthetics in one file (outputs/synthetics/synthetics.jld2)

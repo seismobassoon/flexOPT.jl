@@ -81,3 +81,25 @@ NU = (
     energyBands = [(1.0, 3.0), (3.0, 8.0), (8.0, 20.0), (20.0, 100.0)],   # GeV
     coarse = (dlog10E = 0.1, dcos = 0.05, exposureMtYr = 1.0),           # sparse bins as in the ANR figure
 )
+
+# ---- OPT5 synthetics (step `synthetics_opt5`, lib/paulOPT5.jl): same disk, models, sources,
+# stations as SEISMO, flexOPT OPT5 (famousEquations "2DsismoTimeIsoHeteroSingleForce"),
+# explicit lumped predictor–corrector. ENV overrides (feasibility runs; they enter the cache key):
+# PAUL_OPT5_DX (km), PAUL_OPT5_DURATION (s), PAUL_OPT5_CFL, PAUL_OPT5_K, PAUL_OPT5_MODELS
+# ("PREM,G1m20_sb11_03140,..."), PAUL_OPT5_POLES ("north,east,...").
+SEISMO_OPT5 = (
+    dx = 1e3 * parse(Float64, get(ENV, "PAUL_OPT5_DX", "20")),   # m (FD3: 10 km)
+    duration = parse(Float64, get(ENV, "PAUL_OPT5_DURATION", string(SEISMO.duration))),
+    cfl = parse(Float64, get(ENV, "PAUL_OPT5_CFL", "0.30")),     # dt = cfl dx / (√2 vp_max (1 + clip))
+    corrections = parse(Int, get(ENV, "PAUL_OPT5_K", "4")),      # corrections per step (ghost: 4, lumped corrector)
+    models = split(get(ENV, "PAUL_OPT5_MODELS", "PREM,G1m20_sb11_03140,G1m20_sb21_03240"), ','),
+    poles = Symbol.(split(get(ENV, "PAUL_OPT5_POLES", "north,east,south,west"), ',')),
+    coreVs = parse(Float64, get(ENV, "PAUL_OPT5_CORE_VS", "0")),   # km/s floor of vs where vs = 0 (outer core); 0 = fluid
+    cmbTaper = parse(Float64, get(ENV, "PAUL_OPT5_CMB_TAPER", "1")),  # σ/dx of the Gaussian smoothing of μ across the CMB and ICB; 0 = sharp (unstable)
+    surface = Symbol(get(ENV, "PAUL_OPT5_SURFACE", "ghost")),        # ghost (cut circles, u–χ core; default since 20 Dec 2026) | air | cut | zigzag | pinned
+    airTaper = parse(Float64, get(ENV, "PAUL_OPT5_AIR_TAPER", "2")), # L/dx of the log-linear air ramp above r = R
+    airFactor = parse(Float64, get(ENV, "PAUL_OPT5_AIR_FACTOR", "1e-2")),  # impedance ratio air / LID
+    airPad = 12,                                                      # cells of air around the planet
+    airDamping = parse(Float64, get(ENV, "PAUL_OPT5_AIR_DAMPING", "0.2")),   # 1/s, velocity damping of the air nodes
+    airDampPower = parse(Float64, get(ENV, "PAUL_OPT5_AIR_DAMP_POWER", "0")),  # node rate γ (1 − w(r))^p
+)
