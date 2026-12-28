@@ -113,6 +113,22 @@ FLEXOPT_THREADS=4 julia scripts/install_notebook_kernel.jl
 
 The committed notebooks expect the default 8-thread kernel. A different thread count can still be selected manually.
 
+## Check your installation (control benchmarks)
+
+After a new download, or before you build on a modified version, check that your copy of flexOPT computes what it should:
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate()'   # once, if you did not run the installer above
+julia --project=. test/runtests.jl                    # quick level
+julia --project=. test/runtests.jl full               # + tilted free surface, welded interface, all the equations
+```
+
+The benchmarks have exact solutions: 1-D and 2-D Poisson, SH, acoustic and elastic waves, numerical dispersion, and a complete seismogram. Their errors are compared with reference values, most of them those of the paper, and with the theoretical orders of convergence (2 for conventional finite differences, 4 for OPT3 in a homogeneous medium, 6 for OPT5 with the mixed test function).
+
+The last line must be `RESULT: PASSED`. The quick level takes about 7 minutes on a 4-core machine, `full` about 12. The very first run also compiles flexOPT and its dependencies, which takes about 20 more minutes. If a benchmark fails although you did not change the code, please [open an issue](https://github.com/seismobassoon/flexOPT.jl/issues) with the whole output.
+
+Details, list of what is and is not covered, and how to add a benchmark for a new development: [`test/README.md`](test/README.md).
+
 ## Notebooks outside the repository
 
 A notebook may be stored anywhere. Select the installed flexOPT kernel. If it is launched with another kernel, set the clone location before running the notebook bootstrap:

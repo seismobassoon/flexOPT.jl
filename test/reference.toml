@@ -1,0 +1,44 @@
+# test/reference.toml -- reference values of the control benchmarks:  "name" = [value, relative tolerance]
+#
+# Change a value only when a change of the numerics is wanted and understood, and say why in the commit message.
+
+# ---- orders1D, orders2D, dispersion1D: results of the paper (Fuji & Duretz), Apple M1 Max, December 2026:
+# helpers/cmame/outputs/bench1D_conv.csv (solution_l2), bench2D_conv_quick.csv (residual), bench1D_dispersion.csv
+"1DpoissonHetero FD3 homogeneous n=64" = [0.0032065592585429235, 1e-4]
+"1DpoissonHetero FD3 sameWave n=64" = [0.0031855616477409446, 1e-4]
+"1DpoissonHetero OPT3 homogeneous n=64" = [6.202590762324155e-06, 1e-4]
+"1DpoissonHetero OPT3 sameWave n=64" = [6.694740576818251e-06, 1e-4]
+"1DpoissonHetero OPT5mix homogeneous n=64" = [1.4442568529540888e-08, 1e-3]
+"1DpoissonHetero OPT5mix sameWave n=64" = [3.6050498504009196e-08, 1e-3]
+"1DsismoFreqHetero FD3 homogeneous n=64" = [0.00885662143997661, 1e-4]
+"1DsismoFreqHetero FD3 sameWave n=64" = [0.008971673288576397, 1e-4]
+"1DsismoFreqHetero OPT3 homogeneous n=64" = [1.7229608807557804e-05, 1e-4]
+"1DsismoFreqHetero OPT3 sameWave n=64" = [1.716110572128113e-05, 1e-4]
+"1DsismoFreqHetero OPT5mix homogeneous n=64" = [4.0118293005859125e-08, 1e-3]
+"1DsismoFreqHetero OPT5mix sameWave n=64" = [4.6661398423756036e-08, 1e-3]
+"2DpoissonHetero FD3 homogeneous n=16" = [0.34586460194455604, 1e-4]
+"2DpoissonHetero FD3 sameWave n=16" = [0.3705162148450999, 1e-4]
+"2DpoissonHetero OPT3 homogeneous n=16" = [0.010921585315380006, 1e-4]
+"2DpoissonHetero OPT3 sameWave n=16" = [0.02815718391517521, 1e-4]
+"2DacousticTime FD3 homogeneous n=16" = [0.5413272905799292, 1e-4]
+"2DacousticTime FD3 sameWave n=16" = [0.6756628967910221, 1e-4]
+"2DacousticTime OPT3 homogeneous n=16" = [0.017497271788201613, 1e-4]
+"2DacousticTime OPT3 sameWave n=16" = [0.20794231089912052, 1e-4]
+"2DsismoTimeIsoHeteroForce FD3 homogeneous n=16" = [0.691644656246439, 1e-4]
+"2DsismoTimeIsoHeteroForce FD3 sameWave n=16" = [0.726735296311037, 1e-4]
+"2DsismoTimeIsoHeteroForce OPT3 homogeneous n=16" = [0.43256386958828175, 1e-4]
+"2DsismoTimeIsoHeteroForce OPT3 sameWave n=16" = [0.441032789864819, 1e-4]
+"dispersion FD3 5 points/wavelength" = [0.05914510316864052, 1e-4]
+"dispersion FD3 10 points/wavelength" = [0.016001921839688737, 1e-4]
+"dispersion OPT3 5 points/wavelength" = [-0.005622476065593518, 1e-4]
+"dispersion OPT3 10 points/wavelength" = [-0.0003301307315957125, 1e-4]
+"dispersion OPT5mix 5 points/wavelength" = [0.0005481925087098549, 1e-4]
+"dispersion OPT5mix 10 points/wavelength" = [7.955159461836558e-06, 1e-4]
+
+# ---- march1D, freeSurface2D, nitscheBar1D: measured with this suite, main bb2f571, Linux x86_64, Julia 1.12.7, 28 Dec 2026
+# (the Nitsche value is also the one of dev/famousReorg_dec2026/README.md, measured on an Apple M1 Max)
+"free surface at 20°, incident P, 16 points/wavelength" = [0.004827574614741409, 1e-4]
+"free surface at 20°, incident S, 16 points/wavelength" = [0.04880804425615474, 1e-4]
+"Nitsche bar OPT5, 32 points/wavelength" = [6.996905373774518e-5, 1e-4]
+"seismogram OPT3 at 20 Δx" = [0.001176113853335659, 1e-4]
+"seismogram OPT3 at 60 Δx" = [0.003349916230191572, 1e-4]
