@@ -1,0 +1,138 @@
+% dev/cutCells/boundaryMoments/boundaryMoments_note.tex
+% DRAFT for N. Fuji to read and rewrite -- the theory is his; nothing here goes into the CMAME manuscript as is.
+% Written 20 Dec 2026 from the prototype in dev/cutCells/boundaryMoments (bar1D.jl) and
+% dev/spherical25D_dec2026 (weld = :bm). Style: colon before each displayed equation, punctuation at its end.
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage[margin=2.5cm]{geometry}
+\newcommand{\dd}{\,\mathrm{d}}
+\title{Interface terms from the boundary moments of an OPT recipe\\[2pt]
+\large draft to be read and rewritten by N.~Fuji (not for the manuscript as it stands)}
+\author{prototype notes, 20 December 2026}
+\date{}
+\begin{document}
+\maketitle
+
+\section{What a cut row computes}
+
+Let the equation be written in the natural weak form used by the recipes, for a test function $W_G$ attached to
+the node $G$ and a material region $\Omega$:
+\begin{equation}
+  r_G(u) \;=\; \int_{\Omega} \sum_{\boldsymbol{\alpha}} \partial^{\boldsymbol{\alpha}} W_G \;
+  F_{\boldsymbol{\alpha}}(u) \dd V ,
+  \label{eq:weak}
+\end{equation}
+where $\boldsymbol{\alpha}$ runs over the test derivative orders of the weak-form groups ($|\boldsymbol{\alpha}|\le 1$
+for second-order operators) and $F_{\boldsymbol{\alpha}}(u)$ is the trial part of the group (material times the
+Taylor reconstruction of $u$ and of its derivatives). Inside one grid cell every factor of the integrand of
+\eqref{eq:weak} is a polynomial: the test function, the interpolants of the material and the Taylor kernels of the
+trial field. Writing $s = 2y-1$ for the local coordinate $y\in[0,1]^N$ of the cell $\kappa$, the recipe stores each
+factor as one-dimensional pieces $c^{(l_d)}_{d,\kappa}(a_d)$, the coefficient of $s_d^{a_d}$ of the product
+$\partial^{l_d}W\,Y\,Y\,K\,K$ along the axis $d$. The cut row of the node $G$ is then the contraction:
+\begin{equation}
+  r_G(u) \;=\; \sum_{\kappa}\sum_{\boldsymbol{a}} m_\kappa[\boldsymbol{a}]\;
+  \prod_{d=1}^{N} c^{(l_d)}_{d,\kappa}(a_d) ,
+  \qquad
+  m_\kappa[\boldsymbol{a}] = \int_{\kappa\cap\Omega_h} \prod_d s_d^{a_d} \dd y ,
+  \label{eq:cutrow}
+\end{equation}
+with $\Omega_h$ the region bounded by the discrete interface $\Gamma_h$, the zero set of the level set taken linear
+on each Kuhn simplex of the cell. Nothing else of the volume recipe changes: same Taylor inversions, same
+truncated test functions, same material interpolation.
+
+\section{The term a cut row leaves out}
+
+For every group with $\alpha_d\ge 1$ the divergence theorem on $\Omega_h\cap\operatorname{supp}W_G$ gives:
+\begin{equation}
+  \int_{\Omega_h} \partial_d W_G \, F_d \dd V
+  \;=\; -\int_{\Omega_h} W_G\,\partial_d F_d \dd V \;+\; \oint_{\Gamma_h} W_G\, F_d\, n_d \dd\Gamma ,
+  \label{eq:ibp}
+\end{equation}
+where $n$ is the unit normal of $\Gamma_h$ pointing out of $\Omega_h$. The row \eqref{eq:cutrow} is the left-hand
+side: it imposes the natural condition $F\cdot n = 0$ on $\Gamma_h$, correct at a free surface and wrong at a welded
+or coupled interface. The omitted term is again the integral of a cell polynomial, now on the segment (in 3-D, the
+polygon) $\Gamma_h\cap\kappa$. Its integrand $W_G F_d$ is the integrand of the same group with the test derivative
+order lowered by one along $d$; hence the omitted term is the contraction:
+\begin{equation}
+  b_G(u) \;=\; \sum_{d}\sum_{\kappa}\sum_{\boldsymbol{a}} \mu^{d}_\kappa[\boldsymbol{a}]\;
+  \prod_{e=1}^{N} c^{(l_e - \delta_{de})}_{e,\kappa}(a_e) ,
+  \qquad
+  \mu^{d}_\kappa[\boldsymbol{a}] = \int_{\Gamma_h\cap\kappa} \prod_e s_e^{a_e}\, n_d \dd\Gamma ,
+  \label{eq:bnd}
+\end{equation}
+i.e.\ the same pieces as the cut row, one of them with $W$ in place of $\partial_d W$, contracted with the
+\emph{boundary moments} $\mu^d_\kappa$ instead of the volume moments $m_\kappa$. Two points matter for exactness:
+\begin{itemize}
+  \item the boundary moments are taken on the \emph{same} $\Gamma_h$ as the volume moments (the zero segments of
+  the level set linear on the Kuhn triangles of the cell), so that \eqref{eq:ibp} holds exactly cell by cell;
+  \item the pieces are those of the recipe (same reconstruction, same truncated $W$), so that $r_G - b_G$ is
+  exactly the strong-form row $-\int_{\Omega_h} W_G\,\partial_d F_d$ for any trial field the reconstruction
+  represents exactly.
+\end{itemize}
+The value rows $\oint W_G\,u$ (the zero-order group, material set to one, moments $\mu^0_\kappa$ without normal)
+and the test-gradient rows $\oint \partial_d W_G\,n_d\,u$ (the zero-order group with the test order raised along
+$d$) are built the same way.
+
+\section{Welded interface}
+
+Each side $r\in\{A,B\}$ keeps its own field $u_r$, its own materials and its own cut rows; across $\Gamma_h$ the
+field is continued by a least-squares polynomial of the side (no constraint), and the rows of the ghost nodes are
+distributed with the same map (transposed test side). With the averages $\{F\cdot n\} = \tfrac12(F_A + F_B)\cdot n$
+and the jump $[w] = w_A - w_B$ ($n$ out of $A$), the interface terms of the symmetric Nitsche form are:
+\begin{equation}
+  -\oint_{\Gamma_h} \{F(u)\cdot n\}\,[w] \dd\Gamma
+  \;-\;\oint_{\Gamma_h} \{F(w)\cdot n\}\,[u] \dd\Gamma
+  \;+\;\frac{\gamma\,\bar\mu}{h}\oint_{\Gamma_h} [u]\,[w] \dd\Gamma .
+  \label{eq:nitsche}
+\end{equation}
+With $b^r_G$ the boundary rows \eqref{eq:bnd} of side $r$ (materials of $r$, field $u_r$), $v_G$ the value rows and
+$t^r_G$ the test-gradient rows, the rows of the two sides become:
+\begin{align}
+  \text{rows of } A:&\quad r^A_G(u_A) - \tfrac12\big(b^A_G(u_A) + b^B_G(u_B)\big)
+     - \tfrac12\, t^A_G(u_A - u_B) + \gamma\bar\mu\, v_G(u_A - u_B) , \\
+  \text{rows of } B:&\quad r^B_G(u_B) + \tfrac12\big(b^A_G(u_A) + b^B_G(u_B)\big)
+     - \tfrac12\, t^B_G(u_A - u_B) - \gamma\bar\mu\, v_G(u_A - u_B) .
+\end{align}
+For a field that is continuous with continuous flux and exactly represented on both sides, the jump terms vanish
+and the average equals each one-sided flux: each row reduces to the strong-form row, whatever $\gamma$. This is the
+exactness property the earlier welded-ghost and trace-based Nitsche variants lacked: there the traces were not the
+integrands the cut rows had dropped, so the boundary term did not cancel and the error grew with $\gamma$.
+
+\section{First results}
+
+\paragraph{One dimension} ($a u - (b u')' = 0$, OPT5 frequency rows, two layers with $b_B/b_A = 3$,
+$\rho_B/\rho_A = 1.5$, exact solution, ends imposed; \texttt{bar1D.jl}). Static checks: the single-side completion
+$r_G - b_G$ applied to a linear field gives $9\times10^{-17}$ (the cut row alone $1.6\times10^{-2}$); the two-layer
+system applied to the linear field with continuous flux gives round-off ($\le 8\times10^{-16}$) near $\Gamma$ for
+$\gamma$ from 2 to 50, the interface at 0.05, 0.37 and 0.93 of a cell, with or without the symmetric term.
+Maximum nodal error over the free nodes (relative to $\max|u|$), points per wavelength of side $A$:
+\begin{center}
+\begin{tabular}{rcccc}
+\toprule
+ppw & boundary moments, $\gamma=10$ & $\gamma = 2$ & interface at 0.05 & node-sampled materials \\
+\midrule
+ 8 & $1.05\times10^{-2}$ & $1.00\times10^{-2}$ & $1.33\times10^{-2}$ & $6.1\times10^{-2}$ \\
+12 & $7.2\times10^{-3}$  & $6.2\times10^{-3}$  & $2.1\times10^{-3}$  & $3.5\times10^{-2}$ \\
+16 & $2.2\times10^{-3}$  & $1.8\times10^{-3}$  & $5.2\times10^{-4}$  & $2.5\times10^{-2}$ \\
+24 & $3.0\times10^{-4}$  & $2.5\times10^{-4}$  & $6.7\times10^{-5}$  & $1.6\times10^{-2}$ \\
+32 & $7.0\times10^{-5}$  & $5.7\times10^{-5}$  & $1.5\times10^{-5}$  & $1.3\times10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The order is 4.6--5.2 (that of the OPT5 volume rows) against about one for the node-sampled operator.
+
+\paragraph{2.5-D sphere} (meridian plane, PREM, cuts at 670, 400 and 220~km): see
+\texttt{dev/spherical25D\_dec2026/README.md}; to be completed.
+
+\section{Open points for the theory}
+\begin{itemize}
+  \item The symmetric term: in 1-D it changes nothing measurable; in 2.5-D it is left out for now (its test-gradient
+  rows need the tensor contracted with $\nabla W$, i.e.\ the flux group with the roles of test and trial exchanged).
+  \item Weights of the average ($\tfrac12$, or Hansbo's cut fractions, or $\propto 1/\mu$) and the scale of
+  $\gamma$; ghost penalty for very small cut fractions.
+  \item Degree of the continuation across $\Gamma_h$ (it bounds the order if lower than the reconstruction).
+  \item Fluid--solid interfaces: the same construction gives the exact $\oint W\,(-p)\,n$ and
+  $\oint q\,u\cdot n$ terms with the recipe's own pieces instead of the hat matrix.
+  \item 3-D: boundary moments on the planar facets of the clipped Kuhn tetrahedra.
+\end{itemize}
+\end{document}

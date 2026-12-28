@@ -344,3 +344,88 @@ unchanged, and translates them to the others. `FLEXOPT_ROWS_DEDUP=1` (default) i
 * Next (owner): a "quasi-symbolic" cut-cell recipe — the rows are linear in the cell moments, and
   the moments are polynomials of the intersections of the surface with the cell edges; the map
   moments → coefficients can be precomputed once (geometry-independent) and shipped with the recipe.
+
+
+## 19 Dec 2026: long-time stability of the OPT5 surface (diskEigen.jl, barEigen1D.jl)
+
+Exact eigenvalues of the one-step amplification matrix (small grids, LU), and of the semi-discrete
+pair K = A + L₁ + L₂, M = (A + L₁)/2 condensed on the material nodes.
+
+* OPT5 cut-cell free surface in 2-D grows: disk R = 8 cells 0.23 vs/Δx (cubic extension), flat
+  grid-aligned plane at η = 0.37 0.078 vs/Δx, zigzag too; pinned void stable. Rate independent of Δt
+  (CFL 0.3/0.1/0.03): K has complex ω². K is symmetric to 1e-13 inside, 3 % (constant extension) to
+  80 % (cubic) skew near the surface. Rate vs extension: cubic 0.24, quadratic 0.07, linear 0.014,
+  constant 0.0014 (disk). Not cured by: test side = transpose of the extension, least squares
+  extension (÷2.5), lower degree for the second void ring, symmetrising K, M (indefinite), surface-band
+  hyperviscosity.
+* 1-D OPT5 free end with cubic extension: |λ| = 1 to 1e-14 (η = 0, 0.37, 0.75) → the 2-D cross terms.
+* Accuracy test: analytic modes of a free homogeneous disk (plane strain). R = 8 cells, cubic: first
+  modes to ~1e-3, 40 modes ≤ 4e-2; constant: 3–80 % off.
+* The plain OPT5 VOLUME operator is unstable with a sharp μ contrast (box, pinned rim, circular
+  inclusion R = 6): μ = 0 → real growing mode (ω² < 0); μ × 0.1 → 1.3e-3 vs/Δx; homogeneous → stable.
+  Likely the 5-point material interpolation overshooting across the step (negative effective μ).
+  Explains the CMB/ICB smoothing and the growing undamped air of dev/new_Paul_models.
+* Benchmarks (tilted planes, 9 s at Δx = 500 m ≈ 60 Δx/vs) are too short to see 0.08 vs/Δx;
+  Paul's runs (2400 s at 20 km ≈ 500 Δx/vs) are not.
+Options sent to Nobu: (A) truncated / monotone material interpolation near jumps (src/motorsOPT),
+(B) void extension that imposes σ·n = 0 (Ovcharenko-type ghosts), (C) u–P core (no μ = 0 in the
+elastic operator). Open.
+
+### 20 Dec 2026 (night): boundary-condition ghosts (Nobu's choice B + C)
+
+`DISK_GHOST=q`: every void node read by the stencil gets the value of a degree-q polynomial fitted
+(Gaussian-weighted LS, radius 3.5 cells) on the material nodes around its foot point x_b, constrained
+to σ·n = 0 at x_b with the exact normal (∂u/∂n = 0 for the scalar equation). Cut integration kept;
+best without merging the sliver rows (`DISK_AGGTEST=0`). Worst growth (vs/Δx), elastic OPT5:
+
+| case | column extrapolation | ghosts q=2 | ghosts q=3 |
+|---|---|---|---|
+| plane, η = 0.37 | 0.075 | 0.0008 | 0.0011 |
+| disk R = 8 | 0.235 | 0.0039 | 0.0069 |
+| disk R = 14 | 0.27 | 0.0023 | 0.0055 |
+| disk R = 20 | | 0.0009 | 0.0028 |
+
+Accuracy, disk R = 14, 100 modes: q = 3 median 2.5e-3 (old cubic 3.8e-3). Did not help: symmetrised
+K, band hyperviscosity, full volume rows + ghosts (0.06), σ·n = 0 at several surface points, q = 4.
+Remaining skew of K near the surface ~7 %. Open: strict |λ| ≤ 1; then interfaces (u–P, solid/solid).
+* Retained (20 Dec, 1 h): ghosts q = 2 + transposed test side (`DISK_GHOST=2 DISK_TEST=transpose`, row of a cut
+  void node redistributed on the material nodes with the ghost weights). Growth 5–7e-4 vs/Δx (R = 8, 14, 20),
+  no unstable mode below ω = 1.2 vs/Δx; accuracy R = 14, 100 modes: median 7e-4, worst 4e-2 (old cubic 3.8e-3).
+  Exact LU march 1000 Δx/vs from a pulse under the surface (R = 14): max|u| 0.11–0.19, no trend; old cubic
+  5e3 at 60 Δx/vs, 1e31 at 300. Next: interfaces (interfaceEigen.jl): row(I) = R_A(I) E_A + R_B(I) E_B with
+  per-side cut rows and per-side ghost maps constrained by the interface conditions.
+
+### 20 Dec 2026 (3 h): fluid–solid in u–χ (interfaceUP.jl) and solid–solid (interfaceEigen.jl)
+
+* Fluid–solid: solid u (elastic OPT5, cut rows on the solid part, ghosts σ·n = 0), fluid displacement potential χ
+  (p = −ρ_f χ̈; acoustic OPT5, cut rows on the fluid part, ghosts ∂χ/∂n = 0), coupled by the weak-form line integrals
+  −ρ_f ∮ w χ̈ n ds (solid) and −c² ∮ q u·n ds (fluid), built as an exact transpose pair Hn[I,J] = ∮ hat_I hat_J n ds on
+  the ghost-extended fields (independent LS interpolants per row: 10× more growth). Test side reduced with the same
+  ghost maps (Eᵀ R E). Row normalisation c = 1 and stiffness time weights (1/12, 10/12, 1/12) measured from mass-only
+  assemblies. Worst physical growth (vs/Δx): water R = 2/3/4/5: 4e-4/1e-4/3.6e-4/4.7e-4; air R = 3: 6e-5; two water
+  inclusions 0.8 cell apart: 1.7e-3. LU march 1000 Δx/vs (R = 4): u and χ̈ bounded; the constant-χ mode grows slowly
+  (7e-3 vs/Δx, ×150 in 1000 Δx/vs; no effect on u, p) → to be removed (χ mean per inclusion fixed). In u–P the same
+  mode is the hydrostatic pressure mode and deforms the solid: χ preferred.
+* Solid–solid (contrast 10 in μ): replacing node values by constrained ghosts breaks even the no-contrast case
+  (0.019); an immersed-interface jump correction u + d[∂u/∂n] (identity without contrast) is stable without contrast
+  (2.6e-6) but 3.2e-3 at contrast 10, worse than sharp node-value materials (1.2e-3). Open.
+* 20 Dec 2026 (night, later): (i) fluid ghosts now on every non-fluid node within 3 cells of Γ (void nodes included): an
+  inclusion 0.6 cell below the free surface was unstable (2.6e-2) because the fluid stencil read void nodes without
+  ghosts (K·1 ≠ 0); now bounded over 1000 Δx/vs. (ii) one χ field per inclusion (own ghost map E_P,m, rows masked
+  by the support of its own fluid, own Hn_m): two inclusions 2 cells apart shared ghost nodes and diverged; now bounded.
+  (iii) free rock option (UP_DISK = R, UP_SHAPE = rock: R(1 + 0.07cos3θ… ), Newton foot point), per-inclusion c_f,
+  ρ_f ("x,z,R,c_f,ρ_f"), UP_NOEIG, UP_VIDEO (exact march + CairoMakie movie). Movie for the paper outreach:
+  Overleaf videos/rock_inclusions_2D.mp4 (R = 34 rock, 4 water + 2 air inclusions, Ricker, 420 Δx/vs, bounded).
+
+### 20 Dec 2026: moved to src — `src/cutCells/ghostBoundaries.jl` (approved by N. Fuji, card of 19 Dec 19:12)
+New file (included and exported by `src/cutCells/cutCells.jl`; backup `cutCells.jl.bak_20261220`; nothing else in
+src changed): `GhostFit`, `ghostMapElastic` (σ·n = 0), `ghostMapScalar` (∂n = 0), `supportRowMask`, `ghostReduce`,
+`ghostReducedSystem` (transposed test side), `rowWeights`, `interfaceHatMatrix`, `circleQuadrature`, `uChiSystem`,
+`projectRegionMeans!`. Check `dev/cutCells/ghostSrcCheck.jl`:
+* `CHK_CASE=disk` (free disk R = 14): growth 6.197e-4 vs/Δx = the prototype (diskEigen q = 2 transposed: 6.2e-4).
+* `CHK_CASE=earth` (free surface R3 = 20, fluid outer core R2 = 11, solid inner core R1 = 4, c_f = 0.9, ρ_f = 1.3):
+  oscillatory growth 1.8e-3 vs/Δx; LU march 1500 Δx/vs bounded (max|u| 0.10–0.13, χ̈ 0.14–0.19);
+  explicit march (predictor + k Jacobi corrections, ρ(I − D⁻¹A) = 0.61): k = 2 grows (χ̈ ×20 at 1500), k = 4 bounded.
+* Existing checks: `freeEnd1D` unchanged (new code is not called); the `geometry` step fails in sliverAggregation
+  (maxSteps, the tilted case) with and without the new file (pre-existing).
+* Solid–solid (contrast) stays a prototype (interfaceEigen.jl, open); not needed for Paul (StagYY never cut).
