@@ -41,9 +41,9 @@ function local_mapping(numeric, equation, scenario, x, dx)
         mu, _ = material_value_gradient(scenario, :mu, p, d)
         velocity, _ = material_value_gradient(scenario, :velocity, p, d)
         for vi in axes(numeric.lhs_varm, 1)
-            s = numeric.lhs_varm[vi, li]; t = string(s)
-            mapping[s] = occursin("ρ", t) ? rho : occursin("μ", t) ? mu :
-                (startswith(t, "v") || occursin("v(", t)) ? velocity : 1.0
+            s = numeric.lhs_varm[vi, li]; kind = material_kind(s)    # v or Vp; error on an unknown name
+            kind in (:rho, :mu, :velocity, :one) || error("local_mapping: no value for the material $(s)")
+            mapping[s] = kind === :rho ? rho : kind === :mu ? mu : kind === :velocity ? velocity : 1.0
         end
     end
     return mapping

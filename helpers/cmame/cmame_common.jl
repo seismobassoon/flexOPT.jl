@@ -118,13 +118,9 @@ function cm_mapping(numeric, equation, scenario, centre, dx, dt; omega=nothing)
         kappa, _ = material_value_gradient(scenario, :kappa, point[1:d], d)
         for variable_index in axes(numeric.lhs_varm, 1)
             symbol = numeric.lhs_varm[variable_index, local_index]
-            text = string(symbol)
-            mapping[symbol] = occursin("ρ", text) ? rho :
-                occursin("μ", text) ? mu :
-                occursin("λ", text) ? lambda :
-                (startswith(text, "v") || occursin("v(", text)) ? velocity :
-                occursin("κ", text) ? kappa :
-                occursin("ω", text) ? om : 1.0
+            kind = material_kind(symbol)    # scripts/runWavePeriodicFDvsOPT.jl: v or Vp, error on an unknown name
+            mapping[symbol] = kind === :rho ? rho : kind === :mu ? mu : kind === :lambda ? lambda :
+                kind === :velocity ? velocity : kind === :kappa ? kappa : kind === :omega ? om : 1.0
         end
     end
     return mapping

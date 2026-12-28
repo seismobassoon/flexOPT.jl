@@ -22,6 +22,23 @@ include(joinpath(FLEXOPT_ROOT, "src", "GeoPoints.jl"))
 include(joinpath(FLEXOPT_ROOT, "src", "flexOPT.jl"))
 include(joinpath(@__DIR__, "famousEquationBenchmarkMatrix.jl"))
 
+# Material name -> which value it receives (28 Dec 2026). Exact names, the old and the new ones: the velocity of the
+# acoustic entries is "v" before the gallery clean-up of 20 Dec and "Vp" after it. An unknown name is an error: it used
+# to receive 1.0 without a message (2DacousticTime gave 9.18 instead of 0.541 for FD3 at n = 16 once v became Vp).
+# "c" (the constant of 2DpoissonHetero) receives 1.0, as before.
+function material_kind(symbol)
+    text = string(symbol)
+    base = rstrip(c -> c in "₀₁₂₃₄₅₆₇₈₉_", first(split(text, '(')))    # recipe nodes carry subscripts: Vp₁, ρ₂₃
+    base == "ρ" && return :rho
+    base == "μ" && return :mu
+    base == "λ" && return :lambda
+    base in ("v", "Vp") && return :velocity
+    base == "κ" && return :kappa
+    base == "ω" && return :omega
+    base == "c" && return :one
+    error("material_kind: no value for the material \"$text\" (known: ρ, μ, λ, v or Vp, κ, ω, c)")
+end
+
 using .commonBatchs
 using .flexOPT
 using .FamousEquationBenchmarkMatrix
@@ -175,23 +192,10 @@ function material_mapping(numeric, equation, scenario, x)
         kappa, _ = material_value_gradient(scenario, :kappa, spatial_x, d)
         for variable_index in axes(numeric.lhs_varm, 1)
             symbol = numeric.lhs_varm[variable_index, local_index]
-            text = string(symbol)
-            if occursin("ρ", text)
-                mapping[symbol] = rho
-            elseif occursin("μ", text)
-                mapping[symbol] = mu
-            elseif occursin("λ", text)
-                mapping[symbol] = lambda
-            elseif startswith(text, "v") || occursin("v(", text)
-                mapping[symbol] = velocity
-            elseif occursin("κ", text)
-                mapping[symbol] = kappa
-            elseif occursin("ω", text)
-                mapping[symbol] = 0.8 * sqrt(BASE.mu / BASE.rho) *
-                    norm(FIELD_WAVE[1:d])
-            else
-                mapping[symbol] = 1.0
-            end
+            kind = material_kind(symbol)
+            mapping[symbol] = kind === :rho ? rho : kind === :mu ? mu : kind === :lambda ? lambda :
+                kind === :velocity ? velocity : kind === :kappa ? kappa :
+                kind === :omega ? 0.8 * sqrt(BASE.mu / BASE.rho) * norm(FIELD_WAVE[1:d]) : 1.0
         end
     end
     return mapping
@@ -412,15 +416,10 @@ function residual_error(numeric, equation, scenario, n, dx, dt; branch=:P)
             kappa, _ = material_value_gradient(scenario, :kappa, point[1:d], d)
             for variable_index in axes(numeric.lhs_varm, 1)
                 symbol = numeric.lhs_varm[variable_index, local_index]
-                text = string(symbol)
-                mapping[symbol] = occursin("ρ", text) ? rho :
-                    occursin("μ", text) ? mu :
-                    occursin("λ", text) ? lambda :
-                    (startswith(text, "v") || occursin("v(", text)) ? velocity :
-                    occursin("κ", text) ? kappa :
-                    occursin("ω", text) ?
-                        0.8 * sqrt(BASE.mu / BASE.rho) * norm(FIELD_WAVE[1:d]) :
-                    1.0
+                kind = material_kind(symbol)
+                mapping[symbol] = kind === :rho ? rho : kind === :mu ? mu : kind === :lambda ? lambda :
+                    kind === :velocity ? velocity : kind === :kappa ? kappa :
+                    kind === :omega ? 0.8 * sqrt(BASE.mu / BASE.rho) * norm(FIELD_WAVE[1:d]) : 1.0
             end
         end
         lhs_value = zeros(Float64, numeric.nfields)

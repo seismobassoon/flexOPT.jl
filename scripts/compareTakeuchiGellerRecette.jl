@@ -110,7 +110,7 @@ function material_value(symbol, values)
     occursin("ρ", name) && return values.rho
     (occursin("λ", name) || occursin("lambda", name)) && return values.lambda
     occursin("μ", name) && return values.mu
-    occursin("v", name) && return values.velocity
+    (occursin("v", name) || startswith(name, "Vp")) && return values.velocity    # "Vp" since 20 Dec 2026
     error("No material substitution was supplied for flexOPT symbol $name")
 end
 

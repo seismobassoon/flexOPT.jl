@@ -75,7 +75,7 @@ tg00 = (mass=Dict((x, z, t) => s3[x] * s3[z] * d2[t] // 144 for x in -1:1, z in 
 cases = [
     ("GT95", "1DsismoFreqHomo", 1, ["ρ" => 1, "μ" => 0, "ω" => 1], ["ρ" => 0, "μ" => 1, "ω" => 0], gt95, false),
     ("GT98", "1DsismoTimeHomo", 2, ["ρ" => 1, "μ" => 0], ["ρ" => 0, "μ" => 1], gt98, false),
-    ("TG2000", "2DacousticHomoTime", 3, ["v" => 0], ["v" => 1], tg00, true),
+    ("TG2000", "2DacousticHomoTime", 3, ["Vp" => 0, "v" => 0], ["Vp" => 1, "v" => 1], tg00, true),    # Vp since 20 Dec 2026
 ]
 sos = parse.(Int, split(get(ENV, "GT_SO", "0,2"), ","))
 
