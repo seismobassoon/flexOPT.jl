@@ -1,7 +1,5 @@
-# dev/pegs_dec2026/selfGravityEntry.jl -- PROTOTYPE of a famousEquations entry (evaluated INSIDE module
-# flexOPT by run.jl with Base.include(flexOPT, this file); src/ is not modified). Written exactly as it
-# would appear in src/motorsOPT/famousEquations.jl, to be moved there once validated and approved.
-
+# dev/pegs_dec2026/selfGravityEntry.jl -- the prototype of the famousEquations entry 2DsismoFreqSelfGravity.
+# Moved to src/motorsOPT/famousEquations.jl on 2026-12-18 (Nobu's OK); kept here only as a fallback for an older src.
 function famousEquation(::Val{:eq_2DsismoFreqSelfGravity})
     # 2D (P-SV, plane strain) elastic waves WITH SELF-GRAVITATION, frequency domain, e^{iωt}
     # (added 2026-12-18, dev/pegs_dec2026, prompt elasto-gravity signals):
