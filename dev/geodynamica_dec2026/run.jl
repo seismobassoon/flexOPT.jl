@@ -44,10 +44,10 @@ include(joinpath(@__DIR__, "..", "common", "devBootstrap.jl"))
 GEO_STAGES = joinpath(@__DIR__, "stages")
 geodynamica(args...) = devRun(joinpath(@__DIR__, "run.jl"), args...)
 
-GEO_STEP_FILES = Dict("check" => "check.jl", "ert" => "ert.jl", "ertinv" => "ert_inv.jl", "radar" => "radar.jl", "radarimg" => "radar_img.jl", "flute" => "flute.jl", "flutenotes" => "flute_notes.jl", "flutetime" => "flute_time.jl",
+GEO_STEP_FILES = Dict("check" => "check.jl", "ert" => "ert.jl", "ertinv" => "ert_inv.jl", "radar" => "radar.jl", "radarimg" => "radar_img.jl", "flute" => "flute.jl", "flutenotes" => "flute_notes.jl", "flutetime" => "flute_time.jl", "fluterender" => "flute_render.jl", "flutetune" => "flute_tune.jl",
     "insar" => "insar.jl", "insardem" => "insar_dem.jl", "aniso" => "aniso.jl", "geopoints" => "geopoints.jl", "gallery" => "gallery.jl")
 DEV = parseDevArgs(@isdefined(DEV_ARGS) ? DEV_ARGS : ARGS;
-    steps=["check", "ert", "ertinv", "radar", "radarimg", "insar", "insardem", "aniso", "flute", "flutenotes", "flutetime", "geopoints", "gallery"], defaultStep="check")
+    steps=["check", "ert", "ertinv", "radar", "radarimg", "insar", "insardem", "aniso", "flute", "flutenotes", "flutetime", "fluterender", "flutetune", "geopoints", "gallery"], defaultStep="check")
 DEV_OUTPUT_DIR[] = joinpath(@__DIR__, "outputs")
 println("geodynamica dev run: ", DEV)
 

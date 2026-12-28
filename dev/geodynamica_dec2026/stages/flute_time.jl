@@ -24,6 +24,11 @@
 # overblown octave of C4 (one extra sound file). Bug found on the way: `2f1` is the Float32 literal 20.0 in
 # Julia, not 2 × f1 (L_eff was 17 m and nothing oscillated).
 @isdefined(notesResult) || include(joinpath(@__DIR__, "flute_notes.jl"))
+# v3 (19 Dec): by default the notes are played on the TUNED resonator of flute_tune.jl (chimneys calibrated to
+# equal temperament, A4 = 440 Hz); GEO_FLUTE_TUNED=0 plays the untuned flute_notes resonator as in v2.
+FLUTE_TUNED = get(ENV, "GEO_FLUTE_TUNED", "1") == "1"
+FLUTE_TUNED && !@isdefined(tunedResult) && include(joinpath(@__DIR__, "flute_tune.jl"))
+fluteModes(nm) = FLUTE_TUNED ? tunedResult[nm] : notesResult[nm]
 @isdefined(sonification) || include(joinpath(@__DIR__, "..", "..", "..", "src", "sonification.jl")); using .sonification
 JET = (h=1e-3, W=7e-3, Sw=10e-3 * 12e-3, y0=0.1, ftau=0.72, ftauOver=0.375, sgn=-1.0, ρ=1.2, c=343.0, fs=8 * 44100, T=1.2, attack=0.06, release=0.08)
 
@@ -55,24 +60,24 @@ function playNote(modes, J; ftau=J.ftau)
     (; y, dt44=k * dt, Uj, Pm=ρ * Uj^2 / 2, τ)
 end
 
-timeParams = Dict{String,Any}("stage" => "flutetime", "codeVersion" => CODE_VERSION["flutetime"], "jet" => JET, "notes" => NOTES)
+timeParams = Dict{String,Any}("stage" => "flutetime", "codeVersion" => CODE_VERSION["flutetime"], "jet" => JET, "notes" => NOTES, "tuned" => FLUTE_TUNED, "tune" => (FLUTE_TUNED ? TUNE : nothing))
 devRedo!("flutetime", timeParams, GEO_CACHE_DIR, "flutetime")
 timeResult = myProduceOrLoad(timeParams, GEO_CACHE_DIR, "flutetime") do cfg
     out = Dict{String,Any}()
     for nm in NOTES.names
-        r = playNote(notesResult[nm]["modes"], JET)
+        r = playNote(fluteModes(nm)["modes"], JET)
         y = r.y; ss = y[end÷2:end-round(Int, 0.15 / r.dt44)]
         # sounding frequency: zero crossings of the steady part
         zc = [i for i in 2:length(ss) if ss[i-1] < 0 <= ss[i]]
         fpl = length(zc) > 2 ? (length(zc) - 1) / ((zc[end] - zc[1]) * r.dt44) : NaN
         @printf("  %-3s: P_m %4.0f Pa (U_j %4.1f m/s), sounding %7.2f Hz (resonance f1 %7.2f Hz), rms %.2e\n",
-            nm, r.Pm, r.Uj, fpl, notesResult[nm]["fpk"], sqrt(sum(abs2, ss) / max(length(ss), 1)))
+            nm, r.Pm, r.Uj, fpl, fluteModes(nm)["fpk"], sqrt(sum(abs2, ss) / max(length(ss), 1)))
         out[nm] = Dict("y" => y, "dt" => r.dt44, "Pm" => r.Pm, "fplay" => fpl)
     end
-    let r = playNote(notesResult["C4"]["modes"], JET; ftau=JET.ftauOver)
+    let r = playNote(fluteModes("C4")["modes"], JET; ftau=JET.ftauOver)
         ss = r.y[end÷2:end-round(Int, 0.15 / r.dt44)]; zc = [i for i in 2:length(ss) if ss[i-1] < 0 <= ss[i]]
         fpl = (length(zc) - 1) / ((zc[end] - zc[1]) * r.dt44)
-        @printf("  C4 fingering, blown harder (P_m %4.0f Pa): sounding %7.2f Hz (2nd resonance %7.2f Hz)\n", r.Pm, fpl, notesResult["C4"]["modes"][2][1])
+        @printf("  C4 fingering, blown harder (P_m %4.0f Pa): sounding %7.2f Hz (2nd resonance %7.2f Hz)\n", r.Pm, fpl, fluteModes("C4")["modes"][2][1])
         out["C4over"] = Dict("y" => r.y, "dt" => r.dt44, "Pm" => r.Pm, "fplay" => fpl)
     end
     out
@@ -90,14 +95,22 @@ let wdir = joinpath(DEV_OUTPUT_DIR[], "sounds"); mkpath(wdir)
 end
 
 let N = NOTES, fig = Figure(size=(1300, 950), fontsize=13)
-    ax1 = Axis(fig[1, 1], xticks=(1:length(N.names), N.names), ylabel="cents from 2^(n/12) × f(C4) of the model",
-        title="(a) tuning of the first resonance per fingering")
-    for (ch, col, lab) in ((false, :gray55, "slot holes, no chimney"), (true, :black, "slot holes + equivalent chimney"))
+    ax1 = Axis(fig[1, 1], xticks=(1:length(N.names), N.names), ylabel="cents from equal temperament (A4 = 440 Hz)",
+        title="(a) first resonance per fingering")
+    etf(q) = 440.0 * 2.0^((N.n[q] - 9) / 12)
+    for (ch, col, lab) in ((false, :gray70, "slot holes, no chimney"), (true, :gray40, "slot holes + equivalent chimney"))
         R = fluteNotes(merge(N, (chimney=ch,)))
-        cm = [R[nm]["centsModel"] for nm in N.names]
+        cm = [1200log2(R[nm]["fpk"] / etf(q)) for (q, nm) in enumerate(N.names)]
         scatterlines!(ax1, 1:length(cm), cm, color=col, label=@sprintf("%s (C4 %.0f Hz)", lab, R["C4"]["fpk"]))
     end
-    hlines!(ax1, [0.0], color=:black, linestyle=:dot); axislegend(ax1, position=:lt, framevisible=false, labelsize=11)
+    if @isdefined(tunedResult)
+        cm = [1200log2(tunedResult[nm]["fpk"] / etf(q)) for (q, nm) in enumerate(N.names)]
+        scatterlines!(ax1, 1:length(cm), cm, color=:crimson, label=@sprintf("tuned: embouchure chimney + hole positions (C4 %.1f Hz)", tunedResult["C4"]["fpk"]))
+        fp = [1200log2(timeResult[nm]["fplay"] / etf(q)) for (q, nm) in enumerate(N.names)]
+        FLUTE_TUNED && scatter!(ax1, 1:length(fp), fp, color=:crimson, marker=:xcross, markersize=12, label="tuned, played (jet model)")
+    end
+    hspan!(ax1, -10, 10, color=(:crimson, 0.08)); hlines!(ax1, [0.0], color=:black, linestyle=:dot)
+    axislegend(ax1, position=:lt, framevisible=false, labelsize=11)
     ax2 = Axis(fig[1, 2], xlabel="time (ms)", yticks=(1:length(N.names), N.names),
         title="(b) played notes (jet-drive model), 20 ms of steady sound")
     for (q, nm) in enumerate(N.names)

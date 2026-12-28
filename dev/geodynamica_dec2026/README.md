@@ -366,6 +366,18 @@ Figure: `outputs/geopoints_media`.
   Bugs met: `2f1` is the Float32 literal 20.0 in Julia (L_eff = 17 m, nothing oscillated); the source term
   needs d/dt tanh before the resonator's own d/dt. A full space–time OPT run (2DacousticTime exists) is
   ~3e6 steps per second of sound at dx = 0.2 mm: not done.
+* Flute tuning (19 Dec, stages/flute_tune.jl, step `flutetune`; Nobu: "C sounds like C#"). Measured f0 of the
+  v2 .wav: C4 281.7 Hz (+128 c at A440) … C5 590.3 Hz (+209 c). Fix as a flute maker would, bore, hole
+  diameter and 9.9 mm hole chimneys kept: (1) embouchure gets a narrow chimney above the wall (2.2 mm wide;
+  a full-width one needed 54.9 mm and a 6× taller grid) of height H_e calibrated so that all-closed = C4;
+  (2) hole positions moved one by one from the foot (secant on x, 1–2 resonance runs per hole) to the next ET
+  semitone. Tuning the hole CHIMNEYS instead failed: the low holes need H < 0. Pass 2 places the resonances
+  at ET − (jet offset, +5.9 … +6.7 c measured in pass 1). Result: H_e = 9.21 mm; holes 6–15 mm higher than
+  Boehm (x = 568→… C5 276.0 mm vs 283.5); resonances −6 … −8 c; played (zero crossings) 261.60, 293.48,
+  329.46, 348.90, 391.67, 439.48, 493.60, 523.01 Hz (within ±2 c; DFT pitch of the .wav −2 … +4 c);
+  f2/f1 = 2.00, f3/f1 = 2.98–3.00, Q 32. flute_time v3 plays the tuned resonator by default
+  (GEO_FLUTE_TUNED=0: v2); untuned .wav kept in outputs/sounds/untuned_v2/, and in Dropbox audio/old/.
+  Bug met again: `0.90f1guess` parses as the Float32 literal 0.90f1 (= 9.0) times `guess`.
 
 ## Open questions
 * Figures 3 and 4 are CMAME figures: redraw for Geodynamica.
@@ -373,3 +385,15 @@ Figure: `outputs/geopoints_media`.
 * Japan Trench frequency domain with water (u + pressure) and cut-cell bathymetry: new
   sub-project `dev/japanTrench_*` (Nobuaki: "on travaillera dans dev/japantrench…").
 * Neutrino item: one clean figure combining Paul's model, a seismic section and νμ survival.
+
+## 20 Dec 2026 — ménage of src/motorsOPT/famousEquations.jl (Nobu: "Oui ménage", Greek names)
+* Entry NAMES unchanged (no alias needed). Material fields renamed (matched by position, so recipes are identical):
+  acoustic v → Vp; 2DacousticVarDensityTime a, b → κ⁻¹, ρ⁻¹; 2DacousticFreq m, b, s → ω²κ⁻¹, ρ⁻¹, f;
+  2D/3DsismoFreqIsoHetero and 2DsismoFreqSelfGravity m → ρω²; 2DradarTMFreq m → εω²; 2p5DresistivityERT s → k²σ;
+  2DpoissonHomo source → f. A "# PDE:" line per entry, entries ordered by physics under section banners, dead
+  commented code removed. Backup /tmp/famousEquations.jl.bak_20261220_menage.
+* Check (scratchpad menage/snap.jl, cmp.jl): the 69 entries (src + the 2.5-D dev entries) load; PDEs identical after
+  positional renaming (2DacousticHomoTime only prints its terms in another order); OPT3 recipes 2DsismoFreqIsoHetero and
+  2p5DsphericalElasticFreqSingleForce_m1: 28/28 arrays, max |Δ| = 0.
+* Paper Appendix A listings updated to the new names (backup /tmp/geodynamica-sub-tem.tex.bak_20261220_menage).
+* Not done yet: the 2.5-D spherical/Cartesian entries into src (waiting for Nobu's own written OK).
