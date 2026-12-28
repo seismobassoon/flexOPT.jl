@@ -243,6 +243,10 @@ function shRecipe(config; equation="1DsphericalSH_TI_Freq", form=nothing)
     # optional extra recipe parameters (e.g. the clipped boundary recipes of
     # Step 3a': nuCentre, trialFunctionRefPoints, testIntegrationBounds, ...)
     hasproperty(config, :extra) && merge!(p, Dict{String,Any}(config.extra))
+    # opt-in (23 Dec 2026): FLEXOPT_RECIPEFORM=symbolic forces the historical
+    # symbolic recipe; with the affine default (src, 17 Dec) a mixed affine /
+    # symbolic weak form fails at makeOPTrecette.jl:296 (Num + AffineCoefficientRecipe).
+    haskey(ENV, "FLEXOPT_RECIPEFORM") && (p["recipeForm"] = Symbol(ENV["FLEXOPT_RECIPEFORM"]))
     return myProduceOrLoad(makeOPTsemiSymbolic, p, "semiSymbolic")
 end
 

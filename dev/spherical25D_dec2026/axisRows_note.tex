@@ -1,0 +1,85 @@
+% dev/spherical25D_dec2026/axisRows_note.tex
+% DRAFT for N. Fuji to read and rewrite -- the theory is his. Written 21 Dec 2026 with lib/axisRows.jl, BEFORE any run.
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.5cm]{geometry}
+\newcommand{\dd}{\,\mathrm{d}}
+\title{The rows next to the axis of the 2.5-D spherical operator\\[2pt]\large draft to be read and rewritten by N.~Fuji}
+\author{prototype notes, 21 December 2026 (nothing here has been tested yet)}
+\date{}
+\begin{document}
+\maketitle
+
+\section{What is wrong now}
+The meridian plane is extended to $s<0$, the nodes are at $s=\pm\tfrac12,\pm\tfrac32,\dots$ (in cells) and the row of the
+node $i$ is integrated with the weight $s$ of both signs. For a residual $R(s)$ with the parity $p$ of its own equation,
+the part $s<0$ brings back to $s>0$:
+\begin{equation}
+\int_{-\infty}^{\infty} s\,W_i(s)\,R(s)\dd s=\int_0^{\infty} s\,\bigl[W_i(s)-p\,W_i(-s)\bigr]R(s)\dd s .
+\end{equation}
+The admissible test function has the parity of the field, $W_i(s)+p\,W_i(-s)$. For $U_z$ of $m=0$ ($p=1$) the present
+one vanishes on the axis although the field does not; for the odd fields it is $W_i(s)+W_i(-s)$, which does not vanish
+although the field does. The row is still zero for a smooth solution, so the operator is consistent, but its transpose is
+not, and the response to a source is read by the transpose.
+
+A second error is in the same place: the recipe expands $\lambda/s$, $\mu/s,\dots$ over five nodes, and for the rows
+$s=\tfrac12,\tfrac32$ this stencil contains the pole. Both effects are scale free: they do not decrease with
+$\Delta x$. The numerical observation (adjoint field right from the third column on, $U_z$ 9\,\% too large on the first)
+agrees with either; which one dominates has not been measured.
+
+\section{Proposed rows}
+Let $U_\pm=\tfrac12(U_s\mp U_\varphi)$, with $U_\varphi\propto-\sin m\varphi$. A regular field of order $m$ reads:
+\begin{equation}
+U_+=s^{|m-1|}a(s^2,z),\qquad U_-=s^{m+1}b(s^2,z),\qquad U_z,\chi=s^{m}c(s^2,z).
+\end{equation}
+\begin{enumerate}
+\item The integrals run over $\{s\ge0\}\cap\Omega$: the axis is a straight cut and carries no flux, its measure being zero.
+\item The row of $s=-\tfrac12$ is kept, since its hat overlaps $0<s<\tfrac12$. The reduction $E^{\mathsf T}(\cdot)E$ adds it
+to the row of $s=\tfrac12$ with the parity of the field, exactly as it does for ghost rows.
+\item In the rows $s=\pm\tfrac12$ (three columns) and $\tfrac32$ (four columns) the trial field is the polynomial of the
+expansion above through the nodes, five nodes in $z$. All strains, $(U_s+mU_\varphi)/s$ included, are then polynomials.
+\item The smooth moduli are interpolated alone; $s$ and $1/s$ stay in the integrand.
+\end{enumerate}
+The stiffness is $\int s\,\varepsilon(W)\cdot C\cdot\varepsilon(U)\dd s\dd z$. The factor $s$ cancels the $1/s$ of
+$\varepsilon(W)$, so that every integral is finite, also at $m=1$. The CMB and ICB terms use the same expansions on
+$\Gamma_h\cap\{s\ge0\}$.
+
+\section{Points for N.~Fuji}
+\begin{itemize}
+\item These rows use a tensor interpolation, not the Taylor inversion of the recipe. Is this acceptable next to the axis,
+or should the recipe be rebuilt on the regular basis?
+\item Two rows sharing a cell use different expansions there (as everywhere in the recipe). In the interior the null space
+of the transpose is saved by translation invariance; next to the axis it is not guaranteed. The option \texttt{cell}
+shares one expansion per cell in $s$. The join with the recipe rows at $s=\tfrac52$ is not treated.
+\item Symmetry, sign of the eigenvalues and the stable time step are not known: to be measured before any long march.
+\end{itemize}
+
+\section{Second variant: the axis as a mirror (idea of N.~Fuji)}
+Near the axis the unknowns are the smooth even fields $a,b,c,d$ themselves, and so are the test functions:
+\begin{equation}
+U_s=s^{p}a+s^{q}b,\quad U_\varphi=-s^{p}a+s^{q}b,\quad U_z=s^{m}c,\quad \chi=s^{m}d,\qquad p=|m-1|,\ q=m+1 .
+\end{equation}
+Every strain is a polynomial in $s$ times $a,b,c$ and their first derivatives. For $m=0$, for instance:
+\begin{equation}
+\varepsilon_{ss}=\partial_s\bigl[s(a+b)\bigr],\qquad \varepsilon_{\varphi\varphi}=a+b,\qquad \varepsilon_{zz}=\partial_z c .
+\end{equation}
+The fields being even, the plane is extended to $s<0$ by a mirror and the axis is an interior line. The weak form is
+$\sum_n\int |s|\,s^{n}\,K^{(n)}_{\alpha\beta}\,\alpha(w)\,\beta(u)\dd s\dd z$, where $\alpha,\beta$ run over the fields and their
+derivatives and $K^{(n)}$ contains the smooth moduli only. The rows are then ordinary OPT rows with the Taylor inversion of
+the recipe. All powers of $s$, and the kink of $|s|$ on the axis, are in the moments, hence exact: for $m=2$ they reach
+$|s|\,s^{6}$, which a five-node interpolation of the material could not represent. The rows $s=\tfrac12,\tfrac32$ are written
+in $(a,b,c)$ and brought back to $(U_s,U_\varphi,U_z)$ by the nodal change of unknowns on both sides.
+
+The source lies at the centre of a mirrored stencil and has no $s$-derivative left:
+\begin{equation}
+2\pi\,M:\nabla w=M_{zz}\,\partial_z c+(M_{xx}+M_{yy})(a+b),\quad 2M_{xz}(\partial_z a+c),\quad 2(M_{xx}-M_{yy})\,a,
+\end{equation}
+at $s=0$ for $m=0,1,2$ (the factor 2 of $m\ge1$ comes from the normalisation by $\int\cos^2m\varphi\dd\varphi=\pi$).
+To be decided by the tests: whether $b$ (very small near the axis) is well conditioned, and the join with the ordinary rows
+at $s=\tfrac52$, whose test functions are not multiplied by powers of $s$.
+
+\section{Source of the first variant}
+With $w$ the test field, the right-hand side is $M:\nabla w(0,z_s)$ (Nissen-Meyer, Fournier \& Dahlen 2007, eqs 5--7).
+Two versions are written: on the test functions themselves (\texttt{hat}), and on the regular polynomial through the
+nearest columns $s=\tfrac12,\tfrac32,\tfrac52$ (\texttt{near}), instead of $s=\tfrac52$ to $\tfrac{13}{2}$ now.
+\end{document}
