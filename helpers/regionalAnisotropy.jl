@@ -150,10 +150,10 @@ end
 Materials of one region, given on the WHOLE grid (values outside the region are its smooth continuation, see
 `extendLinearly`): `C` array of 6×6 stiffness, `D[l]` arrays of relaxation tensors, `ρ` array.
 """
-struct Region
-    C::Array{M6,3}
-    D::Vector{Array{M6,3}}
-    ρ::Array{Float64,3}
+struct Region{TC<:AbstractArray{M6,3},TD<:AbstractArray{M6,3},TR<:AbstractArray{<:Real,3}}
+    C::TC
+    D::Vector{TD}
+    ρ::TR
 end
 
 "6×6 stiffness of each of the five constants for a fixed axis: c = Σ_m T[m] × (A, C, F, L, N)[m]."
@@ -203,7 +203,7 @@ function extendLinearly(a::Array{T,3}, inside; reach=6, radius=3.5) where {T}
     return out
 end
 
-function interpolate(a::Array{T,3}, x) where {T}
+function interpolate(a::AbstractArray{T,3}, x) where {T}
     i = ntuple(d -> clamp(floor(Int, x[d]), 1, size(a, d) - 1), 3); f = ntuple(d -> x[d] - i[d], 3)
     sum(prod(ntuple(d -> o[d] == 1 ? f[d] : 1 - f[d], 3)) * a[CartesianIndex(i .+ o)] for o in Iterators.product(0:1, 0:1, 0:1))
 end
@@ -219,25 +219,37 @@ Base.@kwdef struct Options
 end
 
 const _exponents = Dict(q => [Tuple(I) .- 1 for I in CartesianIndices((q + 1, q + 1, q + 1)) if sum(Tuple(I)) - 3 <= q] for q in 1:4)
-_mono(x, ex) = [prod(x .^ e) for e in ex]
+_pow(x, n) = n == 0 ? 1.0 : n == 1 ? x : x^n
+_mono(x, ex) = [_pow(x[1], e[1]) * _pow(x[2], e[2]) * _pow(x[3], e[3]) for e in ex]
+"Derivative along the axes `js` of the monomials at x."
 function _d(x, ex, js...)
     map(ex) do e
-        c = 1.0; e = collect(e)
-        for j in js; c *= e[j]; e[j] -= 1; c == 0 && return 0.0; end
-        c * prod(x .^ Tuple(e))
+        c = 1.0
+        for j in js; c *= e[j]; c == 0 && return 0.0; e = Base.setindex(e, e[j] - 1, j); end
+        c * _pow(x[1], e[1]) * _pow(x[2], e[2]) * _pow(x[3], e[3])
     end
 end
 _blocks(g) = kron(Matrix(1.0I, 3, 3), g)
 "σ·n of the polynomial coefficients, at x (relative to the foot point)."
-_traction(c, n, x, ex) = [sum(c[V6[i, j], V6[k, l]] * n[j] for j in 1:3) for i in 1:3, l in 1:3, k in 1:3] |>
-    t -> reshape(t, 3, 9) * _blocks(reduce(vcat, [_d(x, ex, l)' for l in 1:3]))
+function _traction(c, n, x, ex)
+    nb = length(ex); T = zeros(3, 3nb)
+    for l in 1:3
+        g = _d(x, ex, l)
+        for k in 1:3, i in 1:3
+            a = c[V6[i, 1], V6[k, l]] * n[1] + c[V6[i, 2], V6[k, l]] * n[2] + c[V6[i, 3], V6[k, l]] * n[3]
+            @inbounds for b in 1:nb; T[i, (k-1)*nb+b] += a * g[b]; end
+        end
+    end
+    return T
+end
 "∇·σ of the coefficients at the foot point; `slope[j]` = ∂c/∂x_j."
 function _divergence(c, slope, ex)
     nb = length(ex); T = zeros(3, 3nb); x0 = (0.0, 0.0, 0.0)
     for j in 1:3, l in 1:3
         second = _d(x0, ex, j, l); first_ = _d(x0, ex, l)
         for i in 1:3, k in 1:3
-            T[i, (k-1)*nb+1:k*nb] .+= c[V6[i, j], V6[k, l]] .* second .+ slope[j][V6[i, j], V6[k, l]] .* first_
+            a, b = c[V6[i, j], V6[k, l]], slope[j][V6[i, j], V6[k, l]]
+            for q in 1:nb; T[i, (k-1)*nb+q] += a * second[q] + b * first_[q]; end
         end
     end
     return T
@@ -361,9 +373,10 @@ massRow(M, ρ, ν, off, sh) = transpose(M) * [ρ[CartesianIndex(clamp.(Tuple(ν 
 `surfaces[1]` is the free surface or `nothing`, then the R-1 interfaces, top to bottom. `imposed`: nodes whose
 displacement will be prescribed (sides of the box): their equations are not built. `modulus`: scale of the penalty
 (largest stiffness by default); keep it fixed during an inversion. `keep`: bytes allowed to store the kernels of the
-cut nodes; beyond, they are computed again at every use.
+cut nodes; beyond, they are computed again at every use. `volume=false`: no matrix; keeps only the rows that are not the
+plain row of a node inside its region, and `digest(continued node)` instead of its large matrices, for helpers/regionalMatrixFree.jl.
 """
-function regionalSystem(k::Kernels, regions, surfaces, rates=Float64[]; opt=Options(), imposed=nothing, modulus=nothing, keep=2e9, verbose=true)
+function regionalSystem(k::Kernels, regions, surfaces, rates=Float64[]; opt=Options(), imposed=nothing, modulus=nothing, keep=2e9, volume=true, digest=identity, verbose=true)
     length(surfaces) == length(regions) || throw(ArgumentError("one surface (or nothing) above each region"))
     sh = size(regions[1].ρ); CI = CartesianIndices(sh); LI = LinearIndices(sh); NP = length(CI); nR = length(regions)
     L = length(rates); α = (1 .- rates ./ 2) ./ (1 .+ rates ./ 2); β = (rates ./ 2) ./ (1 .+ rates ./ 2)
@@ -414,8 +427,13 @@ function regionalSystem(k::Kernels, regions, surfaces, rates=Float64[]; opt=Opti
         near = CartesianIndices(ntuple(d -> max(1, G[d] - reach):min(sh[d], G[d] + reach), 3))
         return owner[G] != s && any(isFree, near)
     end
-    for s in 1:nR, G in CI
+    h = maximum(o -> maximum(abs, Tuple(o)), k.off); one_ = CartesianIndex(1, 1, 1)
+    window(G) = view(owner, max(G - h * one_, one_):min(G + h * one_, last(CI)))
+    plain(s, G) = owner[G] == s && all(==(s), window(G)) && all(o -> part(s, G + o) === full, around)
+    candidates = volume ? CI : mixedNodes(owner, h + 1)
+    for s in 1:nR, G in candidates
         (any(o -> part(s, G + o) !== nothing, around) && useful(s, G)) || continue
+        volume || !plain(s, G) || continue
         i = findfirst(i -> any(o -> haskey(crossed[i], G + o), around), 2:nR)
         push!(rows, (s, G, i === nothing ? -1 : i + 1))
     end
@@ -430,9 +448,10 @@ function regionalSystem(k::Kernels, regions, surfaces, rates=Float64[]; opt=Opti
     jobs = [(s, J) for s in 1:nR for J in CI if wanted[s][J] && owner[J] != s]
     ghosts = Vector{Any}(undef, length(jobs))
     t1 = @elapsed Threads.@threads :dynamic for a in eachindex(jobs)
-        s, J = jobs[a]; ghosts[a] = continuedNode(s, J, regions, surfaces, φ, owner, β, opt)
+        s, J = jobs[a]; ghosts[a] = digest(continuedNode(s, J, regions, surfaces, φ, owner, β, opt))
     end
     modulus === nothing && (modulus = maximum(maximum(maximum(abs, c) for c in view(r.C, owner .== s)) for (s, r) in enumerate(regions)))
+    volume || return System(k, opt, regions, surfaces, rates, α, β, owner, ownNodes, modulus, rows, part, crossed, Dict(), ghosts, [], spzeros(0, 0), spzeros(0, 0))
     X = continuationMatrix(ghosts, owner, ownNodes, rank, wanted, nR)
     draft = System(k, opt, regions, surfaces, rates, α, β, owner, ownNodes, modulus, rows, part, crossed, Dict(), ghosts, [], spzeros(0, 0), X)
     nCut = count(((s, G, _),) -> isCutNode(draft, s, G), rows); onΓ = length(unique(G for (_, G, i) in rows if i > 0))
@@ -444,6 +463,19 @@ function regionalSystem(k::Kernels, regions, surfaces, rates=Float64[]; opt=Opti
     verbose && @printf("  regional system: %s nodes, %d regions, %d cut rows, %d on the interfaces, %d continued nodes (continuation %.0f s, rows %.0f s, kernels %.1f GB%s)\n",
         join(sh, "×"), nR, nCut, onΓ, length(ghosts), t1, t2, bytes / 1e9, isempty(draft.store) ? " not kept" : "")
     return System(k, opt, regions, surfaces, rates, α, β, owner, ownNodes, modulus, rows, part, crossed, draft.store, ghosts, blocks, force, X)
+end
+
+"Nodes with another owner within `h` nodes."
+function mixedNodes(owner, h)
+    lo, hi = copy(owner), copy(owner)
+    for d in 1:3, _ in 1:h
+        a, b = copy(lo), copy(hi); n = size(owner, d)
+        for (i, j) in ((1:n-1, 2:n), (2:n, 1:n-1))
+            x, y = selectdim(lo, d, i), selectdim(a, d, j); x .= min.(x, y)
+            x, y = selectdim(hi, d, i), selectdim(b, d, j); x .= max.(x, y)
+        end
+    end
+    return findall(lo .!= hi)
 end
 
 "Which surface a continued node belongs to, and its continuation."

@@ -2,10 +2,14 @@
 # Exact solution of any such plane-layered medium, constant or variable along the normal: u = exp(-i kt·x) U(s), s the
 # distance along the normal, with (U, traction) integrated from the surface or the interface (RK4).
 const ω = 2π * (1 - 0.05im)                      # slightly complex: a box with imposed sides resonates at real ω
-const upper = (axis=(0.3, 0.5, 0.81), p=(A=9.0, C=6.0, F=1.8, L=1.6, N=2.6), ρ=1.0,
+const upper0 = (axis=(0.3, 0.5, 0.81), p=(A=9.0, C=6.0, F=1.8, L=1.6, N=2.6), ρ=1.0,
     d=[(A=0.5, C=0.45, F=0.10, L=0.16, N=0.2), (A=0.45, C=0.4, F=0.12, L=0.13, N=0.24)])
-const lower = (axis=(0.75, -0.4, 0.53), p=(A=15.0, C=17.5, F=5.5, L=4.6, N=3.7), ρ=1.25,
+const lower0 = (axis=(0.75, -0.4, 0.53), p=(A=15.0, C=17.5, F=5.5, L=4.6, N=3.7), ρ=1.25,
     d=[(A=0.3, C=0.4, F=0.05, L=0.12, N=0.1), (A=0.35, C=0.3, F=0.08, L=0.1, N=0.12)])
+# PROPORTIONAL (set before the include): D^l = y_l D, the case of helpers/regionalMatrixFree.jl
+const weights = (0.8, 1.3)
+proportional(r) = (; r..., d=[map(v -> y * v, r.d[1]) for y in weights])
+const upper, lower = @isdefined(PROPORTIONAL) ? (proportional(upper0), proportional(lower0)) : (upper0, lower0)
 const Vs = sqrt(1.6); const Vp = sqrt(17.5 / 1.25)
 const rates2 = relaxationRates(2, 0.3, 3.0)
 const normal = SVector{3}(normalize([0.31, 0.17, 0.93])); const tangent = normalize(cross(normal, SVector(0.2, 1.0, 0.1)))
@@ -55,7 +59,7 @@ function exactField(x, kt, y0, s0; visco, variable, same=false)
 end
 
 "Cut system of the case; `same` puts the upper medium on both sides (no contrast, only the error of the volume)."
-function build(k, G; visco=false, variable=false, surface=false, same=false, margin=9, opt=RegionalAnisotropy.Options(), size_=1.0)
+function build(k, G; visco=false, variable=false, surface=false, same=false, margin=9, opt=RegionalAnisotropy.Options(radius=parse(Float64, get(ENV, "RADIUS", "3.5"))), size_=1.0)
     h = Vs / G; dt = 0.3h / Vp; n = 2margin + ceil(Int, size_ * G) + 1; sh = (n, n, n); s = (dt / h)^2
     x0 = SVector{3}(ntuple(i -> (n + 1) / 2 + 0.137i, 3)) .- (surface ? 0.5 * depthOfSurface / h : 0.0) .* normal
     x = [h .* (SVector{3}(Tuple(I)) - x0) for I in CartesianIndices(sh)]; dist = [dot(normal, p) for p in x]
@@ -69,7 +73,7 @@ function build(k, G; visco=false, variable=false, surface=false, same=false, mar
     CI = CartesianIndices(sh); own = sys.ownNodes; Nown = length(own)
     isFixed = [any(i -> CI[p][i] <= margin || CI[p][i] > n - margin, 1:3) for p in own]
     fixed = [q + (f - 1) * Nown for f in 1:3 for q in 1:Nown if isFixed[q]]
-    return (; same, imposed, sys, h, dt, x, own, fixed, free=setdiff(1:3Nown, fixed), s, visco, variable, surface)
+    return (; same, imposed, sys, h, dt, x, own, fixed, free=setdiff(1:3Nown, fixed), s, visco, variable, surface, dist)
 end
 "Exact values on the own unknowns for the starting vector `v` (traction 0 at the free surface)."
 function exactOwn(b, slowness, v)

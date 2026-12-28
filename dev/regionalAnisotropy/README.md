@@ -33,12 +33,56 @@ directional(g, [materialChange(shape, axis1; L=s .* δL, …), …])            
 
 The arrays of a region cover the whole grid: outside the region they are its smooth continuation (`extendLinearly`, not covered by the checks: the test media are known everywhere).
 
+## Matrix-free form (28 Dec 2026, evening): `helpers/regionalMatrixFree.jl`
+
+Asked by N. Fuji for Caroline, starting from the prototype `dev/matrixFree3D/hetero` (worktree recursing-cray): parity basis,
+generated row, start by extrapolation, material taken to degree 2 in the row. New: five constants and a fixed axis per region,
+anisotropic Nitsche interfaces and the cut free surface of this folder, OPT5, an iterative solver. The prototype is not modified.
+
+* Inside a region nothing is stored but the constants of the node (6 numbers elastic, 11 viscoelastic). The rows near a surface
+  and the continuation across it are stored as 3×3 blocks. `Xᵀ K X` is applied piece by piece.
+* March: implicit; BiCGStab with the lumped mass as only preconditioner, from 2uⁿ − uⁿ⁻¹. Tolerance 1e-6 of the inertia.
+* Viscoelastic: D^l = y_l D, D variable in space, y_l the same everywhere (`relaxationWeights` gives such weights).
+* KernelAbstractions: run on the CPU only until now, in Float64 and Float32. **Never run on Metal or CUDA.**
+
+```julia
+include("helpers/regionalMatrixFree.jl"); using .RegionalMatrixFree           # after env.jl
+regions = [TIConstants(axis1; A, C, F, L, N, ρ, D=(A=…, C=…, F=…, L=…, N=…)), TIConstants(axis2; …)]      # arrays or numbers
+op = matrixFreeOperator(k, regions, surfaces, rates .* Δt, y; shape, imposed, T=Float32, degree=2)
+m  = matrixFreeMarch(op, steps; source=(node, direction, values=[f(n + l - 2) …]), sponge, each=(n, U) -> …)
+```
+`backend` chooses the device; `degree=-1` takes every nodal value of the material (exact row, 2.6 times more coefficients in OPT3).
+The source must be a few nodes away from the surfaces. `layered.jl` is a complete example (three regions, free surface).
+
+Checks (`check_matrixfree.jl`, `check_long.jl`, `cost_matrixfree.jl`; cloud, 4 cores):
+
+| | result |
+|---|---|
+| product against the assembled operator, OPT3: elastic; viscoelastic + variable + free surface | 1e-15 (K₊ + M), 2e-14 (Ks) |
+| the same, OPT5: elastic; viscoelastic + free surface | 2e-14, 1e-12; 3e-15, 8e-14 |
+| degree 2 and Float32, variable ±20 % over one wavelength (6 points) | 4e-5 (K₊ + M), 1.5e-4 (Ks) |
+| march against the steady state, 118 steps, elastic, tolerance 1e-12 / 1e-6 | 4e-11 / 1.6e-4, 9 / 2 iterations per step |
+| the same, viscoelastic (D/C about 10 %), variable, free surface | 4.7e-5 / 9.4e-5, 10 / 3 iterations |
+| free march from noise, 3 surfaces, Float32, 3000 steps | viscoelastic 90 → 20; elastic 90 → 100 (slow growth, as before) |
+| OPT5, viscoelastic + free surface, march, tolerance 1e-12 / 1e-6 | 1.6e-5 / 1.4e-4, 11 / 3 iterations |
+| continuation radius 2.5 instead of 3.5, steady state, OPT3, 8 points | 2.4/2.1/3.4 % (was 2.4/1.9/3.3); with free surface 7.1/3.9/7.2 % (8.6/4.5/6.8) |
+
+The 4.7e-5 is the memory of the continuation, kept to second order in D; it should be smaller with the attenuation of the mantle.
+
+Cost, OPT3, Float32, viscoelastic, 48×48×110 nodes, 3 surfaces: building 18 ms per column of nodes and per surface; stored blocks 48 kB
+per column and surface; 53 B per node for the medium, about 150 B per node for the fields. March 0.3 M nodes·steps/s on 4 cores (5 iterations; short wavelet).
+
+Estimate for the 14 km box of the prototype at 30 s (259×101×276 = 7.2 M nodes; free surface, 410 and 660 cut): 3.8 GB of blocks,
+1.5 GB for the nodes, building about 25 min on 4 cores like these. Not run. The liquid core below the CMB is not in this library.
+
 ## Limits
 
 * Surfaces must stay a few cells apart: no triple junction, no region that pinches out. No fluid layer (ocean) in this library yet.
 * Time march: implicit only. The derivatives are written for one frequency (elastic and viscoelastic); no time-domain adjoint yet.
-* Matrices are assembled: tests on boxes of 23³ to 35³ nodes. A production grid needs the matrix-free operator of
-  `src/numSolvers/matrixFree` and an iterative solver; not done.
+* `regionalSystem` assembles matrices: boxes of 23³ to 35³ nodes. For larger grids, the matrix-free form above; its largest run is 48×48×110.
+* Thin crust: at 14 km the Moho and the free surface are in the same cell, which this method does not accept. The prototype averages the
+  cut cell there; not joined to this library.
+* No absorbing layer in the matrix-free march, only a sponge (not tested). The prototype has absorbing layers, to be joined.
 * Tested on planes, tilted in both directions; curved surfaces are accepted (`foot`) but not tested.
 
 ## Checks (cloud, Julia 1.12)
