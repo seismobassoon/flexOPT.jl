@@ -145,7 +145,12 @@ end
 # ╔═╡ b71d0ddf-6120-481e-bfb2-0ecfa4af06ec
 md"""
 ## 2 · Simulation directe
-Source ★ et ligne de récepteurs ▲. Les bords gauche, droit et bas absorbent (couche éponge, dont l'amortissement est figé à partir du modèle homogène pour ne pas dépendre du modèle). Le bord du haut est réfléchissant (u = 0 ; pour la statique, c'est un bord fixe et non une surface libre : à comparer avec le labo en ligne).
+Source ★ et ligne de récepteurs ▲. **Conditions aux limites, bord par bord** : u = 0 (bord fixe), surface libre (σ·n = 0, soit ∂u/∂n = 0, par un nœud fantôme miroir), ou absorbant (couche éponge de 15 mailles, dont l'amortissement est figé à partir du modèle homogène pour ne pas dépendre du modèle). La surface libre n'est proposée ici que pour les EDP à un champ (SH, GPR, diffusion, advdiff, helmholtz) : en élastique et en statique, σ·n = 0 mélange λ et μ, et flexOPT le fait avec ses nœuds fantômes (`src/cutCells/ghostBoundaries.jl`).
+
+haut $(@bind bcTop Select([:fixed => "u = 0", :free => "surface libre", :absorbing => "absorbant"]; default=:fixed))
+ bas $(@bind bcBottom Select([:fixed => "u = 0", :free => "surface libre", :absorbing => "absorbant"]; default=:absorbing))
+ gauche $(@bind bcLeft Select([:fixed => "u = 0", :free => "surface libre", :absorbing => "absorbant"]; default=:absorbing))
+ droite $(@bind bcRight Select([:fixed => "u = 0", :free => "surface libre", :absorbing => "absorbant"]; default=:absorbing))
 
 source x $(@bind si Slider(5:5:135; default=20, show_value=true)) z $(@bind sj Slider(3:2:60; default=10, show_value=true))
  pas de temps $(@bind ntSel Slider(200:50:800; default=400, show_value=true))
@@ -156,15 +161,16 @@ source x $(@bind si Slider(5:5:135; default=20, show_value=true)) z $(@bind sj S
 # ╔═╡ 0f5417b4-db80-4ce5-ba3f-f76463aac6fd
 begin
 	LAB_READY
-	g = LabGrid(nx, nz, 15)
+	g = LabGrid(nx, nz, 15, (top=bcTop, bottom=bcBottom, left=bcLeft, right=bcRight))
 	mTrue = uniformModel(g, pde)
 	withDisc && addDisc!(mTrue, g, LAB_DEFAULTS[pde].anom...)
 	mRef = uniformModel(g, pde)
 	entries, ndof = buildEntries(RD, g)
 	src = (clamp(si, 3, nx - 2), clamp(sj, 3, nz - 2))
-	recs = [(i, 3) for i in g.pad+2:4:nx-g.pad-2]                       # a line of receivers near the top
+	recDepth = bcTop == :absorbing ? g.pad + 2 : 3                        # below the sponge if the top absorbs
+	recs = [(i, recDepth) for i in g.pad+2:4:nx-g.pad-2]                  # a line of receivers near the top
 	isTime = isTimeRecipe(RD)
-	Markdown.parse("Grille $(nx) × $(nz), $(ndof) inconnues, $(length(entries)) coefficients ; $(isTime ? "domaine temporel" : pde == "static" ? "statique" : "fréquence ω = $(ωSel)").")
+	Markdown.parse("Grille $(nx) × $(nz), $(ndof) inconnues, $(length(entries)) coefficients ; $(isTime ? "domaine temporel" : pde == "static" ? "statique" : "fréquence ω = $(ωSel)") ; bords : haut $(g.bc.top), bas $(g.bc.bottom), gauche $(g.bc.left), droite $(g.bc.right).")
 end
 
 # ╔═╡ e18d1132-e3df-442d-ba6f-e95b51b8f700
@@ -220,13 +226,13 @@ end
 
 # ╔═╡ 76c9ebe6-53c4-46f3-ba20-8031b171f2d2
 md"""
-**À faire.** (1) Sans anomalie, puis avec : identifier arrivée directe, réfléchie, diffractée. (2) Changer la forme dans le modèle hétérogène : qu'est-ce qui change ? (3) Diffusion : pas de front d'onde, une longueur √(Kt). (4) Comparer avec le labo en ligne (mêmes équations, autre discrétisation) : où est la différence ?
+**À faire.** (0) Changer le bord du haut : u = 0, surface libre, absorbant. Que devient l'onde réfléchie, et son signe ? (1) Sans anomalie, puis avec : identifier arrivée directe, réfléchie, diffractée. (2) Changer la forme dans le modèle hétérogène : qu'est-ce qui change ? (3) Diffusion : pas de front d'onde, une longueur √(Kt). (4) Comparer avec le labo en ligne (mêmes équations, autre discrétisation) : où est la différence ?
 """
 
 # ╔═╡ 3552c9ac-9a10-4c50-8e43-1358409ac945
 md"""
 ## 3 · Réciprocité : G(A, B) contre G(B, A), pour les trois formes
-A = la source ★, B = le premier récepteur ▲ (déplacez la source dans le disque pour voir la forme figée échouer).
+A = la source ★, B = le premier récepteur ▲ (déplacez la source dans le disque pour voir la forme figée échouer). Avec une surface libre, la réciprocité tient tant que A et B ne sont pas sur le bord libre lui-même (la ligne du bord couple deux fois vers l'intérieur).
 
 $(@bind runRec CheckBox(default=false)) Lancer
 """
@@ -345,7 +351,7 @@ else let
 	nmD = "lab2D_SH_div_OPT3"
 	Dd = recipeToDict(famousOperator(nmD), _famousParams(FAMOUS_OPERATOR_CATALOGUE[nmD]...); name=nmD)
 	entD, _ = buildEntries(Dd, g)
-	shots = [(round(Int, f * nx), 4) for f in (0.25, 0.5, 0.75)]
+	shots = [(round(Int, f * nx), recs[1][2] + 1) for f in (0.25, 0.5, 0.75)]
 	rD = [receiverDof(RD, g, r...) for r in recs]
 	dmp = referenceDamping(RD, g, entries, ndof, mRef)
 	SD = TimeSim(Dd, g, entD, ndof, mTrue, referenceDamping(Dd, g, entD, ndof, mRef); nt=ntSel)
@@ -382,6 +388,88 @@ else let
 	plot(p1, p2, p3; layout=(1, 3), size=(1000, 280))
 end end
 
+# ╔═╡ a2825fdc-4bc9-4f20-8783-788ec522359e
+md"""
+## 6 · Mars, pour de vrai : bon courage !
+Les données d'un **Mars caché** (un modèle qu'on ne peut pas révéler dans le labo en ligne), au format brut, comme on les reçoit :
+* `waveforms/*.csv` : 8 enregistrements de la station InSight (composantes Z et H, 0,02–4 Hz, Δt = 0,1 s) — **aucun pointé** : c'est à vous ;
+* `events.csv` : position, distance et profondeur de chaque événement ; **l'heure origine n'est pas donnée** ;
+* `neutrinos.csv` : 10⁷ neutrinos atmosphériques vus par un détecteur parfait **fictif** au même endroit (νμ et νe, par direction et énergie), avec les comptes attendus sans oscillation ;
+* `geodesy.csv` : masse et moment d'inertie.
+
+Réels : la position d'InSight et les distances de S1222a, S1094b et S1000a. Fictifs ou simplifiés : le modèle, les sismogrammes synthétiques, le flux de neutrinos et le détecteur (voir la fiche « 7 · Mars » du labo en ligne, avec ses sources).
+
+À vous d'écrire le problème direct (temps de trajet dans une planète sphérique en couches ; oscillations des neutrinos avec le module Neurthino de flexOPT, voir `application/Neutrino_Earth/README.md` ; masse et moment d'inertie), puis l'inversion. Le labo en ligne (tâche 7) a la même physique : servez-vous-en pour vérifier votre code. **Bon courage !**
+"""
+
+# ╔═╡ cd0201d3-8666-4e81-b633-6b805933bb03
+begin
+	ENV_READY
+	using ZipFile, DelimitedFiles, Downloads
+	MARS_DATA_URL = "https://www.dropbox.com/scl/fi/p168xgj6ul3vepfkv4fzm/mars_pluto_data.zip?rlkey=f5rgu3y6zux8zh6zm2c3sxsma&dl=1"      # sinon, posez mars_pluto_data.zip à côté du notebook
+	marsDir = joinpath(@__DIR__, "mars_pluto_data")
+	if !isdir(marsDir)
+		marsZip = joinpath(@__DIR__, "mars_pluto_data.zip")
+		if !isfile(marsZip)
+			isempty(MARS_DATA_URL) && error("posez mars_pluto_data.zip à côté du notebook, ou mettez son lien dans MARS_DATA_URL")
+			Downloads.download(MARS_DATA_URL, marsZip)
+		end
+		rz = ZipFile.Reader(marsZip)
+		for f in rz.files
+			endswith(f.name, "/") && continue
+			out = joinpath(@__DIR__, f.name); mkpath(dirname(out)); write(out, read(f))
+		end
+		close(rz)
+	end
+	marsRead(f) = readdlm(joinpath(marsDir, f), ','; comments=true, comment_char='#')
+	marsEvents = marsRead("events.csv"); marsNu = marsRead("neutrinos.csv"); marsGeo = marsRead("geodesy.csv")
+	Markdown.parse("Événements : " * join(["**$(marsEvents[k, 1])** ($(marsEvents[k, 2]), Δ = $(marsEvents[k, 5])°, $(marsEvents[k, 6]) km)" for k in axes(marsEvents, 1)], ", ") *
+		"\n\nMasse $(marsGeo[1, 2]) ± $(marsGeo[1, 3]) kg ; C/MR² = $(marsGeo[2, 2]) ± $(marsGeo[2, 3]) ; $(Int(sum(marsNu[:, 6]))) neutrinos.")
+end
+
+# ╔═╡ 1795bea4-fcab-4f12-a32d-c969260b19ce
+md"""
+événement $(@bind marsEv Select(["cf", "s1222a", "s1094b", "s1000a", "q1", "i2", "q3", "i4"]; default="s1222a"))
+ début (s) $(@bind marsT0 Slider(0:20:2400; default=0, show_value=true))
+ durée (s) $(@bind marsW Slider(50:50:3000; default=1200, show_value=true))
+"""
+
+# ╔═╡ 06375abf-1bdf-4648-bd87-6fb9aa6be631
+let
+	w = marsRead(joinpath("waveforms", "$(marsEv).csv"))
+	t = Float64.(w[:, 1]); sel = findall(x -> marsT0 <= x <= marsT0 + marsW, t)
+	if isempty(sel)
+		md"*(fenêtre vide : diminuez le début)*"
+	else
+		k = findfirst(==(marsEv), string.(marsEvents[:, 1]))
+		ttl = "$(marsEv) — $(marsEvents[k, 2]), Δ = $(marsEvents[k, 5])°, profondeur $(marsEvents[k, 6]) km"
+		pz = plot(t[sel], Float64.(w[sel, 2]); c=:black, lw=0.6, ylabel="Z", title=ttl, legend=false)
+		ph = plot(t[sel], Float64.(w[sel, 3]); c=:navy, lw=0.6, ylabel="H", xlabel="temps depuis le début de l'enregistrement (s)", legend=false)
+		plot(pz, ph; layout=(2, 1), size=(900, 420))
+	end
+end
+
+# ╔═╡ 0e19d3fd-0ea0-49ad-b239-46f21553aac4
+let
+	cz = sort(unique(Float64.(marsNu[:, 2]))); E = sort(unique(Float64.(marsNu[:, 4])))
+	row(fl, c, e) = findfirst(k -> marsNu[k, 1] == fl && marsNu[k, 2] == c && marsNu[k, 4] == e, axes(marsNu, 1))
+	ratio(fl) = [marsNu[row(fl, c, e), 6] / marsNu[row(fl, c, e), 7] for e in E, c in cz]
+	hm(fl, ttl) = heatmap(cz .+ (cz[2] - cz[1]) / 2, 1:length(E), ratio(fl); c=:balance, clims=(0, 2), yticks=(1:length(E), string.(E)),
+		xlabel="cos z (−1 : à travers le centre)", ylabel="E min (GeV)", title=ttl)
+	plot(hm("numu", "νμ : comptes / sans oscillation"), hm("nue", "νe : comptes / sans oscillation"); layout=(1, 2), size=(900, 320))
+end
+
+# ╔═╡ 504ba281-52ff-4ca0-8d56-48ed16dcf609
+md"""
+**À faire, dans l'ordre que vous voulez.**
+1. Pointer P, S et les autres phases que vous voyez (PP, SS, ScS…) ; pourquoi S − P, et pas P seul ?
+2. Écrire T(Δ) pour une planète en couches (rais dans une sphère : p = r sin i / v) et ajuster un modèle 1D.
+3. Calculer les comptes de neutrinos pour votre modèle (densité d'électrons ρ·Z/A le long de chaque corde) et les comparer aux données : que voient-ils vraiment ?
+4. Imposer la masse et le moment d'inertie. Quels paramètres restent mal contraints ? Donnez des barres d'erreur.
+
+Rendez votre modèle (profondeurs, V<sub>P</sub>, V<sub>S</sub>, ρ, Z/A) avec ses incertitudes : on le comparera au modèle caché.
+"""
+
 # ╔═╡ ff82d3fe-03d3-45f5-b2b4-3e866c397928
 md"""
 ## Compte rendu (5 pages au plus)
@@ -389,6 +477,7 @@ md"""
 2. Le tableau de réciprocité et son explication, avec la démonstration pour la forme figée.
 3. Un noyau de Fréchet, le rapport adjoint/Born, et la dérivation de δG (approximation de Born, réciprocité).
 4. Pour les plus motivés : la petite inversion, et l'effet d'inverser avec la forme figée des données produites par la forme div (erreur de théorie).
+5. Pour les très motivés : le Mars caché de la partie 6, avec votre modèle et ses incertitudes.
 
 *Le code est à vous : `InverseLabCore.jl` est court ; changez la source, le misfit, ajoutez une régularisation.*
 """
@@ -422,4 +511,10 @@ md"""
 # ╟─3a0ea8a8-0a2e-4a53-bbdf-1361354132da
 # ╟─b21b0352-4412-4a22-8177-436aecbb16b3
 # ╠═347d57ce-9200-4362-acdd-a82cbce0e3d7
+# ╟─a2825fdc-4bc9-4f20-8783-788ec522359e
+# ╠═cd0201d3-8666-4e81-b633-6b805933bb03
+# ╟─1795bea4-fcab-4f12-a32d-c969260b19ce
+# ╠═06375abf-1bdf-4648-bd87-6fb9aa6be631
+# ╠═0e19d3fd-0ea0-49ad-b239-46f21553aac4
+# ╟─504ba281-52ff-4ca0-8d56-48ed16dcf609
 # ╟─ff82d3fe-03d3-45f5-b2b4-3e866c397928
