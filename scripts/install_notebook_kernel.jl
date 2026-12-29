@@ -8,8 +8,10 @@ const JULIA_MINOR = "$(VERSION.major).$(VERSION.minor)"
 const SPECNAME = "flexopt-$(THREADS)-threads-$(JULIA_MINOR)"
 const DISPLAYNAME = "flexOPT $(THREADS) threads $(JULIA_MINOR)"
 
-VERSION >= v"1.12" && VERSION < v"1.13" ||
-    error("flexOPT currently requires Julia 1.12.x; running $(VERSION)")
+VERSION >= v"1.12" && VERSION < v"1.14-" ||
+    error("flexOPT requires Julia 1.13 (1.12 still works for now); running $(VERSION)")
+include(joinpath(@__DIR__, "julia_version_notice.jl"))
+juliaVersionNotice()
 
 Pkg.activate(FLEXOPT_ROOT)
 Pkg.instantiate()

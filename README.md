@@ -89,10 +89,10 @@ The code version used for the submitted manuscript is the release tagged `before
 
 ## Reproducible setup
 
-Install Julia 1.12 with [juliaup](https://github.com/JuliaLang/juliaup), clone this repository, and run this command from the clone:
+Install Julia 1.13 with [juliaup](https://github.com/JuliaLang/juliaup) (`juliaup add 1.13`), clone this repository, and run this command from the clone:
 
 ```bash
-julia scripts/install_notebook_kernel.jl
+julia +1.13 scripts/install_notebook_kernel.jl
 ```
 
 The installer:
@@ -100,10 +100,10 @@ The installer:
 - activates the cloned repository rather than a user-global Julia environment;
 - instantiates the versions recorded in `Manifest.toml`;
 - precompiles with one task to avoid IJulia precompile-task failures;
-- installs a Jupyter kernel named **flexOPT 8 threads 1.12**;
+- installs a Jupyter kernel named **flexOPT 8 threads 1.13**;
 - embeds the absolute path of that user’s clone in their local kernelspec.
 
-After installation, reload VS Code, open a notebook, and choose **Select Kernel → Jupyter Kernel → flexOPT 8 threads 1.12**.
+After installation, reload VS Code, open a notebook, and choose **Select Kernel → Jupyter Kernel → flexOPT 8 threads 1.13**.
 
 To choose another thread count, set `FLEXOPT_THREADS` while installing. For example:
 
@@ -112,6 +112,17 @@ FLEXOPT_THREADS=4 julia scripts/install_notebook_kernel.jl
 ```
 
 The committed notebooks expect the default 8-thread kernel. A different thread count can still be selected manually.
+
+### If you still use Julia 1.12
+
+flexOPT is moving to Julia 1.13. Julia 1.12 still works for now, with its own `Manifest-v1.12.toml`, but it will no longer be supported. After `git pull`:
+
+```bash
+julia scripts/update_julia.jl --dry-run    # shows the steps, does nothing
+julia scripts/update_julia.jl              # does them, after asking you (--yes for a batch job on a cluster)
+```
+
+The script installs Julia 1.13 beside your present version, installs the recorded package versions, and runs the control benchmarks. It never removes Julia 1.12, modifies no file of the repository, and leaves your default `julia` as it is unless you add `--set-default`. Add `--kernel` for the Jupyter kernel.
 
 ## Check your installation (control benchmarks)
 
