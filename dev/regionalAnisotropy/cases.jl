@@ -13,7 +13,7 @@ const upper, lower = @isdefined(PROPORTIONAL) ? (proportional(upper0), proportio
 const Vs = sqrt(1.6); const Vp = sqrt(17.5 / 1.25)
 const rates2 = relaxationRates(2, 0.3, 3.0)
 const normal = SVector{3}(normalize([0.31, 0.17, 0.93])); const tangent = normalize(cross(normal, SVector(0.2, 1.0, 0.1)))
-const depthOfSurface = 0.6Vs                     # above the interface, in units of length
+const depthOfSurface = parse(Float64, get(ENV, "DEPTH", "0.6")) * Vs                     # above the interface, in units of length
 
 "Materials at distance s from the interface; `variable`: ±20 % over about one wavelength, another phase for each constant."
 profile(region, s, variable) = variable ? map(((v, a),) -> v * (1 + 0.2 * sin(4.5s / Vs + a)), zip(values(region.p), (0.0, 0.7, 1.4, 2.1, 2.8))) : values(region.p)

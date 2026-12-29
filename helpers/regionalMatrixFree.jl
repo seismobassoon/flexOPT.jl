@@ -7,6 +7,9 @@
 #   S = Xᵀ K X.   K: inside a region, a generated kernel, nothing stored but the 6 (elastic) or 11 constants of the node;
 #                 near a surface, rows stored as 3×3 blocks.   X: identity on the own nodes, 3×3 blocks for the continued ones.
 #
+# Fluid regions (water, liquid core): φ is component 1; written with L = 1/ρ, F = -1/ρ and an inertia 1/κ the generated row serves
+# them too; components 2 and 3 do not exist there and are kept at 0. The fluid-solid coupling sits in the stored rows.
+#
 # One list of slots holds a field: the nodes of the padded grid, then the continued nodes (region, node). Per time step, with
 # K₋ = K₊ and an inertia (1, -2, 1) (true to round-off for these kernels), from x0 = 2uⁿ - uⁿ⁻¹:
 #   (M + K₊) δ = f - Ks uⁿ,  uⁿ⁺¹ = x0 + δ,  Ks = K₋ + K₀ + K₊        solved by BiCGStab.
@@ -21,7 +24,7 @@ import ..RegionalAnisotropy as RA
 const KA = KernelAbstractions
 const V6 = RA.V6
 
-export TIConstants, matrixFreeOperator, applyS!, matrixFreeMarch, toDevice, toOwn, bytesOf
+export TIConstants, fluidConstants, matrixFreeOperator, applyS!, matrixFreeMarch, toDevice, toOwn, bytesOf
 
 # ------------------------------------------------------------------ medium
 
@@ -41,15 +44,17 @@ Base.@propagate_inbounds Base.getindex(a::TITensor, i::Int, j::Int, k::Int) = (I
 Region with a fixed axis. Every constant is a number or an array over the grid (any AbstractArray). `D` = (A=, C=, F=, L=, N=):
 relaxation constants, D^l = y_l D.
 """
-struct TIConstants; axis::NTuple{3,Float64}; p::Any; ρ::Any; d::Any; end
-TIConstants(axis; A, C, F, L, N, ρ, D=nothing) = TIConstants(Tuple(Float64.(axis)), (A, C, F, L, N), ρ, D === nothing ? nothing : (D.A, D.C, D.F, D.L, D.N))
+struct TIConstants; axis::NTuple{3,Float64}; p::Any; ρ::Any; d::Any; fluid::Bool; end
+TIConstants(axis; A, C, F, L, N, ρ, D=nothing) = TIConstants(Tuple(Float64.(axis)), (A, C, F, L, N), ρ, D === nothing ? nothing : (D.A, D.C, D.F, D.L, D.N), false)
+"Fluid of bulk modulus κ (× (Δt/h)², as the moduli) and density ρ, numbers or arrays: see `fluidRegion`."
+fluidConstants(; κ, ρ) = (b = 1 ./ ρ; TIConstants((0.0, 0.0, 1.0), (b, b, -b, b, b), 1 ./ κ, ntuple(_ -> 0.0, 5), true))
 struct Uniform <: AbstractArray{Float64,3}; shape::NTuple{3,Int}; v::Float64; end
 Base.size(a::Uniform) = a.shape
 Base.getindex(a::Uniform, ::Int, ::Int, ::Int) = a.v
 "The region as helpers/regionalAnisotropy.jl wants it, without storing the tensors."
 function lazyRegion(shape, r::TIConstants, y)
     T = tiMatrix(r.axis); d = r.d === nothing ? r.p : r.d
-    Region(TITensor(shape, T, r.p, 1.0), [TITensor(shape, T, d, yl) for yl in y], r.ρ isa Number ? Uniform(shape, r.ρ) : r.ρ)
+    Region(TITensor(shape, T, r.p, 1.0), [TITensor(shape, T, d, yl) for yl in y], r.ρ isa Number ? Uniform(shape, r.ρ) : r.ρ, r.fluid)
 end
 
 # ------------------------------------------------------------------ generated row of a node inside its region
@@ -203,7 +208,7 @@ struct MFOperator{B,T,VT,VI,VC,FA,FS,FD}
     row::VI; ptr::VI; col::VI; KA::VT; KS::VT; KD::Union{Nothing,VT}            # stored rows
     grow::VI; gptr::VI; gcol::VI; E::VT; F::Union{Nothing,VT}                    # continued nodes
     tnode::VI; tptr::VI; tghost::VI; tpos::VI                                    # the same blocks by grid node
-    α::Vector{Float64}; β::Vector{Float64}; y::Vector{Float64}; prec::VT; force::Vector{Matrix{Float64}}
+    α::Vector{Float64}; β::Vector{Float64}; y::Vector{Float64}; prec::VT; wet::VI; force::Vector{Matrix{Float64}}
 end
 "All the vectors of the list, one after the other (`reduce(vcat, ...; init)` copies them again and again)."
 function joined(out::Vector, list); sizehint!(out, sum(length, list; init=0)); for v in list; append!(out, v); end; return out; end
@@ -221,7 +226,7 @@ The continuation reads the nodes within 2.5 (3.5 in `regionalSystem`): same accu
 """
 function matrixFreeOperator(k, regions, surfaces, rates=Float64[], y=ones(length(rates)); shape, imposed=nothing, backend=KA.CPU(), T=Float64, degree=-1,
         opt=RA.Options(radius=2.5), modulus=nothing, band=(ω=nothing,), verbose=true)
-    L = length(rates); visco = L > 0; n = Tuple(shape); np = round(Int, cbrt(length(k.off))); h = (np - 1) ÷ 2; N = n .+ 2h
+    k.dim == 3 || throw(ArgumentError("3-D only")); L = length(rates); visco = L > 0; n = Tuple(shape); np = round(Int, cbrt(length(k.off))); h = (np - 1) ÷ 2; N = n .+ 2h
     t0 = time(); c3 = visco ? secondOrder(rates, y, band.ω) : nothing
     lazy = [lazyRegion(n, r, y[1:L]) for r in regions]
     sys = regionalSystem(k, lazy, surfaces, rates; opt, imposed, modulus, volume=false, verbose,
@@ -257,8 +262,8 @@ function matrixFreeOperator(k, regions, surfaces, rates=Float64[], y=ones(length
     starts = [i for i in eachindex(order) if i == 1 || gcol[order[i]] != gcol[order[i-1]]]
     tnode = gcol[order[starts]]; tptr = Int32[starts; length(order) + 1]; tghost = whose[order]; tpos = Int32.(order)
     # stored rows
-    st = RA.eachRow(sys, [Any[] for _ in 1:Threads.nthreads()]) do st, s, G, i, vol, bnd
-        push!(st, storedRow(sys, s, G, i, vol, bnd, slotOf, visco, by, y, T))
+    st = RA.eachRow(sys, [Any[] for _ in 1:Threads.nthreads()]) do st, s, G, vol, bnds
+        push!(st, storedRow(sys, s, G, vol, bnds, slotOf, visco, by, y, T))
     end
     rows = reduce(vcat, st); sort!(rows; by=first)
     row = Int32[r[1] for r in rows]; ptr = Int32.(cumsum([1; [length(r[2]) for r in rows]])); col = joined(Int32[], [r[2] for r in rows])
@@ -268,10 +273,11 @@ function matrixFreeOperator(k, regions, surfaces, rates=Float64[], y=ones(length
     # inverse of the lumped inertia
     w = vec(sum(at3(k.full.M, 3); dims=2)); prec = zeros(T, N)
     Threads.@threads for I in CI; isFree(I) || continue
-        prec[I+pad] = 1 / sum(w[q] * m[6, I+pad+o] for (q, o) in enumerate(k.off) if m[6, I+pad+o] > 0); end
+        prec[I+pad] = 1 / (sum(w) * m[6, I+pad]); end
+    wet = Int32[LP[I+pad] for I in CI if owner[I] != 0 && regions[owner[I]].fluid]
     dev(v) = v === nothing ? nothing : (a = KA.allocate(backend, eltype(v), length(v)); copyto!(a, vec(v)); a)
-    x = map(dev, (tab, m, md, code, free, row, ptr, col, Ka, Ks, Kd, grow, gptr, gcol, E, F, tnode, tptr, tghost, tpos, prec))
-    op = MFOperator(backend, T, sys, n, h, N, nG, fA, fS, fD, x[1:20]..., α, β, collect(Float64, y[1:L]), x[21], [reshape(k.full.f, ns, 3)])
+    x = map(dev, (tab, m, md, code, free, row, ptr, col, Ka, Ks, Kd, grow, gptr, gcol, E, F, tnode, tptr, tghost, tpos, prec, wet))
+    op = MFOperator(backend, T, sys, n, h, N, nG, fA, fS, fD, x[1:20]..., α, β, collect(Float64, y[1:L]), x[21], x[22], [reshape(k.full.f, ns, 3)])
     b = bytesOf(op); verbose && @printf("  matrix-free: %d inner nodes, %d stored rows, %d continued nodes; %d coefficients in the row; medium %.2f, rows %.2f, continuation %.2f GB (surfaces %.0f s, rest %.0f s)\n",
         count(c -> 0 < c < BAND, code), length(rows), nG, nnzS, b.medium / 1e9, b.rows / 1e9, b.continuation / 1e9, t1 - t0, time() - t1)
     return op
@@ -303,22 +309,20 @@ function secondOrder(r, y, ω)
 end
 
 "One stored row: (slot, slots of the columns, blocks of K₊ + M, of Ks, of the summed kernel with D)."
-function storedRow(sys, s, G, i, vol, bnd, slotOf, visco, by, y, ::Type{T}) where {T}
-    k = sys.kernels; off = k.off; ns = length(off); sh = size(sys.owner); o = sys.opt; CI = CartesianIndices(sh)
-    parts = Tuple{Int,Array{Float64,3},Array{Float64,3}}[]; sg = s == i ? 1.0 : -1.0
-    new() = zeros(3ns, 3, 3)
-    c, d = new(), new(); RA.contract!(c, vol.G, sys.regions[s].C, G, off, sh, 1.0)
-    visco && RA.contract!(d, vol.G, sys.regions[s].D[1], G, off, sh, 1 / y[1])
+function storedRow(sys, s, G, vol, bnds, slotOf, visco, by, y, ::Type{T}) where {T}
+    k = sys.kernels; off = k.off; ns = length(off); sh = size(sys.owner); CI = CartesianIndices(sh)
+    new() = zeros(3ns, 3, 3); C = [r.C for r in sys.regions]; D = visco ? [r.D[1] for r in sys.regions] : nothing
+    c, d = new(), new(); RA.contract!(c, vol.G, C[s], G, off, sh, 1.0); visco && RA.contract!(d, vol.G, D[s], G, off, sh, 1.0)
     m = RA.massRow(vol.M, sys.regions[s].ρ, G, off, sh); for e in 1:3; view(c, :, e, e) .+= m; end
-    push!(parts, (s, c, d))
-    if bnd !== nothing
-        for r in (i, i - 1)
-            c, d = r == s ? parts[1][2:3] : (new(), new())
-            RA.contract!(c, bnd.F, sys.regions[r].C, G, off, sh, -sg / 2); visco && RA.contract!(d, bnd.F, sys.regions[r].D[1], G, off, sh, -sg / 2 / y[1])
-            RA.jumpRow!(c, bnd.V, bnd.S, sys.regions[s].C[G], sg, r == i ? 1.0 : -1.0, o.γ * sys.modulus, o.θ)
-            r == s || push!(parts, (r, c, d))
+    parts = [(s, c, d)]
+    for (i, bnd) in bnds
+        RA.surfaceRow!(c, sys, s, G, i, bnd, C, s); visco && RA.surfaceRow!(d, sys, s, G, i, bnd, D, s; inertia=false)
+        for r in RA.across(sys, s, i)
+            e, f = new(), new(); RA.surfaceRow!(e, sys, s, G, i, bnd, C, r); visco && RA.surfaceRow!(f, sys, s, G, i, bnd, D, r; inertia=false)
+            push!(parts, (r, e, f))
         end
     end
+    visco && for p in parts; p[3] ./= y[1]; end
     col = Int32[]; a, b, z = T[], T[], T[]
     for (r, c, d) in parts, q in 1:ns
         J = G + off[q]; checkbounds(Bool, CI, J) || continue
@@ -351,8 +355,11 @@ memory!(op, x, z) = (op.nG > 0 && k_blocks!(op.backend, 64)(x, z, op.F, op.grow,
 function back!(op, y)
     length(op.tnode) > 0 && k_back!(op.backend, 64)(y, op.E, op.tnode, op.tptr, op.tghost, op.tpos; ndrange=length(op.tnode))
     op.nG > 0 && fill!(view(y, 3prod(op.N)+1:length(y)), 0)
+    length(op.wet) > 0 && k_mask!(op.backend, 256)(y, op.wet; ndrange=length(op.wet))
     return y
 end
+"Components 2 and 3 of a fluid do not exist."
+@kernel function k_mask!(y, @Const(wet)); i = @index(Global); @inbounds begin; q = Int32(3) * (wet[i] - Int32(1)); y[q+Int32(2)] = 0; y[q+Int32(3)] = 0; end; end
 "y = Xᵀ K X x. x: its continued nodes are overwritten."
 applyS!(y, op, x; which=:A) = (continue!(op, x); applyK!(y, op, x, which); back!(op, y))
 
@@ -370,19 +377,19 @@ end
 # ------------------------------------------------------------------ march
 
 @kernel function k_scale!(z, @Const(r), @Const(w)); q = @index(Global); @inbounds z[q] = q <= 3length(w) ? r[q] * w[(q-1)÷3+1] : zero(eltype(z)); end
-precondition!(z, op, r) = k_scale!(op.backend, 256)(z, r, op.prec; ndrange=length(z))
+precondition!(z, op, r) = (k_scale!(op.backend, 256)(z, r, op.prec; ndrange=length(z)); z)
 
-"BiCGStab for Xᵀ(K₊+M)X x = r, x from 0; `r` is overwritten; stops at |r| ≤ `tol` (absolute). Returns the number of iterations."
+"BiCGStab for Xᵀ(K₊+M)X x = r, x from 0; `r` is overwritten; stops at |M⁻¹ r| ≤ `tol` (absolute; M: lumped inertia, very different in a fluid and in a solid). Returns the number of iterations."
 function solve!(x, op, r, w, tol, itmax)
     r̂, p, v, s, t = w; T = op.T; copyto!(r̂, r); fill!(x, 0); fill!(p, 0); fill!(v, 0); ρ = a = ω = 1.0; it = 0
-    norm(r) <= tol && return 0
+    size_(r) = norm(precondition!(s, op, r)); size_(r) <= tol && return 0
     while it < itmax
         it += 1; ρ1 = Float64(dot(r̂, r)); b = ρ1 / ρ * a / ω; ρ = ρ1
         p .= r .+ T(b) .* (p .- T(ω) .* v)
         precondition!(s, op, p); applyS!(v, op, s); a = ρ / Float64(dot(r̂, v)); x .+= T(a) .* s; r .-= T(a) .* v
-        norm(r) <= tol && break
+        size_(r) <= tol && break
         precondition!(s, op, r); applyS!(t, op, s); ω = Float64(dot(t, r)) / Float64(dot(t, t)); x .+= T(ω) .* s; r .-= T(ω) .* t
-        norm(r) <= tol && break
+        size_(r) <= tol && break
     end
     return it
 end
@@ -400,7 +407,7 @@ function matrixFreeMarch(op, steps; start=nothing, fixedValues=nothing, source=n
     r, δ, x0 = zero_(), zero_(), zero_(); z = L > 0 ? zero_() : nothing; work = ntuple(_ -> zero_(), 5); its = Int[]
     # ahead of the waves the field is made of numbers too small for the fast arithmetic of a CPU: take them as 0
     b isa KA.CPU && Threads.@threads :static for _ in 1:Threads.nthreads(); set_zero_subnormals(true); end
-    f = source === nothing ? nothing : sourceRows(op, source); scale = 1 / Float64(maximum(op.prec)); peak = 0.0
+    f = source === nothing ? nothing : sourceRows(op, source); peak = 0.0
     for step in 1:steps
         applyK!(r, op, u, :S); r .*= -1
         if L > 0
@@ -425,8 +432,8 @@ function matrixFreeMarch(op, steps; start=nothing, fixedValues=nothing, source=n
         end
         back!(op, r)
         f === nothing || addSource!(op, r, f, step)
-        peak = max(peak, Float64(norm(u)), Float64(norm(r)) / scale)
-        push!(its, solve!(δ, op, r, work, tol * scale * peak, itmax))
+        peak = max(peak, Float64(norm(u)), Float64(norm(precondition!(work[1], op, r))))
+        push!(its, solve!(δ, op, r, work, tol * peak, itmax))
         continue!(op, δ); um .= x0 .+ δ
         sponge === nothing || (um .= u .+ sponge .* (um .- u); continue!(op, um); L > 0 && memory!(op, um, z))
         for l in 1:L; w[l] .= α[l] .* w[l] .+ β[l] .* (u .+ um); end
@@ -444,7 +451,7 @@ function sourceRows(op, s)
         G = s.node - o; checkbounds(Bool, CartesianIndices(op.n), G) || continue
         p = slot(op, G); all(iszero, k[m, :]) && continue
         0 < code[p] < BAND || error("the source must be a few nodes away from the surfaces and the imposed nodes")
-        for e in 1:3; push!(q, 3(p - 1) + e); V = hcat(V, op.T.(k[m, :] .* s.direction[e])); end
+        for e in (op.sys.regions[op.sys.owner[s.node]].fluid ? (1:1) : (1:3)); push!(q, 3(p - 1) + e); V = hcat(V, op.T.(k[m, :] .* s.direction[e])); end
     end
     dev(v) = (a = KA.allocate(op.backend, eltype(v), size(v)); copyto!(a, v); a)
     return (q=dev(q), V=dev(V), values=s.values)

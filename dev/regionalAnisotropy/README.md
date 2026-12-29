@@ -73,11 +73,62 @@ Cost, OPT3, Float32, viscoelastic, 48×48×110 nodes, 3 surfaces: building 18 ms
 per column and surface; 53 B per node for the medium, about 150 B per node for the fields. March 0.3 M nodes·steps/s on 4 cores (5 iterations; short wavelet).
 
 Estimate for the 14 km box of the prototype at 30 s (259×101×276 = 7.2 M nodes; free surface, 410 and 660 cut): 3.8 GB of blocks,
-1.5 GB for the nodes, building about 25 min on 4 cores like these. Not run. The liquid core below the CMB is not in this library.
+1.5 GB for the nodes, building about 25 min on 4 cores like these. Not run. The liquid core was added on 29 Dec (above), not in this estimate.
+
+## Fluid regions: ocean, liquid core (29 Dec 2026), in 1-D, 2-D and 3-D
+
+Asked by N. Fuji ("fluid-this solid interfaces in 1-3d"). Same library, same call: a region can be a fluid.
+
+* Unknown of the fluid: one scalar φ, with u = (1/ρ) ∇φ and p = −∂²φ/∂t² (the χ of `fluidSolidUChi2D` times ρ, so ρ may vary).
+  Equation (1/κ) ∂²φ/∂t² = ∇·((1/ρ) ∇φ), rows from the same OPT kernels.
+* On the surface: σ·n = −p n in the solid rows and u·n = (1/ρ) ∂φ/∂n in the fluid rows, as ∮ W n (·) with the OPT boundary moments
+  (the natural coupling of `nitscheFluidSolidBlocks`, no penalty), valid in time and in frequency. The exact normal is used; the solid is free to slip.
+* Continuation: solid under zero tangential traction (viscoelastic memory included), fluid by a plain fit. OPT3: degree 2, radius 3.5 (default).
+  OPT5: `Options(qWet=3, rWet=4.5)`.
+* Surface above a fluid: p = 0, symmetric Nitsche terms and penalty. Above a solid: σ·n = 0 as before.
+* 1-D and 2-D: grids (n, 1, 1) and (n, m, 1) with `kernels(points, dim)`. The displacement keeps its three components, so a tilted axis
+  couples P-SV and SH as it should. Axis and normals are given along (grid axis 1, grid axis 2, the invariant direction).
+* Two surfaces may now lie in the support of one row (thin ocean).
+
+```julia
+k = kernels(3, 2)                                                   # points, dimension
+ocean = fluidRegion(shape; κ=s .* κw, ρ=ρw, mechanisms=length(rates))
+sys = regionalSystem(k, [ocean, crust], [seaSurface, seaFloor], rates .* Δt)
+S, S_fixed, X, K = harmonicOperator(sys, λ, free)                   # free ⊂ activeUnknowns(sys): a fluid node has one unknown, not three
+fluidConstants(κ=s .* κw, ρ=ρw)                                     # the same for matrixFreeOperator (3-D)
+```
+φ is in grid units: p × (Δt/h)² = −(second difference of φ in time); φ(physical) = h φ.
+
+Errors against the exact solution (tilted plane, water: ρ 0.4, c 0.95 Vs of the crust, over the solid `lower`; core: ρ 1.8, c 1.2 Vs,
+under the solid `upper`), three waves, displacement in the solid / φ in the fluid, points per wavelength Vs:
+
+| | points | fluid above | fluid below | above, with sea surface, visco, variable | below, with free surface, visco, variable |
+|---|---|---|---|---|---|
+| 1-D OPT3 | 12 | 0.7–1.1 % / 3.2–3.6 % | 0.8 % / 0.4–0.5 % | 0.9–3.5 % / 6–8 % | 1.8 % / 0.7 % |
+| 1-D OPT5 | 9 | 0.3 % / 0.1–1.5 % | 0.4–0.5 % / 0.2–0.3 % | | |
+| 2-D OPT3 | 12 | 0.7–1.8 % / 0.8–1.8 % | 1.0–2.2 % / 0.6–2.4 % | 0.6–1.9 % / 3–8 % | 3.2–4.9 % / 1.7–2.7 % |
+| 2-D OPT5 | 9 | 0.2–0.3 % / 0.4–0.8 % | 0.3–0.5 % / 0.2–0.4 % | 0.3–0.7 % / 2.7–3.0 % | 1.4–2.9 % / 0.7–1.6 % |
+| 3-D OPT3 | 8 | 0.8–2.0 % / 2.8–4.5 % | 3.0–4.2 % / 2.2–5.3 % | 0.5–1.1 % / 7.8–8.4 % | 5.6–14 % / 2.9–14 % |
+| 3-D OPT3 | 12 | 0.2–0.6 % / 0.8–2.7 % | 0.9–1.5 % / 0.6–2.0 % | elastic, constant: 0.1–0.2 % / 1.6–3.6 % | elastic, constant: 2.3–7.8 % / 1.7–7.2 % |
+| 3-D OPT5 | 9 | 0.16–0.25 % / 0.5–0.6 % | 0.3 % / 0.2–0.3 % | not run | not run |
+
+Halving the step divides the errors by about 4 in OPT3 and 6 to 13 in OPT5 (2-D, 12 → 24 and 9 → 18 points). The relative error of φ is
+larger under a sea surface because φ is small there. Water is slightly slower than the solid: its own wavelength has 0.95 of the points quoted.
+
+* March = steady state to 1e-13 in 1-D and 2-D (`check_fluid_march.jl`), OPT3 and OPT5, elastic and viscoelastic.
+* Matrix-free = assembled to 1e-13 (`check_fluid_matrixfree.jl`, OPT3); its march against the steady state: 6e-11 elastic; at worst 2e-4 in Float64 and 4e-4 in Float32
+  viscoelastic with surface and variable medium; 4 to 6 iterations per step at tolerance 1e-6 (2 to 3 without fluid).
+* Long run, ocean + two solids + liquid core, 20×20×44, from noise: viscoelastic solids (Q about 100) |u| 73 → 56 and |p| 7.6 → 4.9 between steps 20 and 1600;
+  elastic |u| 87 → 98 between steps 500 and 1600, |p| 6.6 → 5.9. 13 to 14 iterations per step from such a noise (`check_long.jl 3 visco 1600 1e-6 fluids`).
+* **Without attenuation the march still grows slowly**, about 2e-3 Vs/h (OPT3) and 2 to 6e-3 (OPT5) in 2-D (`fluid_stability.jl`, eigenvalues).
+  The cause is now known: the cut rows are not symmetric. With symmetric matrices no mode grows at all, but the error stops
+  converging at 2 to 8 %, so this is not used. OPT5 with degree 3 and radius 3.5 grows ten times faster: do not use it.
+* A solid layer between a free surface and the core converges slowly in 3-D OPT3 (12 % then 8 % for the worst wave at 8 and 12 points).
 
 ## Limits
 
-* Surfaces must stay a few cells apart: no triple junction, no region that pinches out. No fluid layer (ocean) in this library yet.
+* No triple junction, no region that pinches out. A coast (water, rock and air at one point) is such a junction: not possible yet.
+* Fluid regions: not tested on curved surfaces, nor their derivatives with respect to the materials; the damping sides are not written.
 * Time march: implicit only. The derivatives are written for one frequency (elastic and viscoelastic); no time-domain adjoint yet.
 * `regionalSystem` assembles matrices: boxes of 23³ to 35³ nodes. For larger grids, the matrix-free form above; its largest run is 48×48×110.
 * Thin crust: at 14 km the Moho and the free surface are in the same cell, which this method does not accept. The prototype averages the
@@ -105,7 +156,7 @@ nodes of a box of one S wavelength with imposed sides. Points per slowest S wave
 Order: OPT3 2.0–3.2, OPT5 3.6–3.9 at the interface but only about 2 to 3 with the free surface: the continuation there is of
 degree 2, and the layer is only 3.6 to 5.4 cells thick in this test. Other degrees were not tried.
 
-* `check_kernels.jl`: rows from the 10 kernels = rows of the src recipe `3DelasticTimeAnisoHetero`, random materials: 8e-15
+* `check_kernels.jl` (not run again on 29 Dec; same errors to three digits in `check_interface.jl`): rows from the 10 kernels = rows of the src recipe `3DelasticTimeAnisoHetero`, random materials: 8e-15
   (run on f596d7d; on main bb2f571 the kernels are the same to 1e-15).
 * `check_march.jl`: the march follows the steady state to 1–2e-14 over 4 periods: OPT3 and OPT5, elastic with the interface,
   viscoelastic with interface and free surface (6 points per wavelength).

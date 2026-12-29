@@ -3,4 +3,4 @@ include(joinpath(@__DIR__, "..", "tiWaves_dec2026", "env.jl"))
 include(joinpath(ROOT, "helpers", "regionalAnisotropy.jl")); using .RegionalAnisotropy
 using Random, StaticArrays
 BLAS.set_num_threads(1)
-kernels(points=3) = opt3Kernels(; points, cache=joinpath(@__DIR__, "outputs", "kernels_OPT$(points)_$(VERSION).jls"))
+kernels(points=3, dim=3) = opt3Kernels(; points, dim, cache=joinpath(@__DIR__, "outputs", "kernels_$(dim)D_OPT$(points)_$(VERSION).jls"))
