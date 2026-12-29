@@ -76,6 +76,22 @@ axisBC = Symbol(get(ENV, "SPH25_AXIS", "signed")); axTrial = Symbol(get(ENV, "SP
 ptFun = Dict("regular" => momentRHS25DRegular, "near" => momentRHS25DNear, "mirror" => momentRHS25DMirror, "dirac" => momentRHS25DPoint)[ptSrc]
 tag = "visco_$(mode)_$(srcTag)_dx$(dx / 1e3)_$(srcKind == "mt" ? Dict("regular" => "Greg", "near" => "Gnear", "mirror" => "Gmir", "dirac" => "Gpt")[ptSrc] * (coreBC === :bm ? "bm" : "") * (axisBC === :fold ? "fold" * (axTrial === :cell ? "c" : "") : axisBC === :mirror ? "mirror" : "") : "G$(σg)")_B$(band)_L$(nsls)$(slsSuf)" * (mode == "time" ? "_tau$(τs)_T$(Tmax)" :
       (haskey(ENV, "SPH25_KMAX") ? "_k" * ENV["SPH25_KMAX"] : ""))
+# 30 Dec 2026 (N. Fuji, card "dx 12,5 km, isotrope"): PREM against Paul's sb11 in 2.5-D. SPH25_ISO=1 builds the TI path
+# with the Voigt-isotropic PREM (build25D tiIso, Q kept); SPH25_ANOMALY = a StagYY section name (e.g. G1m20_sb11_03140)
+# turns its right half about the source axis (data/dev/new_Paul_models/paul25D_anomaly_<name>.jld2, as paul25D.jl);
+# SPH25_ANOMALY=zero = the zero anomaly (check: same system as SPH25_ISO=1 alone).
+isoTI = get(ENV, "SPH25_ISO", "0") == "1"; anomName = get(ENV, "SPH25_ANOMALY", "")
+!isempty(anomName) && !isoTI && error("SPH25_ANOMALY needs SPH25_ISO=1")
+using Interpolations
+function anomalyOf(name)
+    isempty(name) && return nothing
+    name == "zero" && return (r, θ) -> (0.0, 0.0, 0.0)
+    d = JLD2.load(joinpath(flexopt_root, "data", "dev", "new_Paul_models", "paul25D_anomaly_$(name).jld2"))
+    it(A) = extrapolate(interpolate((d["r"], d["θ"]), A, Gridded(Linear())), 0.0)
+    a, b, c = it(d["δvp"]), it(d["δvs"]), it(d["δρ"]); rmin, rmax = first(d["r"]), last(d["r"])
+    return (r, θ) -> (rmin <= r <= rmax ? (a(r, θ), b(r, θ), c(r, θ)) : (0.0, 0.0, 0.0))
+end
+isoTI && (tag *= "_iso" * (isempty(anomName) ? "" : "_" * anomName))
 isempty(cutDepths) || (tag *= "_cut" * join(string.(cutDepths), "-") * "_g" * get(ENV, "SPH25_GAMMA", "20"))
 file = joinpath(dir, tag * ".jld2")
 # Jacobi solve of the (ghost-reduced, non-symmetric) mass system: x ← x + D⁻¹(b − M x), warm start from the last
@@ -98,7 +114,8 @@ function buildSys()
         return sys, b
     end
     sys = build25D(srcKind == "mt" ? mOrd : 0; dx = dx, pts = 5, aniso = true, anelastic = true,
-                   fit = flexOPT.GhostFit(band = band), momentOp = srcKind == "mt", core = coreBC, axis = axisBC, axisTrial = axTrial)
+                   fit = flexOPT.GhostFit(band = band), momentOp = srcKind == "mt", core = coreBC, axis = axisBC, axisTrial = axTrial,
+                   tiIso = isoTI, anomaly = anomalyOf(anomName))
     b = srcKind == "mt" ? complex.(ptFun(sys, Mcart ./ 1e18, R - srcDepth)) .* 1e18 : forceRHS25DGauss(sys, 1e15, R - 590e3; σ = σg)
     return sys, b
 end

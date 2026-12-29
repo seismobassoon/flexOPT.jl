@@ -208,7 +208,7 @@ Frequency-domain system of order m at the complex angular frequency ω (rad/s) f
 """
 function build25D(m::Integer; dx, pts = 3, ρ0 = 5000.0, v0 = 1e4, pad = 6, ng = 4, prem = premVoigt(),
                   label = "sph25D", aniso::Bool = false, trueBC::Bool = false, fit = flexOPT.GhostFit(),
-                  anelastic::Bool = false, anomaly = nothing, momentOp::Bool = false,
+                  anelastic::Bool = false, anomaly = nothing, momentOp::Bool = false, tiIso::Bool = false,
                   core::Symbol = :hat, fitCore = flexOPT.GhostFit(q = 3, sigma = 2.5, radius = 4.5, band = 5),
                   axis::Symbol = :signed, axisTrial::Symbol = :row)
     # core = :hat (hat traces on the exact circles + free ghosts) | :bm (21 Dec 2026, N. Fuji: Nitsche-OPT at the CMB and
@@ -235,10 +235,11 @@ function build25D(m::Integer; dx, pts = 3, ρ0 = 5000.0, v0 = 1e4, pad = 6, ng =
     ρ = prem.ρ.(min.(rM, R)) ./ ρ0; κ = prem.κ.(min.(rM, R)) ./ (ρ0 * v0^2); μ = prem.μ.(min.(rM, R)) ./ (ρ0 * v0^2)
     if anomaly !== nothing
         # lateral model turned about the axis: anomaly(r, θ) -> (δvp, δvs, δρ), θ from the +z axis (degrees, 0…180)
-        aniso && error("anomaly: isotropic path only")
+        aniso && !tiIso && error("anomaly: isotropic path only, or aniso = true with tiIso = true")
         for (l, I) in enumerate(CI)
             r = rM[I]; r > R && continue
             dvp, dvs, dρ = anomaly(r, atand(abs(sC[I[1]]), zC[I[2]]))
+            dvp == 0 && dvs == 0 && dρ == 0 && continue          # untouched node: PREM bit for bit (30 Dec 2026)
             vp2 = (κ[l] + 4μ[l] / 3) / ρ[l]; vs2 = μ[l] / ρ[l]
             ρ[l] *= 1 + dρ; μ[l] = ρ[l] * vs2 * (1 + dvs)^2; κ[l] = ρ[l] * vp2 * (1 + dvp)^2 - 4μ[l] / 3
         end
@@ -259,7 +260,10 @@ function build25D(m::Integer; dx, pts = 3, ρ0 = 5000.0, v0 = 1e4, pad = 6, ng =
     if aniso
         # radial TI (PREM A, C, F, L, N) rotated into (s, z, φ) at each node: 19 stiffness fields (header of the entry)
         Mu = ρ0 * v0^2
+        # tiIso (30 Dec 2026, PREM vs Paul sb11 with Q): the TI path fed with the Voigt-isotropic κ, μ of the nodes
+        # (after the anomaly, if any): A = C = κ + 4μ/3, F = κ − 2μ/3, L = N = μ (already in ρ0 v0² units)
         tens = [let r = min(rM[I], R), θ = atan(sC[I[1]], zC[I[2]])
+                    tiIso ? tiTensor25D(κ[I] + 4μ[I] / 3, κ[I] + 4μ[I] / 3, κ[I] - 2μ[I] / 3, μ[I], μ[I], θ) :
                     tiTensor25D(prem.A(r) / Mu, prem.C(r) / Mu, prem.F(r) / Mu, prem.L(r) / Mu, prem.N(r) / Mu, θ)
                 end for I in CI]
         comp(f) = map(f, tens)
@@ -280,7 +284,8 @@ function build25D(m::Integer; dx, pts = 3, ρ0 = 5000.0, v0 = 1e4, pad = 6, ng =
             # 1/Q-weighted moduli, split as classic DSM (tipsv): κ-parts A−4N/3, C−4N/3, F+2N/3 with Qκ,
             # μ-parts 4N/3, 4N/3, −2N/3, L, N with Qμ. K(ω) = K + g(ω) KQ (g = a(ω) for DSM, SLS sum for the time march)
             tensQ = [let r = min(rM[I], R), θ = atan(sC[I[1]], zC[I[2]]), iκ = prem.iQκ(r), iμ = prem.iQμ(r),
-                         A = prem.A(r) / Mu, C = prem.C(r) / Mu, F = prem.F(r) / Mu, L = prem.L(r) / Mu, N = prem.N(r) / Mu
+                         A = tiIso ? κ[I] + 4μ[I] / 3 : prem.A(r) / Mu, C = tiIso ? κ[I] + 4μ[I] / 3 : prem.C(r) / Mu,
+                         F = tiIso ? κ[I] - 2μ[I] / 3 : prem.F(r) / Mu, L = tiIso ? μ[I] : prem.L(r) / Mu, N = tiIso ? μ[I] : prem.N(r) / Mu
                         tiTensor25D((A - 4N / 3) * iκ + 4N / 3 * iμ, (C - 4N / 3) * iκ + 4N / 3 * iμ,
                                     (F + 2N / 3) * iκ - 2N / 3 * iμ, L * iμ, N * iμ, θ)
                      end for I in CI]
