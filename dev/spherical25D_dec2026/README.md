@@ -560,3 +560,14 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
 - Slow monochromatic packets in the 2.5-D only (≈ 3.3 km/s, from the source at t ≈ 0): mostly gone at 40 mHz, so
   grid dispersion of crust-trapped waves: S points per wavelength at dx 8.3, 80 mHz: upper crust (3.2 km/s) 4.8,
   lower crust (3.9) 5.9, upper mantle (4.4) 6.6; at 40 mHz 9.6 / 11.7 / 13.3.
+- m = 2 dropped (N. Fuji, 29 Dec: "on fait pour |m| <= 1"); the m = 2 `_sys.jld2` (13.4 GB) is kept.
+- Late artefact of the 1-D synthesis (29 Dec): with ω_I·T = ln 10⁴ the 1-D reference grows a late signal (×exp(ω_I t):
+  at θ = 25°, m = 0 v_r, 2–20 mHz, 1.5–2.2× the P/S peak after 2300 s); rebuilt with SPH25_OMEGAI=1e-2 (ln 100) it is
+  27× smaller (= the ratio of exp(ω_I t) at 2350 s), and the 2.5-D agrees with that reference to 0.045–0.074 in every
+  window up to 2500 s at 2–20 mHz. So point b was the 1-D, not the 2.5-D.
+- Per-station L2 at 2–20 mHz: the per-station normalised value is driven by tiny-amplitude stations (θ ≥ 100° in
+  t ≤ 1500 s, peaks 0.1–3 % of the panel maximum) and by the antipode (θ = 180°: m = 0 v_θ and m = 1 v_r vanish by
+  symmetry), not by the main arrivals (0.03–0.14 up to 95°).
+- Proposed final figure B: per order, 2–20 mHz, t ≤ 2500 s, 1-D with ω_I·T = ln 100
+  (`compareB_PREM_m01_perm_f20_wi1e-2.png`): L2 raw m0 v_r 0.062, v_θ 0.052; m1 v_r 0.038, v_θ 0.046, v_φ 0.071.
+  Same at 2–40 mHz (`_f40_wi1e-2`): 0.20, 0.12; 0.087, 0.11, 0.24, with grid dispersion above 40 mHz.

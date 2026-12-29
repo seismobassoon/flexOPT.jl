@@ -30,10 +30,13 @@ bw = digitalfilter(Bandpass(f1, f2), Butterworth(4); fs = 1 / Δt)
 filtAll(X) = hcat([filt(bw, X[:, j]) for j in 1:size(X, 2)]...)
 sel = ts .<= Tmax; fl = @sprintf("%g", 1e3 * f2)
 if get(ENV, "SPH25_PERM", "0") == "1"
-    rO = JLD2.load(joinpath(dir, "ref1D_mt_d200_orders_OPT5h2.5_Q_f0.15_dth5.0_phi30.0.jld2"))
+    # SPH25_REFWI (29 Dec): reference with another ω_I·T (file suffix _wi<value>, ref1D_fine.jl SPH25_OMEGAI); with ln 10⁴ the
+# 1-D synthesis grows a late artefact (×exp(ω_I t), ≈ 2× the P/S peak at θ = 25°, t > 2300 s, 2–20 mHz), ln 100 does not.
+wiTag = haskey(ENV, "SPH25_REFWI") ? "_wi" * ENV["SPH25_REFWI"] : ""
+rO = JLD2.load(joinpath(dir, "ref1D_mt_d200_orders_OPT5h2.5_Q_f0.15_dth5.0_phi30.0$(wiTag).jld2"))
     fig = Figure(size = (2100, 1500 * length(ms)))
     Label(fig[0, 1:3], "PREM + Q, 30° thrust at 200 km split by azimuthal order, φ = 30°, velocity, Butterworth 2–$(fl) mHz causal\n" *
-          "flexOPT 1-D spherical OPT5, frequency, source restricted to order m (black), 2.5-D time viscoelastic dx 8.3 km, order m (red dashed); each station scaled by the flexOPT 1-D max", fontsize = 22)
+          "flexOPT 1-D spherical OPT5, frequency$(isempty(wiTag) ? "" : ", ω_I T = ln(1/" * ENV["SPH25_REFWI"] * ")"), source restricted to order m (black), 2.5-D time viscoelastic dx 8.3 km, order m (red dashed); each station scaled by the flexOPT 1-D max", fontsize = 22)
     println("relative L2, 2.5-D time order m against flexOPT 1-D restricted to m, t ≤ $(Tmax) s, 2–$(fl) mHz  [raw | per-station normalised]")
     for (row, m) in enumerate(ms)
         rm = rO["m$m"]
@@ -55,7 +58,7 @@ if get(ENV, "SPH25_PERM", "0") == "1"
         end
     end
     out = get(ENV, "SPH25_OUT", joinpath(@__DIR__, "outputs")); mkpath(out)
-    fn = joinpath(out, "compareB_PREM_m$(join(ms))_perm$(f2 == 0.08 ? "" : "_f" * fl).png"); save(fn, fig, px_per_unit = 2); println("figure -> ", fn)
+    fn = joinpath(out, "compareB_PREM_m$(join(ms))_perm$(f2 == 0.08 ? "" : "_f" * fl)$(wiTag).png"); save(fn, fig, px_per_unit = 2); println("figure -> ", fn)
     exit()
 end
 ref = [series(r1, getfield(r1, Symbol(k)), ts) for k in keysU]

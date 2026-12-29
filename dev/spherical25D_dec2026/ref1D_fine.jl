@@ -36,8 +36,8 @@ srcs = mtKind == "orders" ?
          "thrust30_diag" => pointSource(M = (sδ, -cδ, 0.0, -sδ, 0.0, 0.0))) :
     Dict("thrust30" => pointSource(M = (sδ, -cδ, 0.0, -sδ, 0.0, 0.0)))
 @time r = pointSourceSynthetics(s.psv, s.sh, Rprem; rs_km = Rprem - dep, sources = srcs, radial = (method = :lagrange, p = 4),
-    anelastic = s.q, receiversθdeg = dth:dth:180, φr = deg2rad(φdeg), tlen = 3276.8, fmax = fmaxRef, omegaiTlen = 1e-4,
+    anelastic = s.q, receiversθdeg = dth:dth:180, φr = deg2rad(φdeg), tlen = 3276.8, fmax = fmaxRef, omegaiTlen = parse(Float64, get(ENV, "SPH25_OMEGAI", "1e-4")),
     solver = Symbol(get(ENV, "SPH_SOLVER", "lu")))
 pack(x) = (ω = x.ω, ωI = x.ωI, tlen = x.tlen, θdeg = collect(x.θdeg), ur = x.ur, uθ = x.uθ, uφ = x.uφ, φdeg = φdeg)
-fn = joinpath(dir, "ref1D_mt_d$(Int(dep))_$(mtKind == "orders" ? "orders" : "thrust30")_OPT5h$(h)_Q_f$(fmaxRef)_dth$(dth)_phi$(φdeg).jld2")
+fn = joinpath(dir, "ref1D_mt_d$(Int(dep))_$(mtKind == "orders" ? "orders" : "thrust30")_OPT5h$(h)_Q_f$(fmaxRef)_dth$(dth)_phi$(φdeg)$(haskey(ENV, "SPH25_OMEGAI") ? "_wi" * ENV["SPH25_OMEGAI"] : "").jld2")
 jldsave(fn; Dict(Symbol(k) => pack(v) for (k, v) in r)...); println("saved -> ", fn)
