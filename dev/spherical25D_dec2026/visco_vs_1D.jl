@@ -23,7 +23,7 @@ include(joinpath(@__DIR__, "lib", "spherical25DLayered.jl"))
 # the layered builder: hat coupling (same results as bm within 0.005, README).
 cutDepths = filter(!isnan, [parse(Float64, x) for x in split(get(ENV, "SPH25_CUTDEPTHS", ""), ",") if !isempty(strip(x))])
 recvSys(sys) = haskey(sys, :NR) ? topView25D(sys) : sys
-using JLD2, Printf, CairoMakie, LinearAlgebra, SparseArrays
+using JLD2, Printf, CairoMakie, LinearAlgebra, SparseArrays, Random
 dir = joinpath(flexopt_root, "data", "dev", "spherical25D_dec2026"); mkpath(dir)
 fmaxRef = parse(Float64, get(ENV, "SPH25_REF_FMAX", "0.05")); fsuf = fmaxRef == 0.05 ? "" : "_f$(fmaxRef)"
 # 20 Dec 2026: order and source by ENV. SPH25_SRC = fz (old: Gaussian f_z, m = 0) | mt (point moment tensor through Γ_M,
@@ -120,12 +120,32 @@ function runFreq()
     srcKind == "mt" && (ur[1, :] .= 0; uθ[1, :] .= 0; uφ[1, :] .= 0)     # mt runs: ω = 0 term set to zero
     jldsave(file; ur, uθ, uφ); return ur
 end
+# 29 Dec 2026 (m = 2 at dx 8.3 km: the macOS allocator crashed three times, always after ~26–43 min, at the end of the
+# build or in the first big factorisation): SPH25_STAGE = all (default, one process, as before) | build (build the
+# system, save it to <tag>_sys.jld2, exit) | march (load that file in a fresh process and march). The operator is the
+# same object, written and read back; GC.gc() and flush between the big steps release the intermediate arrays.
+stage = get(ENV, "SPH25_STAGE", "all"); sysFile = replace(file, ".jld2" => "_sys.jld2")
+stamp(msg) = (@printf("  [%s] %s (rss %.1f GB)\n", Libc.strftime("%H:%M:%S", time()), msg, Sys.maxrss() / 2^30); flush(stdout))
+# read-back check: isequal on a SparseMatrixCSC falls back to the generic method in Julia 1.12 and visits
+# every entry, zeros included (about a day per matrix at 2 M unknowns, 29 Dec): compare the stored arrays.
+sameData(a::SparseMatrixCSC, b::SparseMatrixCSC) = size(a) == size(b) && a.colptr == b.colptr && a.rowval == b.rowval && isequal(a.nzval, b.nzval)
+sameData(a::Union{Tuple, NamedTuple}, b::Union{Tuple, NamedTuple}) = typeof(a) == typeof(b) && all(sameData(x, y) for (x, y) in zip(a, b))
+sameData(a::AbstractVector, b::AbstractVector) = length(a) == length(b) && (eltype(a) <: Number ? isequal(a, b) : all(sameData(x, y) for (x, y) in zip(a, b)))
+sameData(a, b) = isequal(a, b)
+function loadSys()
+    stage == "march" || return buildSys()
+    d = JLD2.load(sysFile); stamp("system read from " * basename(sysFile)); return d["sys"], d["b"]
+end
 function runTime()
-    sys, bc = buildSys(); b = real.(bc); n3 = (haskey(sys, :NR) ? sys.Ns : 3sys.Ns); Nf = sys.Nf
+    sys, bc = loadSys(); stamp("system ready"); GC.gc(); b = real.(bc); n3 = (haskey(sys, :NR) ? sys.Ns : 3sys.Ns); Nf = sys.Nf
     Mt = [sys.MS -sys.CE; spzeros(Nf, n3) sys.MF]
     KU = sys.KS .+ (c1 + sum(yl)) .* sys.KQ
     Kt = [KU spzeros(n3, Nf); sys.CF sys.KF]
+    KU = nothing; GC.gc(); stamp("Mt, Kt assembled")
     Mf = massSolver == "lu" ? lu(Mt) : JacobiMass(Mt; sweeps = parse(Int, get(ENV, "SPH25_MASS_SWEEPS", "8")))
+    stamp("mass factorised")
+    # SPH25_SEED (29 Dec 2026): fixed start vector of the power iteration, so that dt (and the traces) repeat exactly
+    haskey(ENV, "SPH25_SEED") && (Random.seed!(parse(Int, ENV["SPH25_SEED"])))
     v = randn(size(Kt, 1)); λ = 0.0
     for it in 1:200
         w = Mf \ (Kt * v); λn = norm(w) / norm(v); v = w / norm(w)
@@ -135,6 +155,7 @@ function runTime()
     τt = τl ./ scale                                       # scaled relaxation times
     α = [(1 - dtt / (2τ)) / (1 + dtt / (2τ)) for τ in τt]; β = [(dtt / (2τ)) / (1 + dtt / (2τ)) for τ in τt]
     @printf("  λmax = %.3e → dt = %.3f s, %d steps; τ/dt = %s\n", λ, dt, nst, join([@sprintf("%.1f", τ / dtt) for τ in τt], ", "))
+    flush(stdout)
     N = size(Kt, 1); x0 = zeros(N); x1 = zeros(N); q = [zeros(n3) for _ in 1:nsls]; kq1 = zeros(n3)
     every = max(1, round(Int, 1.0 / dt)); ts = Float64[]; rows = Vector{Vector{Float64}}(); rowsT = similar(rows); rowsP = similar(rows); tw = time()
     f = zeros(N)
@@ -163,6 +184,12 @@ function series(ref, U, tt; taper = 0.2)
             for t in tt, ir in 1:size(U, 2)]
 end
 if srcKind == "mt"            # comparison and figures: compare3_mt.jl (orders summed, three components)
+    if stage == "build"
+        isfile(sysFile) || begin; sys, b = buildSys(); stamp("system built"); jldsave(sysFile; sys, b); stamp("system saved")
+            d = JLD2.load(sysFile); same = all(sameData(getfield(sys, k), getfield(d["sys"], k)) for k in keys(sys)) && sameData(b, d["b"])
+            println("  read back: identical to the built system = ", same); same || error("system file differs"); end
+        println("system -> ", sysFile); exit()
+    end
     mode == "time" ? (isfile(file) || runTime()) : (isfile(file) || runFreq()); println("saved -> ", file); exit()
 end
 Gs = [G(ω - im * refQ.ωI) for ω in refQ.ω]
