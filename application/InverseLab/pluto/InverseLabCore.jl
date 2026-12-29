@@ -14,14 +14,41 @@
 using SparseArrays, LinearAlgebra
 
 # ------------------------------------------------------------------------------- grid and models
+# Boundary condition of each edge: :fixed (u = 0), :free (σ·n = 0, i.e. ∂u/∂n = 0 for the one-field
+# equations, by an even ghost node), :absorbing (u = 0 on the edge behind a sponge layer of `pad` cells).
+const LAB_BCS = (:fixed, :free, :absorbing)
+const LAB_BC_DEFAULT = (top=:fixed, bottom=:absorbing, left=:absorbing, right=:absorbing)
+const LabBC = NamedTuple{(:top, :bottom, :left, :right),NTuple{4,Symbol}}
 struct LabGrid
     nx::Int
     nz::Int
     pad::Int                      # absorbing layer width (cells), inside nx × nz
+    bc::LabBC
+end
+LabGrid(nx, nz, pad) = LabGrid(Int(nx), Int(nz), Int(pad), LAB_BC_DEFAULT)
+function LabGrid(nx, nz, pad, bc::NamedTuple)
+    b = merge(LAB_BC_DEFAULT, bc)                    # unspecified edges keep the default
+    for v in values(b)
+        v in LAB_BCS || error("boundary condition $(v): choose among $(LAB_BCS)")
+    end
+    LabGrid(Int(nx), Int(nz), Int(pad), LabBC((b.top, b.bottom, b.left, b.right)))
 end
 labNodes(g::LabGrid) = g.nx * g.nz
 labIdx(g::LabGrid, i, j) = i + (j - 1) * g.nx                       # 1-based, i horizontal, j depth
 labInside(g::LabGrid, i, j) = 1 <= i <= g.nx && 1 <= j <= g.nz
+
+"Nodes that carry an equation: the interior, plus the nodes of the free edges."
+rowRange(g::LabGrid) = ((g.bc.left == :free ? 1 : 2):(g.bc.right == :free ? g.nx : g.nx - 1),
+                        (g.bc.top == :free ? 1 : 2):(g.bc.bottom == :free ? g.nz : g.nz - 1))
+
+"Mirror an index across a free edge (even ghost node: u(1 − k) = u(1 + k)); other indices are left as they are."
+function mirrorIdx(g::LabGrid, i, j)
+    i < 1 && g.bc.left == :free && (i = 2 - i)
+    i > g.nx && g.bc.right == :free && (i = 2g.nx - i)
+    j < 1 && g.bc.top == :free && (j = 2 - j)
+    j > g.nz && g.bc.bottom == :free && (j = 2g.nz - j)
+    return i, j
+end
 
 "Default background values and the anomaly (variable, factor) for each lab PDE."
 const LAB_DEFAULTS = Dict(
@@ -67,14 +94,24 @@ nExprs(d) = maximum(e["expr"] for e in d["lhs"])
 """
     buildEntries(d, g) -> (entries, ndof)
 
-Rows exist for interior nodes (1 cell from the edge); edge nodes are kept at zero (Dirichlet rows).
+Rows exist for interior nodes and for the nodes of free edges; the other edge nodes are kept at zero
+(Dirichlet rows). On a free edge the stencil reaches a ghost node outside the grid: it is mirrored
+inside (even ghost), which gives ∂u/∂n = 0. The matrix is then no longer symmetric on that edge
+(the edge row couples twice to its inner neighbour); reciprocity still holds between points that are
+not on the free edge. The adjoint stays exact, since it is the transpose of whatever is assembled.
 """
 function buildEntries(d, g::LabGrid)
     N = labNodes(g); time = isTimeRecipe(d)
+    if any(==(:free), values(g.bc)) && nFields(d) > 1
+        error("free surface: available here for the one-field equations only (SH, GPR, diffusion, advdiff, helmholtz). " *
+              "For elastic and static, σ·n = 0 mixes λ and μ: flexOPT does it with its ghost boundaries " *
+              "(src/cutCells/ghostBoundaries.jl), not this light notebook. Choose u = 0 or absorbing.")
+    end
     entries = Entry[]
-    for j in 2:g.nz-1, i in 2:g.nx-1, e in d["lhs"]
+    irange, jrange = rowRange(g)
+    for j in jrange, i in irange, e in d["lhs"]
         off = e["offset"]
-        ii, jj = i + off[1], j + off[2]
+        ii, jj = mirrorIdx(g, i + off[1], j + off[2])
         labInside(g, ii, jj) || continue
         toff = time ? off[3] : 0
         row = (e["expr"] - 1) * N + labIdx(g, i, j)
@@ -86,7 +123,8 @@ function buildEntries(d, g::LabGrid)
                 if o === nothing
                     push!(fs, (base, 0, p))
                 else
-                    mi = clamp(i + o[1], 1, g.nx); mj = clamp(j + o[2], 1, g.nz)
+                    mi, mj = mirrorIdx(g, i + o[1], j + o[2])
+                    mi = clamp(mi, 1, g.nx); mj = clamp(mj, 1, g.nz)
                     push!(fs, (base, labIdx(g, mi, mj), p))            # materials do not depend on t
                 end
             end
@@ -110,22 +148,26 @@ function labAssemble(entries, ndof, m, scal=Dict{String,Float64}(); T=Float64)
     out
 end
 
-# Dirichlet rows for the edge nodes (identity in the "new" matrix)
+# Dirichlet rows for the edge nodes that carry no equation (u = 0 and absorbing edges): identity in the "new" matrix
 function edgeRows(g::LabGrid, nf)
     N = labNodes(g); r = Int[]
+    irange, jrange = rowRange(g)
     for f in 1:nf, j in 1:g.nz, i in 1:g.nx
-        (i == 1 || j == 1 || i == g.nx || j == g.nz) && push!(r, (f - 1) * N + labIdx(g, i, j))
+        (i in irange && j in jrange) || push!(r, (f - 1) * N + labIdx(g, i, j))
     end
     r
 end
 
-"Absorbing profile σ(x) ∈ [0, 1] on the nodes (0 inside, quadratic ramp in the pad)."
+"Absorbing profile σ(x) ∈ [0, 1] on the nodes (0 inside, quadratic ramp in the pad of each absorbing edge)."
 function spongeProfile(g::LabGrid)
     s = zeros(labNodes(g))
+    g.pad > 0 || return s
     for j in 1:g.nz, i in 1:g.nx
-        dx = max(g.pad - (i - 1), (i - (g.nx - g.pad)), 0)
-        dz = max(j - (g.nz - g.pad), 0)                              # free top edge: no pad at j = 1
-        s[labIdx(g, i, j)] = (min(max(dx, dz), g.pad) / g.pad)^2
+        dl = g.bc.left == :absorbing ? max(g.pad - (i - 1), 0) : 0
+        dr = g.bc.right == :absorbing ? max(i - (g.nx - g.pad), 0) : 0
+        dt = g.bc.top == :absorbing ? max(g.pad - (j - 1), 0) : 0
+        db = g.bc.bottom == :absorbing ? max(j - (g.nz - g.pad), 0) : 0
+        s[labIdx(g, i, j)] = (min(max(dl, dr, dt, db), g.pad) / g.pad)^2
     end
     s
 end
