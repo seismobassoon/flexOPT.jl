@@ -571,3 +571,23 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
 - Proposed final figure B: per order, 2–20 mHz, t ≤ 2500 s, 1-D with ω_I·T = ln 100
   (`compareB_PREM_m01_perm_f20_wi1e-2.png`): L2 raw m0 v_r 0.062, v_θ 0.052; m1 v_r 0.038, v_θ 0.046, v_φ 0.071.
   Same at 2–40 mHz (`_f40_wi1e-2`): 0.20, 0.12; 0.087, 0.11, 0.24, with grid dispersion above 40 mHz.
+
+## Figure B final, caption, and a Paul sb11 cost estimate (30 Dec 2026)
+
+- Band chosen by N. Fuji (29 Dec, decision card): 2–20 mHz. Final figure `compareB_PREM_m01_perm_f20_wi1e-2.png`;
+  caption and short paragraph (English) in `figB_caption.tex`, not yet in the Overleaf .tex.
+- Paul sb11 in 2.5-D, |m| ≤ 1, 2–20 mHz: estimate only, nothing run. Scaled from the B PREM runs at dx 8.3
+  (single thread; 2.29 M unknowns; m = 0: build 1585 s, march 1.75 s/step × 11427 steps ≈ 5.6 h, peak 47.9 GB;
+  m = 1: build 2001 s, 2.15 s/step ≈ 6.8 h, peak 32.9 GB). Unknowns ∝ dx⁻², steps ∝ dx⁻¹ (CFL), memory ∝ unknowns.
+
+  | dx | unknowns | steps | time per order | both orders | peak memory | S points/λ at 20 mHz (upper crust) |
+  |---|---|---|---|---|---|---|
+  | 16 km | ≈ 0.62 M | ≈ 5900 | ≈ 0.9–1.1 h | ≈ 2 h | ≈ 9–13 GB | 10 (≈ dx 8.3 at 38 mHz: L2 0.09–0.24) |
+  | 12.5 km | ≈ 1.0 M | ≈ 7600 | ≈ 1.8–2.2 h | ≈ 4 h | ≈ 14–21 GB | 12.8 (≈ dx 8.3 at 30 mHz: L2 0.05–0.15) |
+
+  The PREM run at the same dx is needed as control (sb11 − PREM at one dx), which doubles these numbers.
+- Before such a run (dev only, no src): (1) the anomaly path of `build25D` is isotropic only (`aniso && error`), while
+  figure B uses `aniso = true`: either extend it to the TI moduli or run PREM and sb11 both isotropic as paul25D;
+  (2) `visco_vs_1D.jl` does not pass `anomaly` (paul25D's `anomalyOf`); (3) Paul's own source (45° thrust at 50 km)
+  has no m = 1 part, so |m| ≤ 1 means m = 0 only with it, m = 0 and 1 with the figure B source (30° thrust, 200 km).
+  At dx 16, SPH25_SLS_FMAX=0.05 keeps the shortest SLS time (≈ 3 s) well above dt (≈ 0.42 s).

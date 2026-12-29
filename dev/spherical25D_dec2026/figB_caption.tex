@@ -1,0 +1,36 @@
+% dev/spherical25D_dec2026/figB_caption.tex -- draft caption and paragraph for figure B (30 Dec 2026).
+% Figure file: compareB_PREM_m01_perm_f20_wi1e-2.png (Dropbox figs/, made by compareB_prem.jl with
+% SPH25_PERM=1 SPH25_MLIST="0 1" SPH25_F2=0.02 SPH25_REFWI=1e-2). Band chosen by N. Fuji on 29 Dec 2026: 2-20 mHz.
+% Not yet in the Overleaf .tex. Numbers: relative L2, raw traces, t <= 2500 s (README, 29 Dec 2026).
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figs/compareB_PREM_m01_perm_f20_wi1e-2.png}
+  \caption{Benchmark B: 2.5-D time-domain viscoelastic march against the flexOPT 1-D spherical solution in PREM
+  with PREM attenuation, azimuthal orders $m = 0$ (top row) and $m = 1$ (bottom row). Source: $30^\circ$ thrust
+  (dip $30^\circ$, rake $90^\circ$) at 200~km depth, Gaussian source time function ($\tau = 7.5$~s), split into
+  its azimuthal orders; profile at $\phi = 30^\circ$, one station every $5^\circ$. Black: flexOPT 1-D spherical
+  (OPT5, $h = 2.5$~km, frequency domain, source restricted to order $m$). Red dashed: 2.5-D OPT5, $\Delta x = 8.3$~km,
+  free surface by $\sigma\cdot n = 0$ ghosts, Nitsche-OPT at the CMB and ICB, five standard linear solids, order-$m$
+  trace multiplied by $\cos m\phi$ ($\sin m\phi$ for $v_\phi$). Ground velocity $v_r$, $v_\theta$, $v_\phi$
+  ($v_\phi = 0$ for $m = 0$), causal Butterworth band-pass 2--20~mHz (order 4) applied to both. Each trace is
+  divided by the maximum of the flexOPT 1-D trace at that station. Relative $L^2$ misfit over $t \le 2500$~s,
+  raw traces: $m = 0$: 0.062 ($v_r$), 0.052 ($v_\theta$); $m = 1$: 0.038 ($v_r$), 0.046 ($v_\theta$), 0.071 ($v_\phi$).
+  Above 40~mHz the 2.5-D traces show grid dispersion of crustal waves (about 5 points per S wavelength in the upper
+  crust at 80~mHz).}
+  \label{fig:benchmarkB}
+\end{figure}
+
+% Short paragraph for the text.
+Figure~\ref{fig:benchmarkB} compares, order by order, the 2.5-D time-domain viscoelastic solver with the flexOPT
+1-D spherical solution computed in the frequency domain, for PREM with its attenuation and a $30^\circ$ thrust at
+200~km depth. Comparing each azimuthal order with the 1-D solution excited by the same order isolates the 2.5-D
+operator of that order from the source decomposition. Over the full 2500~s and in the 2--20~mHz band, the relative
+$L^2$ misfit of the raw traces stays between 4 and 7\,\% for every component, the level of benchmark~A, and the
+agreement holds over the late part of the records as well as over the body waves. The largest misfits per station
+occur where the traces are small: beyond $100^\circ$ during the first 1500~s and at the antipode, where $v_\theta$
+($m = 0$) and $v_r$ ($m = 1$) vanish by symmetry. At higher frequencies the misfit grows with frequency (0.09 to
+0.24 at 2--40~mHz), the signature of grid dispersion of waves trapped in the crust at $\Delta x = 8.3$~km rather
+than of the time march. For the 1-D synthesis we use an imaginary frequency with $\omega_I T = \ln 100$: with
+$\ln 10^4$, the $\exp(\omega_I t)$ rescaling amplifies small spectral errors at late times enough to exceed the
+direct phases after 2300~s.
