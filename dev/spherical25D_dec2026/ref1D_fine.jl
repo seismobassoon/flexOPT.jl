@@ -23,10 +23,21 @@ else
     @time q = (psv = anelasticSystems(:PSV, prem, gP; kw...), sh = anelasticSystems(:SH, prem, gS; kw...))
     x = (scheme = "OPT5", psv = psv, sh = sh, q = q); jldsave(sysFile; s = x); println("systems -> ", sysFile); x
 end
-srcs = Dict("thrust30" => pointSource(M = (sind(2δ), -cosd(2δ), 0.0, -sind(2δ), 0.0, 0.0)))
+# SPH25_MT=orders (29 Dec 2026, figure B per order): the thrust split by azimuthal order:
+# m = 0: Mrr and (Mθθ + Mφφ)/2 on the diagonal; m = 1: Mrθ; m = 2: (Mθθ − Mφφ)/2 (Mθφ = 0 here); the three sum to thrust30.
+mtKind = get(ENV, "SPH25_MT", "thrust30"); sδ, cδ = sind(2δ), cosd(2δ)
+# Written in the upper order (Mrr, Mrθ, Mrφ, Mθθ, Mθφ, Mφφ) with order = :upper: pointSource reads diagonal first by
+# default since 22 Dec 2026 (5717c7c). thrust30_upper / thrust30_diag: the intended thrust and the tuple of the
+# 23 Dec reference read diagonal first, for the check.
+up(M) = pointSource(M = M, order = :upper)
+srcs = mtKind == "orders" ?
+    Dict("m0" => up((sδ, 0.0, 0.0, -sδ / 2, 0.0, -sδ / 2)), "m1" => up((0.0, -cδ, 0.0, 0.0, 0.0, 0.0)),
+         "m2" => up((0.0, 0.0, 0.0, -sδ / 2, 0.0, sδ / 2)), "thrust30_upper" => up((sδ, -cδ, 0.0, -sδ, 0.0, 0.0)),
+         "thrust30_diag" => pointSource(M = (sδ, -cδ, 0.0, -sδ, 0.0, 0.0))) :
+    Dict("thrust30" => pointSource(M = (sδ, -cδ, 0.0, -sδ, 0.0, 0.0)))
 @time r = pointSourceSynthetics(s.psv, s.sh, Rprem; rs_km = Rprem - dep, sources = srcs, radial = (method = :lagrange, p = 4),
     anelastic = s.q, receiversθdeg = dth:dth:180, φr = deg2rad(φdeg), tlen = 3276.8, fmax = fmaxRef, omegaiTlen = 1e-4,
     solver = Symbol(get(ENV, "SPH_SOLVER", "lu")))
 pack(x) = (ω = x.ω, ωI = x.ωI, tlen = x.tlen, θdeg = collect(x.θdeg), ur = x.ur, uθ = x.uθ, uφ = x.uφ, φdeg = φdeg)
-fn = joinpath(dir, "ref1D_mt_d$(Int(dep))_thrust30_OPT5h$(h)_Q_f$(fmaxRef)_dth$(dth)_phi$(φdeg).jld2")
+fn = joinpath(dir, "ref1D_mt_d$(Int(dep))_$(mtKind == "orders" ? "orders" : "thrust30")_OPT5h$(h)_Q_f$(fmaxRef)_dth$(dth)_phi$(φdeg).jld2")
 jldsave(fn; Dict(Symbol(k) => pack(v) for (k, v) in r)...); println("saved -> ", fn)

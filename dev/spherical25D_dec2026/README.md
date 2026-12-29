@@ -550,3 +550,13 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
   no dx 10 km without asking.
 - Draft figure: `compareB_prem.jl` with `SPH25_MLIST="0 1"` → `outputs/compareB_PREM_draft_m01.png` (title says
   m = 2 missing), copied to Dropbox `figs/`. L2 vs flexOPT 1-D, t ≤ 2500 s, raw: v_r 0.44, v_θ 0.37, v_φ 0.94.
+- Per order (29 Dec, coordination: frequency vs time, like with like): `ref1D_fine.jl` with `SPH25_MT=orders` splits the
+  thrust by order (m0: Mrr, (Mθθ+Mφφ)/2; m1: Mrθ; m2: (Mθθ−Mφφ)/2), written with `order = :upper` (pointSource reads
+  diagonal first by default since 22 Dec, 5717c7c). Check: m0+m1+m2 = thrust (3e-15), and the 23 Dec reference equals
+  the upper-order thrust exactly (it was made with the right tensor). `compareB_prem.jl` with `SPH25_PERM=1`:
+  `compareB_PREM_m01_perm.png` (2–80 mHz) and `_f40` (2–40 mHz), copied to Dropbox figs/.
+  L2 raw / per-station, t ≤ 2500 s: 80 mHz: m0 v_r 0.64/0.62, v_θ 0.34/0.46; m1 v_r 0.34/0.54, v_θ 0.36/0.44,
+  v_φ 0.40/0.48. 40 mHz: m0 v_r 0.34/0.46, v_θ 0.22/0.39; m1 v_r 0.27/0.48, v_θ 0.32/0.42, v_φ 0.27/0.43.
+- Slow monochromatic packets in the 2.5-D only (≈ 3.3 km/s, from the source at t ≈ 0): mostly gone at 40 mHz, so
+  grid dispersion of crust-trapped waves: S points per wavelength at dx 8.3, 80 mHz: upper crust (3.2 km/s) 4.8,
+  lower crust (3.9) 5.9, upper mantle (4.4) 6.6; at 40 mHz 9.6 / 11.7 / 13.3.

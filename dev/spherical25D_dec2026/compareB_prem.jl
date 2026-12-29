@@ -3,10 +3,13 @@
 # SLS to 0.15 Hz, red dashed); 30° thrust at 200 km, φ = 30°, velocity, Butterworth causal 2–80 mHz order 4 for both,
 # three components; per-station normalisation by the max of flexOPT 1-D (N. Fuji, 21 Dec 2026, as figure A).
 # Orders summed: SPH25_MLIST (default "0 1 2"). A draft with "0 1" says in its title that m = 2 is missing.
+# SPH25_PERM=1 (29 Dec 2026): one row per order, flexOPT 1-D with the source restricted to that order
+# (ref1D_mt_d200_orders_*, ref1D_fine.jl with SPH25_MT=orders) against the 2.5-D order × cos mφ (sin mφ for v_φ).
+# SPH25_F2: upper corner of the Butterworth (default 0.08 Hz; 0.04 to look at grid dispersion).
 using JLD2, Printf, CairoMakie, LinearAlgebra, DSP
 flexopt_root = normpath(joinpath(@__DIR__, "..", "..")); dir = joinpath(flexopt_root, "data", "dev", "spherical25D_dec2026")
 τs = parse(Float64, get(ENV, "SPH25_TAU", "7.5")); t0 = parse(Float64, get(ENV, "SPH25_T0", "30")); Tmax = 2500.0
-φ = deg2rad(parse(Float64, get(ENV, "SPH25_PHI", "30"))); f1, f2 = 2e-3, 80e-3; gainDeg = parse(Float64, get(ENV, "SPH25_GAIN", "3.2"))
+φ = deg2rad(parse(Float64, get(ENV, "SPH25_PHI", "30"))); f1 = 2e-3; f2 = parse(Float64, get(ENV, "SPH25_F2", "0.08")); gainDeg = parse(Float64, get(ENV, "SPH25_GAIN", "3.2"))
 ms = parse.(Int, split(get(ENV, "SPH25_MLIST", "0 1 2"))); missingM = setdiff(0:2, ms)
 G(ω) = τs * sqrt(π) * exp(-(ω * τs / 2)^2 - im * ω * t0)
 r1 = JLD2.load(joinpath(dir, get(ENV, "SPH25_REFFILE", "ref1D_mt_d200_thrust30_OPT5h2.5_Q_f0.15_dth5.0_phi30.0.jld2")))["thrust30"]
@@ -23,12 +26,42 @@ interpRows(t2, U, t) = reduce(vcat, permutedims.([begin k = clamp(searchsortedla
     (1 - a) .* U[k, :] .+ a .* U[k+1, :] end for τ in t]))
 vel(t2, U) = (V = zeros(size(U)); V[2:end-1, :] .= (U[3:end, :] .- U[1:end-2, :]) ./ (t2[3:end] .- t2[1:end-2]); interpRows(t2, V, ts))
 comps = ("v_r", "v_θ", "v_φ"); keysU = ("ur", "uθ", "uφ"); ang(m, c) = c == 3 ? sin(m * φ) : cos(m * φ)
-ref = [series(r1, getfield(r1, Symbol(k)), ts) for k in keysU]
-tim = [sum(ang(m, c) .* vel(T[m]["ts"], T[m][keysU[c]]) for m in ms) for c in 1:3]
 bw = digitalfilter(Bandpass(f1, f2), Butterworth(4); fs = 1 / Δt)
 filtAll(X) = hcat([filt(bw, X[:, j]) for j in 1:size(X, 2)]...)
+sel = ts .<= Tmax; fl = @sprintf("%g", 1e3 * f2)
+if get(ENV, "SPH25_PERM", "0") == "1"
+    rO = JLD2.load(joinpath(dir, "ref1D_mt_d200_orders_OPT5h2.5_Q_f0.15_dth5.0_phi30.0.jld2"))
+    fig = Figure(size = (2100, 1500 * length(ms)))
+    Label(fig[0, 1:3], "PREM + Q, 30° thrust at 200 km split by azimuthal order, φ = 30°, velocity, Butterworth 2–$(fl) mHz causal\n" *
+          "flexOPT 1-D spherical OPT5, frequency, source restricted to order m (black), 2.5-D time viscoelastic dx 8.3 km, order m (red dashed); each station scaled by the flexOPT 1-D max", fontsize = 22)
+    println("relative L2, 2.5-D time order m against flexOPT 1-D restricted to m, t ≤ $(Tmax) s, 2–$(fl) mHz  [raw | per-station normalised]")
+    for (row, m) in enumerate(ms)
+        rm = rO["m$m"]
+        R = [filtAll(series(rm, getfield(rm, Symbol(k)), ts)) for k in keysU]
+        X = [filtAll(ang(m, c) .* vel(T[m]["ts"], T[m][keysU[c]])) for c in 1:3]
+        for c in 1:3
+            nr = norm(R[c][sel, :]); big = nr > 1e-6 * maximum(norm(R[k][sel, :]) for k in 1:3)
+            pm = [max(maximum(abs, R[c][sel, j]), 1e-300) for j in 1:length(θd)]
+            big ? @printf("m = %d %-5s %8.3f %8.3f\n", m, comps[c], norm(X[c][sel, :] .- R[c][sel, :]) / nr,
+                          norm((X[c][sel, :] .- R[c][sel, :]) ./ pm') / norm(R[c][sel, :] ./ pm')) :
+                  @printf("m = %d %-5s  (zero for this order: 1-D %.1e, 2.5-D %.1e)\n", m, comps[c], nr, norm(X[c][sel, :]))
+            ax = Axis(fig[row, c], xlabel = "time (s)", ylabel = c == 1 ? "m = $m: epicentral distance (°)" : "", title = "m = $m, " * comps[c])
+            big || continue
+            for (j, th) in enumerate(θd)
+                gn = gainDeg / pm[j]
+                lines!(ax, ts[sel], th .+ gn .* R[c][sel, j], color = :black, linewidth = 1.0)
+                lines!(ax, ts[sel], th .+ gn .* X[c][sel, j], color = :red, linewidth = 1.2, linestyle = :dash)
+            end
+        end
+    end
+    out = get(ENV, "SPH25_OUT", joinpath(@__DIR__, "outputs")); mkpath(out)
+    fn = joinpath(out, "compareB_PREM_m$(join(ms))_perm$(f2 == 0.08 ? "" : "_f" * fl).png"); save(fn, fig, px_per_unit = 2); println("figure -> ", fn)
+    exit()
+end
+ref = [series(r1, getfield(r1, Symbol(k)), ts) for k in keysU]
+tim = [sum(ang(m, c) .* vel(T[m]["ts"], T[m][keysU[c]]) for m in ms) for c in 1:3]
 ref = filtAll.(ref); tim = filtAll.(tim)
-sel = ts .<= Tmax; pmax(c) = [max(maximum(abs, ref[c][sel, j]), 1e-300) for j in 1:length(θd)]
+pmax(c) = [max(maximum(abs, ref[c][sel, j]), 1e-300) for j in 1:length(θd)]
 println("relative L2 of the 2.5-D time march (m = ", join(ms, " + "), ") against flexOPT 1-D, t ≤ $(Tmax) s  [raw | per-station normalised]")
 for c in 1:3
     w = pmax(c)'
@@ -37,7 +70,7 @@ for c in 1:3
 end
 draft = isempty(missingM) ? "" : "DRAFT — order(s) m = $(join(missingM, ", ")) MISSING from the 2.5-D sum (m = $(join(ms, " + ")) only)\n"
 fig = Figure(size = (2100, 1500))
-Label(fig[0, 1:3], draft * "PREM + Q, 30° thrust at 200 km, φ = 30°, velocity, Butterworth 2–80 mHz causal\n" *
+Label(fig[0, 1:3], draft * "PREM + Q, 30° thrust at 200 km, φ = 30°, velocity, Butterworth 2–$(fl) mHz causal\n" *
       "flexOPT 1-D spherical OPT5, frequency, reference (black), 2.5-D time viscoelastic dx 8.3 km (red dashed); each station scaled by the flexOPT 1-D max",
       fontsize = 22, color = isempty(missingM) ? :black : :darkred)
 for c in 1:3
