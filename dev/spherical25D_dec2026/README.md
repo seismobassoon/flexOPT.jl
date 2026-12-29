@@ -536,3 +536,17 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
 
   then `compare3_mt.jl` with `SPH25_ATAG`/`SPH25_FTAG` set to the dx 8.3 tag and `SPH25_REFFILE` above (figure B).
 - Backups of /tmp (bak files, scratchpad with figs/ and bak125/): `~/flexOPT_backups_20261223/`.
+
+## Figure B, PREM branch: m = 2 at dx 8.3 (29 Dec 2026)
+
+- m = 0 (alloc2 setting, peak 47.9 GB) and m = 1 (peak 32.9 GB) done. m = 2 crashes in macOS libmalloc (xzm,
+  "Illegal instruction: 4"): three times in one process, then again with the build / march split
+  (`runB_prem_stages.sh`, `SPH25_STAGE=build|march`, `SPH25_STAGES=march` to march alone): the march read the saved
+  system (`…_m2_dx8.3_…_sys.jld2`, 13.4 GB, kept) and died right after the mass LU, peak 42 GiB (guard at 52 GB).
+  The crashed process hangs at 0 % CPU and needs kill -9 (hence the earlier exit 137).
+- The build-stage read-back check used `isequal` on sparse matrices (generic method, visits every entry: 9 h 30
+  without end); replaced by `sameData` (colptr / rowval / nzval compared directly).
+- Next (coordination, 29 Dec): march alone with Julia 1.13 (separate clone), same settings; if it crashes too,
+  no dx 10 km without asking.
+- Draft figure: `compareB_prem.jl` with `SPH25_MLIST="0 1"` → `outputs/compareB_PREM_draft_m01.png` (title says
+  m = 2 missing), copied to Dropbox `figs/`. L2 vs flexOPT 1-D, t ≤ 2500 s, raw: v_r 0.44, v_θ 0.37, v_φ 0.94.
