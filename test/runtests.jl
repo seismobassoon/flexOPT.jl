@@ -13,9 +13,6 @@
 
 using Test, TOML, Printf
 
-include(joinpath(@__DIR__, "..", "scripts", "julia_version_notice.jl"))
-juliaVersionNotice()
-
 const QUICK_FILES = ["moments", "orders1D", "orders2D", "dispersion1D", "march1D"]
 const FULL_FILES = ["nitscheBar1D", "freeSurface2D", "gallery"]
 const FILES = isempty(ARGS) || ARGS == ["quick"] ? QUICK_FILES :

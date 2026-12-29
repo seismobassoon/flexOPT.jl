@@ -24,6 +24,7 @@ module flexOPT
     function __init__()
         isdefined(Main, :backend) && (global backend = getfield(Main, :backend))
         isdefined(Main, :makeGPUarray) && (global makeGPUarray = getfield(Main, :makeGPUarray))
+        VERSION < v"1.13-" && @warn "flexOPT is moving to Julia 1.13: Julia $(VERSION.major).$(VERSION.minor) still works for now but will no longer be supported. To update safely, run: julia scripts/update_julia.jl"
         return nothing
     end
 
