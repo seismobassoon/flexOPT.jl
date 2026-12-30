@@ -28,17 +28,22 @@ include(joinpath(flexopt_root, "dev", "spherical1Delastic", "stages", "configs.j
 include(joinpath(KER_LIB, "sgtHarmonics1D.jl"))
 include(joinpath(KER_LIB, "sgtDisk1D.jl"))
 include(joinpath(KER_LIB, "sgtGeometry1D.jl"))
+include(joinpath(@__DIR__, "lib", "sgtAssembly1D.jl"))
 include(joinpath(@__DIR__, "lib", "sgtRadial1D.jl"))
 BLAS.set_num_threads(1)
 
 "PREM / ak135 P-SV + SH systems of `scheme` at uniform h (km), with the 1/Q and 1/Q² parts."
-function sgtSystems(name, scheme, h; recipes=SGT_RECIPES)
+function sgtSystems(name, scheme, h; recipes=SGT_RECIPES, nearRows=:fallback, windowed=true)
     model = planet1D.getSet1Dmodel!(Symbol(name))
     gP = elasticRadialGrid(model; h=h, region=:all)
     gS = elasticRadialGrid(model; h=h, region=:outerSolid)
-    kw = (scheme=scheme, configs=shConfigs, recipes=recipes, label="$(scheme) h=$(h)")
-    psv = elasticGlobalSystem(:PSV, model, gP; kw...); sh = elasticGlobalSystem(:SH, model, gS; kw...)
-    an = (psv=anelasticSystems(:PSV, model, gP; kw...), sh=anelasticSystems(:SH, model, gS; kw...))
+    kw = (scheme=scheme, configs=shConfigs, recipes=recipes, nearRows=nearRows, label="$(scheme) h=$(h)")
+    build = windowed ? windowedGlobalSystem : elasticGlobalSystem
+    all3(kind, g) = (build(kind, model, g; kw...),
+                     (q1=build(kind, model, g; materials=anelasticMaterials(1), kw...),
+                      q2=build(kind, model, g; materials=anelasticMaterials(2), kw...)))
+    psv, anP = all3(:PSV, gP); sh, anS = all3(:SH, gS)
+    an = (psv=anP, sh=anS)
     return (model=model, psv=psv, sh=sh, an=an, p=sourceOrderOf(scheme), h=h, scheme=scheme)
 end
 SGT_RECIPES = Dict{Any,Any}()

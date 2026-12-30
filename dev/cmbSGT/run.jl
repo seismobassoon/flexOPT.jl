@@ -5,6 +5,7 @@
 #   lconv     truncation error of the source–receiver rule against ε
 #   hconv     convergence in h (against the finest h given)
 #   cost      a full band to disk, one file per frequency (resumable), with timings and sizes
+#   assembly  windowed (memory ∝ n) against dense zone assembly, matrix by matrix
 #   probe     time per (ω, l) and system sizes at a few high frequencies
 # One line "RESULT ..." per number that matters; they are also appended to <out>/summary.txt.
 include(joinpath(@__DIR__, "env.jl"))
@@ -12,7 +13,7 @@ stage = ARGS[1]; opt = Dict(split(a, "="; limit=2) for a in ARGS[2:end])
 S_(k, d) = get(opt, k, d); F_(k, d) = parse(Float64, get(opt, k, string(d))); V_(k, d) = parse.(Float64, split(get(opt, k, d), ","))
 outDir = S_("out", joinpath(flexopt_root, "dev", "cmbSGT", "outputs")); mkpath(outDir)
 modelName = S_("model", "PREM"); scheme = S_("scheme", "OPT5"); tlen = F_("tlen", 2048.0)
-ωI = -log(F_("omegai", 1e-2)) / tlen; ε = F_("eps", 1e-8); depth = F_("depth", 200.0)
+nearRows = Symbol(S_("nearRows", "fallback")); ωI = -log(F_("omegai", 1e-2)) / tlen; ε = F_("eps", 1e-8); depth = F_("depth", 200.0)
 function result(s)
     println("RESULT ", s); flush(stdout)
     open(io -> println(io, stage, " | ", s), joinpath(outDir, "summary.txt"), "a")
@@ -27,7 +28,7 @@ t0 = time()
 
 if stage == "check"
     h = F_("h", 10.0); fs = V_("f", "0.01,0.02"); radii = collect(3500.0:F_("dr", 80.0):3980.0); θ = collect(0.0:F_("dth", 10.0):180.0)
-    sys = sgtSystems(modelName, scheme, h); R = sys.psv.R
+    sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R
     result("$(modelName) $(scheme) h=$(h): systems built in $(round(time() - t0; digits=1)) s")
     for (fam, rs) in fams(R)
         ωs = snap.(fs); cut(ω) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε)
@@ -47,7 +48,7 @@ if stage == "check"
     end
 elseif stage == "lconv"
     h = F_("h", 5.0); fs = V_("f", "0.05,0.1,0.2"); radii = collect(3500.0:80.0:3980.0); θ = collect(0.0:2.0:180.0)
-    sys = sgtSystems(modelName, scheme, h); R = sys.psv.R
+    sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R
     for (fam, rs) in fams(R), f in fs
         ω = snap(f); cut(e) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=e)
         a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=[ω], ωI=ωI, lmaxOf=_ -> cut(1e-14), T=ComplexF64, verbose=false)
@@ -61,7 +62,7 @@ elseif stage == "hconv"
     hs = sort(V_("h", "10,5,2.5,1.25"); rev=true); fs = V_("f", "0.05,0.1,0.2"); radii = collect(3495.0:40.0:3975.0); θ = collect(0.0:2.0:180.0)
     sols = Dict{Tuple{Float64,Symbol,Float64},Array{ComplexF64,3}}()
     for h in reverse(hs)
-        tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; tb = time() - tb
+        tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
         for (fam, rs) in fams(R)
             a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=snap.(fs), ωI=ωI, T=ComplexF64, verbose=false,
                                  lmaxOf=ω -> lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε))
@@ -76,7 +77,7 @@ elseif stage == "hconv"
     end
 elseif stage == "cost"
     h = F_("h", 2.5); f1, f2 = F_("fmin", 0.05), F_("fmax", 0.2); dr = F_("dr", 5.0); radii = collect(3480.0:dr:3980.0)
-    tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; result("$(modelName) $(scheme) h=$(h): systems built in $(round(time() - tb; digits=1)) s")
+    tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; result("$(modelName) $(scheme) h=$(h): systems built in $(round(time() - tb; digits=1)) s")
     ks = ceil(Int, f1 * tlen):floor(Int, f2 * tlen)
     for (fam, rs) in fams(R)
         dir = joinpath(outDir, @sprintf("%s_%s_%s_h%g_rs%.1f", modelName, scheme, fam === :moment ? "TSGT" : "RSGT", h, rs)); mkpath(dir)
@@ -91,9 +92,23 @@ elseif stage == "cost"
                "$(Threads.nthreads()) threads, core-hours $(round((a.tsolve + a.teval) / 3600; digits=3)) (solve $(round(1e3a.tsolve / a.nsys; digits=2)) ms, evaluation $(round(1e3a.teval / a.nsys; digits=2)) ms per (ω,l)), " *
                "$(length(radii)) radii, $(round(bytes / 1e9; digits=2)) GB -> $(dir)")
     end
+elseif stage == "assembly"
+    h = F_("h", 2.5); model = planet1D.getSet1Dmodel!(Symbol(modelName))
+    t1 = time(); w = sgtSystems(modelName, scheme, h; nearRows=nearRows); t2 = time()
+    d = sgtSystems(modelName, scheme, h; nearRows=nearRows, windowed=false); t3 = time()
+    for (name, a, b) in (("PSV", w.psv, d.psv), ("SH", w.sh, d.sh), ("PSV 1/Q", w.an.psv.q1, d.an.psv.q1), ("PSV 1/Q^2", w.an.psv.q2, d.an.psv.q2),
+                         ("SH 1/Q", w.an.sh.q1, d.an.sh.q1), ("SH 1/Q^2", w.an.sh.q2, d.an.sh.q2)), key in (:T, :H0, :Hk, :HΛ, :Cpl)
+        A, B = getfield(a, key), getfield(b, key); nrm = maximum(abs, B; init=0.0)
+        result("$(name) $(key): max |windowed - dense| / max |dense| = $(sci(nrm == 0 ? maximum(abs, A; init=0.0) : maximum(abs, A - B) / nrm)), nonzeros $(nnz(dropzeros(A))) / $(nnz(dropzeros(B)))")
+    end
+    worst = maximum(maximum(abs, getfield(a, k) - getfield(b, k); init=0.0) / max(maximum(abs, getfield(b, k); init=0.0), 1e-300)
+                    for (a, b) in ((w.psv, d.psv), (w.sh, d.sh), (w.an.psv.q1, d.an.psv.q1), (w.an.psv.q2, d.an.psv.q2), (w.an.sh.q1, d.an.sh.q1), (w.an.sh.q2, d.an.sh.q2))
+                    for k in (:T, :H0, :Hk, :HΛ) if maximum(abs, getfield(b, k); init=0.0) > 0)
+    worst < 1e-12 || error("windowed assembly differs from the dense one: $(worst)")
+    result("n(P-SV)=$(size(w.psv.T, 1)): windowed $(round(t2 - t1; digits=1)) s (includes recipes and compilation), dense $(round(t3 - t2; digits=1)) s")
 elseif stage == "probe"
     f = F_("f", 1.0); h = F_("h", 0.5); nl = Int(F_("nl", 20)); dr = F_("dr", 2.0); radii = collect(3480.0:dr:3980.0)
-    tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; tb = time() - tb
+    tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
     for (fam, rs) in fams(R)
         lc = lcutSourceReceiver(sys.model, snap(f), rs, maximum(radii); ε=ε)
         a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=fill(snap(f), Threads.nthreads()), ωI=ωI, lmaxOf=_ -> nl, verbose=false)
