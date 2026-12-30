@@ -90,6 +90,7 @@ Runs: `/gpfs/scratch/nobuaki/cmb_sgt/<run>/summary.txt`, all together in `SUMMAR
 
 * **Against classic DSM** (tipsv re = 1e-4, tish in quadruple precision re = 1e-3; PREM + Q, source 200 km, 27 distances 10–140°, OPT5 rows + Γ,
   h = 1.25 km, raw spectra): L2 misfit ≤ 2e-4 up to 0.1 Hz, ≤ 6e-4 for 0.1–0.15 Hz, ≤ 2.1e-3 for 0.15–0.2 Hz (Z, R, T), same for TSGT and RSGT.
+  With h = 0.625 km against tipsv re = 1e-5: ≤ 3.0e-4 in every band.
 * Tools: stage `seis` (surface spectra by TSGT and by RSGT; they agree to 7e-15 for f ≤ 0.02 Hz) and `compareDSM.jl` (classic DSM tish + tipsv,
   `slurm/makeDSMinputs.py`; wiggles in `figures/` and `compare_*/section_{ScS,SKS}.png`;
   the drawing clips peaks above 10 deg).
@@ -106,7 +107,9 @@ Runs: `/gpfs/scratch/nobuaki/cmb_sgt/<run>/summary.txt`, all together in `SUMMAR
   1/2048 s, ω_I·tlen = ln 10⁴, one file per frequency `basis1Hz/freq/wKKKKK.jld2` with `Q` (basis, radii 3480:2:4480 km, 10 numbers), `C` (coefficients
   of source depths 0.625:1.25:699.375 km, 10 numbers), `rsgt` (receiver at the surface, 20 numbers), `cond`. TSGT of depth iz: `basisToRadial(Q, C, iz)`.
   h = 0.625 km up to 0.2 Hz, 0.35 km up to 0.5 Hz, 0.2 km up to 1 Hz (aim: strain error below about 1 %). Restart: run `basis1Hz.sh` again, finished files are kept.
-  Checks against direct solutions: `basisCheck_*/summary.txt`. Near interfaces (Γ would cross) a few depths and radii use the order-2 reading.
+  Size about 760 GB (165 kB per (ω, l): Q 40, C 45, rsgt 80), more than the 170 GB first announced.
+  Checks against direct solutions: `basisCheck_*/summary.txt`: 2e-6 at 0.045 Hz, 1.2e-5 at 0.2 Hz (TSGT), 3e-6 (RSGT). This is the single precision
+  of the files: with the basis kept in double precision the error is 6e-11 at 0.1 Hz (`checkPrecision.jl`). Near interfaces (Γ would cross) a few depths and radii use the order-2 reading.
   C is not smooth across an interface of the model: interpolate in depth inside one layer only.
 * Interpolation in r (`checkCompact.jl`, 0.2 Hz, S wavelength 36 km, radii every 10 km, values and derivatives): 2.3e-2 with 2 radii, 5.9e-4 with 4, 1.9e-5 with 6.
 * In θ nothing is interpolated: the sum over l gives any angle.
