@@ -61,6 +61,10 @@ rO = JLD2.load(joinpath(dir, "ref1D_mt_d200_orders_OPT5h2.5_Q_f0.15_dth5.0_phi30
     fn = joinpath(out, "compareB_PREM_m$(join(ms))_perm$(f2 == 0.08 ? "" : "_f" * fl)$(wiTag).png"); save(fn, fig, px_per_unit = 2); println("figure -> ", fn)
     exit()
 end
+# 30 Dec 2026: with SPH25_REFWI the full reference is the whole thrust of the per-order file (thrust30_upper, = the 23 Dec
+# reference exactly, made there with ω_I·T = ln(1/REFWI)), so the m = 0 + 1 + 2 sum is compared with ω_I·T = ln 100 too
+wiTag = haskey(ENV, "SPH25_REFWI") ? "_wi" * ENV["SPH25_REFWI"] : ""
+isempty(wiTag) || (r1 = JLD2.load(joinpath(dir, "ref1D_mt_d200_orders_OPT5h2.5_Q_f0.15_dth5.0_phi30.0$(wiTag).jld2"))["thrust30_upper"])
 ref = [series(r1, getfield(r1, Symbol(k)), ts) for k in keysU]
 tim = [sum(ang(m, c) .* vel(T[m]["ts"], T[m][keysU[c]]) for m in ms) for c in 1:3]
 ref = filtAll.(ref); tim = filtAll.(tim)
@@ -74,7 +78,7 @@ end
 draft = isempty(missingM) ? "" : "DRAFT — order(s) m = $(join(missingM, ", ")) MISSING from the 2.5-D sum (m = $(join(ms, " + ")) only)\n"
 fig = Figure(size = (2100, 1500))
 Label(fig[0, 1:3], draft * "PREM + Q, 30° thrust at 200 km, φ = 30°, velocity, Butterworth 2–$(fl) mHz causal\n" *
-      "flexOPT 1-D spherical OPT5, frequency, reference (black), 2.5-D time viscoelastic dx 8.3 km (red dashed); each station scaled by the flexOPT 1-D max",
+      "flexOPT 1-D spherical OPT5, frequency$(isempty(wiTag) ? "" : ", ω_I T = ln(1/" * ENV["SPH25_REFWI"] * ")"), reference (black), 2.5-D time viscoelastic dx 8.3 km (red dashed); each station scaled by the flexOPT 1-D max",
       fontsize = 22, color = isempty(missingM) ? :black : :darkred)
 for c in 1:3
     ax = Axis(fig[1, c], xlabel = "time (s)", ylabel = c == 1 ? "epicentral distance (°)" : "", title = comps[c])
@@ -86,5 +90,5 @@ for c in 1:3
     end
 end
 out = get(ENV, "SPH25_OUT", joinpath(@__DIR__, "outputs")); mkpath(out)
-fn = joinpath(out, isempty(missingM) ? "compareB_PREM.png" : "compareB_PREM_draft_m$(join(ms)).png")
+fn = joinpath(out, (isempty(missingM) ? "compareB_PREM_m$(join(ms))" : "compareB_PREM_draft_m$(join(ms))") * (f2 == 0.08 ? "" : "_f" * fl) * wiTag * ".png")
 save(fn, fig, px_per_unit = 2); println("figure -> ", fn)

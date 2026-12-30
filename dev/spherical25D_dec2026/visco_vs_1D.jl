@@ -65,7 +65,8 @@ fitErr = maximum(abs(gSLS(ω) - aDSM(ω)) for ω in ωf)
 
 massSolver = get(ENV, "SPH25_MASS", "lu")        # lu | jacobi (k Jacobi sweeps on M, warm start; for dx 6.25)
 slsSuf = (fmax == 0.06 ? "" : "_sf$(fmax)") * fsuf
-srcTag = srcKind == "mt" ? "mt$(hash((Mcart, srcDepth, ENV["SPH25_REFFILE"])) % 10^6)_m$(mOrd)" : "m0"
+# SPH25_SRCTAG (30 Dec 2026): Base.hash changed with Julia 1.13 (989711 under 1.12 is 923304 under 1.13); pin the tag to keep the file names
+srcTag = srcKind == "mt" ? "mt$(get(ENV, "SPH25_SRCTAG", string(hash((Mcart, srcDepth, ENV["SPH25_REFFILE"])) % 10^6)))_m$(mOrd)" : "m0"
 # point source: regular = exact M:∇w at s = 0 read on the regular field (21 Dec 2026, default) | dirac = the old one
 ptSrc = get(ENV, "SPH25_PTSRC", "regular")
 # CMB / ICB: bm = Nitsche-OPT by boundary moments (the standard, N. Fuji 21 Dec 2026; default for mt runs) | hat = the old one
@@ -96,14 +97,26 @@ isempty(cutDepths) || (tag *= "_cut" * join(string.(cutDepths), "-") * "_g" * ge
 file = joinpath(dir, tag * ".jld2")
 # Jacobi solve of the (ghost-reduced, non-symmetric) mass system: x ← x + D⁻¹(b − M x), warm start from the last
 # solution; the residual is checked every call (warning above 1e-6). Spectral radius ρ(I − D⁻¹M) ≈ 0.6 in ghostSrcCheck.
-mutable struct JacobiMass; M::SparseMatrixCSC{Float64,Int}; dinv::Vector{Float64}; x::Vector{Float64}; sweeps::Int; end
-JacobiMass(M; sweeps = 8) = JacobiMass(M, 1 ./ Vector(diag(M)), zeros(size(M, 1)), sweeps)
+# 30 Dec 2026 (m = 1 at dx 12.5: libmalloc xzm crash right after the mass LU): SPH25_MASS_TOL > 0 sweeps until the
+# relative residual is ≤ tol (at most SPH25_MASS_MAXSW sweeps); the largest residual and the sweep count are kept.
+mutable struct JacobiMass; M::SparseMatrixCSC{Float64,Int}; dinv::Vector{Float64}; x::Vector{Float64}; sweeps::Int
+    tol::Float64; maxsw::Int; rmax::Float64; nsolve::Int; nsweep::Int; end
+JacobiMass(M; sweeps = 8, tol = 0.0, maxsw = 500) = JacobiMass(M, 1 ./ Vector(diag(M)), zeros(size(M, 1)), sweeps, tol, maxsw, 0.0, 0, 0)
 function Base.:\(J::JacobiMass, b::AbstractVector)
-    x = J.x
-    for _ in 1:J.sweeps; x .+= J.dinv .* (b .- J.M * x); end
-    r = norm(b .- J.M * x) / max(norm(b), 1e-300); r > 1e-6 && @warn "Jacobi mass residual $(r)" maxlog = 5
+    x = J.x; nb = max(norm(b), 1e-300); r = Inf; k = 0
+    if J.tol > 0
+        res = b .- J.M * x; r = norm(res) / nb
+        while r > J.tol && k < J.maxsw; x .+= J.dinv .* res; res .= b .- J.M * x; r = norm(res) / nb; k += 1; end
+    else
+        for _ in 1:J.sweeps; x .+= J.dinv .* (b .- J.M * x); end; k = J.sweeps
+        r = norm(b .- J.M * x) / nb
+    end
+    isfinite(r) || error("Jacobi mass diverged (residual $(r) after $(k) sweeps, solve $(J.nsolve + 1))")
+    J.rmax = max(J.rmax, r); J.nsolve += 1; J.nsweep += k
+    r > max(J.tol, 1e-6) && @warn "Jacobi mass residual $(r)" maxlog = 5
     return copy(x)
 end
+LinearAlgebra.ldiv!(y::AbstractVector, J::JacobiMass, b::AbstractVector) = (y .= J \ b)
 function buildSys()
     if !isempty(cutDepths)
         srcKind == "mt" && ptSrc == "regular" || error("SPH25_CUTDEPTHS: moment tensor with the regular source only")
@@ -142,6 +155,9 @@ end
 # system, save it to <tag>_sys.jld2, exit) | march (load that file in a fresh process and march). The operator is the
 # same object, written and read back; GC.gc() and flush between the big steps release the intermediate arrays.
 stage = get(ENV, "SPH25_STAGE", "all"); sysFile = replace(file, ".jld2" => "_sys.jld2")
+# 30 Dec 2026: the Jacobi march gets its own file (tag _jac); SPH25_SYSFILE reads another run's saved system (march stage)
+massSolver == "jacobi" && (file = replace(file, ".jld2" => "_jac.jld2"))
+haskey(ENV, "SPH25_SYSFILE") && (sysFile = joinpath(dir, ENV["SPH25_SYSFILE"]))
 stamp(msg) = (@printf("  [%s] %s (rss %.1f GB)\n", Libc.strftime("%H:%M:%S", time()), msg, Sys.maxrss() / 2^30); flush(stdout))
 # read-back check: isequal on a SparseMatrixCSC falls back to the generic method in Julia 1.12 and visits
 # every entry, zeros included (about a day per matrix at 2 M unknowns, 29 Dec): compare the stored arrays.
@@ -159,15 +175,21 @@ function runTime()
     KU = sys.KS .+ (c1 + sum(yl)) .* sys.KQ
     Kt = [KU spzeros(n3, Nf); sys.CF sys.KF]
     KU = nothing; GC.gc(); stamp("Mt, Kt assembled")
-    Mf = massSolver == "lu" ? lu(Mt) : JacobiMass(Mt; sweeps = parse(Int, get(ENV, "SPH25_MASS_SWEEPS", "8")))
+    Mf = massSolver == "lu" ? lu(Mt) : JacobiMass(Mt; sweeps = parse(Int, get(ENV, "SPH25_MASS_SWEEPS", "8")),
+                                                tol = parse(Float64, get(ENV, "SPH25_MASS_TOL", "0")), maxsw = parse(Int, get(ENV, "SPH25_MASS_MAXSW", "500")))
     stamp("mass factorised")
     # SPH25_SEED (29 Dec 2026): fixed start vector of the power iteration, so that dt (and the traces) repeat exactly
     haskey(ENV, "SPH25_SEED") && (Random.seed!(parse(Int, ENV["SPH25_SEED"])))
-    v = randn(size(Kt, 1)); λ = 0.0
+    # 30 Dec 2026 (m = 1 at dx 12.5: libmalloc xzm crash in the GC free of big temporaries, right after the mass LU):
+    # power iteration and march in preallocated buffers (mul!, ldiv!), same operations in the same order as before
+    v = randn(size(Kt, 1)); λ = 0.0; kv = similar(v); w = similar(v)
     for it in 1:200
-        w = Mf \ (Kt * v); λn = norm(w) / norm(v); v = w / norm(w)
+        mul!(kv, Kt, v); ldiv!(w, Mf, kv); λn = norm(w) / norm(v); v .= w ./ norm(w)
         abs(λn - λ) < 1e-4 * λn && (λ = λn; break); λ = λn
     end
+    # SPH25_LAMBDA (30 Dec 2026): impose λmax (same dt for two mass solvers, to compare traces at the rounding level)
+    haskey(ENV, "SPH25_LAMBDA") && (λ = parse(Float64, ENV["SPH25_LAMBDA"]))
+    @printf("  λmax (full) = %.17g\n", λ)
     dtt = 0.9 * 2 / sqrt(λ); scale = sys.dx / sys.v0; dt = dtt * scale; nst = ceil(Int, Tmax / dt)
     τt = τl ./ scale                                       # scaled relaxation times
     α = [(1 - dtt / (2τ)) / (1 + dtt / (2τ)) for τ in τt]; β = [(dtt / (2τ)) / (1 + dtt / (2τ)) for τ in τt]
@@ -175,15 +197,15 @@ function runTime()
     flush(stdout)
     N = size(Kt, 1); x0 = zeros(N); x1 = zeros(N); q = [zeros(n3) for _ in 1:nsls]; kq1 = zeros(n3)
     every = max(1, round(Int, 1.0 / dt)); ts = Float64[]; rows = Vector{Vector{Float64}}(); rowsT = similar(rows); rowsP = similar(rows); tw = time()
-    f = zeros(N)
+    f = zeros(N); kx = zeros(N); a = zeros(N); x2 = zeros(N); kq2 = zeros(n3)
     for n in 1:nst
         t = (n - 1) * dt
-        f .= b .* gsrc(t) .- Kt * x1
+        mul!(kx, Kt, x1); f .= b .* gsrc(t) .- kx
         @views for l in 1:nsls; f[1:n3] .+= yl[l] .* q[l]; end
-        x2 = 2 .* x1 .- x0 .+ dtt^2 .* (Mf \ f)
-        kq2 = sys.KQ * x2[1:n3]
+        ldiv!(a, Mf, f); x2 .= 2 .* x1 .- x0 .+ dtt^2 .* a
+        mul!(kq2, sys.KQ, view(x2, 1:n3))
         for l in 1:nsls; q[l] .= α[l] .* q[l] .+ β[l] .* (kq1 .+ kq2); end
-        kq1 = kq2; x0, x1 = x1, x2
+        kq1, kq2 = kq2, kq1; x0, x1, x2 = x1, x2, x0
         if n % every == 0
             o = surfaceU25D(recvSys(sys), complex.(x1), refQ.θdeg)
             push!(ts, n * dt); push!(rows, real.(o[1]) ./ 1e3); push!(rowsT, real.(o[2]) ./ 1e3); push!(rowsP, real.(o[3]) ./ 1e3)
@@ -191,7 +213,8 @@ function runTime()
         n % 1000 == 0 && (@printf("   step %d/%d (%.0f s)\n", n, nst, time() - tw); flush(stdout))
     end
     ur = reduce(vcat, permutedims.(rows)); uθ = reduce(vcat, permutedims.(rowsT)); uφ = reduce(vcat, permutedims.(rowsP))
-    jldsave(file; ts, ur, uθ, uφ, dt); return ts, ur
+    Mf isa JacobiMass && @printf("  Jacobi mass: %d solves, %.1f sweeps per solve, largest residual %.3e\n", Mf.nsolve, Mf.nsweep / Mf.nsolve, Mf.rmax)
+    jldsave(file; ts, ur, uθ, uφ, dt, massRes = Mf isa JacobiMass ? Mf.rmax : 0.0); return ts, ur
 end
 function series(ref, U, tt; taper = 0.2)
     nω = length(ref.ω); w = ones(nω); k0 = floor(Int, (1 - taper) * (nω - 1))

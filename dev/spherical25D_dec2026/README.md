@@ -605,3 +605,43 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
   macOS libmalloc xzm (`_xzm_reclaim_mark_used_locked`, from `xzm_segment_group_free_chunk`), ~30 s after the mass
   LU, rss 21.6 GB, same place as m = 2 at dx 8.3; exit 137 by itself. MallocSecureAllocator=0 does not switch xzm off.
   Chain stopped after the allowed retry; sb11 not started. Kept: both `_sys.jld2` (4.3 and 6.0 GB).
+- sb11 iso m = 0 (04:40–06:28, LU): build 17 min (peak 35.6 GB, read back identical), march 7709 steps, dt 0.324 s
+  (λmax 48.13 against 47.32 for PREM), 1 h 30.
+- m = 1, ways round the xzm crash (coordinator's order: Jacobi, then Julia 1.13):
+  * Jacobi mass (`SPH25_MASS=jacobi`, `SPH25_MASS_TOL=1e-12`): diverges on these systems (m = 0: residual NaN in the
+    first solves; m = 1: λmax ≈ 1e306); the ρ ≈ 0.6 of ghostSrcCheck does not hold here. Dropped; the solve now stops
+    with an error on a non-finite residual.
+  * Julia 1.13 (`SPH25_JULIA="julia +1.13 --project=<flexOPT-julia113 clone>"`, src still read from this checkout):
+    the same xzm crash twice (06:45, 06:48), ~30 s after the LU, rss ≈ 23 GB. Base.hash differs in 1.13, so the file
+    tag moved (989711 → 923304): `SPH25_SRCTAG` pins it.
+  * Power iteration and march in preallocated buffers (`mul!`, `ldiv!`, same operations in the same order): m = 0,
+    150 s, LU, imposed λ = 47.32: traces identical bit for bit to the old march (max |Δ| = 0). PREM m = 1 then ran
+    past the crash point (λmax 47.323, 7644 steps, 0.85 s/step). The crash came from the GC freeing the large
+    temporaries of the old loops.
+- PREM iso m = 1 march 06:58–08:51 (λmax 47.323); sb11 iso m = 1 build 08:51–09:12 (read back identical), march
+  09:13–11:07 (λmax 48.133, dt 0.324 s); peak of the m = 1 chain 37 GB (guard now follows the julia grandchildren).
+- Figure `outputs/compareB_PREM_vs_sb11.png` (`compareB_sb11.jl`; Dropbox `figs/compareB_PREM_vs_sb11.png`): PREM and
+  sb11 have their own dt, both resampled to 1 s by Catmull–Rom cubic interpolation before the difference.
+  ‖sb11 − PREM‖ / ‖PREM‖, velocity, causal Butterworth 2–20 mHz, t ≤ 2500 s (all stations | per-station normalised):
+  m = 0 v_r 0.46 | 0.54, v_θ 0.39 | 0.59; m = 1 v_r 0.39 | 0.54, v_θ 0.42 | 0.57, v_φ 0.48 | 0.56.
+  Physical, not numerical: P and the first arrivals overlay; the sb11 surface waves come late, by ≈ 5 s at 30° and
+  ≈ 20 s at 75° (raw and filtered traces checked per station), and the phase shift of the big arrivals makes the norm.
+
+## Figure B complete, m = 0 + 1 + 2 (30 Dec 2026, N. Fuji: "Oui je veux" for m = 2)
+- m = 2 at dx 8.3 (PREM TI + Q): march alone from the 29 Dec `_sys.jld2` with the preallocated loop, 11:08–17:54,
+  λmax 46.70, dt 0.219 s, 11436 steps, 1.95 s/step, peak 41 GB, no crash (the old loop crashed three times there).
+- `compareB_prem.jl`: with SPH25_REFWI the full branch now takes the whole thrust of the per-order file
+  (`thrust30_upper`, ω_I·T = ln 100); file names carry `_f<mHz>` and the wi tag.
+  * `compareB_PREM_m012_f20_wi1e-2.png` (Dropbox figs/): m = 0 + 1 + 2 against flexOPT 1-D, 2–20 mHz, t ≤ 2500 s,
+    L2 raw | per-station: v_r 0.052 | 0.094, v_θ 0.050 | 0.085, v_φ 0.052 | 0.293.
+  * `compareB_PREM_m2_perm_f20_wi1e-2.png` (Dropbox figs/): m = 2 against the 1-D restricted to m = 2:
+    v_r 0.077, v_θ 0.058 | 0.277, v_φ 0.053 | 0.511. The per-station m = 2 v_r value (488) is the antipode alone:
+    there the 1-D m = 2 v_r vanishes by symmetry (peak 7.7e-9 of the panel max); every other station 0.05–0.11.
+- Cost of m = 2 for PREM vs sb11 at dx 12.5 (from the m = 1 runs; m = 2 ≈ m = 1 at dx 8.3): build 20–25 min per model,
+  peak 40–45 GB; march 0.85–0.95 s/step × ≈ 7650 steps ≈ 2 h per model; ≈ 4 h 30–5 h for both. Launched 17:55 on the
+  coordinator's choice (`SB11_MODELS="PREM G1m20_sb11_03140" SPH25_MS=2 runB_sb11.sh`).
+- m = 2 PREM vs sb11 at dx 12.5, iso: PREM build 17:55–18:17 (39.7 GB, read back identical), march 18:17–20:14
+  (λmax 50.12, 7867 steps, 0.86 s/step); sb11 build 20:14–20:37 (40.4 GB, identical), march 20:37–22:36 (λmax 50.88,
+  7926 steps); chain peak 39.9 GB, no crash. `SB11_MS="0 1 2" compareB_sb11.jl` → `compareB_PREM_vs_sb11_m012.png`
+  (Dropbox figs/, next to the m = 0 + 1 one): m = 2 v_r 0.44 | 0.55, v_θ 0.31 | 0.62, v_φ 0.43 | 0.69 (all | per station);
+  m = 0, 1 as above.
