@@ -30,6 +30,7 @@ include(joinpath(KER_LIB, "sgtDisk1D.jl"))
 include(joinpath(KER_LIB, "sgtGeometry1D.jl"))
 include(joinpath(@__DIR__, "lib", "sgtAssembly1D.jl"))
 include(joinpath(@__DIR__, "lib", "sgtRadial1D.jl"))
+include(joinpath(@__DIR__, "lib", "sgtBasis1D.jl"))
 BLAS.set_num_threads(1)
 
 "PREM / ak135 P-SV + SH systems of `scheme` at uniform h (km), with the 1/Q and 1/Q² parts."

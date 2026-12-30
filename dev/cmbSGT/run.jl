@@ -8,6 +8,7 @@
 #   assembly  windowed (memory ∝ n) against dense zone assembly, matrix by matrix
 #   seis      surface seismogram spectra by TSGT and by RSGT (compared with classic DSM by compareDSM.jl)
 #   depthbasis  TSGT of any source depth from 2 P-SV + 1 SH solutions per (ω, l), against direct solutions
+#   basis     compact SGTs for all source depths + surface receiver, one file per frequency (lib/sgtBasis1D.jl)
 #   probe     time per (ω, l) and system sizes at a few high frequencies
 # One line "RESULT ..." per number that matters; they are also appended to <out>/summary.txt.
 include(joinpath(@__DIR__, "env.jl"))
@@ -155,6 +156,37 @@ elseif stage == "depthbasis"
         end
     end
     result("worst error $(sci(worst)), tolerance $(tol)"); worst < tol || error("the depth basis does not hold")
+elseif stage == "basis"
+    # production: one file per frequency (resumable), frequencies k = first:step:last of the band; `check=1` compares with direct solutions
+    isnothing(gamma) && error("stage basis needs source=gamma"); h = F_("h", 0.625); f1, f2 = F_("fmin", 0.0), F_("fmax", 0.2)
+    chunk, nchunk = Int(F_("chunk", 0)), Int(F_("nchunk", 1)); radii = collect(3480.0:F_("dr", 2.0):F_("rtop", 4480.0)); depths = collect(0.625:F_("dz", 1.25):700.0)
+    ks = [k for k in floor(Int, f1 * tlen)+1:floor(Int, f2 * tlen)][1+chunk:nchunk:end]; dir = joinpath(outDir, "freq"); mkpath(dir)
+    file(k) = joinpath(dir, @sprintf("w%05d.jld2", k)); todo = [k for k in ks if !isfile(file(k))]; println("$(length(todo)) of $(length(ks)) frequencies to do")
+    if !isempty(todo)
+        tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
+        cut(ω) = max(lcutSourceReceiver(sys.model, ω, R - maximum(depths), maximum(radii); ε=ε), lcutSourceReceiver(sys.model, ω, R, maximum(radii); ε=ε))
+        sink(i, x) = (tmp = file(todo[i]) * ".part"; jldsave(tmp; Q=x.Q, C=x.C, rsgt=x.rsgt, cond=x.cond, k=todo[i], ω=2π * todo[i] / tlen, ωI=ωI, r_km=radii,
+                      depth_km=depths, R=R, tlen=tlen, model=modelName, scheme=scheme, h=h, eps=ε, nearRows=String(nearRows)); mv(tmp, file(todo[i]); force=true))
+        a = computeSGTBasis(sys; radii=radii, depths=depths, ωs=[2π * k / tlen for k in todo], ωI=ωI, lmaxOf=cut, gamma=gamma, sink=sink)
+        result("basis chunk $(chunk)/$(nchunk) h=$(h): $(length(todo)) frequencies k=$(todo[1])..$(todo[end]), lmax ≤ $(maximum(a.lmax)), $(a.nsys) (ω,l), wall $(round(a.wall; digits=0)) s, systems $(round(tb; digits=0)) s, " *
+               "core-hours $(round((a.tsolve + a.teval) / 3600; digits=2)) (solve $(round(1e3a.tsolve / a.nsys; digits=1)), evaluation $(round(1e3a.teval / a.nsys; digits=1)) ms per (ω,l)), " *
+               "$(round(sum(filesize(file(k)) for k in todo) / 1e9; digits=2)) GB, Lagrange readings (stored radii, depths) $(a.nlagrange), peak memory $(round(Sys.maxrss() / 2^30; digits=1)) GB")
+        if S_("check", "0") == "1"
+            θ = collect(0.0:2.0:180.0); worst = 0.0
+            for k in todo
+                x = load(file(k)); ω = x["ω"]; lm = size(x["Q"], 3) - 1; kw = (radii=radii, ωs=[ω], ωI=ωI, lmaxOf=_ -> lm, T=ComplexF64, gamma=gamma, verbose=false)
+                for iz in (11, 171, 331, 551)
+                    d = depths[iz]; b = computeSGTRadial(sys; family=:moment, rs_km=R - d, kw...)
+                    e = relL2(radialToDisk(basisToRadial(x["Q"], x["C"], iz), radii, R, R - d, :moment, θ)[1], radialToDisk(b.rad[1], radii, R, R - d, :moment, θ)[1])
+                    global worst = max(worst, e); result("check f=$(round(ω / 2π; digits=4)) Hz, source $(d) km: basis against direct TSGT, strain, worst pair L2 $(sci(e)); condition at rtop ≤ $(sci(maximum(x["cond"])))")
+                end
+                b = computeSGTRadial(sys; family=:force, rs_km=R, kw...)
+                e = relL2(radialToDisk(x["rsgt"], radii, R, R, :force, θ)[1], radialToDisk(b.rad[1], radii, R, R, :force, θ)[1]); global worst = max(worst, e)
+                result("check f=$(round(ω / 2π; digits=4)) Hz, RSGT against direct: $(sci(e))")
+            end
+            worst < F_("tol", 1e-5) || error("basis check failed: $(worst)")
+        end
+    end
 elseif stage == "probe"
     f = F_("f", 1.0); h = F_("h", 0.5); nl = Int(F_("nl", 20)); dr = F_("dr", 2.0); radii = collect(3480.0:dr:3980.0)
     tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
