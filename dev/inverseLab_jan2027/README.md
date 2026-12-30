@@ -63,6 +63,12 @@ FLEXOPT_LAB_ONLY=SH,helmholtz julia --project=. dev/inverseLab_jan2027/run.jl op
   builds for a new equation, as in `10_MonEquation.jl`); stored recipes are unchanged.
   `test/runtests.jl` (quick level) on Julia 1.13.4 with the new manifest: 54/54 passed, RESULT: PASSED
   (only the optional extension IJuliaPythonCallExt failed to precompile in the cloud: no Python there).
+* 2026-12-30 (later): 08_Mars.jl extended (sliders with the CMB depth, 1-D Fréchet kernels, regularised Gauss-Newton with
+  posterior σ / resolution / L-curve, full SH + P-SV waveforms) on `MarsCore.jl`, a port of the web lab's Mars core and of its
+  new polar finite-difference code. Checked on 1.13.4: same arrival times, mass, C/MR² and neutrino counts as the JavaScript
+  (to the printed digits); ∫K = finite differences for P, S, PP, ScS; FD peak times within 6–12 s of the ray times (pulse
+  shape and 2-D phase), move-outs equal; normal quality (Δr 12 km) 6 s on 2 cloud cores. Script run (every « Lancer » on) and
+  Pluto run: no error; neutrinos + geodesy alone resolve the CMB depth (R = 1.0) and not the velocities (R = 0) without picks.
 
 ## Open questions
 

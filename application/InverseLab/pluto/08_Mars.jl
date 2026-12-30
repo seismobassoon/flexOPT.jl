@@ -16,32 +16,34 @@ macro bind(def, element)
     #! format: on
 end
 
-# ╔═╡ 5b97cf69-7d8b-40fe-ab42-88945c4c1461
+# ╔═╡ 74f48fa5-c2c8-40e2-b940-d0450b6eb7c0
 begin
-	using PlutoUI, Plots, ZipFile, DelimitedFiles, Downloads
+	using PlutoUI, Plots, ZipFile, DelimitedFiles, Downloads, LinearAlgebra, Printf
 	gr(); default(fontfamily="sans-serif", titlefontsize=10, guidefontsize=9, legendfontsize=8)
+	include(joinpath(@__DIR__, "MarsCore.jl"))
 	TableOfContents(title="8 · Mars")
 end
 
-# ╔═╡ e01b42ac-dcb5-4177-a9d7-c83af33993ab
+# ╔═╡ 98fe77fe-b55e-4a14-8428-bc6a3355fb66
 md"""
 # 8 · Mars, pour de vrai : bon courage !
 **flexOPT Lab — M2 Problème inverse · N. Fuji** · *A hidden Mars, raw data*
 
-Notebook autonome : Pluto installe PlutoUI, Plots et ZipFile à la première ouverture ; les données (`mars_pluto_data.zip`) sont téléchargées une fois et posées à côté du notebook.
+Notebook autonome : Pluto installe PlutoUI, Plots et ZipFile à la première ouverture ; le problème direct est dans `MarsCore.jl`, à côté du notebook (le même que celui du labo en ligne, en Julia) ; les données (`mars_pluto_data.zip`) sont téléchargées une fois et posées à côté du notebook.
 
-Les données d'un **Mars caché** (un modèle qu'on ne peut pas révéler dans le labo en ligne), au format brut, comme on les reçoit :
-* `waveforms/*.csv` : 8 enregistrements de la station InSight (composantes Z et H, 0,02–4 Hz, Δt = 0,1 s) — **aucun pointé** : c'est à vous ;
+Les données d'un **Mars caché** (un modèle qu'on ne révèle pas), au format brut :
+* `waveforms/*.csv` : 8 enregistrements de la station InSight (Z et H, 0,02–4 Hz, Δt = 0,1 s) — **aucun pointé** : c'est à vous ;
 * `events.csv` : position, distance et profondeur de chaque événement ; **l'heure origine n'est pas donnée** ;
-* `neutrinos.csv` : 10⁷ neutrinos atmosphériques vus par un détecteur parfait **fictif** au même endroit (νμ et νe, par direction et énergie), avec les comptes attendus sans oscillation ;
+* `neutrinos.csv` : 10⁷ neutrinos atmosphériques vus par un détecteur parfait **fictif** au même endroit (νμ et νe, par direction et énergie) ;
 * `geodesy.csv` : masse et moment d'inertie.
 
-Réels : la position d'InSight et les distances de S1222a, S1094b et S1000a. Fictifs ou simplifiés : le modèle, les sismogrammes synthétiques, le flux de neutrinos et le détecteur (voir la fiche « 8 · Mars » du labo en ligne, avec ses sources).
-
-À vous d'écrire le problème direct (temps de trajet dans une planète sphérique en couches ; oscillations des neutrinos avec le module Neurthino de flexOPT, voir `application/Neutrino_Earth/README.md` ; masse et moment d'inertie), puis l'inversion. Le labo en ligne (tâche 8 · Mars) a la même physique : servez-vous-en pour vérifier votre code. **Bon courage !**
+Le plan : (1) regarder les données ; (2) écrire le problème direct (fourni : temps des rais, neutrinos, masse et inertie) ; (3) comprendre les **dérivées de Fréchet** en 1-D ; (4) inverser avec une **régularisation** et des barres d'erreur ; (5) jouer avec les **formes d'onde complètes** (SH et P-SV) en faisant glisser le modèle, CMB comprise.
 """
 
-# ╔═╡ bab952da-8db6-4b4a-bf59-091a2d1a8def
+# ╔═╡ 1d71d712-62b4-4eb6-85aa-ff34208822b1
+md"## 1 · Les données"
+
+# ╔═╡ fee31569-cb53-41d1-b246-a98b203301f1
 begin
 	MARS_DATA_URL = "https://www.dropbox.com/scl/fi/p168xgj6ul3vepfkv4fzm/mars_pluto_data.zip?rlkey=f5rgu3y6zux8zh6zm2c3sxsma&dl=1"      # sinon, posez mars_pluto_data.zip à côté du notebook
 	marsDir = joinpath(@__DIR__, "mars_pluto_data")
@@ -64,14 +66,14 @@ begin
 		"\n\nMasse $(marsGeo[1, 2]) ± $(marsGeo[1, 3]) kg ; C/MR² = $(marsGeo[2, 2]) ± $(marsGeo[2, 3]) ; $(Int(sum(marsNu[:, 6]))) neutrinos.")
 end
 
-# ╔═╡ c0e419bd-d0b0-49ee-8714-740788e16847
+# ╔═╡ 10138d9f-8f2d-4717-904a-d9ce01101f4a
 md"""
 événement $(@bind marsEv Select(["cf", "s1222a", "s1094b", "s1000a", "q1", "i2", "q3", "i4"]; default="s1222a"))
  début (s) $(@bind marsT0 Slider(0:20:2400; default=0, show_value=true))
  durée (s) $(@bind marsW Slider(50:50:3000; default=1200, show_value=true))
 """
 
-# ╔═╡ 7b329ea2-7211-47b5-b1be-2bca9f9dc4e2
+# ╔═╡ 7d03df9c-1b5d-40cc-a94c-2a5093a98ce1
 let
 	w = marsRead(joinpath("waveforms", "$(marsEv).csv"))
 	t = Float64.(w[:, 1]); sel = findall(x -> marsT0 <= x <= marsT0 + marsW, t)
@@ -86,7 +88,7 @@ let
 	end
 end
 
-# ╔═╡ de3fb999-72be-425e-aa69-348592792cad
+# ╔═╡ 78681907-08e8-48e1-910a-410d55d28501
 let
 	cz = sort(unique(Float64.(marsNu[:, 2]))); E = sort(unique(Float64.(marsNu[:, 4])))
 	row(fl, c, e) = findfirst(k -> marsNu[k, 1] == fl && marsNu[k, 2] == c && marsNu[k, 4] == e, axes(marsNu, 1))
@@ -96,21 +98,365 @@ let
 	plot(hm("numu", "νμ : comptes / sans oscillation"), hm("nue", "νe : comptes / sans oscillation"); layout=(1, 2), size=(900, 320))
 end
 
-# ╔═╡ 65576ed1-d457-4fe9-ad10-43c7654355d2
+# ╔═╡ 1f0f1849-0beb-458b-a0ed-0ac553458c0c
 md"""
-**À faire, dans l'ordre que vous voulez.**
-1. Pointer P, S et les autres phases que vous voyez (PP, SS, ScS…) ; pourquoi S − P, et pas P seul ?
-2. Écrire T(Δ) pour une planète en couches (rais dans une sphère : p = r sin i / v) et ajuster un modèle 1D.
-3. Calculer les comptes de neutrinos pour votre modèle (densité d'électrons ρ·Z/A le long de chaque corde) et les comparer aux données : que voient-ils vraiment ?
-4. Imposer la masse et le moment d'inertie. Quels paramètres restent mal contraints ? Donnez des barres d'erreur.
-
-Rendez votre modèle (profondeurs, V<sub>P</sub>, V<sub>S</sub>, ρ, Z/A) avec ses incertitudes : on le comparera au modèle caché.
+### Vos pointés
+L'heure origine n'est pas connue : pour chaque événement il faut **au moins deux phases**, et l'on ajuste les différences (S − P, ScS − S…). Lisez les temps sur les traces ci-dessus (temps depuis le début de l'enregistrement) et complétez :
 """
 
-# ╔═╡ 54cf23d0-55c1-4258-a4fe-2dd21905913a
+# ╔═╡ 51256b54-d3b6-486a-95b6-6f2eadaa9363
+begin
+	# vos pointés : événement => (phase => temps depuis le début de l'enregistrement, en s); σ des pointés en s
+	picks = Dict{String,Dict{String,Float64}}(
+		# "s1222a" => Dict("P" => 0.0, "S" => 0.0),
+	)
+	σpick = 2.0
+	md"$(sum(length, values(picks); init=0)) pointés sur $(length(picks)) événements."
+end
+
+# ╔═╡ 035774cc-a57d-4dda-a313-118c051c2fbc
+md"""
+## 2 · Le problème direct : votre modèle
+Faites glisser le modèle (profondeurs, et facteurs appliqués au modèle de départ) ; les mêmes curseurs servent au bac à sable de la partie 5.
+
+croûte (km) $(@bind sd1 Slider(20:2:90; default=50, show_value=true)) transition (km) $(@bind sd2 Slider(400:20:1500; default=1000, show_value=true))
+ **profondeur de la CMB (km)** $(@bind sCMB Slider(1300:10:2000; default=1560, show_value=true)) couche fondue (km) $(@bind sHM Slider(0:10:300; default=0, show_value=true))
+
+V<sub>P</sub> manteau sup. × $(@bind sUP Slider(0.9:0.005:1.15; default=1.0, show_value=true)) V<sub>S</sub> manteau sup. × $(@bind sUS Slider(0.9:0.005:1.15; default=1.0, show_value=true))
+ V<sub>P</sub> manteau inf. × $(@bind sLP Slider(0.9:0.005:1.2; default=1.0, show_value=true)) V<sub>S</sub> manteau inf. × $(@bind sLS Slider(0.9:0.005:1.2; default=1.0, show_value=true))
+ ρ manteau × $(@bind sMR Slider(0.85:0.005:1.2; default=1.0, show_value=true)) ρ noyau × $(@bind sCR Slider(0.8:0.005:1.3; default=1.0, show_value=true)) Z/A noyau $(@bind sZA Slider(0.44:0.002:0.5; default=0.5, show_value=true))
+"""
+
+# ╔═╡ c8339c99-8691-4294-a895-e70751c5327b
+begin
+	function sliderModel(d1, d2, cmb, hm, up, us, lp, ls, mr, cr, za)
+		m = startModel(); m.d1 = d1; m.d2 = d2; m.rc = MARS_R - cmb; m.hm = hm
+		m.L[:umantle][:vp] .*= up; m.L[:umantle][:vs] .*= us; m.L[:lmantle][:vp] .*= lp; m.L[:lmantle][:vs] .*= ls
+		for l in (:umantle, :lmantle); m.L[l][:rho] .*= mr; end
+		m.L[:core][:rho] .*= cr; m.L[:core][:zoa] = za
+		m
+	end
+	myModel = sliderModel(sd1, sd2, sCMB, sHM, sUP, sUS, sLP, sLS, sMR, sCR, sZA)
+	checkModel(myModel) || md"**Modèle incohérent** : croûte < transition < couche fondue + noyau."
+end
+
+# ╔═╡ a20349c6-1a1f-4a32-97d7-34962f051b01
+begin
+	# data in arrays: events, neutrino grid, geodesy
+	evId = string.(marsEvents[:, 1]); evDist = Float64.(marsEvents[:, 5]); evDepth = Float64.(marsEvents[:, 6])
+	czEdges = sort(unique(Float64.(marsNu[:, 2]))); czs = czEdges .+ (czEdges[2] - czEdges[1]) / 2
+	eb = vcat(sort(unique(Float64.(marsNu[:, 4]))), maximum(Float64.(marsNu[:, 5])))
+	nuObs(fl) = [marsNu[findfirst(k -> marsNu[k, 1] == fl && marsNu[k, 2] == c && marsNu[k, 4] == e, axes(marsNu, 1)), 6] for c in czEdges, e in eb[1:end-1]]
+	Nmu, Nel = Float64.(nuObs("numu")), Float64.(nuObs("nue"))
+	exposure = sum(Float64.(marsNu[:, 7]))
+	geoObs = (M=Float64(marsGeo[1, 2]), σM=Float64(marsGeo[1, 3]), moi=Float64(marsGeo[2, 2]), σmoi=Float64(marsGeo[2, 3]))
+	md"Grille neutrinos : $(length(czs)) directions × $(length(eb) - 1) énergies ; exposition $(round(Int, exposure))."
+end
+
+# ╔═╡ e25bd4d7-fbb6-4d3a-b8d0-ae4a44e6f6c7
+begin
+	function forwardTable(m)
+	checkModel(m) || return md""
+	rows = String[]
+	for (k, id) in enumerate(evId)
+		arr = arrivals(m, deg2rad(evDist[k]), evDepth[k])
+		push!(rows, "| $(id) | $(evDist[k])° | " * join(["$(a[1]) $(round(a[2]; digits=1))" for a in arr], ", ") * " |")
+	end
+	g = massMoI(m)
+	Markdown.parse("| événement | Δ | temps prédits depuis l'origine (s) |\n|:--|--:|:--|\n" * join(rows, "\n") *
+		"\n\nMasse : $(@sprintf("%.4e", g.M)) kg (observée $(@sprintf("%.4e", geoObs.M)) ± $(@sprintf("%.0e", geoObs.σM))) ; C/MR² = $(round(g.moi; digits=4)) (observé $(geoObs.moi) ± $(geoObs.σmoi)).")
+	end
+	forwardTable(myModel)
+end
+
+# ╔═╡ 0be00aa4-6e3f-4dfe-aadf-ce92468c5263
+md"""
+## 3 · Les dérivées de Fréchet en 1-D
+Pour un petit changement δm(r) du modèle, chaque donnée change de
+
+$$\delta d_i = \int_0^R K_i(r)\,\frac{\delta m(r)}{m(r)}\,dr \;+\; \sum_{\text{interfaces } b} B_{i,b}\,\delta h_b .$$
+
+$K_i(r)$ est le **noyau de Fréchet** (sensibilité de la donnée à la couche de rayon r), $B_{i,b}$ la sensibilité à la profondeur $h_b$ d'une interface. Avec des paramètres $m_k$ (couches mises à l'échelle, profondeurs), la jacobienne est $J_{ik} = \partial d_i/\partial m_k = \int K_i(r)\,\partial \ln m(r)/\partial m_k\,dr$ (ou $B_{i,b}$).
+
+**Temps de trajet.** $T = \int_{\text{rai}} ds/v$. Par le principe de Fermat, le trajet est stationnaire : le changer ne modifie T qu'au second ordre. À rai fixé,
+
+$$\delta T = -\int_{\text{rai}} \frac{\delta v}{v}\,\frac{ds}{v}\quad\Rightarrow\quad \frac{\partial T}{\partial \ln v_k} = -t_k \quad(\text{le temps passé dans la coquille } k).$$
+
+Pour une interface de rayon $r_b$, avec la lenteur verticale $\eta = \sqrt{1/v^2 - p^2/r^2}$ : réflexion (PcP, ScS) $\delta T = -2\eta_{\text{dessus}}\,\delta r_b$ par rebond ; transmission $\delta T = (\eta_{\text{dessus}} - \eta_{\text{dessous}})\,\delta r_b$.
+
+**Neutrinos.** $S = \prod_k e^{-iH(n_{e,k})L_k}$, $N \propto \int \Phi\,\sigma\,|S_{\alpha\beta}|^2$ ; changer $n_e$ dans un segment change S au milieu du produit : $\delta P = 2\,\mathrm{Re}[S^*_{\alpha\beta}\,\delta S_{\alpha\beta}]$ avec $\delta S = S_{\text{après}}\,(-iL_k\,\partial H/\partial n_e\,\delta n_e)\,S_{\text{avant}}$. Pas de formule fermée simple : on perturbe chaque tranche de la corde (différences finies).
+
+**Masse et inertie.** Linéaires en ρ : $K_M = 4\pi r^2\rho/M$, $K_{C/MR^2} = \frac{8\pi}{3} r^4\rho/(MR^2) - (C/MR^2)\,4\pi r^2\rho/M$.
+
+donnée $(@bind kKind Select([:tt => "temps d'arrivée", :nu => "comptes de neutrinos", :mass => "masse", :moi => "moment d'inertie"]))
+ événement $(@bind kEv Select(["cf", "s1222a", "s1094b", "s1000a", "q1", "i2", "q3", "i4"]; default="s1222a")) phase $(@bind kPh Select(collect(PHASES); default="S"))
+ neutrino : cos z (bin) $(@bind kC Slider(1:10; default=1, show_value=true)) énergie (bin) $(@bind kE Slider(1:8; default=5, show_value=true)) saveur $(@bind kFl Select([:mu => "νμ", :e => "νe"]))
+"""
+
+# ╔═╡ 934a5be2-5c97-423d-8fd5-67ead64b0259
+begin
+	function kernelView(m)
+	checkModel(m) || return md""
+	b = bounds(m); ifs = [(m.d1, "Moho"), (m.d2, "transition"), (MARS_R - m.rc, "CMB")]; m.hm > 0 && push!(ifs, (MARS_R - b[:molten][1], "couche fondue"))
+	if kKind == :tt
+		k = findfirst(==(kEv), evId); a = findfirst(x -> x[1] == kPh, arrivals(m, deg2rad(evDist[k]), evDepth[k]))
+		a === nothing && return md"*Pas de $(kPh) à $(evDist[k])° pour ce modèle.*"
+		arr = arrivals(m, deg2rad(evDist[k]), evDepth[k])[a]; st = shellTimes(m, kPh, arr[3], evDepth[k])
+		d = [MARS_R - (s.r1 + s.r2) / 2 for s in st.sh]; K = [-st.t[q] / (st.sh[q].r1 - st.sh[q].r2) for q in eachindex(st.sh)]
+		p = plot(d, K; xlabel="profondeur (km)", ylabel="K(r) (s par km, par δln v)", label="$(kPh) à $(evDist[k])°", lw=2, title="∂T/∂ln v : le temps passé à chaque profondeur")
+		# checks: Σt = T; integral over the upper mantle against finite differences; boundary terms by finite differences
+		key = kPh[1] == 'P' ? :vp : :vs; h = 1e-4; m2 = copy(m); m2.L[:umantle][key] .*= 1 + h
+		b2 = arrivals(m2, deg2rad(evDist[k]), evDepth[k]); i2 = findfirst(x -> x[1] == kPh, b2)
+		kin = sum(-st.t[q] for q in eachindex(st.sh) if st.sh[q].k == :umantle; init=0.0)
+		dz(f, dd) = (m3 = copy(m); f(m3, dd); checkModel(m3) || return NaN; b3 = arrivals(m3, deg2rad(evDist[k]), evDepth[k]); i3 = findfirst(x -> x[1] == kPh, b3); i3 === nothing ? NaN : (b3[i3][2] - arr[2]) / dd)
+		txt = "T = $(round(arr[2]; digits=2)) s = Σtₖ = $(round(sum(st.t); digits=2)) s ; manteau supérieur : ∫K = $(round(kin; digits=2)) s, différences finies $(i2 === nothing ? "—" : round((b2[i2][2] - arr[2]) / log(1 + h); digits=2)) s ; ∂T/∂(croûte) = $(round(dz((q, d) -> (q.d1 += d), 0.5); digits=3)) s/km, ∂T/∂(transition) = $(round(dz((q, d) -> (q.d2 += d), 1.0); digits=3)) s/km, ∂T/∂(profondeur CMB) = $(round(dz((q, d) -> (q.rc -= d), 1.0); digits=3)) s/km."
+	elseif kKind == :nu
+		nk = nuKernel(m, czs[kC], eb[kE], eb[kE+1], 40; flavour=kFl); th = MARS_R / 40
+		p = plot(MARS_R .- nk.r, nk.K ./ th; xlabel="profondeur (km)", ylabel="δN/N par km, par δln(ρZ/A)", lw=2, label="cos z = $(round(czs[kC]; digits=2)), $(eb[kE])–$(eb[kE+1]) GeV", title="noyau d'un comptage de neutrinos")
+		txt = "La corde ne descend pas sous r = R√(1 − cos²z) = $(round(MARS_R * sqrt(1 - czs[kC]^2); digits=0)) km : en dessous, K = 0. ΣK = $(round(sum(nk.K); digits=4))."
+	else
+		gk = geoKernels(m, 80); th = MARS_R / 80; K = kKind == :mass ? gk.KM : gk.KI
+		p = plot(MARS_R .- gk.r, K ./ th; xlabel="profondeur (km)", lw=2, label=kKind == :mass ? "δM/M" : "δ(C/MR²)", title="noyau exact (linéaire en ρ)", ylabel="par km, par δln ρ")
+		txt = "Intégrale : $(round(sum(K); digits=5)) (masse : 1 ; inertie : ≈ 0 — l'inertie dit où est la masse, pas combien)."
+	end
+	hline!(p, [0]; color=:gray, label=""); for (dd, lab) in ifs; vline!(p, [dd]; ls=:dash, color=:gray, label=""); annotate!(p, dd, 0, text(" " * lab, 7, :left, :gray)); end
+	plot!(p; size=(900, 300)); [p, Markdown.parse(txt)]
+	end
+	kernelView(myModel)
+end
+
+# ╔═╡ cf9d73e5-216f-4141-9852-4d992dcb28e0
+md"""
+## 4 · Inverser, régulariser, et donner des barres d'erreur
+On minimise
+
+$$\Phi(\mathbf m) = \tfrac12\,\|\mathbf r(\mathbf m)\|^2 + \tfrac12\,\varepsilon^2\,\|\Sigma^{-1}(\mathbf m - \mathbf m_{\text{a priori}})\|^2,\qquad r_i = \frac{d_i^{\text{obs}} - d_i(\mathbf m)}{\sigma_i},$$
+
+par Gauss-Newton avec un amortissement de Levenberg-Marquardt λ (qui ne sert qu'à faire des pas sûrs et disparaît à la convergence) :
+
+$$(\mathbf J^\mathsf T\mathbf J + \varepsilon^2\Sigma^{-2} + \lambda\,\mathrm{diag})\,\delta\mathbf m = -\mathbf J^\mathsf T\mathbf r - \varepsilon^2\Sigma^{-2}(\mathbf m - \mathbf m_{\text{a priori}}).$$
+
+C'est le maximum a posteriori de la tâche 0 avec un a priori gaussien $\mathcal N(\mathbf m_{\text{a priori}}, \Sigma^2/\varepsilon^2)$. Après la convergence, $C_{\text{post}} = (\mathbf J^\mathsf T\mathbf J + \varepsilon^2\Sigma^{-2})^{-1}$ donne les barres d'erreur et les compromis, et $\mathbf R = C_{\text{post}}\,\mathbf J^\mathsf T\mathbf J$ la résolution. Choisir ε : $\|\mathbf r\|^2 \approx$ nombre de données (principe de l'écart), ou le coude de la courbe en L.
+
+paramètres libres $(@bind freeP MultiCheckBox(["d1" => "croûte", "d2" => "transition", "cmb" => "profondeur CMB", "hm" => "couche fondue", "up" => "V_P man. sup.", "us" => "V_S man. sup.", "lp" => "V_P man. inf.", "ls" => "V_S man. inf.", "mr" => "ρ manteau", "cr" => "ρ noyau", "za" => "Z/A noyau"]; default=["d1", "cmb", "us", "ls", "mr", "cr"]))
+
+données $(@bind useD MultiCheckBox(["tt" => "temps (vos pointés)", "nu" => "neutrinos", "geo" => "masse et inertie"]; default=["tt", "nu", "geo"]))
+ ε $(@bind epsR Select([0.0, 0.1, 0.3, 1.0, 3.0, 10.0]; default=1.0)) a priori $(@bind priorKind Select([:start => "modèle de départ", :slider => "votre modèle (curseurs)"]))
+ itérations $(@bind nGN Slider(1:15; default=8, show_value=true)) $(@bind runInv CheckBox(default=false)) Lancer (le modèle de départ de l'ajustement est celui des curseurs)
+"""
+
+# ╔═╡ a2d4eb8d-1342-4b47-adb5-9b2bf99d58d4
+begin
+	# parameters: absolute (depths in km, Z/A) or multiplicative factors on the starting model; prior σ (our choice)
+	PSIG = Dict("d1" => 20.0, "d2" => 150.0, "cmb" => 150.0, "hm" => 100.0, "za" => 0.01)
+	psig(k) = get(PSIG, k, 0.05)
+	getp(m, k) = k == "d1" ? m.d1 : k == "d2" ? m.d2 : k == "cmb" ? MARS_R - m.rc : k == "hm" ? m.hm : k == "za" ? m.L[:core][:zoa] :
+		k == "up" ? m.L[:umantle][:vp][1] / 8.0 : k == "us" ? m.L[:umantle][:vs][1] / 4.5 : k == "lp" ? m.L[:lmantle][:vp][1] / 8.0 : k == "ls" ? m.L[:lmantle][:vs][1] / 4.5 :
+		k == "mr" ? m.L[:umantle][:rho][1] / 3.5 : m.L[:core][:rho][1] / 6.0
+	function setp!(m, k, x)
+		k == "d1" && (m.d1 = x); k == "d2" && (m.d2 = x); k == "cmb" && (m.rc = MARS_R - x); k == "hm" && (m.hm = max(0, x)); k == "za" && (m.L[:core][:zoa] = x)
+		k == "up" && (m.L[:umantle][:vp] .= 8.0x); k == "us" && (m.L[:umantle][:vs] .= 4.5x); k == "lp" && (m.L[:lmantle][:vp] .= 8.0x); k == "ls" && (m.L[:lmantle][:vs] .= 4.5x)
+		k == "mr" && (m.L[:umantle][:rho] .= 3.5x; m.L[:lmantle][:rho] .= 3.5x); k == "cr" && (m.L[:core][:rho] .= 6.0x); m
+	end
+	modelOf(base, keys, x) = (m = copy(base); for (k, v) in zip(keys, x); setp!(m, k, v); end; m)
+	"Normalised residuals (obs − model)/σ, grouped: times (one origin time per event, removed), neutrinos (Pearson), geodesy."
+	function residuals(m, use)
+		checkModel(m) || return nothing
+		rt = Float64[]; rn = Float64[]; rg = Float64[]
+		if "tt" in use
+			for (id, pk) in picks
+				length(pk) < 2 && continue; k = findfirst(==(id), evId); arr = arrivals(m, deg2rad(evDist[k]), evDepth[k])
+				pred = Dict(a[1] => a[2] for a in reverse(arr))       # first arrival of each phase
+				ph = [p for p in keys(pk) if haskey(pred, p)]; length(ph) < 2 && (append!(rt, fill(25.0, length(pk))); continue)
+				sh = sum(pk[p] - pred[p] for p in ph) / length(ph)       # origin time (in record time)
+				append!(rt, [(pk[p] - pred[p] - sh) / σpick for p in ph])
+			end
+		end
+		if "nu" in use
+			n = nuExpected(m, czs, eb, exposure)
+			append!(rn, vec((Nmu .- n.mu) ./ sqrt.(max.(n.mu, 1)))); append!(rn, vec((Nel .- n.el) ./ sqrt.(max.(n.el, 1))))
+		end
+		if "geo" in use
+			g = massMoI(m); append!(rg, [(geoObs.M - g.M) / geoObs.σM, (geoObs.moi - g.moi) / geoObs.σmoi])
+		end
+		(r=vcat(rt, rn, rg), n=(length(rt), length(rn), length(rg)))
+	end
+	md"Paramétrisation, résidus et a priori définis : à vous de les modifier (ajouter un paramètre, changer les σ…)."
+end
+
+# ╔═╡ bfcd4ee8-8555-45ed-9f20-dd24320a148b
+if !runInv
+	md"*(cochez Lancer : une itération = (nombre de paramètres + 1) problèmes directs ; quelques secondes chacun avec les neutrinos)*"
+else
+	invRes = let base = copy(myModel), keys = collect(freeP), use = collect(useD)
+		x = [getp(base, k) for k in keys]; pm = priorKind == :start ? startModel() : base
+		xp = [getp(pm, k) for k in keys]; sg = psig.(keys); e2 = epsR^2
+		reg(x) = 0.5e2 * sum(((x .- xp) ./ sg) .^ 2)
+		cur = residuals(modelOf(base, keys, x), use); Φ = 0.5sum(abs2, cur.r) + reg(x); hist = [Φ]; λ = 1.0
+		function jac(x, cur)
+			hcat([(xh = copy(x); h = k in ("d1", "d2", "cmb", "hm") ? 2.0 : k == "za" ? 0.002 : 0.005; xh[i] += h; rr = residuals(modelOf(base, keys, xh), use); rr === nothing ? zero(cur.r) : (rr.r .- cur.r) ./ h) for (i, k) in enumerate(keys)]...)
+		end
+		for it in 1:nGN
+			J = jac(x, cur); A = J' * J + e2 * Diagonal(1 ./ sg .^ 2); g = J' * cur.r .+ e2 .* (x .- xp) ./ sg .^ 2; ok = false
+			for _ in 1:6
+				dx = -(A + λ * Diagonal(diag(A) .+ 1e-9)) \ g; xn = x .+ dx; t = residuals(modelOf(base, keys, xn), use)
+				if t !== nothing && 0.5sum(abs2, t.r) + reg(xn) < Φ
+					x, cur, Φ = xn, t, 0.5sum(abs2, t.r) + reg(xn); λ = max(1e-4, λ / 3); ok = true; break
+				end
+				λ *= 5
+			end
+			push!(hist, Φ); ok || break
+		end
+		J = jac(x, cur); G = J' * J; Cp = inv(Symmetric(G + e2 * Diagonal(1 ./ sg .^ 2) + 1e-12I)); Rm = Cp * G
+		(keys=keys, x=x, σ=sqrt.(max.(diag(Cp), 0)), R=Rm, C=Cp, hist=hist, n=cur.n, chi2=sum(abs2, cur.r), J=J, model=modelOf(base, keys, x))
+	end
+	Markdown.parse("| paramètre | valeur | ± σ | résolution Rₖₖ |\n|:--|--:|--:|--:|\n" *
+		join(["| $(k) | $(round(invRes.x[i]; sigdigits=5)) | $(round(invRes.σ[i]; sigdigits=2)) | $(round(invRes.R[i, i]; digits=2)) |" for (i, k) in enumerate(invRes.keys)], "\n") *
+		"\n\nχ² = ‖r‖² = $(round(invRes.chi2; digits=1)) pour $(sum(invRes.n)) données ($(invRes.n[1]) temps, $(invRes.n[2]) neutrinos, $(invRes.n[3]) géodésie) ; trace(R) = $(round(tr(invRes.R); digits=2)) paramètres résolus.")
+end
+
+# ╔═╡ a0ebfb6b-aabc-4ace-9956-c1f666206b8a
+if runInv
+	let K = invRes.keys, Cc = invRes.C ./ (invRes.σ * invRes.σ' .+ 1e-30)
+		p1 = plot(0:length(invRes.hist)-1, invRes.hist; yscale=:log10, marker=:circle, xlabel="itération", ylabel="Φ", title="coût", legend=false)
+		p2 = heatmap(K, K, Cc; c=:balance, clims=(-1, 1), title="corrélations a posteriori", yflip=true, xrotation=45)
+		groups = [("temps", 1:invRes.n[1]), ("neutrinos", invRes.n[1]+1:invRes.n[1]+invRes.n[2]), ("géodésie", invRes.n[1]+invRes.n[2]+1:sum(invRes.n))]
+		Sg = [isempty(r) ? 0.0 : norm(invRes.J[r, k]) for (_, r) in groups, k in eachindex(K)]; Sg ./= max.(maximum(Sg; dims=1), 1e-30)
+		p3 = heatmap(K, first.(groups), Sg; c=:Oranges, title="‖∂r/∂m‖ par groupe (normalisé par colonne)", xrotation=45, yflip=true)
+		plot(p1, p2, p3; layout=(1, 3), size=(1100, 320))
+	end
+else
+	md""
+end
+
+# ╔═╡ 5ee0bc8d-2f05-43c9-819b-dfc8bf007bed
+md"""
+courbe en L : $(@bind runL CheckBox(default=false)) calculer (6 inversions, ε = 0,1 … 10)
+"""
+
+# ╔═╡ afab6a3e-3d7e-4c34-b01f-a79dd14d70fd
+if runL && runInv
+	let keys = invRes.keys, use = collect(useD), base = copy(myModel), xp = [getp(priorKind == :start ? startModel() : base, k) for k in keys], sg = psig.(keys)
+		pts = map([0.1, 0.3, 1.0, 3.0, 10.0, 30.0]) do e
+			x = [getp(base, k) for k in keys]; λ = 1.0
+			for it in 1:6
+				cur = residuals(modelOf(base, keys, x), use)
+				J = hcat([(xh = copy(x); h = k in ("d1", "d2", "cmb", "hm") ? 2.0 : 0.005; xh[i] += h; (residuals(modelOf(base, keys, xh), use).r .- cur.r) ./ h) for (i, k) in enumerate(keys)]...)
+				x = x .- (J' * J + e^2 * Diagonal(1 ./ sg .^ 2) + λ * I) \ (J' * cur.r .+ e^2 .* (x .- xp) ./ sg .^ 2)
+			end
+			(e, norm(residuals(modelOf(base, keys, x), use).r), norm((x .- xp) ./ sg))
+		end
+		p = plot(getindex.(pts, 2), getindex.(pts, 3); marker=:circle, xscale=:log10, yscale=:log10, xlabel="‖r‖", ylabel="‖Σ⁻¹(m − m_a priori)‖", title="courbe en L", legend=false, size=(600, 320))
+		for q in pts; annotate!(p, q[2], q[3], text("  ε = $(q[1])", 8, :left)); end
+		p
+	end
+else
+	md""
+end
+
+# ╔═╡ e79e47d8-1c13-4975-8fc3-88908e3d7bd8
+md"""
+## 5 · Bac à sable : les formes d'onde complètes (SH et P-SV)
+Les curseurs de la partie 2 (CMB comprise) définissent le modèle ; la simulation résout l'élastodynamique en vitesse-contrainte dans une tranche polaire (r, θ) de la planète (`fdRun` dans `MarsCore.jl`) : P-SV et SH, toute la planète d'un coup. Une tranche 2-D contient tous les rais d'un modèle 1-D : les temps sont ceux de la sphère (tirets : théorie des rais, même modèle) ; les amplitudes sont celles d'une source linéique, et le centre (r < 0,3 R) est absorbant.
+
+distance $(@bind pgD Slider(5:0.5:175; default=37, show_value=true)) profondeur (km) $(@bind pgZ Slider(5:5:600; default=30, show_value=true))
+ qualité $(@bind pgQ Select([(20.0, 60.0) => "rapide (Δr 20 km, T 60 s)", (12.0, 40.0) => "normale (Δr 12 km, T 40 s)", (8.0, 25.0) => "fine (Δr 8 km, T 25 s)"]))
+ AGC $(@bind pgAGC CheckBox(default=true)) $(@bind pgRun CheckBox(default=true)) calcul automatique
+"""
+
+# ╔═╡ f70adde6-bf5f-44b9-bb4d-29cc47dbdf00
+begin
+	fdOut = (pgRun && checkModel(myModel)) ? fdRun(myModel; dr=pgQ[1], T0=pgQ[2], tmax=1500, depth=pgZ) : nothing
+	fdOut === nothing ? md"*(cochez « calcul automatique »)*" : md"Simulation : $(fdOut.nr) × $(fdOut.nth) mailles, $(fdOut.nt) pas de $(round(fdOut.dt; digits=2)) s."
+end
+
+# ╔═╡ b5f14730-910f-4e04-b920-e02237bd90c1
+if fdOut !== nothing
+	let o = fdOut, m = myModel, tmax = o.nrec * o.dtRec - o.t0
+		agc(rec) = begin
+			G = similar(rec, Float64); w = max(3, round(Int, 50 / o.dtRec))
+			for j in axes(rec, 2)
+				tr = Float64.(rec[:, j]); mx = maximum(abs, tr) + 1e-30
+				if !pgAGC; G[:, j] .= tr ./ mx; continue; end
+				c2 = [0.0; cumsum(tr .^ 2)]
+				for n in eachindex(tr); a0, a1 = max(1, n - w), min(length(tr), n + w); G[n, j] = tr[n] / (sqrt((c2[a1+1] - c2[a0]) / (a1 - a0 + 1)) + 0.03mx) * 0.4; end
+			end
+			clamp.(G, -1, 1)
+		end
+		dist = range(0, 180; length=o.nth); tt = ((1:o.nrec) .- 1) .* o.dtRec .- o.t0
+		curves = [(ph, filter(!isnothing, phaseTable(m, ph, MARS_R - pgZ))) for ph in PHASES]
+		function panel(rec, ttl)
+			p = heatmap(dist, tt, agc(rec); c=:balance, clims=(-1, 1), yflip=true, colorbar=false, xlabel="distance (°)", ylabel="temps depuis l'origine (s)", title=ttl, ylims=(0, tmax))
+			for (ph, tb) in curves
+				isempty(tb) && continue; d = [(x = rad2deg(t[2]) % 360; x > 180 ? 360 - x : x) for t in tb]; tps = [t[3] for t in tb]
+				plot!(p, d, tps; ls=:dash, lw=1.2, label=ph)
+			end
+			vline!(p, [pgD]; color=:black, ls=:dot, label=""); p
+		end
+		plot(panel(o.recZ, "Z (P-SV)"), panel(o.recT, "T (SH)"); layout=(1, 2), size=(1100, 420), legend=:bottomright, legendfontsize=6)
+	end
+else
+	md""
+end
+
+# ╔═╡ e8fc0beb-bd6a-4b07-a5c1-f44c6d701740
+if fdOut !== nothing
+	let o = fdOut, j = round(Int, deg2rad(pgD) / o.dth) + 1, tt = ((1:o.nrec) .- 1) .* o.dtRec .- o.t0, arr = arrivals(myModel, deg2rad(pgD), pgZ)
+		ps = [begin
+			p = plot(tt, rec[:, j] ./ (maximum(abs, rec[:, j]) + 1e-30); color=:black, lw=0.8, ylabel=lab, legend=false, xlims=(0, tt[end]))
+			for a in arr; a[2] < tt[end] && (vline!(p, [a[2]]; alpha=0.5); annotate!(p, a[2], 1.05, text(a[1], 7, :bottom))); end; p
+		end for (rec, lab) in ((o.recZ, "Z"), (o.recR, "R"), (o.recT, "T"))]
+		plot(ps...; layout=(3, 1), size=(1000, 420), xlabel="temps depuis l'origine (s) — Δ = $(pgD)°, profondeur $(pgZ) km")
+	end
+else
+	md""
+end
+
+# ╔═╡ 725b359f-3c3c-4eb0-8545-2bfad753d5d0
+quantile_(v, q) = (s = sort(v); s[clamp(round(Int, q * length(s)), 1, length(s))])
+
+# ╔═╡ 512a963a-7134-4c67-b5cf-629baf6281e4
+md"""instantané $(@bind snapK Slider(1:12; default=6, show_value=true)) champ $(@bind snapF Select([:psv => "P-SV |v|", :sh => "SH vy"]))"""
+
+# ╔═╡ 35cd6cfd-8b84-4e4a-8b0e-cc029e231a6f
+if fdOut !== nothing && !isempty(fdOut.snaps)
+	let s = fdOut.snaps[min(snapK, end)], a = Float64.(snapF == :psv ? s.psv : s.sh), o = fdOut
+		ns, ms = size(a); r = [MARS_R - ((i - 1) * 3 - o.air) * o.dr for i in 1:ns]; θ = [(j - 1) * 3 * o.dth for j in 1:ms]
+		X = [-r[i] * cos(θ[j]) for i in 1:ns, j in 1:ms]; Y = [-r[i] * sin(θ[j]) for i in 1:ns, j in 1:ms]
+		cl = quantile_(abs.(vec(a)), 0.995)
+		p = scatter(vec(X), vec(Y); zcolor=clamp.(vec(a), -cl, cl), c=snapF == :psv ? :grays : :balance, markersize=1.6, markerstrokewidth=0, aspect_ratio=1, colorbar=false, legend=false,
+			title="t = $(round(s.t; digits=0)) s", axis=false, grid=false, size=(700, 380))
+		φ = range(0, π; length=200); plot!(p, -myModel.rc .* cos.(φ), -myModel.rc .* sin.(φ); color=:orange); plot!(p, -0.3MARS_R .* cos.(φ), -0.3MARS_R .* sin.(φ); color=:gray, ls=:dash)
+		scatter!(p, [-MARS_R * cosd(pgD)], [-MARS_R * sind(pgD)]; marker=:utriangle, ms=6, color=:dodgerblue)
+		p
+	end
+else
+	md""
+end
+
+# ╔═╡ 4fb84a09-a84c-40f5-8ac6-237194a731fc
+md"""
+**À faire, dans l'ordre que vous voulez.**
+1. Pointer P, S et les autres phases (PP, SS, ScS…) sur les traces ; les entrer dans `picks`. Pourquoi S − P, et pas P seul ?
+2. Avec les curseurs, rapprocher les temps prédits de vos pointés ; regarder les neutrinos et la masse / l'inertie.
+3. **Noyaux** : P, S puis ScS à 37° et 58,5° ; où sont-ils sensibles ? Notez ∂T/∂(profondeur CMB) pour ScS. Un neutrino (cos z = −0,95, 4–6,3 GeV), la masse, l'inertie.
+4. **Inversion** : ε = 0, 1, 10 ; comparez σ et Rₖₖ. Quels paramètres viennent de l'a priori ? Tracez la courbe en L et choisissez ε.
+5. **Bac à sable** : descendez la CMB de 100 km ; de combien bouge ScS à 37° ? Comparez avec ∂T/∂(profondeur CMB). Ajoutez une couche fondue : que deviennent ScS en SH et SKS en P-SV ?
+6. Écrivez la jacobienne de vos données (formules de la partie 3) ; rendez votre modèle (profondeurs, V_P, V_S, ρ, Z/A) avec ses barres d'erreur et sa résolution : on le comparera au modèle caché.
+
+*Le code est à vous* : ajoutez des paramètres (gradient du manteau…), un lissage, des paramètres en logarithme, une recherche globale (tâche 0b) pour les minima multiples.
+"""
+
+# ╔═╡ 7a6e1050-2ddb-40dc-97cf-b815391e696e
 md"""
 ### Les neutrinos : quelle gamme d'énergie ?
 Les données couvrent 1–40 GeV, la gamme où, pour la Terre, la sensibilité des oscillations se concentre (environ 1–11 GeV, résonance MSW vers 3 GeV dans le noyau externe et 7 GeV dans le manteau ; Goos, Fuji et al. 2026, *Earth Planet. Sci. Lett.* 696, 120354, [doi:10.1016/j.epsl.2026.120354](https://doi.org/10.1016/j.epsl.2026.120354)). Sur Mars la densité d'électrons est plus faible : la résonance monte (E_rés ∝ 1/(ρ·Z/A), ~9 GeV dans le manteau, ~5 GeV dans le noyau). Au-delà du TeV, c'est l'absorption qui parle, et elle voit ρ, pas ρ·Z/A : essayez-le dans le labo en ligne (tâche 8, gamme « absorption »).
+"""
+
+# ╔═╡ 13e52ee8-39ea-472c-94b3-c3fb06d57d08
+md"""
+### Sources
+Virieux (1986), *Geophysics* 51, 889–901 (différences finies vitesse-contrainte) · Tarantola (2005), *Inverse Problem Theory*, SIAM · Aki & Richards (2002), *Quantitative Seismology* · Stähler et al. (2021), *Science*, [doi:10.1126/science.abi7730](https://doi.org/10.1126/science.abi7730) · Khan et al. (2023), Samuel et al. (2023), *Nature* · Goos, Fuji et al. (2026), *Earth Planet. Sci. Lett.* 696, 120354 · Golombek et al. (2020), *Nature Communications* (position d'InSight). Nos choix : le modèle de départ, les σ a priori, la paramétrisation, le flux de neutrinos et le détecteur parfait.
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -118,8 +464,10 @@ PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 ZipFile = "a5390f91-8eb1-5f08-bee0-b1d1ffed6cea"
 
 [compat]
@@ -134,7 +482,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "915fd769f11e4750e725baa0def06728ce5dc2be"
+project_hash = "121b3683a8dabf93aff7fb93eefbb316b5491f6b"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -1387,13 +1735,36 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═e01b42ac-dcb5-4177-a9d7-c83af33993ab
-# ╠═5b97cf69-7d8b-40fe-ab42-88945c4c1461
-# ╠═bab952da-8db6-4b4a-bf59-091a2d1a8def
-# ╠═c0e419bd-d0b0-49ee-8714-740788e16847
-# ╠═7b329ea2-7211-47b5-b1be-2bca9f9dc4e2
-# ╠═de3fb999-72be-425e-aa69-348592792cad
-# ╠═65576ed1-d457-4fe9-ad10-43c7654355d2
-# ╠═54cf23d0-55c1-4258-a4fe-2dd21905913a
+# ╠═98fe77fe-b55e-4a14-8428-bc6a3355fb66
+# ╠═74f48fa5-c2c8-40e2-b940-d0450b6eb7c0
+# ╠═1d71d712-62b4-4eb6-85aa-ff34208822b1
+# ╠═fee31569-cb53-41d1-b246-a98b203301f1
+# ╠═10138d9f-8f2d-4717-904a-d9ce01101f4a
+# ╠═7d03df9c-1b5d-40cc-a94c-2a5093a98ce1
+# ╠═78681907-08e8-48e1-910a-410d55d28501
+# ╠═1f0f1849-0beb-458b-a0ed-0ac553458c0c
+# ╠═51256b54-d3b6-486a-95b6-6f2eadaa9363
+# ╠═035774cc-a57d-4dda-a313-118c051c2fbc
+# ╠═c8339c99-8691-4294-a895-e70751c5327b
+# ╠═a20349c6-1a1f-4a32-97d7-34962f051b01
+# ╠═e25bd4d7-fbb6-4d3a-b8d0-ae4a44e6f6c7
+# ╠═0be00aa4-6e3f-4dfe-aadf-ce92468c5263
+# ╠═934a5be2-5c97-423d-8fd5-67ead64b0259
+# ╠═cf9d73e5-216f-4141-9852-4d992dcb28e0
+# ╠═a2d4eb8d-1342-4b47-adb5-9b2bf99d58d4
+# ╠═bfcd4ee8-8555-45ed-9f20-dd24320a148b
+# ╠═a0ebfb6b-aabc-4ace-9956-c1f666206b8a
+# ╠═5ee0bc8d-2f05-43c9-819b-dfc8bf007bed
+# ╠═afab6a3e-3d7e-4c34-b01f-a79dd14d70fd
+# ╠═e79e47d8-1c13-4975-8fc3-88908e3d7bd8
+# ╠═f70adde6-bf5f-44b9-bb4d-29cc47dbdf00
+# ╠═b5f14730-910f-4e04-b920-e02237bd90c1
+# ╠═e8fc0beb-bd6a-4b07-a5c1-f44c6d701740
+# ╠═725b359f-3c3c-4eb0-8545-2bfad753d5d0
+# ╠═512a963a-7134-4c67-b5cf-629baf6281e4
+# ╠═35cd6cfd-8b84-4e4a-8b0e-cc029e231a6f
+# ╠═4fb84a09-a84c-40f5-8ac6-237194a731fc
+# ╠═7a6e1050-2ddb-40dc-97cf-b815391e696e
+# ╠═13e52ee8-39ea-472c-94b3-c3fb06d57d08
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
