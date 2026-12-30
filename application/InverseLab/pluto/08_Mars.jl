@@ -16,7 +16,7 @@ macro bind(def, element)
     #! format: on
 end
 
-# ╔═╡ 74f48fa5-c2c8-40e2-b940-d0450b6eb7c0
+# ╔═╡ a2feec6e-4ff9-415e-b66e-d2cbedc5dd09
 begin
 	using PlutoUI, Plots, ZipFile, DelimitedFiles, Downloads, LinearAlgebra, Printf
 	gr(); default(fontfamily="sans-serif", titlefontsize=10, guidefontsize=9, legendfontsize=8)
@@ -24,7 +24,7 @@ begin
 	TableOfContents(title="8 · Mars")
 end
 
-# ╔═╡ 98fe77fe-b55e-4a14-8428-bc6a3355fb66
+# ╔═╡ 723ba64b-64d3-41d2-b6f2-e40ad0735b7a
 md"""
 # 8 · Mars, pour de vrai : bon courage !
 **flexOPT Lab — M2 Problème inverse · N. Fuji** · *A hidden Mars, raw data*
@@ -40,10 +40,10 @@ Les données d'un **Mars caché** (un modèle qu'on ne révèle pas), au format 
 Le plan : (1) regarder les données ; (2) écrire le problème direct (fourni : temps des rais, neutrinos, masse et inertie) ; (3) comprendre les **dérivées de Fréchet** en 1-D ; (4) inverser avec une **régularisation** et des barres d'erreur ; (5) jouer avec les **formes d'onde complètes** (SH et P-SV) en faisant glisser le modèle, CMB comprise.
 """
 
-# ╔═╡ 1d71d712-62b4-4eb6-85aa-ff34208822b1
+# ╔═╡ 1af64d30-a7cf-4d6f-ad0f-32d6841c4e06
 md"## 1 · Les données"
 
-# ╔═╡ fee31569-cb53-41d1-b246-a98b203301f1
+# ╔═╡ cd472b22-0519-4649-903e-61ea28093a0f
 begin
 	MARS_DATA_URL = "https://www.dropbox.com/scl/fi/p168xgj6ul3vepfkv4fzm/mars_pluto_data.zip?rlkey=f5rgu3y6zux8zh6zm2c3sxsma&dl=1"      # sinon, posez mars_pluto_data.zip à côté du notebook
 	marsDir = joinpath(@__DIR__, "mars_pluto_data")
@@ -66,14 +66,14 @@ begin
 		"\n\nMasse $(marsGeo[1, 2]) ± $(marsGeo[1, 3]) kg ; C/MR² = $(marsGeo[2, 2]) ± $(marsGeo[2, 3]) ; $(Int(sum(marsNu[:, 6]))) neutrinos.")
 end
 
-# ╔═╡ 10138d9f-8f2d-4717-904a-d9ce01101f4a
+# ╔═╡ 4d6373ba-66ae-49de-a9d0-d8fc3fbc86cd
 md"""
 événement $(@bind marsEv Select(["cf", "s1222a", "s1094b", "s1000a", "q1", "i2", "q3", "i4"]; default="s1222a"))
  début (s) $(@bind marsT0 Slider(0:20:2400; default=0, show_value=true))
  durée (s) $(@bind marsW Slider(50:50:3000; default=1200, show_value=true))
 """
 
-# ╔═╡ 7d03df9c-1b5d-40cc-a94c-2a5093a98ce1
+# ╔═╡ 15c6b54e-b530-4f99-80f9-8f92ec04257b
 let
 	w = marsRead(joinpath("waveforms", "$(marsEv).csv"))
 	t = Float64.(w[:, 1]); sel = findall(x -> marsT0 <= x <= marsT0 + marsW, t)
@@ -88,7 +88,7 @@ let
 	end
 end
 
-# ╔═╡ 78681907-08e8-48e1-910a-410d55d28501
+# ╔═╡ d8b8ac4c-8a14-4553-ba59-3cb0b9f8a3ae
 let
 	cz = sort(unique(Float64.(marsNu[:, 2]))); E = sort(unique(Float64.(marsNu[:, 4])))
 	row(fl, c, e) = findfirst(k -> marsNu[k, 1] == fl && marsNu[k, 2] == c && marsNu[k, 4] == e, axes(marsNu, 1))
@@ -98,13 +98,13 @@ let
 	plot(hm("numu", "νμ : comptes / sans oscillation"), hm("nue", "νe : comptes / sans oscillation"); layout=(1, 2), size=(900, 320))
 end
 
-# ╔═╡ 1f0f1849-0beb-458b-a0ed-0ac553458c0c
+# ╔═╡ d5f971f8-bce3-4e90-8851-ddc2ea65dc88
 md"""
 ### Vos pointés
 L'heure origine n'est pas connue : pour chaque événement il faut **au moins deux phases**, et l'on ajuste les différences (S − P, ScS − S…). Lisez les temps sur les traces ci-dessus (temps depuis le début de l'enregistrement) et complétez :
 """
 
-# ╔═╡ 51256b54-d3b6-486a-95b6-6f2eadaa9363
+# ╔═╡ 414aba86-e75a-4568-b7ff-97ca0774e8cc
 begin
 	# vos pointés : événement => (phase => temps depuis le début de l'enregistrement, en s); σ des pointés en s
 	picks = Dict{String,Dict{String,Float64}}(
@@ -114,7 +114,7 @@ begin
 	md"$(sum(length, values(picks); init=0)) pointés sur $(length(picks)) événements."
 end
 
-# ╔═╡ 035774cc-a57d-4dda-a313-118c051c2fbc
+# ╔═╡ f1721083-ea0b-41ed-a836-594fb5f917fa
 md"""
 ## 2 · Le problème direct : votre modèle
 Faites glisser le modèle (profondeurs, et facteurs appliqués au modèle de départ) ; les mêmes curseurs servent au bac à sable de la partie 5.
@@ -127,7 +127,7 @@ V<sub>P</sub> manteau sup. × $(@bind sUP Slider(0.9:0.005:1.15; default=1.0, sh
  ρ manteau × $(@bind sMR Slider(0.85:0.005:1.2; default=1.0, show_value=true)) ρ noyau × $(@bind sCR Slider(0.8:0.005:1.3; default=1.0, show_value=true)) Z/A noyau $(@bind sZA Slider(0.44:0.002:0.5; default=0.5, show_value=true))
 """
 
-# ╔═╡ c8339c99-8691-4294-a895-e70751c5327b
+# ╔═╡ 4f56723e-0e54-4b04-bd66-b1c9af483690
 begin
 	function sliderModel(d1, d2, cmb, hm, up, us, lp, ls, mr, cr, za)
 		m = startModel(); m.d1 = d1; m.d2 = d2; m.rc = MARS_R - cmb; m.hm = hm
@@ -140,7 +140,7 @@ begin
 	checkModel(myModel) || md"**Modèle incohérent** : croûte < transition < couche fondue + noyau."
 end
 
-# ╔═╡ a20349c6-1a1f-4a32-97d7-34962f051b01
+# ╔═╡ 714cdf1e-7f34-4e1b-b537-b438d60b9486
 begin
 	# data in arrays: events, neutrino grid, geodesy
 	evId = string.(marsEvents[:, 1]); evDist = Float64.(marsEvents[:, 5]); evDepth = Float64.(marsEvents[:, 6])
@@ -153,7 +153,7 @@ begin
 	md"Grille neutrinos : $(length(czs)) directions × $(length(eb) - 1) énergies ; exposition $(round(Int, exposure))."
 end
 
-# ╔═╡ e25bd4d7-fbb6-4d3a-b8d0-ae4a44e6f6c7
+# ╔═╡ adfb1bf2-ade0-4ed0-bb52-1c0957e90966
 begin
 	function forwardTable(m)
 	checkModel(m) || return md""
@@ -169,7 +169,7 @@ begin
 	forwardTable(myModel)
 end
 
-# ╔═╡ 0be00aa4-6e3f-4dfe-aadf-ce92468c5263
+# ╔═╡ cb71052b-628b-4a9c-b065-9748a373814f
 md"""
 ## 3 · Les dérivées de Fréchet en 1-D
 Pour un petit changement δm(r) du modèle, chaque donnée change de
@@ -193,7 +193,7 @@ donnée $(@bind kKind Select([:tt => "temps d'arrivée", :nu => "comptes de neut
  neutrino : cos z (bin) $(@bind kC Slider(1:10; default=1, show_value=true)) énergie (bin) $(@bind kE Slider(1:8; default=5, show_value=true)) saveur $(@bind kFl Select([:mu => "νμ", :e => "νe"]))
 """
 
-# ╔═╡ 934a5be2-5c97-423d-8fd5-67ead64b0259
+# ╔═╡ 2db9c87d-4c5b-4912-bfad-01a7aeef10d8
 begin
 	function kernelView(m)
 	checkModel(m) || return md""
@@ -225,7 +225,7 @@ begin
 	kernelView(myModel)
 end
 
-# ╔═╡ cf9d73e5-216f-4141-9852-4d992dcb28e0
+# ╔═╡ 88c6a5a9-3163-40ac-8929-29e459ee9b41
 md"""
 ## 4 · Inverser, régulariser, et donner des barres d'erreur
 On minimise
@@ -245,7 +245,7 @@ données $(@bind useD MultiCheckBox(["tt" => "temps (vos pointés)", "nu" => "ne
  itérations $(@bind nGN Slider(1:15; default=8, show_value=true)) $(@bind runInv CheckBox(default=false)) Lancer (le modèle de départ de l'ajustement est celui des curseurs)
 """
 
-# ╔═╡ a2d4eb8d-1342-4b47-adb5-9b2bf99d58d4
+# ╔═╡ b2288663-8579-43db-9528-3dbc0dd3abbd
 begin
 	# parameters: absolute (depths in km, Z/A) or multiplicative factors on the starting model; prior σ (our choice)
 	PSIG = Dict("d1" => 20.0, "d2" => 150.0, "cmb" => 150.0, "hm" => 100.0, "za" => 0.01)
@@ -284,7 +284,7 @@ begin
 	md"Paramétrisation, résidus et a priori définis : à vous de les modifier (ajouter un paramètre, changer les σ…)."
 end
 
-# ╔═╡ bfcd4ee8-8555-45ed-9f20-dd24320a148b
+# ╔═╡ 3ecca6dc-d30e-463f-9bb8-7fd505c26d59
 if !runInv
 	md"*(cochez Lancer : une itération = (nombre de paramètres + 1) problèmes directs ; quelques secondes chacun avec les neutrinos)*"
 else
@@ -315,7 +315,7 @@ else
 		"\n\nχ² = ‖r‖² = $(round(invRes.chi2; digits=1)) pour $(sum(invRes.n)) données ($(invRes.n[1]) temps, $(invRes.n[2]) neutrinos, $(invRes.n[3]) géodésie) ; trace(R) = $(round(tr(invRes.R); digits=2)) paramètres résolus.")
 end
 
-# ╔═╡ a0ebfb6b-aabc-4ace-9956-c1f666206b8a
+# ╔═╡ 172b2ac9-8915-48f9-a998-bb2a8c1aa20a
 if runInv
 	let K = invRes.keys, Cc = invRes.C ./ (invRes.σ * invRes.σ' .+ 1e-30)
 		p1 = plot(0:length(invRes.hist)-1, invRes.hist; yscale=:log10, marker=:circle, xlabel="itération", ylabel="Φ", title="coût", legend=false)
@@ -329,12 +329,12 @@ else
 	md""
 end
 
-# ╔═╡ 5ee0bc8d-2f05-43c9-819b-dfc8bf007bed
+# ╔═╡ 6034428c-1b40-45fc-a013-a0e34c54dda5
 md"""
 courbe en L : $(@bind runL CheckBox(default=false)) calculer (6 inversions, ε = 0,1 … 10)
 """
 
-# ╔═╡ afab6a3e-3d7e-4c34-b01f-a79dd14d70fd
+# ╔═╡ f6f01084-cdff-410e-90d1-faa6f4976a79
 if runL && runInv
 	let keys = invRes.keys, use = collect(useD), base = copy(myModel), xp = [getp(priorKind == :start ? startModel() : base, k) for k in keys], sg = psig.(keys)
 		pts = map([0.1, 0.3, 1.0, 3.0, 10.0, 30.0]) do e
@@ -354,23 +354,27 @@ else
 	md""
 end
 
-# ╔═╡ e79e47d8-1c13-4975-8fc3-88908e3d7bd8
+# ╔═╡ afddc74d-deb5-45bb-aef0-3b38b5068f94
 md"""
 ## 5 · Bac à sable : les formes d'onde complètes (SH et P-SV)
 Les curseurs de la partie 2 (CMB comprise) définissent le modèle ; la simulation résout l'élastodynamique en vitesse-contrainte dans une tranche polaire (r, θ) de la planète (`fdRun` dans `MarsCore.jl`) : P-SV et SH, toute la planète d'un coup. Une tranche 2-D contient tous les rais d'un modèle 1-D : les temps sont ceux de la sphère (tirets : théorie des rais, même modèle) ; les amplitudes sont celles d'une source linéique, et le centre (r < 0,3 R) est absorbant.
 
 distance $(@bind pgD Slider(5:0.5:175; default=37, show_value=true)) profondeur (km) $(@bind pgZ Slider(5:5:600; default=30, show_value=true))
  qualité $(@bind pgQ Select([(20.0, 60.0) => "rapide (Δr 20 km, T 60 s)", (12.0, 40.0) => "normale (Δr 12 km, T 40 s)", (8.0, 25.0) => "fine (Δr 8 km, T 25 s)"]))
+ source P-SV $(@bind pgSrc Select([:mrr => "Mrr (P et SV)", :exp => "explosion (P seule)", :dc => "Mrr − Mθθ (nœud de P vers 45°)"]))
+ section P-SV $(@bind pgComp Select([:Z => "Z (vr)", :R => "R (vθ)"]))
  AGC $(@bind pgAGC CheckBox(default=true)) $(@bind pgRun CheckBox(default=true)) calcul automatique
+
+*La source est sur l'axe de la tranche, dont la symétrie n'autorise que Mrr et Mθθ : Mrr rayonne de la P dans toutes les directions (∝ cos² i, i l'angle de départ depuis la verticale) et de la SV (∝ sin 2i) ; l'explosion ne rayonne que de la P (la S n'apparaît que par conversion) ; Mrr − Mθθ a un nœud de P vers 45°, là où partent les P des distances moyennes. L'instantané « P (rouge) et S (bleu) » sépare le champ en V_P·div v (compression) et V_S·rot v (cisaillement).*
 """
 
-# ╔═╡ f70adde6-bf5f-44b9-bb4d-29cc47dbdf00
+# ╔═╡ e5174a98-c3d8-4e9e-9033-ee732f4d4e5b
 begin
-	fdOut = (pgRun && checkModel(myModel)) ? fdRun(myModel; dr=pgQ[1], T0=pgQ[2], tmax=1500, depth=pgZ) : nothing
+	fdOut = (pgRun && checkModel(myModel)) ? fdRun(myModel; dr=pgQ[1], T0=pgQ[2], tmax=1500, depth=pgZ, src=pgSrc) : nothing
 	fdOut === nothing ? md"*(cochez « calcul automatique »)*" : md"Simulation : $(fdOut.nr) × $(fdOut.nth) mailles, $(fdOut.nt) pas de $(round(fdOut.dt; digits=2)) s."
 end
 
-# ╔═╡ b5f14730-910f-4e04-b920-e02237bd90c1
+# ╔═╡ 3c29e215-6c8b-4184-918f-40fd4268c6e1
 if fdOut !== nothing
 	let o = fdOut, m = myModel, tmax = o.nrec * o.dtRec - o.t0
 		agc(rec) = begin
@@ -393,17 +397,22 @@ if fdOut !== nothing
 			end
 			vline!(p, [pgD]; color=:black, ls=:dot, label=""); p
 		end
-		plot(panel(o.recZ, "Z (P-SV)"), panel(o.recT, "T (SH)"); layout=(1, 2), size=(1100, 420), legend=:bottomright, legendfontsize=6)
+		plot(pgComp == :R ? panel(o.recR, "R (P-SV)") : panel(o.recZ, "Z (P-SV)"), panel(o.recT, "T (SH)"); layout=(1, 2), size=(1100, 420), legend=:bottomright, legendfontsize=6)
 	end
 else
 	md""
 end
 
-# ╔═╡ e8fc0beb-bd6a-4b07-a5c1-f44c6d701740
+# ╔═╡ a83da6fb-a29e-427b-857c-4722cc8e8c13
 if fdOut !== nothing
 	let o = fdOut, j = round(Int, deg2rad(pgD) / o.dth) + 1, tt = ((1:o.nrec) .- 1) .* o.dtRec .- o.t0, arr = arrivals(myModel, deg2rad(pgD), pgZ)
 		ps = [begin
-			p = plot(tt, rec[:, j] ./ (maximum(abs, rec[:, j]) + 1e-30); color=:black, lw=0.8, ylabel=lab, legend=false, xlims=(0, tt[end]))
+			tr = Float64.(rec[:, j]); mx = maximum(abs, tr) + 1e-30; g = tr ./ mx
+			if pgAGC   # same gain as the sections: the weak P shows next to S and the surface waves (amplitudes no longer comparable)
+				w = max(3, round(Int, 50 / o.dtRec)); c2 = [0.0; cumsum(tr .^ 2)]
+				g = [tr[n] / (sqrt((c2[min(end, n + w + 1)] - c2[max(1, n - w)]) / (min(length(tr), n + w) - max(1, n - w) + 1)) + 0.03mx) * 0.4 for n in eachindex(tr)]
+			end
+			p = plot(tt, clamp.(g, -1.1, 1.1); color=:black, lw=0.8, ylabel=lab, legend=false, xlims=(0, tt[end]))
 			for a in arr; a[2] < tt[end] && (vline!(p, [a[2]]; alpha=0.5); annotate!(p, a[2], 1.05, text(a[1], 7, :bottom))); end; p
 		end for (rec, lab) in ((o.recZ, "Z"), (o.recR, "R"), (o.recT, "T"))]
 		plot(ps...; layout=(3, 1), size=(1000, 420), xlabel="temps depuis l'origine (s) — Δ = $(pgD)°, profondeur $(pgZ) km")
@@ -412,20 +421,25 @@ else
 	md""
 end
 
-# ╔═╡ 725b359f-3c3c-4eb0-8545-2bfad753d5d0
+# ╔═╡ ee106229-7e02-4a35-a1c4-54299e965633
 quantile_(v, q) = (s = sort(v); s[clamp(round(Int, q * length(s)), 1, length(s))])
 
-# ╔═╡ 512a963a-7134-4c67-b5cf-629baf6281e4
-md"""instantané $(@bind snapK Slider(1:12; default=6, show_value=true)) champ $(@bind snapF Select([:psv => "P-SV |v|", :sh => "SH vy"]))"""
+# ╔═╡ 1f15837f-337b-40f2-a41e-ceb5c4134bc9
+md"""instantané $(@bind snapK Slider(1:12; default=6, show_value=true)) champ $(@bind snapF Select([:ps => "P-SV : P (rouge) et S (bleu)", :psv => "P-SV |v|", :sh => "SH vy"]))"""
 
-# ╔═╡ 35cd6cfd-8b84-4e4a-8b0e-cc029e231a6f
+# ╔═╡ f3a38ca0-54b0-4cf9-b584-5818bd4978dc
 if fdOut !== nothing && !isempty(fdOut.snaps)
-	let s = fdOut.snaps[min(snapK, end)], a = Float64.(snapF == :psv ? s.psv : s.sh), o = fdOut
+	let s = fdOut.snaps[min(snapK, end)], a = Float64.(snapF == :sh ? s.sh : snapF == :ps ? hypot.(s.div, s.curl) : s.psv), o = fdOut
 		ns, ms = size(a); r = [MARS_R - ((i - 1) * 3 - o.air) * o.dr for i in 1:ns]; θ = [(j - 1) * 3 * o.dth for j in 1:ms]
 		X = [-r[i] * cos(θ[j]) for i in 1:ns, j in 1:ms]; Y = [-r[i] * sin(θ[j]) for i in 1:ns, j in 1:ms]
 		cl = quantile_(abs.(vec(a)), 0.995)
-		p = scatter(vec(X), vec(Y); zcolor=clamp.(vec(a), -cl, cl), c=snapF == :psv ? :grays : :balance, markersize=1.6, markerstrokewidth=0, aspect_ratio=1, colorbar=false, legend=false,
-			title="t = $(round(s.t; digits=0)) s", axis=false, grid=false, size=(700, 380))
+		kw = (markersize=1.6, markerstrokewidth=0, aspect_ratio=1, colorbar=false, legend=false, title="t = $(round(s.t; digits=0)) s", axis=false, grid=false, size=(700, 380))
+		p = if snapF == :ps   # P in red, S in blue, white where nothing moves
+			pp = clamp.(abs.(vec(s.div)) ./ cl, 0, 1); ss = clamp.(abs.(vec(s.curl)) ./ cl, 0, 1)
+			scatter(vec(X), vec(Y); markercolor=[Plots.RGB(1 - b, 1 - max(a, b), 1 - a) for (a, b) in zip(pp, ss)], kw...)
+		else
+			scatter(vec(X), vec(Y); zcolor=clamp.(vec(a), -cl, cl), c=snapF == :psv ? :grays : :balance, kw...)
+		end
 		φ = range(0, π; length=200); plot!(p, -myModel.rc .* cos.(φ), -myModel.rc .* sin.(φ); color=:orange); plot!(p, -0.3MARS_R .* cos.(φ), -0.3MARS_R .* sin.(φ); color=:gray, ls=:dash)
 		scatter!(p, [-MARS_R * cosd(pgD)], [-MARS_R * sind(pgD)]; marker=:utriangle, ms=6, color=:dodgerblue)
 		p
@@ -434,7 +448,7 @@ else
 	md""
 end
 
-# ╔═╡ 4fb84a09-a84c-40f5-8ac6-237194a731fc
+# ╔═╡ aeddad42-ff43-47e2-9ab6-72643aa7b5e2
 md"""
 **À faire, dans l'ordre que vous voulez.**
 1. Pointer P, S et les autres phases (PP, SS, ScS…) sur les traces ; les entrer dans `picks`. Pourquoi S − P, et pas P seul ?
@@ -447,13 +461,13 @@ md"""
 *Le code est à vous* : ajoutez des paramètres (gradient du manteau…), un lissage, des paramètres en logarithme, une recherche globale (tâche 0b) pour les minima multiples.
 """
 
-# ╔═╡ 7a6e1050-2ddb-40dc-97cf-b815391e696e
+# ╔═╡ 5d3b0734-2f68-4c76-9fad-25ecd4ccb1e3
 md"""
 ### Les neutrinos : quelle gamme d'énergie ?
 Les données couvrent 1–40 GeV, la gamme où, pour la Terre, la sensibilité des oscillations se concentre (environ 1–11 GeV, résonance MSW vers 3 GeV dans le noyau externe et 7 GeV dans le manteau ; Goos, Fuji et al. 2026, *Earth Planet. Sci. Lett.* 696, 120354, [doi:10.1016/j.epsl.2026.120354](https://doi.org/10.1016/j.epsl.2026.120354)). Sur Mars la densité d'électrons est plus faible : la résonance monte (E_rés ∝ 1/(ρ·Z/A), ~9 GeV dans le manteau, ~5 GeV dans le noyau). Au-delà du TeV, c'est l'absorption qui parle, et elle voit ρ, pas ρ·Z/A : essayez-le dans le labo en ligne (tâche 8, gamme « absorption »).
 """
 
-# ╔═╡ 13e52ee8-39ea-472c-94b3-c3fb06d57d08
+# ╔═╡ 0fd85fdb-0ef9-4794-8851-3fb01c91223b
 md"""
 ### Sources
 Virieux (1986), *Geophysics* 51, 889–901 (différences finies vitesse-contrainte) · Tarantola (2005), *Inverse Problem Theory*, SIAM · Aki & Richards (2002), *Quantitative Seismology* · Stähler et al. (2021), *Science*, [doi:10.1126/science.abi7730](https://doi.org/10.1126/science.abi7730) · Khan et al. (2023), Samuel et al. (2023), *Nature* · Goos, Fuji et al. (2026), *Earth Planet. Sci. Lett.* 696, 120354 · Golombek et al. (2020), *Nature Communications* (position d'InSight). Nos choix : le modèle de départ, les σ a priori, la paramétrisation, le flux de neutrinos et le détecteur parfait.
@@ -1735,36 +1749,36 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═98fe77fe-b55e-4a14-8428-bc6a3355fb66
-# ╠═74f48fa5-c2c8-40e2-b940-d0450b6eb7c0
-# ╠═1d71d712-62b4-4eb6-85aa-ff34208822b1
-# ╠═fee31569-cb53-41d1-b246-a98b203301f1
-# ╠═10138d9f-8f2d-4717-904a-d9ce01101f4a
-# ╠═7d03df9c-1b5d-40cc-a94c-2a5093a98ce1
-# ╠═78681907-08e8-48e1-910a-410d55d28501
-# ╠═1f0f1849-0beb-458b-a0ed-0ac553458c0c
-# ╠═51256b54-d3b6-486a-95b6-6f2eadaa9363
-# ╠═035774cc-a57d-4dda-a313-118c051c2fbc
-# ╠═c8339c99-8691-4294-a895-e70751c5327b
-# ╠═a20349c6-1a1f-4a32-97d7-34962f051b01
-# ╠═e25bd4d7-fbb6-4d3a-b8d0-ae4a44e6f6c7
-# ╠═0be00aa4-6e3f-4dfe-aadf-ce92468c5263
-# ╠═934a5be2-5c97-423d-8fd5-67ead64b0259
-# ╠═cf9d73e5-216f-4141-9852-4d992dcb28e0
-# ╠═a2d4eb8d-1342-4b47-adb5-9b2bf99d58d4
-# ╠═bfcd4ee8-8555-45ed-9f20-dd24320a148b
-# ╠═a0ebfb6b-aabc-4ace-9956-c1f666206b8a
-# ╠═5ee0bc8d-2f05-43c9-819b-dfc8bf007bed
-# ╠═afab6a3e-3d7e-4c34-b01f-a79dd14d70fd
-# ╠═e79e47d8-1c13-4975-8fc3-88908e3d7bd8
-# ╠═f70adde6-bf5f-44b9-bb4d-29cc47dbdf00
-# ╠═b5f14730-910f-4e04-b920-e02237bd90c1
-# ╠═e8fc0beb-bd6a-4b07-a5c1-f44c6d701740
-# ╠═725b359f-3c3c-4eb0-8545-2bfad753d5d0
-# ╠═512a963a-7134-4c67-b5cf-629baf6281e4
-# ╠═35cd6cfd-8b84-4e4a-8b0e-cc029e231a6f
-# ╠═4fb84a09-a84c-40f5-8ac6-237194a731fc
-# ╠═7a6e1050-2ddb-40dc-97cf-b815391e696e
-# ╠═13e52ee8-39ea-472c-94b3-c3fb06d57d08
+# ╠═723ba64b-64d3-41d2-b6f2-e40ad0735b7a
+# ╠═a2feec6e-4ff9-415e-b66e-d2cbedc5dd09
+# ╠═1af64d30-a7cf-4d6f-ad0f-32d6841c4e06
+# ╠═cd472b22-0519-4649-903e-61ea28093a0f
+# ╠═4d6373ba-66ae-49de-a9d0-d8fc3fbc86cd
+# ╠═15c6b54e-b530-4f99-80f9-8f92ec04257b
+# ╠═d8b8ac4c-8a14-4553-ba59-3cb0b9f8a3ae
+# ╠═d5f971f8-bce3-4e90-8851-ddc2ea65dc88
+# ╠═414aba86-e75a-4568-b7ff-97ca0774e8cc
+# ╠═f1721083-ea0b-41ed-a836-594fb5f917fa
+# ╠═4f56723e-0e54-4b04-bd66-b1c9af483690
+# ╠═714cdf1e-7f34-4e1b-b537-b438d60b9486
+# ╠═adfb1bf2-ade0-4ed0-bb52-1c0957e90966
+# ╠═cb71052b-628b-4a9c-b065-9748a373814f
+# ╠═2db9c87d-4c5b-4912-bfad-01a7aeef10d8
+# ╠═88c6a5a9-3163-40ac-8929-29e459ee9b41
+# ╠═b2288663-8579-43db-9528-3dbc0dd3abbd
+# ╠═3ecca6dc-d30e-463f-9bb8-7fd505c26d59
+# ╠═172b2ac9-8915-48f9-a998-bb2a8c1aa20a
+# ╠═6034428c-1b40-45fc-a013-a0e34c54dda5
+# ╠═f6f01084-cdff-410e-90d1-faa6f4976a79
+# ╠═afddc74d-deb5-45bb-aef0-3b38b5068f94
+# ╠═e5174a98-c3d8-4e9e-9033-ee732f4d4e5b
+# ╠═3c29e215-6c8b-4184-918f-40fd4268c6e1
+# ╠═a83da6fb-a29e-427b-857c-4722cc8e8c13
+# ╠═ee106229-7e02-4a35-a1c4-54299e965633
+# ╠═1f15837f-337b-40f2-a41e-ceb5c4134bc9
+# ╠═f3a38ca0-54b0-4cf9-b584-5818bd4978dc
+# ╠═aeddad42-ff43-47e2-9ab6-72643aa7b5e2
+# ╠═5d3b0734-2f68-4c76-9fad-25ecd4ccb1e3
+# ╠═0fd85fdb-0ef9-4794-8851-3fb01c91223b
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

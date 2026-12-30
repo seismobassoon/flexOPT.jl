@@ -79,3 +79,29 @@ FLEXOPT_LAB_ONLY=SH,helmholtz julia --project=. dev/inverseLab_jan2027/run.jl op
 * Elastic `expanded` uses `Symbolics.expand_derivatives` on the traction: check that it keeps
   ∂x(λ), ∂z(μ) as material derivatives and does not try to differentiate the fields' arrays.
 * Static / Helmholtz recipes use `pointsInTime = 1`, `orderBtime = 1` (as `application/Outputs_1D`).
+
+## mars1D — reference waveforms of the lab's 1-D Mars (2026-12-30, N. Fuji's choice: « 2 »)
+
+`mars1D/marsDSM.jl`: the lab's Mars (`application/InverseLab/pluto/MarsCore.jl`, layers linear in radius) → planet1D model
+(one zone per layer, a + bξ), then the DSM-type solver of `dev/spherical1Delastic/lib` (OPT3, sparse LU per (ω, l), P-SV with
+the fluid core in q = P/ω, SH in the solid shell) and the pole disk of `dev/spherical1DelasticKernel/lib`
+(`computeSGTDisk(...; family = :moment | :force)`) at the exact source radius, on a θ grid holding every station exactly, as
+the reference of `dev/moonRSGT` (moonCheck). `mars1D/env.jl` loads it (each src/ module only if not loaded yet, so it works
+after the Pluto lab's LabSetup.jl); the helpers moonSystems / moonLmaxOf / moonTimeSeries of `dev/moonRSGT/lib` are reused.
+Quakes: double couple; impacts: vertical force at the surface. Notebook: `application/InverseLab/pluto/08b_MarsFlexOPT.jl`.
+
+Checks (`mars1D/check.jl`, Julia 1.13.4, cloud, 1 thread; start model, S1222a → InSight, Δ = 37.02°, f ≤ 1/30 Hz, tlen 3276.8 s):
+* h = 10 km: 110 frequencies, l ≤ 415, 513 P-SV / 164 SH radial unknowns, 47 s; h = 5 km: 60 s;
+  relative L2 h 10 vs 5: Z 3.3e-2, R 3.7e-2, T 2.1e-3 (raw velocity traces);
+* onsets (30 % of the window maximum, Gaussian source time function centred on t = 0, half-duration 15 s): P on Z 266 s for a
+  ray time of 275.8 s, S on T 478 s for 489.2 s, i.e. the half-pulse lead expected;
+* impact S1094b (vertical force): |vT|/|vZ| = 3.5e-16;
+* the 2-D slice of the playground (MarsCore.fdRun) has numerically slow surface waves: peak of Z at 37° (S1222a) 1126 s at
+  Δr = 12 km, 945 s at 6 km, against ≈ 830 s here; its body waves are on time.
+* first build of the OPT3 spherical recipes ≈ 2 min, then read from data/semiSymbolic (systems 25 s with compilation).
+
+Note: `dev/moonRSGT/env.jl` does not include `dev/spherical1Delastic/lib/stiffnessMass1D.jl` (nor `bandedSolve1D.jl`), which
+`elasticGlobalSystem` now needs (`stiffnessMassSets` undefined); not changed here (N. Fuji's sub-project), `mars1D/env.jl` has them.
+
+Open questions: compute the hidden Mars data with this solver (then a real waveform inversion on them); attenuation (Q) of the
+lab's Mars; a vertical force or an explosion for impacts.

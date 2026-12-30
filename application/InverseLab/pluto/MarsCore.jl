@@ -230,7 +230,9 @@ Velocity-stress, 2nd order, staggered in (r, θ), θ ∈ [0, π] with mirror lin
 sponge below r_in. Returns surface records Z (= v_r), R (= v_θ), T (= v_y) for every θ node, decimated to ~dtRec, and
 snapshots. Times are those of the sphere; amplitudes are those of a line source (2-D).
 """
-function fdRun(m; dr=12.0, T0=40.0, tmax=1500.0, depth=30.0, rin=0.3MARS_R, dtRec=1.0, nsnap=12)
+# src: P-SV moments on the axis (the mirror allows only Mrr and Mθθ): :mrr Mrr = 1 (P everywhere, SV ∝ sin 2i), :exp explosion
+# (P only), :dc Mrr = 1, Mθθ = −1 (P node near 45°); SH: Mry. As the web lab's lab-mars-fd.js.
+function fdRun(m; dr=12.0, T0=40.0, tmax=1500.0, depth=30.0, rin=0.3MARS_R, dtRec=1.0, nsnap=12, src=:mrr)
     R = MARS_R; air = 2
     nr = ceil(Int, (R - rin) / dr) + 1 + air; nth = round(Int, π * R / dr) + 1; dth = π / (nth - 1)
     rI(i) = R - (i - 1 - air) * dr                         # 1-based rows
@@ -250,17 +252,18 @@ function fdRun(m; dr=12.0, T0=40.0, tmax=1500.0, depth=30.0, rin=0.3MARS_R, dtRe
     dec = max(1, round(Int, dtRec / dt)); nrec = nt ÷ dec; ir = air + 1
     recZ = zeros(Float32, nrec, nth); recR = zeros(Float32, nrec, nth); recT = zeros(Float32, nrec, nth)
     snapEvery = nsnap > 0 ? nt ÷ nsnap : 0
+    ms = Dict(:mrr => (1.0f0, 0.0f0), :exp => (1.0f0, 1.0f0), :dc => (1.0f0, -1.0f0))[src]
     snaps = _fdMarch!(vr, vt, srr, stt, srt, vy, sry, sty, recZ, recR, recT, lam, mu, rhoH, rho, muH, damp,
-        Float64(R), Float64(dr), Float64(dth), Float64(dt), air, nr, nth, nt, is, Float64(t0), Float64(T0), dec, nrec, ir, snapEvery)
+        Float64(R), Float64(dr), Float64(dth), Float64(dt), air, nr, nth, nt, is, Float64(t0), Float64(T0), dec, nrec, ir, snapEvery, ms)
     (nth=nth, dth=dth, nrec=nrec, dtRec=dec * dt, dt=dt, nt=nt, nr=nr, dr=dr, recZ=recZ, recR=recR, recT=recT, snaps=snaps, t0=t0, air=air)
 end
 
 # the time march, behind a function barrier (concrete argument types, no captured variables)
 function _fdMarch!(vr, vt, srr, stt, srt, vy, sry, sty, recZ, recR, recT, lam, mu, rhoH, rho, muH, damp,
-        R::Float64, dr::Float64, dth::Float64, dt::Float64, air::Int, nr::Int, nth::Int, nt::Int, is::Int, t0::Float64, T0::Float64, dec::Int, nrec::Int, ir::Int, snapEvery::Int)
+        R::Float64, dr::Float64, dth::Float64, dt::Float64, air::Int, nr::Int, nth::Int, nt::Int, is::Int, t0::Float64, T0::Float64, dec::Int, nrec::Int, ir::Int, snapEvery::Int, ms::Tuple{Float32,Float32}=(1.0f0, -1.0f0))
     rI(i) = R - (i - 1 - air) * dr
     stf(t) = (t - t0) * exp(-(π * (t - t0) / T0)^2)        # moment rate: far-field velocity is a Ricker centred on the arrival
-    snaps = NamedTuple{(:t, :psv, :sh),Tuple{Float64,Matrix{Float32},Matrix{Float32}}}[]
+    snaps = NamedTuple{(:t, :psv, :sh, :div, :curl),Tuple{Float64,Matrix{Float32},Matrix{Float32},Matrix{Float32},Matrix{Float32}}}[]
     @inbounds for n in 0:nt-1
         for j in 1:nth, i in 1:nr-1                        # vr at (i+½, j)
             r = rI(i) - dr / 2; ir2 = 1 / max(r, 1)
@@ -290,14 +293,22 @@ function _fdMarch!(vr, vt, srr, stt, srt, vy, sry, sty, recZ, recR, recT, lam, m
         for j in 1:nth-1, i in 2:nr-1                      # σθy at (i, j+½)
             mu[i] > 0 && (sty[i, j] = damp[i] * (sty[i, j] + dt * mu[i] / max(rI(i), 1) * (vy[i, j+1] - vy[i, j]) / dth))
         end
-        s = Float32(stf((n + 0.5) * dt) * dt / dr^2)          # source: Mrr = 1, Mθθ = −1 (P-SV), Mry (SH), on the axis
-        srr[is, 1] += s; stt[is, 1] -= s; sry[is, 1] += s; sry[is-1, 1] += s
+        s = Float32(stf((n + 0.5) * dt) * dt / dr^2)          # source on the axis: ms = (Mrr, Mθθ) (P-SV), Mry (SH)
+        srr[is, 1] += ms[1] * s; stt[is, 1] += ms[2] * s; sry[is, 1] += s; sry[is-1, 1] += s
         if n % dec == 0 && n ÷ dec < nrec
             k = n ÷ dec + 1
             for j in 1:nth; recZ[k, j] = (vr[ir, j] + vr[ir-1, j]) / 2; recR[k, j] = j < nth ? vt[ir, j] : 0; recT[k, j] = vy[ir, j]; end
         end
         if snapEvery > 0 && n % snapEvery == 0 && n > 0
-            push!(snaps, (t=n * dt, psv=hypot.(vr[1:3:end, 1:3:end], vt[1:3:end, 1:3:end]), sh=vy[1:3:end, 1:3:end]))
+            # P and S parts of the P-SV field: V_P·div v and V_S·rot v (both ≈ ω × amplitude for a plane wave, so comparable)
+            ii = 1:3:nr; jj = 1:3:nth; dv = zeros(Float32, length(ii), length(jj)); cu = zeros(Float32, length(ii), length(jj))
+            for (p, i) in enumerate(ii), (q, j) in enumerate(jj)
+                (i < 2 || i > nr - 1 || j > nth - 1) && continue
+                r = max(rI(i), 1.0); vtm = j > 1 ? vt[i, j-1] : -vt[i, j]
+                dv[p, q] = sqrt((lam[i] + 2mu[i]) / rho[i]) * ((vr[i-1, j] - vr[i, j]) / dr + ((vt[i, j] - vtm) / dth + (vr[i-1, j] + vr[i, j]) / 2) / r)
+                rh = r - dr / 2; cu[p, q] = sqrt(mu[i] / rho[i]) * ((vr[i, j+1] - vr[i, j]) / dth / rh - (vt[i, j] - vt[i+1, j]) / dr - (vt[i, j] + vt[i+1, j]) / 2 / rh)
+            end
+            push!(snaps, (t=n * dt, psv=hypot.(vr[ii, jj], vt[ii, jj]), sh=vy[ii, jj], div=dv, curl=cu))
         end
     end
     snaps

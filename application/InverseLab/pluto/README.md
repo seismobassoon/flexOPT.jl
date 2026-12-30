@@ -13,7 +13,8 @@ Claude-authored, Dec. 2026. Nothing in `src/` is touched. One notebook per task 
 | `05_ProblemeInverse.jl` | small SH waveform inversion (data with the div form, inversion with the chosen form, noise) | yes |
 | `06_Validation.jl` | checkerboard test with the same inversion | yes |
 | `07_Optimiseurs.jl` | gradient descent, L-BFGS and Gauss-Newton (full Jacobian) on μ blocks: cost in simulations, Hessian | yes |
-| `08_Mars.jl` | the hidden Mars: raw waveforms, neutrino counts, mass and moment of inertia (`mars_pluto_data.zip`); model sliders (CMB depth included); 1-D Fréchet kernels (times, neutrinos, mass, inertia) with checks; regularised Gauss-Newton with posterior σ, resolution, correlations, L-curve; full SH and P-SV waveforms in a polar slice (`MarsCore.jl`) | no |
+| `08_Mars.jl` | the hidden Mars: raw waveforms, neutrino counts, mass and moment of inertia (`mars_pluto_data.zip`); model sliders (CMB depth included); 1-D Fréchet kernels (times, neutrinos, mass, inertia) with checks; regularised Gauss-Newton with posterior σ, resolution, correlations, L-curve; full SH and P-SV waveforms in a polar slice (`MarsCore.jl`; source Mrr, explosion or Mrr − Mθθ; P/S split snapshots) | no |
+| `08b_MarsFlexOPT.jl` | reference waveforms of the same 1-D Mars with flexOPT's 1-D spherical solver (`dev/inverseLab_jan2027/mars1D/marsDSM.jl`: OPT3, LU per (ω, l), P-SV + fluid core and SH, point source, real event → InSight geometry): record sections along the great circle, traces at InSight, comparison with the 2-D slice, finite-difference waveform Fréchet derivative for the CMB depth | yes |
 | `09_SeLFiE.jl` | SeLFiE: families of models, data attributes, logistic classifier, Bayes factor and in/out-of-cloud check for a mystery model; FWI image beside it | yes |
 | `10_MonEquation.jl` | write your own PDE as a `flexOPT.famousEquation` method in a cell, build its OPT recipe (`makeOPTsemiSymbolic`), simulate it | yes |
 
