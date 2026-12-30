@@ -399,7 +399,7 @@ Les données d'un **Mars caché** (un modèle qu'on ne peut pas révéler dans l
 
 Réels : la position d'InSight et les distances de S1222a, S1094b et S1000a. Fictifs ou simplifiés : le modèle, les sismogrammes synthétiques, le flux de neutrinos et le détecteur (voir la fiche « 7 · Mars » du labo en ligne, avec ses sources).
 
-À vous d'écrire le problème direct (temps de trajet dans une planète sphérique en couches ; oscillations des neutrinos avec le module Neurthino de flexOPT, voir `application/Neutrino_Earth/README.md` ; masse et moment d'inertie), puis l'inversion. Le labo en ligne (tâche 7) a la même physique : servez-vous-en pour vérifier votre code. **Bon courage !**
+À vous d'écrire le problème direct (temps de trajet dans une planète sphérique en couches ; oscillations des neutrinos avec le module Neurthino de flexOPT, voir `application/Neutrino_Earth/README.md` ; masse et moment d'inertie), puis l'inversion. Le labo en ligne (tâche 8 · Mars) a la même physique : servez-vous-en pour vérifier votre code. **Bon courage !**
 """
 
 # ╔═╡ cd0201d3-8666-4e81-b633-6b805933bb03
