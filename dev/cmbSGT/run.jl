@@ -112,6 +112,7 @@ elseif stage == "probe"
     for (fam, rs) in fams(R)
         lc = lcutSourceReceiver(sys.model, snap(f), rs, maximum(radii); ε=ε)
         a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=fill(snap(f), Threads.nthreads()), ωI=ωI, lmaxOf=_ -> nl, verbose=false)
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=fill(snap(f), 2Threads.nthreads()), ωI=ωI, lmaxOf=_ -> 5nl, verbose=false)   # first call = warm-up
         ms = 1e3 * (a.tsolve + a.teval) / a.nsys
         # Σ_ω lcut(ω) over fmin..f, on 20 sampled frequencies
         f1 = F_("fmin", 0.05); fr = range(f1, f; length=20)
