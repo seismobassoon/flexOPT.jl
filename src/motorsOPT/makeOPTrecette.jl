@@ -694,7 +694,7 @@ function _constructAmatrix_single(equationCharacteristics,numbersOfTheSystem,ord
         _windowContractionBLAS!(output_gpu, C_gpu, Cᶜ_gpu, int_gpu, tableForLoop_gpu,
             tableForμPoints_gpu, tableForμᶜPoints_gpu, integralOrderFlag)
     else
-        kernel! = windowContraction!(selected_backend,(8,8,8))#,128,size(output_gpu))
+        kernel! = windowContraction!(selected_backend)  # group size left to the backend: a fixed (8,8,8) = 512 exceeds the Metal limit (384) on Julia 1.13
         kernel!(output_gpu, C_gpu, Cᶜ_gpu, int_gpu, tableForLoop_gpu,tableForμPoints_gpu,tableForμᶜPoints_gpu,
            P,Pμᶜ,Pμ,L,nDim,nα,int1max,int2max,nGeometry_gpu,integralOrderFlag,ndrange=(P,P,nα*nGeometry))
         KernelAbstractions.synchronize(selected_backend)
