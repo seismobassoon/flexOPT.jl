@@ -5,7 +5,7 @@ Claude-authored, Dec. 2026. Nothing in `src/` is touched. One notebook per task 
 
 | notebook | content | needs flexOPT |
 |---|---|---|
-| `00_Bayes.jl` | 0a speed camera (Doppler, posterior, marginal), 0b rejection and Metropolis–Hastings, 0c conditional realisations (the « film »), 0d genetic algorithm for the Christmas train ticket (with the true optimum by exhaustive search) | no |
+| `00_Bayes.jl` | 0a speed camera (Doppler, posterior, marginal), 0b rejection and Metropolis–Hastings, 0c conditional realisations (the « film »), 0d genetic algorithm for the Christmas train ticket (with the true optimum by exhaustive search), 0e all Gaussian → least squares and Gauss–Newton linearisation, L2 / L1 / L∞ against the law of the noise (1000 repeated experiments), waveform / travel-time / envelope misfits of a pulse radar (cycle skipping, travel time then waveform) | no |
 | `01_TomographieRais.jl` | straight-ray tomography on a picture: G (exact Siddon lengths), damped least squares, eigenvalues of GᵀG, TSVD, resolution matrix, checkerboard, L-curve | no |
 | `02_Simulation.jl` | the seven lab PDEs × three forms with the stored OPT3 recipes, stencil weights, boundary conditions edge by edge | yes |
 | `03_Reciprocite.jl` | G(A, B) against G(B, A) for div / expanded / frozen | yes |

@@ -28,8 +28,8 @@ md"""
 # 0 · Bayes avant les ondes
 **flexOPT Lab — M2 Problème inverse · N. Fuji** · *Bayes before the waves*
 
-Quatre petits problèmes sans équation d'onde, pour toucher les densités de probabilité avant d'inverser des sismogrammes :
-**0a** le radar qui vous flashe, **0b** Monte Carlo et Metropolis–Hastings, **0c** des réalisations conditionnelles (le « film »), **0d** un algorithme génétique pour le billet de train de Noël le moins cher.
+Cinq petits problèmes sans équation d'onde, pour toucher les densités de probabilité avant d'inverser des sismogrammes :
+**0a** le radar qui vous flashe, **0b** Monte Carlo et Metropolis–Hastings, **0c** des réalisations conditionnelles (le « film »), **0d** un algorithme génétique pour le billet de train de Noël le moins cher, **0e** quand tout est gaussien : moindres carrés, linéarisation, normes L2 / L1 / L∞, et changer la fonction coût (forme d'onde ou temps de trajet).
 
 Ce notebook est autonome : il n'a pas besoin de flexOPT. Pluto installe tout seul PlutoUI et Plots à la première ouverture (quelques minutes).
 *Self-contained: Pluto installs PlutoUI and Plots on first opening.*
@@ -304,6 +304,206 @@ md"""
 **À faire** : (1) mutation nulle, puis 0,6 : que se passe-t-il ? (2) le meilleur prix affiché est-il le vrai meilleur billet (bruit) ? (3) faites un réservoir de gènes entre vous (« jamais de VPN », « la nuit seulement ») et comparez. (4) Pour un problème aussi petit, la recherche exhaustive (290 400 billets) est possible : quand l'AG devient-il utile ?
 
 *La fonction cachée est inventée pour l'exercice — aucune compagnie ferroviaire n'a été consultée.*
+"""
+
+# ╔═╡ 7800fa6d-6885-44ec-bc7a-c36f824f6f53
+md"""
+## 0e · Tout gaussien : Bayes devient moindres carrés
+Retour au radar, avec une seule vitesse v. Si l'erreur sur la donnée (écart-type σ) et l'a priori (le trafic : moyenne v₀ₚ, écart-type σ_v) sont **gaussiens**,
+
+$$-\ln \rho(v \mid d) = \tfrac12\Big(\frac{d - g(v)}{\sigma}\Big)^2 + \tfrac12\Big(\frac{v - v_{\text{a priori}}}{\sigma_v}\Big)^2 + \text{const} = \Phi(v).$$
+
+Le maximum a posteriori est le minimum d'une **somme de carrés** (norme L2 des résidus + régularisation de Tikhonov vers l'a priori). Si g est **linéaire** (g(m) = G m : le radar Doppler), Φ est une parabole exacte et l'a posteriori une gaussienne exacte :
+
+$$C_{\text{post}} = (G^\mathsf T C_d^{-1} G + C_m^{-1})^{-1}, \qquad \hat m = C_{\text{post}}\,(G^\mathsf T C_d^{-1} d + C_m^{-1} m_{\text{a priori}}).$$
+
+Si g n'est **pas linéaire** (le radar tronçon : t = L / v), on linéarise autour de v₀ : g(v) ≈ g(v₀) + G (v − v₀), G = −L/v₀², on résout le problème gaussien, on recommence au nouveau point : **Gauss–Newton**. Au point fixe le maximum est juste, mais la forme reste celle d'une gaussienne.
+"""
+
+# ╔═╡ 46712511-5946-4aba-9797-2e27608daa4f
+md"""
+appareil $(@bind eDev Select(["doppler" => "radar Doppler (linéaire en v)", "section" => "radar tronçon t = L / v (non linéaire)"]; default="section"))
+ vraie vitesse (km/h) $(@bind eV Slider(40:1:160; default=96, show_value=true))
+ longueur du tronçon (m) $(@bind eL Slider(100:50:3000; default=300, show_value=true))
+ erreur d'horloge σ (s) $(@bind eSt Slider(0.1:0.1:6; default=1.5, show_value=true))
+ erreur Doppler σ (Hz) $(@bind eSf Slider(20:20:1000; default=200, show_value=true))
+
+a priori : moyenne (km/h) $(@bind ePm Slider(30:1:150; default=82, show_value=true)) écart-type (km/h) $(@bind ePs Slider(2:1:40; default=12, show_value=true))
+ itérations de Gauss–Newton depuis l'a priori $(@bind eIt Slider(0:1:8; default=0, show_value=true)) tirage $(@bind eSeed Slider(1:20; default=1, show_value=true))
+"""
+
+# ╔═╡ f78f8c53-9a97-4052-a2bd-2d4a93b00a3f
+begin
+	# forward problems (km/h → Hz or s) and the Gaussian of the problem linearised at v0
+	eG(v) = eDev == "doppler" ? 2 * 24.125e9 / 299_792_458.0 * (v / 3.6) * cosd(25) : 3.6 * eL / max(v, 1e-3)
+	edG(v) = eDev == "doppler" ? 2 * 24.125e9 / 299_792_458.0 / 3.6 * cosd(25) : -3.6 * eL / max(v, 1e-3)^2
+	eSig = eDev == "doppler" ? eSf : eSt
+	eD = eG(eV) + eSig * randn(MersenneTwister(4243 + eSeed))
+	ePhi(v) = 0.5 * ((eD - eG(v)) / eSig)^2 + 0.5 * ((v - ePm) / ePs)^2
+	function eLin(v0)
+		G = edG(v0); dd = eD - eG(v0) + G * v0; cp = 1 / (G^2 / eSig^2 + 1 / ePs^2)
+		(m=cp * (G * dd / eSig^2 + ePm / ePs^2), s=sqrt(cp), G=G)
+	end
+	ePath = [Float64(ePm)]; for _ in 1:eIt; push!(ePath, clamp(eLin(ePath[end]).m, 20, 180)); end
+	eV0 = ePath[end]; eGs = eLin(eV0)
+	eVg = range(1, 200; step=0.1); ePost = exp.(-ePhi.(eVg)); ePost ./= sum(ePost) * 0.1
+	eMap = eVg[argmax(ePost)]; eMean = sum(eVg .* ePost) * 0.1; eSd = sqrt(sum((eVg .- eMean) .^ 2 .* ePost) * 0.1)
+	eCum = cumsum(ePost) .* 0.1; eQ = (eVg[findfirst(>=(0.025), eCum)], eVg[findfirst(>=(0.975), eCum)])
+	Markdown.parse("Donnée d = $(round(eD; digits=2)) $(eDev == "doppler" ? "Hz" : "s"), σ = $(eSig).")
+end
+
+# ╔═╡ 9a0d7afd-05eb-4872-9eff-26d93958933b
+let
+	lo = max(1, min(eQ[1], eGs.m - 4eGs.s, ePm - 3ePs, eV0) - 10); hi = min(200, max(eQ[2], eGs.m + 4eGs.s, ePm + 3ePs, eV0) + 10); vv = range(lo, hi; length=400)
+	quad(v) = 0.5 * ((eD - eG(eV0) - eGs.G * (v - eV0)) / eSig)^2 + 0.5 * ((v - ePm) / ePs)^2
+	cmax = min(60, maximum(min.(ePhi.(vv), quad.(vv))) + 2)
+	p1 = plot(vv, min.(ePhi.(vv), cmax); lw=2, color=:black, label="Φ exacte", title="fonction coût Φ(v) = −ln ρ(v | d)", ylims=(0, cmax))
+	plot!(p1, vv, min.(quad.(vv), cmax); lw=2, ls=:dash, color=:darkorange, label="linéarisée en v₀")
+	scatter!(p1, ePath, ePhi.(ePath); color=:darkorange, label="Gauss–Newton", ms=4); vline!(p1, [eV0]; color=:darkorange, ls=:dot, label="")
+	p2 = plot(vv, [exp(-ePhi(v)) for v in vv] ./ (sum(exp.(-ePhi.(eVg))) * 0.1); lw=2, color=:crimson, label="a posteriori exact", title="ρ(v | d)", xlabel="v (km/h)")
+	plot!(p2, vv, exp.(-0.5 .* ((vv .- eGs.m) ./ eGs.s) .^ 2) ./ (eGs.s * sqrt(2π)); lw=2, ls=:dash, color=:darkorange, label="gaussienne linéarisée")
+	plot!(p2, vv, exp.(-0.5 .* ((vv .- ePm) ./ ePs) .^ 2) ./ (ePs * sqrt(2π)); lw=1.5, ls=:dot, color=:seagreen, label="a priori"); vline!(p2, [eV]; color=:steelblue, ls=:dot, label="vraie")
+	plot(p1, p2; layout=(2, 1), size=(700, 520))
+end
+
+# ╔═╡ e215be50-1ccf-43c4-9fc1-d16febe1bbf7
+Markdown.parse("""
+| | maximum | moyenne | σ | intervalle 95 % |
+|:--|--:|--:|--:|--:|
+| exact | $(round(eMap; digits=1)) | $(round(eMean; digits=1)) | $(round(eSd; digits=2)) | $(round(eQ[1]; digits=1)) – $(round(eQ[2]; digits=1)) |
+| linéarisé en v₀ = $(round(eV0; digits=1)) | $(round(eGs.m; digits=1)) | $(round(eGs.m; digits=1)) | $(round(eGs.s; digits=2)) | $(round(eGs.m - 1.96eGs.s; digits=1)) – $(round(eGs.m + 1.96eGs.s; digits=1)) |
+""")
+
+# ╔═╡ b4b6d41a-24b9-4c97-aa4f-ebf0cfdf7822
+md"""
+**À faire** : (1) radar Doppler : changez le nombre d'itérations, les deux lignes du tableau changent-elles ? Pourquoi ? (2) tronçon : combien d'itérations pour que v₀ ne bouge plus ? Au point fixe, le maximum est-il juste, et l'intervalle ? (3) tronçon court (100 m), horloge imprécise (5 s) : la linéarisation devient-elle dangereuse ?
+
+### L2, L1, L∞ : chaque norme a son caractère
+Même voiture, N mesures vᵢ. Choisir une norme, c'est choisir une loi pour le bruit : le maximum de vraisemblance d'une **gaussienne** minimise Σ rᵢ² (L2, la moyenne), celui d'une loi de **Laplace** ρ ∝ exp(−|r|/b) minimise Σ |rᵢ| (L1, la médiane), et quand l'erreur est **bornée** (loi uniforme) il faut minimiser max |rᵢ| (L∞, le milieu de l'étendue). En exagérant un peu :
+
+* **L2, le démocrate naïf** : tout le monde vote, mais chaque donnée tire sur la solution avec une force proportionnelle à son écart (son coût croît comme le carré). Celui qui crie le plus fort (la valeur aberrante) gagne. Imbattable si le bruit est vraiment gaussien, et la seule où tout se calcule en une formule.
+* **L1, le juge médian** : chaque donnée tire avec la même force, quel que soit son écart : une voix chacune. Robuste ; un peu moins précise si tout est gaussien, minimum anguleux.
+* **L∞, le paranoïaque** : n'écoute que la pire donnée. Génial si l'erreur est bornée (l'affichage arrondit : la précision s'améliore comme 1/N au lieu de 1/√N), catastrophique dès qu'une donnée est fausse.
+
+loi du bruit $(@bind nLaw Select(["gauss" => "gaussienne", "laplace" => "Laplace", "unif" => "uniforme bornée", "out" => "gaussienne + l'écho d'un camion voisin"]))
+ N $(@bind nN Slider(3:1:100; default=15, show_value=true)) écart-type (km/h) $(@bind nSig Slider(0.5:0.5:15; default=4, show_value=true))
+ échos du camion $(@bind nPout Slider(0:0.01:0.5; default=0.2, show_value=true)) vitesse du camion (km/h) $(@bind nTruck Slider(30:1:130; default=70, show_value=true)) tirage $(@bind nDraw Slider(1:30; default=1, show_value=true))
+"""
+
+# ╔═╡ c6496d6a-893f-4057-a7fe-d9b545dc80ea
+begin
+	function nNoise(rng)
+		nLaw == "laplace" && (u = rand(rng) - 0.5; return -nSig / sqrt(2) * sign(u) * log(1 - 2abs(u)))
+		nLaw == "unif" && return (2rand(rng) - 1) * nSig * sqrt(3)
+		nLaw == "out" && rand(rng) < nPout && return (nTruck - eV) + 4randn(rng)
+		nSig * randn(rng)
+	end
+	nSample(rng) = [eV + nNoise(rng) for _ in 1:nN]
+	nEst(a) = (l2=mean(a), l1=median(a), li=(minimum(a) + maximum(a)) / 2)
+	nData = nSample(MersenneTwister(7 + 101nDraw)); nE = nEst(nData)
+	nRep = [nEst(nSample(MersenneTwister(100003 + 31k))) for k in 1:1000]
+	nRms = Dict(q => sqrt(mean((getfield.(nRep, q) .- eV) .^ 2)) for q in (:l2, :l1, :li))
+	nBest = argmin(nRms)
+	let lo = min(minimum(nData), eV - 4nSig) - 3, hi = max(maximum(nData), eV + 4nSig) + 3, vv = range(lo, hi; length=500)
+		sc(y) = (y .- minimum(y)) ./ (maximum(y) - minimum(y))
+		p1 = scatter(nData, rand(MersenneTwister(11), nN); color=:black, label="mesures", ylims=(-0.05, 1.05), yticks=false, title="$(nN) mesures (km/h) et les trois coûts (ramenés à la même hauteur)")
+		vline!(p1, [eV]; color=:black, lw=2, label="vraie")
+		for (q, col, lab, f) in ((:l2, :steelblue, "L2 → moyenne", v -> sum((nData .- v) .^ 2)), (:l1, :seagreen, "L1 → médiane", v -> sum(abs.(nData .- v))), (:li, :darkorange, "L∞ → milieu", v -> maximum(abs.(nData .- v))))
+			plot!(p1, vv, sc(f.(vv)); color=col, lw=2, label="$(lab) $(round(getfield(nE, q); digits=1))"); vline!(p1, [getfield(nE, q)]; color=col, ls=:dash, label="")
+		end
+		ps = [histogram(getfield.(nRep, q); bins=50, color=col, label="", ylabel=lab, yticks=false, title="écart quadratique $(round(nRms[q]; digits=2)) km/h$(q == nBest ? "  ★" : "")") for (q, col, lab) in ((:l2, :steelblue, "L2"), (:l1, :seagreen, "L1"), (:li, :darkorange, "L∞"))]
+		for p in ps; vline!(p, [eV]; color=:black, label=""); end
+		plot(p1, ps...; layout=@layout([a{0.4h}; b; c; d]), size=(700, 760), link=:none)
+	end
+end
+
+# ╔═╡ f1d76837-6973-4db2-807a-df53b568d25c
+md"""
+**À faire** : pour chaque loi du bruit, quelle norme gagne (★, sur 1000 expériences) ? Celle que la vraisemblance prédit ? Ajoutez le camion : que deviennent la moyenne et le milieu ? Loi uniforme, N de 10 à 100 : de combien chaque erreur diminue-t-elle ?
+
+### Changer la mesure de l'écart : forme d'onde ou temps de trajet
+Un radar à impulsions (télémètre) : l'écho de la voiture revient au temps τ = 2D/c avec l'amplitude R. Modèle m = (D, R).
+
+* **L2 de la forme d'onde** Σ (u_obs − u(m))² : utilise tout, le plus précis près du but ; mais la forme d'onde oscille, la fonction coût a une vallée par période : partez à plus d'une demi-période et la descente tombe dans la mauvaise vallée (**saut de cycle**, le cauchemar de la FWI).
+* **Temps de trajet** : pointer τ_obs une fois (corrélation avec l'impulsion émise), puis Φ = ½ ((τ_obs − 2D/c)/σ_τ)² : une seule parabole en D, aucun minimum local ; elle ne dit rien de R.
+* **Enveloppe** : comparer |signal analytique| ; une vallée large, entre les deux.
+
+La stratégie des sismologues : d'abord une mesure dont la fonction coût est convexe (les temps : la tomographie), puis la forme d'onde pour les détails (l'amplitude, la fin de la période : la FWI).
+
+fréquence (MHz) $(@bind wF Slider(10:5:150; default=50, show_value=true)) oscillations $(@bind wCyc Slider(1:0.5:8; default=3, show_value=true)) bruit $(@bind wNoise Slider(0.01:0.01:0.6; default=0.15, show_value=true))
+ vraie distance D (m) $(@bind wDt Slider(22:0.05:38; default=30, show_value=true)) vraie réflectivité R $(@bind wRt Slider(-1:0.05:1; default=0.7, show_value=true))
+
+départ D₀ (m) $(@bind wD0 Slider(20:0.05:40; default=27, show_value=true)) R₀ $(@bind wR0 Slider(-1.5:0.05:1.5; default=1, show_value=true)) tirage du bruit $(@bind wSeed Slider(1:30; default=1, show_value=true))
+"""
+
+# ╔═╡ bc472b1e-5df9-4747-9bf2-920a8d6b97a6
+begin
+	const wC = 0.299792458                                  # m/ns
+	wDmin, wDmax, wdt, wn = 20.0, 40.0, 0.5, 512
+	wSigma() = wCyc / (wF * 1e-3) / 2.5
+	wT = [2wDmin / wC - 60 + k * wdt for k in 0:wn-1]          # ns
+	wl(t) = exp(-(t / wSigma())^2) * cos(2π * wF * 1e-3 * t)
+	wSynth(D, R) = R .* wl.(wT .- 2D / wC)
+	wSynthEnv(D, R) = abs(R) .* exp.(-((wT .- 2D / wC) ./ wSigma()) .^ 2)
+	function wHilbertEnv(u)                                   # analytic signal by DFT (n = 512)
+		n = length(u); U = [sum(u[j+1] * cis(-2π * k * j / n) for j in 0:n-1) for k in 0:n-1]
+		h = [k == 0 || k == n ÷ 2 ? 1.0 : k < n ÷ 2 ? 2.0 : 0.0 for k in 0:n-1]
+		[abs(sum(U[k+1] * h[k+1] * cis(2π * k * j / n) for k in 0:n-1)) / n for j in 0:n-1]
+	end
+	wObs = wSynth(wDt, wRt) .+ wNoise .* randn(MersenneTwister(6151 + wSeed), wn)
+	wObsEnv = wHilbertEnv(wObs)
+	# travel time: the delay that best matches the emitted pulse (|cross-correlation|), refined by a parabola
+	wLags = collect(2wDmin / wC:wdt:2wDmax / wC); wCC = [abs(sum(wObs .* wl.(wT .- τ))) for τ in wLags]; wk = argmax(wCC)
+	wTau = let a = wCC[max(1, wk - 1)], b = wCC[wk], c = wCC[min(end, wk + 1)]; wLags[wk] + clamp(0.5(a - c) / (a - 2b + c + 1e-12), -1, 1) * wdt end
+	wDpick = wTau * wC / 2
+	wMis(D, R) = 0.5sum((wObs .- wSynth(D, R)) .^ 2) / wNoise^2
+	wMisE(D, R) = 0.5sum((wObsEnv .- wSynthEnv(D, R)) .^ 2) / wNoise^2
+	wMisT(D) = 0.5((wTau - 2D / wC) / 0.5)^2
+	# Levenberg–Marquardt on (D, R), numerical Jacobian
+	function wLM(dat, f, D, R; nit=40)
+		mis = 0.5sum((dat .- f(D, R)) .^ 2); λ = 1e-2; n = 0
+		for it in 1:nit
+			u0 = f(D, R); jD = (f(D + 1e-3, R) .- u0) ./ 1e-3; jR = (f(D, R + 1e-4) .- u0) ./ 1e-4; r = dat .- u0
+			A = [jD'jD jD'jR; jD'jR jR'jR]; g = [jD'r, jR'r]; ok = false
+			for _ in 1:8
+				δ = (A + λ * Diagonal(diag(A))) \ g; Dn = clamp(D + clamp(δ[1], -2, 2), wDmin, wDmax); Rn = R + δ[2]; mn = 0.5sum((dat .- f(Dn, Rn)) .^ 2)
+				if mn < mis; D, R, mis = Dn, Rn, mn; λ = max(1e-6, λ / 3); ok = true; break; end
+				λ *= 10
+			end
+			n = it; ok || break
+		end
+		(D=D, R=R, n=n)
+	end
+	wRls(D) = (s = wSynth(D, 1.0); sum(s .* wObs) / sum(s .* s))
+	wRes = let a = wLM(wObs, wSynth, wD0, wR0), b = wLM(wObs, wSynth, wDpick, wR0), e1 = wLM(wObsEnv, wSynthEnv, wD0, abs(wR0)), e2 = wLM(wObs, wSynth, e1.D, e1.R * sign(wRls(e1.D)))
+		[("forme d'onde seule (L2)", "—", a), ("temps de trajet, puis forme d'onde", "$(round(wDpick; digits=3)) m / R₀ = $(wR0)", b), ("enveloppe, puis forme d'onde", "$(round(e1.D; digits=3)) m / $(round(e1.R; digits=2))", e2)]
+	end
+	md"Période $(round(1 / (wF * 1e-3); digits=1)) ns = $(round(wC / (wF * 1e-3) / 2; digits=2)) m en distance ; temps pointé par corrélation : D = $(round(wDpick; digits=3)) m."
+end
+
+# ╔═╡ 71e87084-8c3f-4e58-8de6-6bca0716ba87
+let
+	p1 = plot(wT, wObs; color=:black, lw=0.8, label="données", title="l'écho (noir) et le modèle de départ (bleu)", xlabel="t (ns)")
+	plot!(p1, wT, wSynth(wD0, wR0); color=:steelblue, lw=1.5, label="départ"); plot!(p1, wT, wObsEnv; color=:gray, ls=:dash, label="enveloppe")
+	vline!(p1, [wTau]; color=:crimson, ls=:dot, label="τ pointé")
+	Ds = range(wDmin, wDmax; length=600); sc(y) = (y .- minimum(y)) ./ (maximum(y) - minimum(y))
+	p2 = plot(Ds, sc(wMis.(Ds, wR0)); color=:steelblue, lw=2, label="L2 forme d'onde", title="fonctions coût selon D (R = R₀), même hauteur", xlabel="D (m)")
+	plot!(p2, Ds, sc(wMisE.(Ds, wR0)); color=:seagreen, lw=2, label="L2 enveloppe")
+	plot!(p2, Ds, sc(min.(wMisT.(Ds), minimum(wMisT.(Ds)) + 400)); color=:crimson, lw=2, label="temps de trajet")
+	vline!(p2, [wDt]; color=:black, ls=:dot, label="vraie"); vline!(p2, [wD0]; color=:darkorange, ls=:dot, label="départ")
+	plot(p1, p2; layout=(2, 1), size=(700, 560))
+end
+
+# ╔═╡ 1c9e50f9-4144-431e-8780-ae36959fa81c
+Markdown.parse("| stratégie | après l'étape 1 | final D / R | itérations | |\n|:--|--:|--:|--:|:--|\n" *
+	join(["| $(s) | $(a) | $(round(r.D; digits=3)) m / $(round(r.R; digits=3)) | $(r.n) | $(abs(r.D - wDt) < 0.1 ? "✓" : "✗ minimum local") |" for (s, a, r) in wRes], "\n") *
+	"\n| vrai | | $(wDt) m / $(wRt) | | |")
+
+# ╔═╡ 339ed817-b575-40d0-b3d3-00b063afc89a
+md"""
+**À faire** : (1) départ à une période (3 m à 50 MHz) : quelle stratégie réussit ? Regardez les vallées de la courbe bleue. (2) Baissez la fréquence (20 MHz) : le même départ marche-t-il en forme d'onde seule ? Pourquoi la FWI commence-t-elle par les basses fréquences ? (3) Le temps de trajet ne dit rien de R : que corrige la forme d'onde ? (4) R₀ du mauvais signe avec un bon D₀ : que se passe-t-il (la polarité, c'est une demi-période) ?
+
+*Sources (0e)* : Tarantola & Valette (1982), *Rev. Geophys. Space Phys.* 20, 219 · Claerbout & Muir (1973), *Geophysics* 38, 826 (L1 robuste) · Luo & Schuster (1991), *Geophysics* 56, 645 (inversion des temps par l'équation d'onde) · Virieux & Operto (2009), *Geophysics* 74, WCC1 (FWI, saut de cycle) · Bozdağ, Trampert & Tromp (2011), *GJI* 185, 845 (enveloppe et phase). Nos choix : le radar à impulsions, ses valeurs, σ_τ = 0,5 ns.
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -1597,5 +1797,17 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═7466d3e1-03f5-4b18-984d-c2a77a6268f8
 # ╠═47ac7757-076b-4941-8828-4bf162669cbf
 # ╠═affeb18d-31f8-4be8-a14c-19e859f66455
+# ╟─7800fa6d-6885-44ec-bc7a-c36f824f6f53
+# ╟─46712511-5946-4aba-9797-2e27608daa4f
+# ╠═f78f8c53-9a97-4052-a2bd-2d4a93b00a3f
+# ╠═9a0d7afd-05eb-4872-9eff-26d93958933b
+# ╟─e215be50-1ccf-43c4-9fc1-d16febe1bbf7
+# ╟─b4b6d41a-24b9-4c97-aa4f-ebf0cfdf7822
+# ╠═c6496d6a-893f-4057-a7fe-d9b545dc80ea
+# ╟─f1d76837-6973-4db2-807a-df53b568d25c
+# ╠═bc472b1e-5df9-4747-9bf2-920a8d6b97a6
+# ╠═71e87084-8c3f-4e58-8de6-6bca0716ba87
+# ╟─1c9e50f9-4144-431e-8780-ae36959fa81c
+# ╟─339ed817-b575-40d0-b3d3-00b063afc89a
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
