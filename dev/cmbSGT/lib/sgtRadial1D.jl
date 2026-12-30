@@ -49,6 +49,24 @@ end
 "Evaluator rows in the banded (permuted) numbering, for allocation-free evaluation."
 _permEvaluator(ev, B) = isnothing(ev) ? nothing : merge(ev, (dofs=B.iperm[ev.dofs],))
 
+"""
+    _gammaEvaluator(sys, r_km, p, gamma) -> evaluator or nothing
+
+Evaluator with OPT's own source stencil Γ (value and derivative) instead of interpolation weights.
+The adjoint fields (RSGT) are read as u(receiver) = Lᵀ(r) w, where L(r) is the LOAD of a source at r: for
+order 4 it must be Γ, as for a forward source. `nothing` where Γ would cross an interface.
+"""
+function _gammaEvaluator(sys, r_km, p, gamma)
+    w = try
+        sourceRadialWeights(sys, r_km; method=:gamma, p=p, gamma=gamma)
+    catch err
+        err isa ErrorException && occursin("stencil leaves", err.msg) || rethrow()
+        return nothing
+    end
+    nf = size(sys.dofmap[w.zone], 1)
+    return (zone=w.zone, fluid=false, r=r_km, R=sys.R, dofs=[sys.dofmap[w.zone][f, i] for f in 1:nf, i in w.nodes], w0=w.w0, w1=w.w1)
+end
+
 "out[ir, off + (j-1)*nf + ...]: value and r-derivative of field `f` for the load columns."
 @inline function _valder(ev, X, f, j)
     v = zero(ComplexF64); d = zero(ComplexF64)
@@ -57,6 +75,18 @@ _permEvaluator(ev, B) = isnothing(ev) ? nothing : merge(ev, (dofs=B.iperm[ev.dof
         v += ev.w0[i] * x; d += ev.w1[i] * x
     end
     return v, d / ev.R
+end
+
+"The 20 radial functions at one radius (function barrier: evaluators may have different types)."
+function _readRadius!(rad, ir, l, eP, X, eS, Y)
+    @inbounds for j in 1:4
+        v, d = _valder(eP, X, 1, j); rad[ir, j, l+1] = v; rad[ir, 4+j, l+1] = d
+        v, d = _valder(eP, X, 2, j); rad[ir, 8+j, l+1] = v; rad[ir, 12+j, l+1] = d
+    end
+    isnothing(Y) && return
+    @inbounds for j in 1:2
+        v, d = _valder(eS, Y, 1, j); rad[ir, 16+j, l+1] = v; rad[ir, 18+j, l+1] = d
+    end
 end
 
 "Banded solve of K X = L (or Kᵀ X = L), X in the permuted numbering (view of ws.rhs)."
@@ -79,11 +109,13 @@ U(4 columns), dU(4), V(4), dV(4), W(2), dW(2). With `sink(iω, rad)` the array i
 rs_km, nsys, tsolve, teval, wall): nsys = number of (ω, l), tsolve/teval = thread-seconds.
 """
 function computeSGTRadial(sys; family::Symbol, rs_km, radii, ωs, ωI, lmaxOf, sink=nothing, T=ComplexF32,
-                          adjoint=(family === :force), anelastic=true, verbose=true)
+                          adjoint=(family === :force), anelastic=true, gamma=nothing, verbose=true)
     psv, sh, model, p = sys.psv, sys.sh, sys.model, sys.p
     R = psv.R; r_km = collect(Float64, radii); nr = length(r_km)
-    wP = sourceRadialWeights(psv, rs_km; method=:lagrange, p=p)
-    wS = sourceRadialWeights(sh, rs_km; method=:lagrange, p=p)
+    # OPT's own stencil Γ: on the source load (forward), on the reading at the stored radii (adjoint)
+    meth = isnothing(gamma) || adjoint ? :lagrange : :gamma
+    wP = sourceRadialWeights(psv, rs_km; method=meth, p=p, gamma=gamma)
+    wS = sourceRadialWeights(sh, rs_km; method=meth, p=p, gamma=gamma)
     qP = anelastic ? sys.an.psv : nothing; qS = anelastic ? sys.an.sh : nothing
     BP = BandedSystem(psv, qP); BS = BandedSystem(sh, qS)
     LP = complex.(-(1 / R) .* hcat(wP.B0[:, 1], wP.B1[:, 1], wP.B0[:, 2], wP.B1[:, 2]))[BP.perm, :]
@@ -91,9 +123,19 @@ function computeSGTRadial(sys; family::Symbol, rs_km, radii, ωs, ωI, lmaxOf, s
     ev0 = [radialEvaluator(psv, r; p=p, side=:upper) for r in r_km]
     any(isnothing, ev0) && error("a stored radius is outside the P-SV system")
     any(ev -> ev.fluid, ev0) && error("stored radii in the fluid core: not supported here (use computeSGTDisk)")
-    evP = [_permEvaluator(ev, BP) for ev in ev0]
-    evS = [_permEvaluator(radialEvaluator(sh, r; p=p, side=:upper), BS) for r in r_km]
+    evP = Any[_permEvaluator(ev, BP) for ev in ev0]
+    evS = Any[_permEvaluator(radialEvaluator(sh, r; p=p, side=:upper), BS) for r in r_km]
     any(isnothing, evS) && error("a stored radius is outside the SH system")
+    if adjoint && !isnothing(gamma)
+        for (ir, r) in enumerate(r_km)
+            gP = _gammaEvaluator(psv, r, p, gamma); gS = _gammaEvaluator(sh, r, p, gamma)
+            if isnothing(gP) || isnothing(gS)
+                @warn "Γ crosses an interface: Lagrange reading (order 2)" r
+            else
+                evP[ir] = _permEvaluator(gP, BP); evS[ir] = _permEvaluator(gS, BS)
+            end
+        end
+    end
     tr = adjoint ? 'T' : 'N'
     nω = length(ωs); lmaxs = [lmaxOf(ω) for ω in ωs]
     keep = Vector{Any}(nothing, nω)
@@ -108,16 +150,7 @@ function computeSGTRadial(sys; family::Symbol, rs_km, radii, ωs, ωI, lmaxOf, s
             X = _bandedSolve!(ws.P, BP, _operatorCoefficients(qP, Ωc, ω, l), LP, tr)
             Y = l >= 1 ? _bandedSolve!(ws.S, BS, _operatorCoefficients(qS, Ωc, ω, l), LS, tr) : nothing
             b = time_ns()
-            @inbounds for ir in 1:nr
-                for j in 1:4
-                    v, d = _valder(evP[ir], X, 1, j); rad[ir, j, l+1] = v; rad[ir, 4+j, l+1] = d
-                    v, d = _valder(evP[ir], X, 2, j); rad[ir, 8+j, l+1] = v; rad[ir, 12+j, l+1] = d
-                end
-                isnothing(Y) && continue
-                for j in 1:2
-                    v, d = _valder(evS[ir], Y, 1, j); rad[ir, 16+j, l+1] = v; rad[ir, 18+j, l+1] = d
-                end
-            end
+            for ir in 1:nr; _readRadius!(rad, ir, l, evP[ir], X, evS[ir], Y); end
             ts[iω] += (b - a) * 1e-9; te[iω] += (time_ns() - b) * 1e-9
         end
         put!(pool, ws)

@@ -6,6 +6,7 @@
 #   hconv     convergence in h (against the finest h given)
 #   cost      a full band to disk, one file per frequency (resumable), with timings and sizes
 #   assembly  windowed (memory ∝ n) against dense zone assembly, matrix by matrix
+#   seis      surface seismogram spectra by TSGT and by RSGT (compared with classic DSM by compareDSM.jl)
 #   probe     time per (ω, l) and system sizes at a few high frequencies
 # One line "RESULT ..." per number that matters; they are also appended to <out>/summary.txt.
 include(joinpath(@__DIR__, "env.jl"))
@@ -14,6 +15,8 @@ S_(k, d) = get(opt, k, d); F_(k, d) = parse(Float64, get(opt, k, string(d))); V_
 outDir = S_("out", joinpath(flexopt_root, "dev", "cmbSGT", "outputs")); mkpath(outDir)
 modelName = S_("model", "PREM"); scheme = S_("scheme", "OPT5"); tlen = F_("tlen", 2048.0)
 nearRows = Symbol(S_("nearRows", "fallback")); ωI = -log(F_("omegai", 1e-2)) / tlen; ε = F_("eps", 1e-8); depth = F_("depth", 200.0)
+# source=gamma: OPT's own source stencil Γ (order 4 with nearRows=clippedFamily); lagrange: as computeSGTDisk
+gamma = S_("source", "lagrange") == "gamma" ? sourceGammaStencils(only(filter(c -> c.name == scheme, shConfigs)); verbose=false) : nothing
 function result(s)
     println("RESULT ", s); flush(stdout)
     open(io -> println(io, stage, " | ", s), joinpath(outDir, "summary.txt"), "a")
@@ -65,7 +68,7 @@ elseif stage == "hconv"
         tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
         for (fam, rs) in fams(R)
             a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=snap.(fs), ωI=ωI, T=ComplexF64, verbose=false,
-                                 lmaxOf=ω -> lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε))
+                                 gamma=gamma, lmaxOf=ω -> lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε))
             for (i, f) in enumerate(fs); sols[(h, fam, f)] = radialToDisk(a.rad[i], radii, R, rs, fam, θ)[1]; end
             for f in fs
                 h == hs[end] && continue
@@ -86,7 +89,7 @@ elseif stage == "cost"
         cut(ω) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε)
         sink(i, rad) = (tmp = file(todo[i]) * ".part"; jldsave(tmp; rad=rad, k=todo[i], ω=2π * todo[i] / tlen, ωI=ωI, r_km=radii, R=R, rs_km=rs,
                         family=String(fam), tlen=tlen, model=modelName, scheme=scheme, h=h, eps=ε); mv(tmp, file(todo[i]); force=true))
-        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=[2π * k / tlen for k in todo], ωI=ωI, lmaxOf=cut, sink=sink)
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=[2π * k / tlen for k in todo], ωI=ωI, lmaxOf=cut, sink=sink, gamma=gamma)
         bytes = sum(filesize(file(k)) for k in ks)
         result("$(fam) rs=$(rs): $(length(todo)) frequencies $(f1)-$(f2) Hz, lmax $(minimum(a.lmax))..$(maximum(a.lmax)), $(a.nsys) (ω,l), wall $(round(a.wall; digits=1)) s on " *
                "$(Threads.nthreads()) threads, core-hours $(round((a.tsolve + a.teval) / 3600; digits=3)) (solve $(round(1e3a.tsolve / a.nsys; digits=2)) ms, evaluation $(round(1e3a.teval / a.nsys; digits=2)) ms per (ω,l)), " *
@@ -106,6 +109,19 @@ elseif stage == "assembly"
                     for k in (:T, :H0, :Hk, :HΛ) if maximum(abs, getfield(b, k); init=0.0) > 0)
     worst < 1e-12 || error("windowed assembly differs from the dense one: $(worst)")
     result("n(P-SV)=$(size(w.psv.T, 1)): windowed $(round(t2 - t1; digits=1)) s (includes recipes and compilation), dense $(round(t3 - t2; digits=1)) s")
+elseif stage == "seis"
+    # surface seismogram spectra of one moment tensor, twice: TSGT read at the surface, RSGT read at the source radius
+    include(joinpath(@__DIR__, "lib", "seismograms.jl"))
+    h = F_("h", 1.25); f2 = F_("fmax", 0.2); θ = collect(10.0:5.0:140.0); ωs = [2π * k / tlen for k in 0:floor(Int, f2 * tlen)]
+    sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; rs = R - depth
+    cut(ω) = lcutSourceReceiver(sys.model, ω, rs, R; ε=ε); out = Dict{String,Any}("theta" => θ, "ω" => ωs, "ωI" => ωI, "tlen" => tlen, "h" => h)
+    for (fam, r0, r1) in ((:moment, rs, R), (:force, R, rs))
+        a = computeSGTRadial(sys; family=fam, rs_km=r0, radii=[r1], ωs=ωs, ωI=ωI, lmaxOf=cut, T=ComplexF64, gamma=gamma)
+        out[String(fam)] = surfaceSpectra(a, fam, r0, r1, R, θ, SEIS_M, π / 2)
+        result("seis $(fam) h=$(h) nearRows=$(nearRows) source=$(isnothing(gamma) ? "lagrange" : "gamma"): $(a.nsys) (ω,l), lmax $(maximum(a.lmax)), wall $(round(a.wall; digits=1)) s")
+    end
+    result("reciprocity: |RSGT - TSGT| / |TSGT| (all spectra, L2) = $(sci(norm(out["force"] - out["moment"]) / norm(out["moment"])))")
+    jldsave(joinpath(outDir, "spectra.jld2"); out=out)
 elseif stage == "probe"
     f = F_("f", 1.0); h = F_("h", 0.5); nl = Int(F_("nl", 20)); dr = F_("dr", 2.0); radii = collect(3480.0:dr:3980.0)
     tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb
