@@ -1,0 +1,77 @@
+# Boundary conditions of the older notebooks
+
+Asked by N. Fuji, 30 Dec 2026: the older notebooks still used old boundary conditions. Rule applied
+(CLAUDE.md, 20-21 Dec 2026): free surface = cut cells with the σ·n = 0 ghosts
+(`src/cutCells/ghostBoundaries.jl`), Nitsche-OPT for interfaces. `src/` is not modified.
+
+## What changed
+
+* `helpers/ghostFreeSurface.jl`: one call, `ghostFreeSurface(recipe, parameters, models, φ, axes; ...)`, in 2-D and
+  3-D. φ <= 0 in the solid. It returns a full-size prepared system that `propagateLinearSystem` marches as before.
+* `helpers/surfaceTopography.jl`: `boxSurfaceHeight(boxGrids)`, the height of the ground (not the stair-step mask),
+  read from the same GMT grid as `getParamsAndTopo`.
+
+| notebook | before | now |
+|---|---|---|
+| propagateInside_run | mirror patches | `free_surface = :none / :ghost`, surface between nodes, optional relief |
+| HomogeneousElastic2DBenchmark, _DC, HeterogeneousElastic2DBenchmark, Elastic2DtopoBenchmark_oct2026 | pinned void / clipped rows (option) | ghosts (option `applyFreeSurface = true`) |
+| HomogeneousElastic2DBenchmark_FreeSurface | clipped, shifted and Takeuchi variants | ghosts for OPT3, OPT5 and convFD3 |
+| Elastic2DtopoBenchmark_sep2026, KirishimaElastic2DBenchmark | stair steps | ghosts on the true height, also given to SPECFEM2D |
+| SimuKirishima | stair steps, 2-D and 3-D | ghosts on the true height, 2-D and 3-D |
+| SimuAso | height guessed from the mask | true height |
+| ElasticLHSOperatorAudit | - | `variationalForm = :strong` for the collocation recipe |
+
+The ordinary three-point FD (FD3, src/) keeps its own stair-step free surface: see the last section.
+
+## Limits
+
+* The march must be implicit (`scheme = :direct`, or BiCGStab in 3-D). The explicit march needs SPAI in the band.
+* No ghost free surface for OPT4 (even stencil).
+* Acoustic: the ghosts carry ∂u/∂n = 0, a rigid wall if u is a pressure, a free surface if it is a potential of
+  SH type. A pressure-release surface (u = 0) is not provided.
+* Water (Vs = 0) counts as void: the surface is the sea floor, without fluid coupling.
+* None of these notebooks cuts an interface: the inclusions of HeterogeneousElastic2DBenchmark are smooth, and the
+  layers of the NIED / planet1D models of Kirishima and Aso are still interpolated by the recipe. Nitsche-OPT would
+  need the depth of each interface as a surface: open question for N. Fuji.
+
+## Checks (`check2D.jl`)
+
+Homogeneous half-space, force normal to the surface, 8 H below the surface, raw differences at four receivers with the run whose
+flat surface lies on the nodes. H = Δx at 12 points per S wavelength (`RES=1`), 2 Δx at 24 (`RES=2`).
+
+| scheme | points per S wavelength | tilted 20° | flat, 0.37 Δx off the nodes |
+|---|---|---|---|
+| OPT3 | 12 | 5.1 / 7.0 / 9.2 / 6.7 % | 5.6 / 9.1 / 4.8 / 3.6 % (with sponge, 500 Δx/vs) |
+| OPT3 | 24 | 1.4 / 1.4 / 2.1 / 2.0 % | 1.2 / 0.7 / 0.6 / 0.2 % |
+| OPT5 | 12 | 2.5 / 4.0 / 1.9 / 1.3 % | - |
+| OPT5 | 24 | 0.6 / 1.0 / 0.5 / 2.5 % | 0.7 / 1.2 / 0.6 / 0.4 % |
+| convFD3 | 24 | 1.2 / 1.5 / 1.5 / 0.8 % | 1.0 / 0.7 / 1.0 / 0.5 % |
+
+Long march, 1000 Δx/vs in a closed box: OPT3 and OPT5 bounded for the three surfaces (the maximum by quarter does not
+grow). With the Cerjan sponge the field decays from 50 to 0.24 in 500 Δx/vs.
+
+### Against an exact solution (`rayleigh2D.jl`)
+
+Rayleigh wave packet of a homogeneous half-space, exact at two time levels, then marched over 3 wavelengths. Raw
+difference with the exact packet, down to one wavelength:
+
+| scheme | points per wavelength | flat | tilted 20° | flat, 0.37 Δx off the nodes |
+|---|---|---|---|---|
+| OPT3 | 12 | 17.7 % | 15.4 % | 5.4 % |
+| OPT3 | 24 | 2.2 % | 3.7 % | 2.5 % |
+| OPT5 | 12 | 7.5 % | 2.9 % | 4.8 % |
+| convFD3 | 24 | 4.1 % | 3.8 % | - |
+| FD3 (its own free surface) | 12 | 54.7 % | - | - |
+| FD3 (its own free surface) | 24 | 61.4 % | - | - |
+
+## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
+
+Not changed (src/). Read in the code and seen in the runs:
+
+1. **Free surface.** At a surface node the stress is computed with a centred difference that reads u = 0 in the void
+   above. The error does not decrease when the grid is refined (table above).
+2. **Odd-even decoupling.** Stress and divergence both use differences over 2 Δx, so a force on one node only excites
+   one node out of two in each direction. In SimuKirishima 2-D the amplitudes of FD3 are then 3 to 5 times those of
+   OPT3; the source spread over several nodes in the benchmarks hides it.
+
+FD3 is therefore not a reference near a free surface. convFD3 with the ghosts can replace it there.

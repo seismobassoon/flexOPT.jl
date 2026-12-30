@@ -56,3 +56,8 @@ only calls existing src/ functions directly.
 - `testTestFunctionMoments.jl` -- checks src/motorsOPT/testFunctionMoments.jl
   (exact moment theory of the OPT test function; `julia helpers/testTestFunctionMoments.jl`).
 - `greenlandIceWater.jl` -- dev/greenland_nov2026: ETOPO 2022 surface/bed reading, sub-cell air/ice/water/rock mixing, 3-D free-surface closure on a prepared OPT system (pinned air rows + Dietrich mirror moves, 3-D version of src's 2-D `_pinned_void_rows_2d` / `_apply_dietrich_surface_2d`), landslide force history, station ZNE bases.
+- `ghostFreeSurface.jl` -- free surface φ = 0 of any shape (flat between two rows of nodes, tilted, relief), 2-D and
+  3-D, for a recipe of the notebooks: cut cells and σ·n = 0 ghosts (src/cutCells/ghostBoundaries.jl) put back in a
+  full-size prepared system, marched implicitly. Checks and limits: `dev/notebooksBoundaries/README.md`.
+- `surfaceTopography.jl` -- height of the ground in the frame of a local box (`boxSurfaceHeight`), from the same GMT
+  grid as `getParamsAndTopo`, for `ghostFreeSurface.jl`.
