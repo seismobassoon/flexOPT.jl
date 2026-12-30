@@ -61,6 +61,8 @@ FLEXOPT_LAB_ONLY=SH,helmholtz julia --project=. dev/inverseLab_jan2027/run.jl op
   SeLFiE logistic classifier 86 % on the test set (120 models).
   `helpers/exportRecipeJSON.jl` now reads `AffineCoefficientRecipe` coefficients (what the current engine
   builds for a new equation, as in `10_MonEquation.jl`); stored recipes are unchanged.
+  `test/runtests.jl` (quick level) on Julia 1.13.4 with the new manifest: 54/54 passed, RESULT: PASSED
+  (only the optional extension IJuliaPythonCallExt failed to precompile in the cloud: no Python there).
 
 ## Open questions
 
