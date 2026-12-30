@@ -7,6 +7,7 @@
 #   cost      a full band to disk, one file per frequency (resumable), with timings and sizes
 #   assembly  windowed (memory ∝ n) against dense zone assembly, matrix by matrix
 #   seis      surface seismogram spectra by TSGT and by RSGT (compared with classic DSM by compareDSM.jl)
+#   depthbasis  TSGT of any source depth from 2 P-SV + 1 SH solutions per (ω, l), against direct solutions
 #   probe     time per (ω, l) and system sizes at a few high frequencies
 # One line "RESULT ..." per number that matters; they are also appended to <out>/summary.txt.
 include(joinpath(@__DIR__, "env.jl"))
@@ -122,6 +123,38 @@ elseif stage == "seis"
     end
     result("reciprocity: |RSGT - TSGT| / |TSGT| (all spectra, L2) = $(sci(norm(out["force"] - out["moment"]) / norm(out["moment"])))")
     jldsave(joinpath(outDir, "spectra.jld2"); out=out)
+elseif stage == "depthbasis"
+    # Below every source the field is regular at the centre: 2 P-SV solutions + 1 SH per (ω, l), the same for all source depths.
+    # Basis from one source just above the stored zone; coefficients of each depth from its 3 highest stored radii only;
+    # prediction of all the other radii against the direct solution. Fails (exit code) above `tol`.
+    h = F_("h", 0.625); fs = V_("f", "0.05,0.1,0.2"); depths = V_("depths", "213,50,413,635"); tol = F_("tol", 1e-5)
+    radii = collect(3485.0:F_("dr", 20.0):3965.0); θ = collect(0.0:2.0:180.0); worst = 0.0
+    sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; ωs = snap.(fs); rb = F_("rb", 4000.0)
+    cut = Dict(ω => lcutSourceReceiver(sys.model, ω, R - maximum(depths), maximum(radii); ε=ε) for ω in ωs)   # deepest source
+    kw = (family=:moment, radii=radii, ωs=ωs, ωI=ωI, lmaxOf=ω -> cut[ω], T=ComplexF64, gamma=gamma, verbose=false)
+    basis = computeSGTRadial(sys; rs_km=rb, kw...); nr = length(radii); top = nr-2:nr
+    cols(x, js, l, kr) = vcat((x[:, js[1] .+ (0:js[2]-1) .+ js[2] * q, l+1] ./ (isodd(q) ? kr : 1.0) for q in 0:js[3]-1)...)   # value, derivative/k, ...
+    rows(js) = vcat((top .+ nr * q for q in 0:js[3]-1)...)
+    for d in depths
+        a = computeSGTRadial(sys; rs_km=R - d, kw...)
+        for (i, f) in enumerate(fs)
+            rec = zero(a.rad[i]); cond2 = Float64[]; lm = a.lmax[i]
+            for l in 0:lm, js in ((1, 4, 4), (17, 2, 2))                  # P-SV: 4 columns x (U, U', V, V'); SH: 2 columns x (W, W')
+                l == 0 && js[1] == 17 && continue
+                kr = max(l, 10) / 3700; M = cols(basis.rad[i], js, l, kr); T_ = cols(a.rad[i], js, l, kr)
+                n = [max(norm(c), 1e-300) for c in eachcol(M)]; rk = js[1] == 17 ? 1 : 2          # l = 0: U and V decoupled, still 2
+                Q = svd(M ./ n').U[:, 1:rk]; rw = rows(js); sc = [norm(Q[rw, j]) for j in 1:rk]
+                rk == 2 && push!(cond2, cond(Q[rw, :] ./ sc')); X = Q * (Q[rw, :] \ T_[rw, :])
+                for q in 0:js[3]-1; rec[:, js[1] .+ (0:js[2]-1) .+ js[2] * q, l+1] .= X[nr*q+1:nr*(q+1), :] .* (isodd(q) ? kr : 1.0); end
+            end
+            s1, u1 = radialToDisk(rec, radii, R, R - d, :moment, θ); s0, u0 = radialToDisk(a.rad[i], radii, R, R - d, :moment, θ)
+            e = [norm(s1[ip, :, :] - s0[ip, :, :]) / norm(s0[ip, :, :]) for ip in axes(s0, 1)]; global worst = max(worst, maximum(e))
+            comp = [maximum(e[ip] for (ip, (_, c)) in enumerate(sgtPairs(:moment).strain) if c == cc) for cc in 1:6]
+            result("source $(d) km, f=$(f) Hz, h=$(h), l ≤ $(lm): strain predicted from the basis against the direct solution, L2, worst source component: " *
+                   join(("$(STRAIN_NAMES[cc]) $(sci(comp[cc]))" for cc in 1:6), ", ") * "; condition of the 2x2 fit: median $(sci(sort(cond2)[end÷2])), max $(sci(maximum(cond2)))")
+        end
+    end
+    result("worst error $(sci(worst)), tolerance $(tol)"); worst < tol || error("the depth basis does not hold")
 elseif stage == "probe"
     f = F_("f", 1.0); h = F_("h", 0.5); nl = Int(F_("nl", 20)); dr = F_("dr", 2.0); radii = collect(3480.0:dr:3980.0)
     tb = time(); sys = sgtSystems(modelName, scheme, h; nearRows=nearRows); R = sys.psv.R; tb = time() - tb

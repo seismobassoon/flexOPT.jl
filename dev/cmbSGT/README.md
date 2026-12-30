@@ -86,7 +86,21 @@ Runs: `/gpfs/scratch/nobuaki/cmb_sgt/<run>/summary.txt`, all together in `SUMMAR
 
 ## Open questions
 
-* Seismograms: stage `seis` (surface spectra by TSGT and by RSGT; they agree to 7e-15 for f ≤ 0.02 Hz) and `compareDSM.jl` (classic DSM tish + tipsv,
+* **Against classic DSM** (tipsv re = 1e-4, tish in quadruple precision re = 1e-3; PREM + Q, source 200 km, 27 distances 10–140°, OPT5 rows + Γ,
+  h = 1.25 km, raw spectra): L2 misfit ≤ 2e-4 up to 0.1 Hz, ≤ 6e-4 for 0.1–0.15 Hz, ≤ 2.1e-3 for 0.15–0.2 Hz (Z, R, T), same for TSGT and RSGT.
+* Tools: stage `seis` (surface spectra by TSGT and by RSGT; they agree to 7e-15 for f ≤ 0.02 Hz) and `compareDSM.jl` (classic DSM tish + tipsv,
   `slurm/makeDSMinputs.py`; wiggles in `compare_*/section_{ScS,SKS}.png`).
+
+## Compact storage (question of N. Fuji, 31 Dec 2026)
+
+* Sources and receivers lie above the stored zone, so for every (ω, l) the field there is a combination of 2 P-SV solutions and 1 SH solution,
+  the same for all source depths. In the 0.2 Hz set the 3rd singular value of the P-SV columns is 2e-8 of the first (single precision).
+  Stage `depthbasis` predicts other source depths from that basis and compares with direct solutions: `depthbasis_*/summary.txt`
+  (`*_l0bug`: first run, l = 0 wrongly treated with one solution; do not use).
+* Interpolation in r (`checkCompact.jl`, 0.2 Hz, S wavelength 36 km, radii every 10 km, values and derivatives): 2.3e-2 with 2 radii, 5.9e-4 with 4, 1.9e-5 with 6.
+* In θ nothing is interpolated: the sum over l gives any angle.
+
+## Open questions
+
 * Cost at 1 Hz: leaving out the nodes far below the turning depth at high l would shorten most systems; not tried.
 * 2 Hz: neither h nor cost measured.
