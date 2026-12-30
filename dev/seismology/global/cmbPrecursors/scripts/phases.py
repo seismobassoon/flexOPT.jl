@@ -17,7 +17,13 @@ PHASE_FAMILIES = {
     "ScP": dict(ref=["ScP"], dist=(30.0, 60.0), win=(-20.0, 30.0),
                 band=(0.3, 1.5), channels="BHZ,HHZ"),
     "ScS": dict(ref=["ScS"], dist=(40.0, 80.0), win=(-40.0, 20.0),
-                band=(0.05, 0.3), channels="BHZ,BHN,BHE,BH1,BH2,HHZ,HHN,HHE,HH1,HH2"),
+                band=(0.05, 0.3), channels="BHZ,BHN,BHE,BH1,BH2,HHZ,HHN,HHE,HH1,HH2", rotate=True),
+    # SKS: precursors and companions (SPdKS/SKPdS, ULVZ) mostly at 105-120 deg;
+    # starts at 90 deg so that SKS is clearly separated from S.
+    "SKS": dict(ref=["SKS"], dist=(90.0, 130.0), win=(-40.0, 30.0),
+                band=(0.1, 1.0), channels="BHZ,BHN,BHE,BH1,BH2,HHZ,HHN,HHE,HH1,HH2", rotate=True),
+    "SKKS": dict(ref=["SKKS"], dist=(100.0, 140.0), win=(-40.0, 30.0),
+                 band=(0.1, 1.0), channels="BHZ,BHN,BHE,BH1,BH2,HHZ,HHN,HHE,HH1,HH2", rotate=True),
 }
 
 MODELS = ["prem", "ak135"]

@@ -2,7 +2,7 @@
 """Turn downloaded waveforms into precursor waveforms and envelopes, one HDF5 file per event.
 
 For every trace within the family's distance range:
-  remove response (velocity), rotate to Z/R/T (ScS family), band-pass,
+  remove response (velocity), rotate to Z/R/T (families with rotate=True: ScS, SKS, SKKS), band-pass,
   envelope = sqrt(u^2 + H[u]^2), resample, cut the analysis window around the
   reference arrival predicted in each 1-D model (PREM and ak135), and store a
   pre-window noise level for SNR.
@@ -88,7 +88,7 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
                 pass
         st.traces = good
 
-    if family == "ScS":
+    if fam.get("rotate", False):
         st.rotate("->ZNE", inventory=inv)
 
     n_written = 0
@@ -98,7 +98,7 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
                              mag=ev["mag"], family=family,
                              band=np.array(fam["band"]),
                              window=np.array(fam["win"])))
-        # group by station so the ScS horizontals can be rotated to R/T
+        # group by station so the horizontals can be rotated to R/T
         for key in sorted({(tr.stats.network, tr.stats.station, tr.stats.location)
                            for tr in st}):
             net, sta, loc = key
@@ -112,7 +112,7 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
             dist = kilometers2degrees(dist_m / 1000.0)
             if not fam["dist"][0] <= dist <= fam["dist"][1]:
                 continue
-            if family == "ScS":
+            if fam.get("rotate", False):
                 try:
                     sub.rotate("NE->RT", back_azimuth=baz)
                 except Exception:
