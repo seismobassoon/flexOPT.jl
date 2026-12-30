@@ -591,3 +591,17 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
   (2) `visco_vs_1D.jl` does not pass `anomaly` (paul25D's `anomalyOf`); (3) Paul's own source (45° thrust at 50 km)
   has no m = 1 part, so |m| ≤ 1 means m = 0 only with it, m = 0 and 1 with the figure B source (30° thrust, 200 km).
   At dx 16, SPH25_SLS_FMAX=0.05 keeps the shortest SLS time (≈ 3 s) well above dt (≈ 0.42 s).
+
+## PREM vs Paul sb11 in 2.5-D, dx 12.5, isotropic (30 Dec 2026, N. Fuji's card "dx 12,5 km, isotrope, ~8 h")
+- `build25D(...; tiIso = true)`: the TI path (needed for Q) fed with the Voigt-isotropic κ, μ of each node, after the
+  anomaly if any (A = C = κ + 4μ/3, F = κ − 2μ/3, L = N = μ); nodes with a zero anomaly are left untouched.
+  Check at dx 100, m = 0: zero anomaly = isotropic PREM bit for bit (all fields, sameData); sb11 changes KS by 1.5 %,
+  KQ 2.3 %, MS 0.5 % (relative norms); isotropic vs TI PREM: KS 0.23 %. `visco_vs_1D.jl`: SPH25_ISO=1,
+  SPH25_ANOMALY=<StagYY name> (tag `_iso[_<name>]`). Chain `runB_sb11.sh` (build/march split, alloc2, SLS to 0.05 Hz,
+  SPH25_SEED=1), guard `~/flexOPT_backups_20261223/memguardSb11.sh` (52 GB, kills a child stuck at 0 % CPU).
+- dx 12.5: 0.90 M solid + 0.11 M fluid unknowns; dt 0.327 s, 7644 steps, 0.67 s/step.
+- PREM iso m = 0: done (build 15 min, peak 35 GB; march 1 h 30).
+- PREM iso m = 1: build done (20 min, peak 41.7 GB, read back identical), march crashed twice (02:57, 03:00) in
+  macOS libmalloc xzm (`_xzm_reclaim_mark_used_locked`, from `xzm_segment_group_free_chunk`), ~30 s after the mass
+  LU, rss 21.6 GB, same place as m = 2 at dx 8.3; exit 137 by itself. MallocSecureAllocator=0 does not switch xzm off.
+  Chain stopped after the allowed retry; sb11 not started. Kept: both `_sys.jld2` (4.3 and 6.0 GB).
