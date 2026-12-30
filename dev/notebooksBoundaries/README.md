@@ -71,7 +71,23 @@ Not changed (src/). Read in the code and seen in the runs:
 1. **Free surface.** At a surface node the stress is computed with a centred difference that reads u = 0 in the void
    above. The error does not decrease when the grid is refined (table above).
 2. **Odd-even decoupling.** Stress and divergence both use differences over 2 Δx, so a force on one node only excites
-   one node out of two in each direction. In SimuKirishima 2-D the amplitudes of FD3 are then 3 to 5 times those of
+   one node out of two in each direction. In SimuKirishima 2-D the amplitudes of FD3 were then 3 to 5 times those of
    OPT3; the source spread over several nodes in the benchmarks hides it.
 
-FD3 is therefore not a reference near a free surface. convFD3 with the ghosts can replace it there.
+FD3 is therefore not a reference near a free surface, nor for a force on one node. Since then the notebooks with a
+free surface (HomogeneousElastic2DBenchmark_FreeSurface, Elastic2DtopoBenchmark_sep2026, SimuKirishima 2-D, and through
+its bundles KirishimaElastic2DBenchmark) compare OPT with **convFD3 and the same ghosts** instead, on the same grid. So
+do `scripts/run_flat_free_surface_convergence.jl` and `scripts/plot_flat_free_surface_diagnostics.jl`; their older
+products are ignored and must be computed again. The four benchmarks where the free surface is an option keep FD3 for
+the full space, with a warning when `applyFreeSurface = true`.
+
+Where the free surface of `src/elasticWave2D.jl` is still used (read only, nothing changed):
+
+* `dev/kirishima_oct2026` (step 3, flat surface), `dev/freeSurfacePlaneWave`, `dev/freeSurfacePointSource`
+  (`runWithReferences*.jl`): as it is.
+* `scripts/earth2D_StagYY_neutrino_seismo.jl`: own copy of the step, with one-sided strains next to the void. Not
+  tested here.
+* `application/`: only listed in the loader. `dev/new_Paul_models`: only in the `_patch/backup` folders.
+* `helpers/cmame` (figures of the OPT paper): **not used**. Its FD3 curves are 1-D and 2-D strong-form recipes.
+
+`src/elasticWave3D.jl` is another scheme (compact second derivatives) and was not tested; SimuKirishima 3-D still uses it.
