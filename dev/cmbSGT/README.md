@@ -10,11 +10,13 @@ g = Σ Jᵢᵀdᵢ and H = Σ JᵢᵀJᵢ accumulated waveform by waveform, for 
 ## Decisions
 
 * OPT5, attenuation Q, radial TI (PREM first), 1-D frequency domain, LU (banded).
-* Unknowns: Vp, Vs, Qp, Qs; ρ fixed. TSGT source depths every 20 km. These are defaults proposed to N. Fuji and
+* Unknowns: Vp, Vs, Qp, Qs; ρ fixed. TSGT source depths every 20 km (superseded by the basis: any depth). These are defaults proposed to N. Fuji and
   covered by his go; to be revised if he prefers otherwise. 3-D block size: after the first kernels / coverage map.
 * H: solve (H + λI) δm = g every K events (option 2). Blocks that are not sampled stay at the
   reference model and are shown as such, with the resolution.
 * The sum over l is cut by an explicit source–receiver rule, never by a silent cap (`computeSGTDisk` has `lcap = 2000`).
+
+* Zone: 1000 km above the CMB (N. Fuji, 31 Dec 2026): Vs for the LLVPs and their details, Vp for ULVZs, Qs together with Vs for composition.
 
 ## Plan
 
@@ -99,6 +101,13 @@ Runs: `/gpfs/scratch/nobuaki/cmb_sgt/<run>/summary.txt`, all together in `SUMMAR
   Stage `depthbasis` predicts other source depths from that basis and compares with direct solutions: strain within 2e-10 at 0.05, 0.1 and 0.2 Hz for a source at 213 km
   (h = 0.625 km, condition of the 2x2 fit ≤ 1.8); depths 50, 413, 635 km and 1 Hz: `depthbasis_*/summary.txt`
   (`*_l0bug`: first run, l = 0 wrongly treated with one solution; do not use).
+* All depths tested (50, 213, 413, 635 km) hold within 3e-10 up to 0.2 Hz; 213 km within 2e-8 at 0.5 and 1 Hz (h = 0.25 km).
+* **Production** (`lib/sgtBasis1D.jl`, stage `basis`, `slurm/basis1Hz.sh`; N. Fuji chose 1000 km above the CMB, 31 Dec 2026): 0 to 1 Hz, ω step
+  1/2048 s, ω_I·tlen = ln 10⁴, one file per frequency `basis1Hz/freq/wKKKKK.jld2` with `Q` (basis, radii 3480:2:4480 km, 10 numbers), `C` (coefficients
+  of source depths 0.625:1.25:699.375 km, 10 numbers), `rsgt` (receiver at the surface, 20 numbers), `cond`. TSGT of depth iz: `basisToRadial(Q, C, iz)`.
+  h = 0.625 km up to 0.2 Hz, 0.35 km up to 0.5 Hz, 0.2 km up to 1 Hz (aim: strain error below about 1 %). Restart: run `basis1Hz.sh` again, finished files are kept.
+  Checks against direct solutions: `basisCheck_*/summary.txt`. Near interfaces (Γ would cross) a few depths and radii use the order-2 reading.
+  C is not smooth across an interface of the model: interpolate in depth inside one layer only.
 * Interpolation in r (`checkCompact.jl`, 0.2 Hz, S wavelength 36 km, radii every 10 km, values and derivatives): 2.3e-2 with 2 radii, 5.9e-4 with 4, 1.9e-5 with 6.
 * In θ nothing is interpolated: the sum over l gives any angle.
 

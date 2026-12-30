@@ -175,7 +175,7 @@ elseif stage == "basis"
             θ = collect(0.0:2.0:180.0); worst = 0.0
             for k in todo
                 x = load(file(k)); ω = x["ω"]; lm = size(x["Q"], 3) - 1; kw = (radii=radii, ωs=[ω], ωI=ωI, lmaxOf=_ -> lm, T=ComplexF64, gamma=gamma, verbose=false)
-                for iz in (11, 171, 331, 551)
+                for iz in (41, 131, 331, 511)          # away from interfaces: the direct forward Γ must not cross one
                     d = depths[iz]; b = computeSGTRadial(sys; family=:moment, rs_km=R - d, kw...)
                     e = relL2(radialToDisk(basisToRadial(x["Q"], x["C"], iz), radii, R, R - d, :moment, θ)[1], radialToDisk(b.rad[1], radii, R, R - d, :moment, θ)[1])
                     global worst = max(worst, e); result("check f=$(round(ω / 2π; digits=4)) Hz, source $(d) km: basis against direct TSGT, strain, worst pair L2 $(sci(e)); condition at rtop ≤ $(sci(maximum(x["cond"])))")
