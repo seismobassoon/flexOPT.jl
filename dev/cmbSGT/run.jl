@@ -1,0 +1,110 @@
+# dev/cmbSGT/run.jl -- 1-D SGT solver in the l domain: checks, convergence, cost (README.md).
+#   julia --project=. -t 8 dev/cmbSGT/run.jl STAGE [key=value ...]
+# Stages:
+#   check     l-domain solver against computeSGTDisk, same l, both families; then full l against the l cut
+#   lconv     truncation error of the source–receiver rule against ε
+#   hconv     convergence in h (against the finest h given)
+#   cost      a full band to disk, one file per frequency (resumable), with timings and sizes
+#   probe     time per (ω, l) and system sizes at a few high frequencies
+# One line "RESULT ..." per number that matters; they are also appended to <out>/summary.txt.
+include(joinpath(@__DIR__, "env.jl"))
+stage = ARGS[1]; opt = Dict(split(a, "="; limit=2) for a in ARGS[2:end])
+S_(k, d) = get(opt, k, d); F_(k, d) = parse(Float64, get(opt, k, string(d))); V_(k, d) = parse.(Float64, split(get(opt, k, d), ","))
+outDir = S_("out", joinpath(flexopt_root, "dev", "cmbSGT", "outputs")); mkpath(outDir)
+modelName = S_("model", "PREM"); scheme = S_("scheme", "OPT5"); tlen = F_("tlen", 2048.0)
+ωI = -log(F_("omegai", 1e-2)) / tlen; ε = F_("eps", 1e-8); depth = F_("depth", 200.0)
+function result(s)
+    println("RESULT ", s); flush(stdout)
+    open(io -> println(io, stage, " | ", s), joinpath(outDir, "summary.txt"), "a")
+end
+fams(R) = ((:moment, R - depth), (:force, R))
+sci(x) = @sprintf("%.2e", x)
+rel(a, b) = maximum(maximum(abs, view(a, ip, :, :) .- view(b, ip, :, :)) / maximum(abs, view(b, ip, :, :)) for ip in axes(b, 1))
+"Relative L2 over pairs, radii and angles (each pair normalised by its own norm, worst pair)."
+relL2(a, b) = maximum(norm(view(a, ip, :, :) .- view(b, ip, :, :)) / norm(view(b, ip, :, :)) for ip in axes(b, 1))
+snap(f) = 2π * round(Int, f * tlen) / tlen
+t0 = time()
+
+if stage == "check"
+    h = F_("h", 10.0); fs = V_("f", "0.01,0.02"); radii = collect(3500.0:F_("dr", 80.0):3980.0); θ = collect(0.0:F_("dth", 10.0):180.0)
+    sys = sgtSystems(modelName, scheme, h); R = sys.psv.R
+    result("$(modelName) $(scheme) h=$(h): systems built in $(round(time() - t0; digits=1)) s")
+    for (fam, rs) in fams(R)
+        ωs = snap.(fs); cut(ω) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε)
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=ωs, ωI=ωI, lmaxOf=cut, T=ComplexF64, verbose=false)
+        kw = (family=fam, rs_km=rs, radii=radii, θdeg=θ, tlen=tlen, fmax=maximum(fs), omegaiTlen=exp(-ωI * tlen), ωlist=ωs, p=sys.p,
+              anelastic=sys.an, lcap=10^6, verbose=false)
+        t1 = time(); d = computeSGTDisk(sys.psv, sys.sh, sys.model; lmaxOf=cut, kw...); t2 = time()
+        full = S_("full", "1") == "1" ? computeSGTDisk(sys.psv, sys.sh, sys.model; lmaxOf=ω -> ceil(Int, ω * R / 2.5) + 250, kw...) : nothing
+        for (i, f) in enumerate(fs)
+            s, u = radialToDisk(a.rad[i], radii, R, rs, fam, θ)
+            result("$(fam) f=$(f) Hz lcut=$(a.lmax[i]): against computeSGTDisk, same l: strain $(sci(rel(s, d.strain[i, :, :, :]))), " *
+                   "displacement $(sci(rel(u, d.disp[i, :, :, :])))" *
+                   (isnothing(full) ? "" : "; against full l=$(full.lmax[i]): strain $(sci(rel(s, full.strain[i, :, :, :])))"))
+        end
+        result("$(fam): $(a.nsys) (ω,l); solve $(round(1e3a.tsolve / a.nsys; digits=3)) ms per (ω,l), evaluation $(round(1e3a.teval / a.nsys; digits=3)) ms; " *
+               "computeSGTDisk $(round(1e3 * (t2 - t1) / a.nsys; digits=2)) ms per (ω,l) with $(length(θ)) angles")
+    end
+elseif stage == "lconv"
+    h = F_("h", 5.0); fs = V_("f", "0.05,0.1,0.2"); radii = collect(3500.0:80.0:3980.0); θ = collect(0.0:2.0:180.0)
+    sys = sgtSystems(modelName, scheme, h); R = sys.psv.R
+    for (fam, rs) in fams(R), f in fs
+        ω = snap(f); cut(e) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=e)
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=[ω], ωI=ωI, lmaxOf=_ -> cut(1e-14), T=ComplexF64, verbose=false)
+        ref, _ = radialToDisk(a.rad[1], radii, R, rs, fam, θ)
+        for e in (1e-3, 1e-4, 1e-6, 1e-8, 1e-10)
+            s, _ = radialToDisk(a.rad[1], radii, R, rs, fam, θ; lmax=cut(e))
+            result("$(fam) f=$(f) Hz ε=$(e): lcut=$(cut(e)) (reference l=$(a.lmax[1])), max error $(sci(rel(s, ref)))")
+        end
+    end
+elseif stage == "hconv"
+    hs = sort(V_("h", "10,5,2.5,1.25"); rev=true); fs = V_("f", "0.05,0.1,0.2"); radii = collect(3495.0:40.0:3975.0); θ = collect(0.0:2.0:180.0)
+    sols = Dict{Tuple{Float64,Symbol,Float64},Array{ComplexF64,3}}()
+    for h in reverse(hs)
+        tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; tb = time() - tb
+        for (fam, rs) in fams(R)
+            a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=snap.(fs), ωI=ωI, T=ComplexF64, verbose=false,
+                                 lmaxOf=ω -> lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε))
+            for (i, f) in enumerate(fs); sols[(h, fam, f)] = radialToDisk(a.rad[i], radii, R, rs, fam, θ)[1]; end
+            for f in fs
+                h == hs[end] && continue
+                result("$(scheme) $(fam) f=$(f) Hz h=$(h): strain error against h=$(hs[end]): L2 $(sci(relL2(sols[(h, fam, f)], sols[(hs[end], fam, f)])))")
+            end
+            result("$(scheme) $(fam) h=$(h): solve $(round(1e3a.tsolve / a.nsys; digits=3)) ms per (ω,l), systems $(round(tb; digits=1)) s, n(P-SV)=$(a.nP) kl=$(a.klP) ku=$(a.kuP)")
+        end
+        sys = nothing; GC.gc()
+    end
+elseif stage == "cost"
+    h = F_("h", 2.5); f1, f2 = F_("fmin", 0.05), F_("fmax", 0.2); dr = F_("dr", 5.0); radii = collect(3480.0:dr:3980.0)
+    tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; result("$(modelName) $(scheme) h=$(h): systems built in $(round(time() - tb; digits=1)) s")
+    ks = ceil(Int, f1 * tlen):floor(Int, f2 * tlen)
+    for (fam, rs) in fams(R)
+        dir = joinpath(outDir, @sprintf("%s_%s_%s_h%g_rs%.1f", modelName, scheme, fam === :moment ? "TSGT" : "RSGT", h, rs)); mkpath(dir)
+        file(k) = joinpath(dir, @sprintf("w%05d.jld2", k)); todo = [k for k in ks if !isfile(file(k))]
+        isempty(todo) && (result("$(fam): already complete in $(dir)"); continue)
+        cut(ω) = lcutSourceReceiver(sys.model, ω, rs, maximum(radii); ε=ε)
+        sink(i, rad) = (tmp = file(todo[i]) * ".part"; jldsave(tmp; rad=rad, k=todo[i], ω=2π * todo[i] / tlen, ωI=ωI, r_km=radii, R=R, rs_km=rs,
+                        family=String(fam), tlen=tlen, model=modelName, scheme=scheme, h=h, eps=ε); mv(tmp, file(todo[i]); force=true))
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=[2π * k / tlen for k in todo], ωI=ωI, lmaxOf=cut, sink=sink)
+        bytes = sum(filesize(file(k)) for k in ks)
+        result("$(fam) rs=$(rs): $(length(todo)) frequencies $(f1)-$(f2) Hz, lmax $(minimum(a.lmax))..$(maximum(a.lmax)), $(a.nsys) (ω,l), wall $(round(a.wall; digits=1)) s on " *
+               "$(Threads.nthreads()) threads, core-hours $(round((a.tsolve + a.teval) / 3600; digits=3)) (solve $(round(1e3a.tsolve / a.nsys; digits=2)) ms, evaluation $(round(1e3a.teval / a.nsys; digits=2)) ms per (ω,l)), " *
+               "$(length(radii)) radii, $(round(bytes / 1e9; digits=2)) GB -> $(dir)")
+    end
+elseif stage == "probe"
+    f = F_("f", 1.0); h = F_("h", 0.5); nl = Int(F_("nl", 20)); dr = F_("dr", 2.0); radii = collect(3480.0:dr:3980.0)
+    tb = time(); sys = sgtSystems(modelName, scheme, h); R = sys.psv.R; tb = time() - tb
+    for (fam, rs) in fams(R)
+        lc = lcutSourceReceiver(sys.model, snap(f), rs, maximum(radii); ε=ε)
+        a = computeSGTRadial(sys; family=fam, rs_km=rs, radii=radii, ωs=fill(snap(f), Threads.nthreads()), ωI=ωI, lmaxOf=_ -> nl, verbose=false)
+        ms = 1e3 * (a.tsolve + a.teval) / a.nsys
+        # Σ_ω lcut(ω) over fmin..f, on 20 sampled frequencies
+        f1 = F_("fmin", 0.05); fr = range(f1, f; length=20)
+        n = sum(lcutSourceReceiver(sys.model, 2π * x, rs, maximum(radii); ε=ε) + 1 for x in fr) / 20 * (f - f1) * tlen
+        result("$(fam) f=$(f) Hz h=$(h): lcut=$(lc), systems $(round(tb; digits=1)) s, n(P-SV)=$(a.nP), $(round(ms; digits=2)) ms per (ω,l) (all $(Threads.nthreads()) threads busy, $(length(radii)) radii) " *
+               "-> band $(f1)-$(f) Hz: $(sci(n)) (ω,l), $(round(n * ms / 3.6e6; digits=1)) core-hours, $(round(n * 20 * length(radii) * 8 / 1e9; digits=0)) GB, peak memory $(round(Sys.maxrss() / 2^30; digits=1)) GB")
+    end
+else
+    error("unknown stage $(stage)")
+end
+result("done in $(round(time() - t0; digits=1)) s")
