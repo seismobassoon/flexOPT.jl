@@ -23,6 +23,7 @@ import argparse
 import csv
 import glob
 import os
+import traceback
 
 import h5py
 import numpy as np
@@ -68,7 +69,8 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
     st = st.split()  # drop gappy parts instead of filling them
     origin = UTCDateTime(ev["time"])
     fmin, fmax = fam["band"]
-    pre_filt = (0.5 * fmin, fmin, fmax, min(2.0 * fmax, 0.45 * st[0].stats.sampling_rate))
+    # channels too slow for the band (e.g. 1 Hz data under a BH code) cannot be filtered: leave them out
+    st.traces = [tr for tr in st if 0.45 * tr.stats.sampling_rate > fmax]
 
     st.detrend("demean")
     st.detrend("linear")
@@ -77,6 +79,7 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
     # corrected, and a second pass would remove their response twice (amplitudes ~1e9 too small)
     good = []
     for tr in st:
+        pre_filt = (0.5 * fmin, fmin, fmax, min(2.0 * fmax, 0.45 * tr.stats.sampling_rate))
         try:
             tr.remove_response(inventory=inv, output="VEL", pre_filt=pre_filt,
                                zero_mean=False, taper=False)
@@ -194,7 +197,15 @@ def main():
         out = os.path.join(root, "envelopes", ev["id"] + ".h5")
         if os.path.exists(out) and not args.overwrite:
             continue
-        n = process_event(ev, args.family, root, inv, out, args.min_snr)
+        part = out + ".part"  # renamed when complete, so an interrupted event is redone
+        try:
+            n = process_event(ev, args.family, root, inv, part, args.min_snr)
+        except Exception:
+            print(f"{ev['id']}: FAILED, going on with the next event")
+            traceback.print_exc()
+            continue
+        if os.path.exists(part):
+            os.replace(part, out)
         print(f"{ev['id']}: {n} envelopes")
 
 
