@@ -64,8 +64,20 @@ Errors: worst (source, strain) pair. Against `computeSGTDisk` and for the l cut:
 
   The reference is the finest grid of the same scheme, so the true errors are slightly larger. Observed order: about 2 to 3, not 4.
 * **OPT3** needs a much finer grid: at h = 1.25 km, 1.6–1.8 % at 0.05 Hz and 13–14 % at 0.1 Hz (reference h = 0.625 km).
-* **Near-boundary rows** `nearRows=clippedFamily` (OPT5's own rows instead of OPT3 ones): about half the error at 0.2 Hz, but the band goes from
-  5 to 9 and the solve is 1.3 to 1.8 times slower. No clear gain; `:fallback` is kept. The cause of the order < 4 is not found.
+* **Why the order was 2 to 3, and how to get 4** (same evening). OPT5 needs BOTH its own near-boundary rows (`nearRows=clippedFamily`, not the
+  OPT3 rows of `:fallback`) AND its own source stencil Γ (`source=gamma`, not a Lagrange δ); with only one of them the order stays 2. This was
+  already measured for the SH shell in stage p7 of `dev/spherical1Delastic`; the SGT code (`computeSGTDisk` and the first version here) had neither.
+  For RSGT, solved as an adjoint, Γ goes on the reading at the stored radii, not on the load at the receiver. Where Γ would cross an
+  interface (stored radii within a few nodes of 3480 and 3630 km) the Lagrange reading is kept (order 2 there, with a warning).
+  Strain error against h = 0.3125 km (TSGT / RSGT), h = 2.5, 1.25, 0.625 km:
+
+| f (Hz) | rows + Γ | first version (neither) |
+|---|---|---|
+| 0.05 | 2.2/2.6e-4, 1.4/1.7e-5, 0.9/1.0e-6 | 3.3/2.7e-3, 8.6/7.8e-4, 1.8/1.5e-4 |
+| 0.1 | 6.9/8.0e-3, 4.5/5.2e-4, 2.7/3.1e-5 | 2.3/2.1e-2, 5.5/3.5e-3, 8.5/5.1e-4 |
+| 0.2 | 0.22/0.32, 1.4/2.1e-2, 0.8/1.2e-3 | 0.32/0.45, 3.2/4.3e-2, 3.8/4.2e-3 |
+
+  The band goes from 5 to 9: the solve is 1.4 to 1.8 times slower at the same h. Use it for the SGTs (options `nearRows=clippedFamily source=gamma`).
 * **Cost** (8 threads on one node, all busy). 0.05–0.2 Hz, h = 1.25 km: 0.24 core-hours and 2.5 GB per source depth, measured. The next two are
   extrapolated from the measured time per (ω, l), ω step 1/2048 s, radii every 2 km: 0.05–0.5 Hz at h = 0.5 km, 7 core-hours, 39 GB;
   **0.05–1 Hz at h = 0.25 km, 50 core-hours, 152 GB** (the estimate before these runs was 13 core-hours).
@@ -74,6 +86,7 @@ Runs: `/gpfs/scratch/nobuaki/cmb_sgt/<run>/summary.txt`, all together in `SUMMAR
 
 ## Open questions
 
-* Seismograms (ScS, SKS wiggles) from these SGTs, and a comparison with an independent code: not done yet.
+* Seismograms: stage `seis` (surface spectra by TSGT and by RSGT; they agree to 7e-15 for f ≤ 0.02 Hz) and `compareDSM.jl` (classic DSM tish + tipsv,
+  `slurm/makeDSMinputs.py`; wiggles in `compare_*/section_{ScS,SKS}.png`).
 * Cost at 1 Hz: leaving out the nodes far below the turning depth at high l would shorten most systems; not tried.
 * 2 Hz: neither h nor cost measured.
