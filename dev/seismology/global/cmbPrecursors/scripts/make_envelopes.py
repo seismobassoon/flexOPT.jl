@@ -73,20 +73,18 @@ def process_event(ev, family, root, inv, out_path, min_snr=3.0):
     st.detrend("demean")
     st.detrend("linear")
     st.taper(0.05)
-    try:
-        st.remove_response(inventory=inv, output="VEL", pre_filt=pre_filt,
-                           zero_mean=False, taper=False)
-    except Exception:
-        # do it trace by trace so one bad response does not kill the event
-        good = []
-        for tr in st:
-            try:
-                tr.remove_response(inventory=inv, output="VEL",
-                                   pre_filt=pre_filt, zero_mean=False, taper=False)
-                good.append(tr)
-            except Exception:
-                pass
-        st.traces = good
+    # trace by trace: a failure inside st.remove_response(...) would leave the traces before it already
+    # corrected, and a second pass would remove their response twice (amplitudes ~1e9 too small)
+    good = []
+    for tr in st:
+        try:
+            tr.remove_response(inventory=inv, output="VEL", pre_filt=pre_filt,
+                               zero_mean=False, taper=False)
+            good.append(tr)
+        except Exception:
+            pass
+    print(f"  {ev['id']}: response removed for {len(good)} of {len(st)} traces")
+    st.traces = good
 
     if fam.get("rotate", False):
         st.rotate("->ZNE", inventory=inv)
