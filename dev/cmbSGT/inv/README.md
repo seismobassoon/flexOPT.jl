@@ -144,7 +144,7 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   1 GB). Full wave kernels there would need the fields of the whole mantle at 1 Hz (0.5-1 TB) and a fine integration inside every coarse voxel. Proposed: ray theory delays of PKIKP, PcP, ScS... in the
   coarse voxels (core and inner core included), full kernels near the CMB only. Voxels without rays stay at zero and are shown in grey.
 * Test of `ell=1` (point scatterer in the data of 24 May 2010): with the real delay (-0.05 s) g / diag H is 0.92 without the correction, 1.01 with it. With the delay made 6 times larger (-0.24 s):
-  0.08 and 1.5° away without, 1.04 and 0.1° away with it. Runs: `g_ell`, `n_ell` (2000 + 2010).
+  0.08 and 1.5° away without, 1.04 and 0.1° away with it. With `ell=0` the new code gives the old gradient bit for bit. Runs: `g_ell`, `n_ell` (2000 + 2010).
 
 ### PREM or ak135 (question of N. Fuji, 31 Dec 2026; not decided)
 
@@ -178,6 +178,20 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Between foci: ratio 1.001 (noise 0.991), 1.8 % of the cells above the 99 % noise level (1 % expected); correlation of the energy between foci 0.021 (noise 0.032). Nothing located.
 * The patches of 2000 + 2010 stay. Two new ones, Arctic north of Europe and Fiji-Samoa (the two ends of the same paths), come with the 2025 earthquakes; the noise is raised in both places too: not a result.
 * Test of 26 S 83 W: the new foci do not see the point (0 of the 8 needed): not concluded.
+
+### 2000 + 2010 with the ellipticity (`g_ell`, `n_ell`, 31 Dec 2026)
+
+* 46 earthquakes, 36 foci, 40 km. Points above 3: 2.01 % (2.03 % without), noise 0.25 % (0.24 %). 6.3 % of the cells above the 99 % noise level, as before.
+* The map does not change: correlation of the agreement with and without the correction 0.9995 over 19 691 cells of 1°. The delays are small for most paths; the correction is kept because it is right, not for a gain.
+* Between foci: ratio 1.000 (noise 0.990), 1.1 % of the cells above the 99 % noise level (1 % expected); correlation of the energy 0.024 for both. Nothing located. Ellipticity was not the reason.
+
+### All years, 40 km and deeper (`mid40_all`, 31 Dec 2026; no ellipticity)
+
+* 68 earthquakes, 54 foci. The 19 new earthquakes alone (`mid40`): points above 3 0.36 % (noise 0.07 %); most of it from 14 Aug and 14 Jul 2025, the 16 of 2000 bring almost nothing.
+* All together: 2.01 % (noise 0.31 %), 6.4 % of the cells above the 99 % noise level; correlation with the map deeper than 100 km (with 2025) 0.993. Same patches.
+* Between foci: ratio 1.005 (noise 0.994), 0.8 % of the cells above the 99 % noise level; correlation of the energy 0.019 (noise 0.024). Nothing located with 54 foci either.
+* Second test of 26 S 83 W: 0 new foci of the 8 needed, not concluded.
+* A map job waited two hours in the full `ncpum` and ran in two minutes in `ncpu`: give `-p ncpu,ncpum`.
 
 ### Cores per job on Stella (remark of N. Fuji, 31 Dec 2026)
 
