@@ -39,3 +39,18 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Not located: between earthquakes of different focus the stack is what no agreement gives (ratio 1.0–1.1), and the source side and the station side are equally good. The correlation of the two
   gradient maps (0.55) is weak evidence alone: the noise maps give -0.38 and -0.20.
 * Next: more earthquakes at different foci recorded by the same dense arrays (crossing paths), then the damped step on 5° patches with the full H.
+
+### More years, and the residual of the phases themselves (31 Dec 2026)
+
+* `chainYear.sh OUT [OTHER_OUT ...]`: a year from the reference to the maps with the noise control, unattended; the maps of all years together go to `OUT_all`. OUT needs
+  `moment_tensors.csv` (USGS service, Harvard tensors for 2000) and `data/` (`prepareData.py`). 2000: 1303 traces of 28 earthquakes deeper than 100 km pass the criteria.
+* **PKIKP** (`gradient.jl phase=PKIKP`, `chainPhase.sh`): δd = observed - synthetic, -3 to +8 s; the synthetic is the 1-D response with the mean wavelet of up to 25 similar stations
+  of the same earthquake, so δd is relative to the neighbours. Stations without 5 similar neighbours (correlation > 0.7) or more than 0.5 s off are left out. Control: residuals
+  exchanged between stations with their weight. Tests on 24 May 2010: one point scatterer g / diag H = 1.000 and found at its place; precursor mode unchanged (difference 0).
+* Limit: the residual is large (median 0.84 of the signal for 24 May), as expected from delays (0.15 s is 40° of phase at 0.75 Hz). These delays also come from the crust, the upper mantle and the
+  inner core, which the kernels put at the CMB; the exchange control does not see that, since such delays are common to neighbours. To do before any interpretation: a delay per
+  station (from other phases or several earthquakes) taken out, or the shape alone after alignment.
+* **PcP** (`preparePhase.py`): same P-wave fields, but only 4 traces of 2000 pass (SNR 4, deep earthquakes, 5-30 deg): wait for the dense arrays of the recent years. Also needs a
+  `ref` with higher l (slowness up to about 200 s/rad).
+* **ScS, SKS, SKKS** (Vs, 0.05-1 Hz): not started. They need the full strain on (r, θ) from the basis (the tables here hold the dilatation only, which is blind to Vs), horizontal
+  components for the receiver, and the band 0.05-0.3 Hz for ScS. The basis has what is needed.

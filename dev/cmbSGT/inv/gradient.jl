@@ -5,6 +5,9 @@
 # moment tensor norm): dividing by a tiny PKIKP would give a few traces all the weight (10 of 3091 boxes had 98 %, 31 Dec 2026).
 # Grid: 0.1° (6 km) at four radii, up to 42° from the source and from the station. Second array: Σ_i (contribution of trace i)², the mean
 # of g² when the traces do not agree with each other (random signs), so g / sqrt(it) is about N(0, 1) without coherent signal. diag(H) = Σ w_i ∫ (J_i * f_i)² dt on a 1° grid.
+# phase=PKIKP: the same with δd = observed - synthetic in the phase window (-3 to +8 s); synthetic = 1-D response * mean wavelet of similar stations of the
+# event (aligned by correlation, their median delay kept), so the residual is relative to the neighbours. |delay| > 0.5 s left out (cycle skips).
+# It holds everything along PKIKP (crust, mantle, inner core), not only the CMB region. swap=1: control, residuals exchanged between stations with their weight.
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
 include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl"))
 using DelimitedFiles, Random
@@ -77,34 +80,63 @@ nodal(ev_, la, lo) = any(b -> b[1] == ev_ && distAz(la, lo, b[2], b[3])[1] < deg
 idx(Δ) = clamp(round(Int, rad2deg(Δ) * 50) + 1, 1, nθ)
 # noise=16.5: control, the data difference is the waveform 36.5 to 20 s before PKIKP (before any precursor) moved into the precursor window
 const SHIFT = round(Int, 10 * parse(Float64, S_("noise", "0")))
+const PH = S_("phase", "precursor"); const WA, WB = PH == "PKIKP" ? (-3.0, 8.0) : (-20.0, -3.5); const MAXDELAY = parse(Float64, S_("maxdelay", "0.5"))
+"PKIKP of every trace minus the 1-D synthetic with the mean wavelet of its neighbours: (residual or nothing, wavelet, delay, residual/observed) per trace"
+function residuals(US, X, tref, sh, da, τ)
+    N = length(X); t(n) = tref[n] .+ τ; m6 = findall(abs.(τ) .<= 6); lags = -3:0.05:3; v = -3:0.1:6
+    cut(n, d) = [(q = clamp((sh[n] + d + a + 40) / 0.1 + 1, 1, 600.99); i = floor(Int, q); X[n][i] + (q - i) * (X[n][i+1] - X[n][i])) for a in v]
+    tu = zeros(N); W = zeros(ComplexF64, nk, N); C = [zeros(length(v), length(lags)) for _ in 1:N]; out = Vector{Any}(nothing, N)
+    Threads.@threads for n in 1:N
+        u = synthTime(view(US, :, n), amp, t(n), ωs, ωI); tu[n] = t(n)[m6[argmax(abs.(u[m6]))]]; W[:, n] = wavelet(X[n], t(n), tref[n] + sh[n], u, tu[n], ωs, ωI, rp)
+        for (i, d) in enumerate(lags); c = cut(n, d); C[n][:, i] = c ./ norm(c); end
+    end
+    i0 = findfirst(==(0.0), lags)
+    Threads.@threads for n in 1:N
+        o = sort(filter(!=(n), 1:N); by=j -> abs(da[j][1] - da[n][1]) + 0.2abs(sin(da[j][2] - da[n][2]))); o = o[1:min(end, 60)]; b = C[n][:, i0]
+        al = [(c = C[j]' * b; q = argmax(c); (j, lags[q], c[q])) for j in o]; good = filter(a -> a[3] > 0.7, al); good = good[1:min(end, 25)]; length(good) < 5 && continue
+        D = [tref[j] + sh[j] + d - tu[j] for (j, d, _) in good]; Dm = sort(D)[(end+1)÷2]; F = sum(W[:, a[1]] .* cis.(ωs .* (d - Dm)) for (a, d) in zip(good, D)) ./ length(good)
+        x = synthTime(windowSpectrum(X[n], t(n), -39.0, 59.0, t(n)[1] + 39.5, ωs, ωI, -1), amp, t(n), ωs, ωI); res = x .- synthTime(US[:, n] .* F, amp, t(n), ωs, ωI)
+        a = win.(τ .- sh[n], WA, WB); out[n] = (res, F, tref[n] + sh[n] - tu[n] - Dm, norm(res .* a) / norm(x .* a))
+    end
+    return out
+end
 function event!(e, js, S, D)
     t0 = time(); la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3]); M = Tuple(Float64.(ev[e, 7:12]) ./ 1e18); rs = R - ev[e, 4]
     Sr, Si = split2(S); Dr, Di = D; g = zeros(Float32, length(fine), nr, 2); h = zeros(Float32, length(coarse), nr)
     src(G) = map(p -> (a = distAz(la, lo, p...); (idx(a[1]), Float32.(moment4(turned(M, a[2]))))), G); sf, sc = src(fine), src(coarse)
-    tref = Float64.(col("tref")[js]); sh = Float64.(col("shift")[js]); τ = -40.0 .+ 0.1 .* (0:nt-1); τp = -20.0:0.5:-3.5
-    X = [Float64.(waves[:, j]) for j in js]; Y = SHIFT == 0 ? X : [[n > SHIFT ? x[n-SHIFT] : 0.0 for n in eachindex(x)] for x in X]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(Y, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
+    tref = Float64.(col("tref")[js]); sh = Float64.(col("shift")[js]); τ = -40.0 .+ 0.1 .* (0:nt-1); τp = WA:0.5:WB
+    X = [Float64.(waves[:, j]) for j in js]; Y = SHIFT == 0 ? copy(X) : [[n > SHIFT ? x[n-SHIFT] : 0.0 for n in eachindex(x)] for x in X]; WL = Vector{Any}(nothing, length(js)); US = zeros(ComplexF64, nk, length(js)); da = [distAz(la, lo, geocentric(col("stlat")[j]), Float64(col("stlon")[j])) for j in js]
+    Threads.@threads for q in CartesianIndices(US); i, n = Tuple(q); US[q] = verticalFromForce(view(refs[i], :, :, e), rs, R, da[n]..., M; l1=round(Int, ωs[i] * 126), l2=10^6); end
+    ok = trues(length(js)); from = collect(eachindex(js))
+    if PH == "PKIKP"
+        Q = residuals(US, X, tref, sh, da, τ); ok = [q !== nothing && abs(q[3]) <= MAXDELAY for q in Q]; k = findall(ok); isempty(k) && (println("event $(evid[e]): no usable residual"); return)
+        for n in k; Y[n], WL[n] = Q[n][1], Q[n][2]; end
+        writedlm(joinpath(GR, "delay_$(evid[e]).csv"), [(q = Q[n]; q === nothing ? [col("stlat")[js[n]] col("stlon")[js[n]] NaN NaN] : [col("stlat")[js[n]] col("stlon")[js[n]] q[3] q[4]]) for n in eachindex(js)] |> x -> reduce(vcat, x), ',')
+        med(x) = sort(x)[(end+1)÷2]; @printf("event %s: %d traces, %d with neighbours, %d within %.1f s; median |delay| %.2f s, median residual/observed %.2f\n", evid[e], length(js), count(q -> q !== nothing, Q), length(k), MAXDELAY, med([abs(Q[n][3]) for n in k]), med([Q[n][4] for n in k]))
+        S_("swap", "0") == "1" && (from[k] = k[randperm(MersenneTwister(e), length(k))])       # the residual (time from its own PKIKP peak) and weight of another station
+    end
+    rms = [sqrt(sum(abs2, x .* win.(τ .- s, WA, WB)) / (10 * (WB - WA - 1))) for (x, s) in zip(Y, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms[ok])[(end+1)÷2]^2)
     kept = []                                                                     # test only: station and time factors of each trace
     used = 0; nM = sqrt(M[1]^2 + M[4]^2 + M[6]^2 + 2 * (M[2]^2 + M[3]^2 + M[5]^2)) / sqrt(3); Mx = (nM, 0.0, 0.0, nM, 0.0, nM)
     for (n, j) in enumerate(js)
-        sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = zeros(ComplexF64, nk)
-        Threads.@threads for i in 1:nk; U[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, M; l1=round(Int, ωs[i] * 126), l2=10^6); end
+        sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = US[:, n]; ok[n] || continue
         u = synthTime(U, amp, t, ωs, ωI); pk = abs.(u); c = findall(abs.(τ) .<= 6); tu = t[c[argmax(pk[c])]]; tx = tref[n] + sh[n]
         nodal(evid[e], Float64(col("stlat")[j]), slo) && continue
         V0 = zeros(ComplexF64, nk); NODE > 0 && Threads.@threads for i in 1:nk; V0[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, Mx; l1=round(Int, ωs[i] * 126), l2=10^6); end
         NODE > 0 && maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
         used += 1
-        F = wavelet(X[n], t, tx, u, tu, ωs, ωI, rp)
-        B = windowSpectrum(Y[n], t, -20.0, -3.5, tx, ωs, ωI, 1)
+        F = WL[n] === nothing ? wavelet(X[n], t, tx, u, tu, ωs, ωI, rp) : WL[n]; q = from[n]
+        B = windowSpectrum(Y[q], tx - sh[q] .+ τ, WA, WB, tx, ωs, ωI, 1)          # q = n except in the exchange control
         if inject                                                                 # test: the precursor of one point scatterer at fine[p0], radius 2
             aR = idx(distAz(sla, slo, fine[p0]...)[1]); iS, m = sf[p0]
             Z = [-mod2[2] * sum(m[c] * complex(Sr[k, c, iS, 2], Si[k, c, iS, 2]) for c in 1:4) * complex(Dr[k, aR, 2], Di[k, aR, 2]) for k in 1:nk]
-            y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, -20.0, -3.5, tx, ωs, ωI, 1)
+            y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, WA, WB, tx, ωs, ωI, 1)
         end
-        V = split2(ComplexF32.(amp .* F .* B .* w[n])); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
+        V = split2(ComplexF32.(amp .* F .* B .* w[q])); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
         correlate!(g, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
-        nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τp]
-        inject && (τq = -20.5:0.1:-3.0; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[n]))))   # same tapered window and step as g
-        diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[n]))
+        nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, WA, WB)) for k in 1:nk, s in τp]
+        inject && (τq = WA-0.5:0.1:WB+0.5; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, WA, WB)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[q]))))   # same tapered window and step as g
+        diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[q]))
         used == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
     end
     if inject
