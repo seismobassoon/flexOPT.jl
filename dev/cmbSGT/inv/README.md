@@ -164,7 +164,7 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 
 ### Kernels in the core (`coreKernel.jl`, `plotCore.py`, 31 Dec 2026)
 
-* Checks: displacement continuous at the CMB (0.9999); one solution per (ω, l) whatever the load (7e-11); time in the core from the kernel against TauP where PKIKP is alone: inner core 194.4 / 194.6 s at 165°,
+* Checks: displacement continuous at the CMB (0.9999); one solution per (ω, l) whatever the load (7e-11); time in the core from the kernel against TauP where PKIKP is alone: inner core 194.4 / 194.6 s at 165° (figure `figures/core_kernels.png` of the draft figures),
   208.4 / 207.9 s at 170°; outer core 495.1 / 495.1 and 487.1 / 487.5 s.
 * At 130-150° the kernel of the peak is not that of the PKIKP ray (inner core 14.7 s against 32.8 at 130°, -5.3 against 49.3 at 135°): PKiKP (and PKPbc at 150°) is in the pulse and does not cross the inner core.
   **At our distances a delay of the peak is not a PKIKP delay**: the ray buffer must take both phases, or the kernel of the peak.
