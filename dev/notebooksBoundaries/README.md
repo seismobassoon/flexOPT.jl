@@ -128,6 +128,9 @@ amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
 * Elastic2DtopoBenchmark_sep2026: stage 1 ran (87 min, 38 GB), then the notebook stopped at stage 2, because its loading
   cells included the same modules a second time and every exported name became ambiguous. Those cells now load a module
   only if it is missing. Checked in the cloud: stage 1 set-up, then stage 2 up to the materials, in one session.
+* Elastic2DtopoBenchmark_oct2026 (no free surface, 0.83 Hz, 6.4 s), uz, mean of 5 receivers, homogeneous / Kirishima model: OPT5
+  2.9 / 2.7 %, OPT3 4.4 / 4.1 %, FD3 6.1 / 5.6 %, convFD3 8.6 / 7.3 %. The notebook stops convFD3 at 5.85 s in the
+  Kirishima model on purpose, before the edges reflect (`runConvFDBeyondBoundarySafeTime`). 52 min, 38 GB.
 * Not run: SimuAso. Not compared with SPECFEM2D: SimuKirishima with topography and in 3-D.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
