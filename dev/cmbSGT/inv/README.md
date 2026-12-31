@@ -176,4 +176,5 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 
 * 49 earthquakes, 38 foci (3 new earthquakes, 1338 traces). Points above 3: 2.18 % (noise 0.36 %; 29 Jul 2025 is as high in the noise, 1.33 %, as in the precursors, 1.66 %). 7.0 % of the cells above the 99 % noise level.
 * Between foci: ratio 1.001 (noise 0.991), 1.8 % of the cells above the 99 % noise level (1 % expected); correlation of the energy between foci 0.021 (noise 0.032). Nothing located.
+* The patches of 2000 + 2010 stay. Two new ones, Arctic north of Europe and Fiji-Samoa (the two ends of the same paths), come with the 2025 earthquakes; the noise is raised in both places too: not a result.
 * Test of 26 S 83 W: the new foci do not see the point (0 of the 8 needed): not concluded.
