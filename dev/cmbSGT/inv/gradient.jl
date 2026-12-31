@@ -70,6 +70,7 @@ function event!(e, js, S, D)
     src(G) = map(p -> (a = distAz(la, lo, p...); (idx(a[1]), Float32.(moment4(turned(M, a[2]))))), G); sf, sc = src(fine), src(coarse)
     tref = Float64.(col("tref")[js]); sh = Float64.(col("shift")[js]); τ = -40.0 .+ 0.1 .* (0:nt-1); τp = -20.0:0.5:-3.5
     X = [Float64.(waves[:, j]) for j in js]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(X, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
+    kept = []                                                                     # test only: station and time factors of each trace
     other = let o = randperm(MersenneTwister(e), length(js)); o; end
     for (n, j) in enumerate(js)
         sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = zeros(ComplexF64, nk)
@@ -85,6 +86,7 @@ function event!(e, js, S, D)
         V = Tuple(split2(ComplexF32.(amp .* F .* b .* w[n])) for b in (B, B2)); nf = near42(la, lo, sla, slo, fine); iR = [idx(distAz(sla, slo, fine[p]...)[1]) for p in nf]
         correlate!(g, fine, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
         nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * s) * exp(ωI * s) for k in 1:nk, s in tx .+ τp]
+        inject && push!(kept, (sla, slo, real.(E), imag.(E), Float32(0.5 * w[n])))
         diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[n]))
         n == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
     end
@@ -96,6 +98,13 @@ function event!(e, js, S, D)
         hm = maximum(h[:, 2]); gn = [(v = hc(fine[i]); v > 1e-3hm ? g[i, 2, 1] / sqrt(v) : 0f0) for i in eachindex(fine)]; qn = argmax(gn)
         near = findall(p -> distAz(fine[p0]..., p...)[1] < deg2rad(10), fine); qa = near[argmax(g[near, 2, 1])]
         @printf("TEST g/sqrt(diag H): largest at %s, %.2f deg away, %.3e against %.3e at the scatterer; largest g within 10 deg: %.2f deg away\n", fine[qn], rad2deg(distAz(fine[p0]..., fine[qn]...)[1]), gn[qn], gn[p0], rad2deg(distAz(fine[p0]..., fine[qa]...)[1]))
+        # diag H at the fine points themselves: g(p0) = diag H(p0) and |g| <= sqrt(diag H(p) diag H(p0)) must hold (Cauchy-Schwarz)
+        cand = unique(vcat(p0, q, qn, qa, partialsortperm(gn, 1:4000; rev=true))); pts = fine[cand]; hx = zeros(Float32, length(cand), nr); sx = src(pts)
+        for (a, b, Er, Ei, wdt) in kept
+            nx = near42(la, lo, a, b, pts); diagH!(hx, nx, Sr, Si, Dr, Di, sx, [idx(distAz(a, b, pts[p]...)[1]) for p in nx], Er, Ei, mod2, wdt)
+        end
+        c = g[cand, 2, 1] ./ sqrt.(max.(hx[:, 2], 1f-30) .* hx[1, 2]); m = argmax(c)
+        @printf("TEST exact diag H: g/diag H at the scatterer %.3f (1 expected, the edges of the time window differ); correlation at the scatterer %.3f, largest of %d points %.3f, %.2f deg away\n", g[p0, 2, 1] / hx[1, 2], c[1], length(c), c[m], rad2deg(distAz(fine[p0]..., pts[m]...)[1]))
         save(joinpath(GR, "test_g_$(evid[e]).bin"), g); return
     end
     save(joinpath(GR, "g_$(evid[e]).bin"), g); save(joinpath(GR, "h_$(evid[e]).bin"), h)
