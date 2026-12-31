@@ -125,9 +125,14 @@ amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
 * Kirishima, 1.85 Hz, 8 to 9 points per S wavelength at the surface: use OPT5 or a lower frequency. Propagation: SPECFEM2D
   233 s, convFD3 475 s, OPT3 480 s, OPT5 1283 s. After 13 s OPT3 and OPT5 share arrivals that SPECFEM2D does not have
   (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (not explained).
-* Elastic2DtopoBenchmark_sep2026: stage 1 ran (87 min, 38 GB), then the notebook stopped at stage 2, because its loading
-  cells included the same modules a second time and every exported name became ambiguous. Those cells now load a module
-  only if it is missing. Checked in the cloud: stage 1 set-up, then stage 2 up to the materials, in one session.
+* Elastic2DtopoBenchmark_sep2026, stage 1 (homogeneous, flat free surface, 14 s, 86 min, 38 GB), uz, 56 receivers from the
+  surface to 25 km: OPT5 0.9999 / 1.4 %, OPT3 0.996 / 7.7 %, convFD3 0.992 / 11.6 %. At the surface, 30 km from the
+  epicentre: 2.3, 15.7 and 18.7 %. These numbers are taken at the stored times; `waveform_metrics` interpolates between them and
+  gives 2.2, 8.0 and 11.6 %, so the small OPT5 errors of the table above are probably a little too high.
+* The same notebook used to stop at stage 2: its loading cells included the same modules a second time and every exported name
+  became ambiguous. Those cells now load a module only if it is missing (checked on the Mac after stage 1).
+* Stage 2 (Kirishima, flat then with topography) at its size (100 m, 30 s, 34 253 steps, three schemes) would take 14 to 22 h on
+  the Mac (estimate).
 * Elastic2DtopoBenchmark_oct2026 (no free surface, 0.83 Hz, 6.4 s), uz, mean of 5 receivers, homogeneous / Kirishima model: OPT5
   2.9 / 2.7 %, OPT3 4.4 / 4.1 %, FD3 6.1 / 5.6 %, convFD3 8.6 / 7.3 %. The notebook stops convFD3 at 5.85 s in the
   Kirishima model on purpose, before the edges reflect (`runConvFDBeyondBoundarySafeTime`). 52 min, 38 GB.
