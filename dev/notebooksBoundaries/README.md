@@ -64,6 +64,21 @@ difference with the exact packet, down to one wavelength:
 | FD3 (its own free surface) | 12 | 54.7 % | - | - |
 | FD3 (its own free surface) | 24 | 61.4 % | - | - |
 
+## Notebooks run in the cloud (30-31 Dec 2026, Julia 1.13, Linux CPU)
+
+Shortened (1 to 3 s of signal, smaller boxes) and with a synthetic relief instead of GMT / NIED, so these runs show that
+the cells work together, not that the full-size results are right.
+
+* Run to the end, except the SPECFEM2D cells: propagateInside_run, ElasticLHSOperatorAudit,
+  HomogeneousElastic2DBenchmark_FreeSurface, HomogeneousElastic2DBenchmark_DC and HeterogeneousElastic2DBenchmark (both
+  with `applyFreeSurface = true`), Elastic2DtopoBenchmark_sep2026 (flat stage with `quickRun = true`, then flat and
+  topographic Kirishima), Elastic2DtopoBenchmark_oct2026 (default, no free surface: its box does not reach z = 0, and
+  the option stops with "φ must change sign inside the grid"), SimuKirishima 2-D and 3-D (small box).
+* Partly: HomogeneousElastic2DBenchmark (up to the propagation, default options).
+* Not run: SimuAso, KirishimaElastic2DBenchmark, every SPECFEM2D cell, the real GMT / NIED data, Metal.
+* Memory: the flat stage of Elastic2DtopoBenchmark_sep2026 at full size (three operators, 721 x 721 nodes)
+  was killed at 14 GB.
+
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
 Not changed (src/). Read in the code and seen in the runs:
