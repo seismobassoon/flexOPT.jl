@@ -22,7 +22,8 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * The 1-D synthetic has no precursor, so δd = the observed precursor (20 to 3.5 s before the PKIKP peak). For the phases themselves δd = observed - synthetic.
 * `figures.jl` + `plotGradient.py OUT howto`: snapshots of J(x, t), correlation to gradient, precursor and PKIKP residual side by side, storage of H.
 * `gradient.jl` + `plotGradient.py OUT map`: g = Σ w ∫ (J * f) δd dt on a 0.1° (6 km) grid at 12, 40, 90, 160 km above the CMB, f = wavelet from the PKIKP of
-  the same trace; control with the precursors exchanged between stations; diag(H) on 1°. `inject=17`: test with the precursor of one point scatterer.
+  the same trace; agreement between traces measured by g² over Σ (contribution of each trace)², 1 on average without agreement (an earlier control with
+  exchanged precursors was wrong: a noisy trace took the weight of a quiet station); diag(H) on 1°. Left out: beyond 139°, and boxes near a node of the PKIKP radiation (`checkWeights.py`). `inject=17`: test with the precursor of one point scatterer.
 * J changes sign every few km: coarse blocks would cancel. Full H is affordable for a patch (5° x 5° at 6 km) or 3° blocks, not for the global 6 km grid.
 * Run on stella: `bash dev/cmbSGT/inv/chainWaveform.sh BASIS_JOBS REF_JOBS DATA_JOB`; figures in `figures_waveform/`, `SUMMARY_waveform.txt`.
 * Open: the PKIKP residual uses a mean wavelet of 25 similar stations; the inversion of the phase residuals (PKIKP, PcP, ScS, SKS) is not written yet.

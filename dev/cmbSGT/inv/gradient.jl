@@ -3,8 +3,8 @@
 # δd_i: waveform 20 to 3.5 s before the PKIKP peak, over the square root of the PKIKP energy, w_i = 1/(rms² + median rms²).
 # Left out: beyond 139° (PKPbc in the PKIKP window) and stations near a node of the PKIKP radiation (synthetic below 0.3 of an explosion of the same
 # moment tensor norm): dividing by a tiny PKIKP would give a few traces all the weight (10 of 3091 boxes had 98 %, 31 Dec 2026).
-# Grid: 0.1° (6 km) at four radii, up to 42° from the source and from the station. Second map with the precursors exchanged between
-# stations (control: what noise alone gives). diag(H) = Σ w_i ∫ (J_i * f_i)² dt on a 1° grid.
+# Grid: 0.1° (6 km) at four radii, up to 42° from the source and from the station. Second array: Σ_i (contribution of trace i)², the mean
+# of g² when the traces do not agree with each other (random signs), so g / sqrt(it) is about N(0, 1) without coherent signal. diag(H) = Σ w_i ∫ (J_i * f_i)² dt on a 1° grid.
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
 include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl"))
 using DelimitedFiles, Random
@@ -21,21 +21,21 @@ grid(d) = (p = NTuple{2,Float64}[]; for la in -90+d/2:d:90; n = max(1, round(Int
 fine, coarse = grid(0.1), grid(1.0)
 split2(A) = (real.(A), imag.(A))
 
-"g[point, radius, 2] += for one trace: V1 (data), V2 (control), already times amplitude, wavelet and weight."
-function correlate!(g, pts, near, Sr, Si, Dr, Di, sp, iR, V, mod2)
-    nk = size(Sr, 1); v1r, v1i = V[1]; v2r, v2i = V[2]
+"One trace: g[point, radius, 1] += its gradient c, g[point, radius, 2] += c². V: data times amplitude, wavelet and weight."
+function correlate!(g, near, Sr, Si, Dr, Di, sp, iR, V, mod2)
+    nk = size(Sr, 1); vr, vi = V
     Threads.@threads for ch in 1:8Threads.nthreads()
         for n in ch:8Threads.nthreads():length(near)
             p = near[n]; iS, m = sp[p]; q = iR[n]; m1, m2, m3, m4 = m
             for r in 1:size(g, 2)
-                a = 0f0; b = 0f0
+                a = 0f0
                 @inbounds @simd for k in 1:nk
                     x = m1 * Sr[k, 1, iS, r] + m2 * Sr[k, 2, iS, r] + m3 * Sr[k, 3, iS, r] + m4 * Sr[k, 4, iS, r]
                     y = m1 * Si[k, 1, iS, r] + m2 * Si[k, 2, iS, r] + m3 * Si[k, 3, iS, r] + m4 * Si[k, 4, iS, r]
-                    c = Dr[k, q, r]; d = Di[k, q, r]; zr = x * c - y * d; zi = x * d + y * c
-                    a += zr * v1r[k] - zi * v1i[k]; b += zr * v2r[k] - zi * v2i[k]
+                    c = Dr[k, q, r]; d = Di[k, q, r]
+                    a += (x * c - y * d) * vr[k] - (x * d + y * c) * vi[k]
                 end
-                g[p, r, 1] -= mod2[r] * a; g[p, r, 2] -= mod2[r] * b
+                g[p, r, 1] -= mod2[r] * a; g[p, r, 2] += (mod2[r] * a)^2
             end
         end
     end
@@ -82,7 +82,6 @@ function event!(e, js, S, D)
     tref = Float64.(col("tref")[js]); sh = Float64.(col("shift")[js]); τ = -40.0 .+ 0.1 .* (0:nt-1); τp = -20.0:0.5:-3.5
     X = [Float64.(waves[:, j]) for j in js]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(X, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
     kept = []                                                                     # test only: station and time factors of each trace
-    other = let o = randperm(MersenneTwister(e), length(js)); o; end
     used = 0; nM = sqrt(M[1]^2 + M[4]^2 + M[6]^2 + 2 * (M[2]^2 + M[3]^2 + M[5]^2)) / sqrt(3); Mx = (nM, 0.0, 0.0, nM, 0.0, nM)
     for (n, j) in enumerate(js)
         sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = zeros(ComplexF64, nk)
@@ -93,14 +92,14 @@ function event!(e, js, S, D)
         NODE > 0 && maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
         used += 1
         F = wavelet(X[n], t, tx, u, tu, ωs, ωI, rp)
-        B = windowSpectrum(X[n], t, -20.0, -3.5, tx, ωs, ωI, 1); o = other[n]; tm = t .+ (sh[n] - sh[o]); B2 = windowSpectrum(X[o], tm, -20.0, -3.5, tx, ωs, ωI, 1)
+        B = windowSpectrum(X[n], t, -20.0, -3.5, tx, ωs, ωI, 1)
         if inject                                                                 # test: the precursor of one point scatterer at fine[p0], radius 2
             aR = idx(distAz(sla, slo, fine[p0]...)[1]); iS, m = sf[p0]
             Z = [-mod2[2] * sum(m[c] * complex(Sr[k, c, iS, 2], Si[k, c, iS, 2]) for c in 1:4) * complex(Dr[k, aR, 2], Di[k, aR, 2]) for k in 1:nk]
             y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, -20.0, -3.5, tx, ωs, ωI, 1)
         end
-        V = Tuple(split2(ComplexF32.(amp .* F .* b .* w[n])) for b in (B, B2)); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
-        correlate!(g, fine, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
+        V = split2(ComplexF32.(amp .* F .* B .* w[n])); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
+        correlate!(g, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
         nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τp]
         inject && (τq = -20.5:0.1:-3.0; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[n]))))   # same tapered window and step as g
         diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[n]))
