@@ -35,7 +35,7 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * The agreement is in two patches, Australia and off Peru-Chile, and comes mostly from three Andean earthquakes (4 March 22:39, 23 May, 12 July). Western Siberia is
   high in the control too: not to be trusted.
 * `arrayStack.py`: Warramunga stacks of 4 March and 12 July (same focus, 115 km deep): amplitude 1.0–1.5 % of PKIKP 15 to 7 s before it, about 7 times the noise; correlation of the
-  two precursors 0.84, against at most 0.69 for precursor against noise (sd 0.25). The signal is real and repeats.
+  two precursors 0.77 between 16 and 7 s before PKIKP, against at most 0.68 for precursor against noise (sd 0.31; 0.84 when the leaked part up to -5 s is included).
 * Not located: between earthquakes of different focus the stack is what no agreement gives (ratio 1.0–1.1), and the source side and the station side are equally good. The correlation of the two
   gradient maps (0.55) is weak evidence alone: the noise maps give -0.38 and -0.20.
 * Next: more earthquakes at different foci recorded by the same dense arrays (crossing paths), then the damped step on 5° patches with the full H.
@@ -64,3 +64,12 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   a time error of a few tenths of a second between two paths is enough to lose the agreement.
 * To try: combine the foci by the energy of g over a few wavelengths (no sign), a lower band (0.2-0.5 Hz, basis available), a travel-time correction per station and per earthquake.
 * Idea of N. Fuji (31 Dec 2026): clean the noise by coherence, `gradient.jl coh=1`, always with the same weighting on the noise control (`gradient_coherence_clean`, `gradient_noise_clean`).
+
+### Leak of the zero-phase filter (31 Dec 2026, 12:40): the maps above are to be redone
+
+* `make_envelopes.py` filters with zero phase. `filterLeak.py` (simple pulses): PKIKP before its peak is 1-5 % between -7 and -3.5 s, up to 0.24 % at -9..-7 s, up to 0.03 % at -16..-12 s. The
+  precursors are 1-1.5 %. The window of the gradient ended at -3.5 s, and the noise control does not contain the leak: the agreement in the two sections above may be too strong.
+* New default `wb=-7` (outputs `g_w7`, `n_w7`; with coherence weighting `g_w7_clean`, `n_w7_clean`). The peak is not the onset: for a long source PKIKP itself starts seconds before it, to be checked per earthquake.
+* Foci combined by the energy of g without its sign (`energyFoci.py`, old window): correlation between pairs of foci 0.02, noise 0.03: no common places. To be redone with the new window.
+* 0.2-0.5 Hz: the stored waveforms are already filtered above 0.5 Hz, so the raw data must be processed again, with a causal filter (zero phase leaks 1-2 % from -12 to -5 s there). The kernels
+  need no separate filter: the wavelet f comes from the PKIKP of the same filtered trace, so J * f has the filter of the data; its window must then hold the whole causal tail.

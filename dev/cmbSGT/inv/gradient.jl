@@ -1,6 +1,6 @@
 # dev/cmbSGT/inv/gradient.jl   (Claude, 31 Dec 2026; method of N. Fuji: for precursors δd is the precursor itself, the 1-D synthetic has none)
 # g(x) = Σ_i w_i ∫ [J_i(x, t) * f_i(t)] δd_i(t) dt,  J: waveform partial of δlnVp (0.5-1 Hz), f_i: source wavelet from the PKIKP of trace i,
-# δd_i: waveform 20 to 3.5 s before the PKIKP peak, over the square root of the PKIKP energy, w_i = 1/(rms² + median rms²).
+# δd_i: waveform 20 to 7 s before the PKIKP peak (wb=-7; the maps of 31 Dec before 12:40 used -3.5, where the zero-phase filter of the data leaks 1-5 % of PKIKP), over the square root of the PKIKP energy, w_i = 1/(rms² + median rms²).
 # Left out: beyond 139° (PKPbc in the PKIKP window) and stations near a node of the PKIKP radiation (synthetic below 0.3 of an explosion of the same
 # moment tensor norm): dividing by a tiny PKIKP would give a few traces all the weight (10 of 3091 boxes had 98 %, 31 Dec 2026).
 # Grid: 0.1° (6 km) at four radii, up to 42° from the source and from the station. Second array: Σ_i (contribution of trace i)², the mean
@@ -99,7 +99,7 @@ function coherent(Y, sh, st, τ)
     end
     return out, q
 end
-const PH = S_("phase", "precursor"); const WA, WB = PH == "PKIKP" ? (-3.0, 8.0) : (-20.0, -3.5); const MAXDELAY = parse(Float64, S_("maxdelay", "0.5"))
+const PH = S_("phase", "precursor"); const WA, WB = PH == "PKIKP" ? (-3.0, 8.0) : (-20.0, parse(Float64, S_("wb", "-7"))); const MAXDELAY = parse(Float64, S_("maxdelay", "0.5"))
 "PKIKP of every trace minus the 1-D synthetic with the mean wavelet of its neighbours: (residual or nothing, wavelet, delay, residual/observed) per trace"
 function residuals(US, X, tref, sh, da, τ)
     N = length(X); t(n) = tref[n] .+ τ; m6 = findall(abs.(τ) .<= 6); lags = -3:0.05:3; v = -3:0.1:6
