@@ -1,7 +1,7 @@
 #!/bin/bash
 # Whole precursor gradient (signal, noise control, maps) of one year, unattended:  bash dev/cmbSGT/inv/chainYear.sh OUT [OTHER_OUT ...]   from the repository root on stella
 # OUT has moment_tensors.csv and data/ (prepareData.py). With OTHER_OUT, a last job makes the maps of all years together in OUT_all. Results: SUMMARY_*.txt, figures_waveform_g_w7/
-I=$1; shift; mkdir -p $I/logs; L="-o $I/logs/%x_%j.log"; s="dev/cmbSGT/inv/inv.sbatch"; q="sbatch --parsable -p ncpu"; V="source ~/venvs/cmb/bin/activate"
+I=$1; shift; mkdir -p $I/logs; L="-o $I/logs/%x_%j.log"; s="dev/cmbSGT/inv/inv.sbatch"; q="sbatch --parsable -p ${PART:-ncpu}"; V="source ~/venvs/cmb/bin/activate"
 J="export OPENBLAS_NUM_THREADS=1; $HOME/.julia/juliaup/julia-1.12.7+0.x64.linux.gnu/bin/julia --project=. -t \$SLURM_CPUS_PER_TASK dev/cmbSGT/inv"
 r=""; for c in 0 1; do r=$r:$($q $L -J inv_ref -c 16 --mem=10G -t 3:00:00 $s ref chunk=$c nchunk=2 out=$I); done
 t=$($q $L -J inv_tab -c 24 --mem=80G -t 2:00:00 $s tables out=$I)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # PKIKP residual gradient of the years whose tables are ready (chainYear.sh), with its exchange control, then the maps of all of them together (stella, repository root):
 #   bash dev/cmbSGT/inv/chainPhase.sh ALL_OUT OUT1[:JOBS_TO_WAIT_FOR,...] OUT2 ...
-A=$1; shift; q="sbatch --parsable -p ncpu"; g=""; l=""; mkdir -p $A/logs; P=dev/cmbSGT/inv
+A=$1; shift; q="sbatch --parsable -p ${PART:-ncpu}"; g=""; l=""; mkdir -p $A/logs; P=dev/cmbSGT/inv
 for y in "$@"; do I=${y%%:*}; d=""; [ "$I" != "$y" ] && d="-d afterok:${y#*:}"; l="$l $I"; d=${d//,/:}
   for x in "gradient_PKIKP swap=0" "gradient_PKIKP_swap swap=1"; do for n in 0 1 2 3 4 5 6 7; do
     g=$g:$($q $d -J inv_pk_${x: -1} -c 24 --mem=24G -t 6:00:00 -o $I/logs/%x_%j.log --wrap "export OPENBLAS_NUM_THREADS=1; $HOME/.julia/juliaup/julia-1.12.7+0.x64.linux.gnu/bin/julia --project=. -t \$SLURM_CPUS_PER_TASK $P/${GRAD:-gradient.jl} out=$I node=0 nodes=$I/node_boxes.csv phase=PKIKP gr=${x% *} ${x#* } chunk=$n nchunk=8"); done; done; done

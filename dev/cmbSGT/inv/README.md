@@ -93,3 +93,16 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   before). U is uniform without structure; L > 0 alone would not do, its distribution is skewed. Fisher combination, one-sided.
 * Decision once, with the first 8 new foci: p < 0.05 for the precursors and not for the noise = supported; otherwise the hint is dropped. Fewer than 8 foci: no conclusion.
 * July-December 2025 has only 5 earthquakes deeper than 100 km (3 downloaded on 31 Dec), so this needs several more half-years. `momentTensors.py` gets the tensors.
+
+### PKIKP residual, 2000 + 2010 (31 Dec 2026): 38 earthquakes, 32 foci, 40 km
+
+* Share above 3: 3.73 %, residuals exchanged between stations 0.58 %; 9.0 % of the cells above the 99 % level of the control. Mostly 23 May 2010 (22.8 %), then 12 July (6.7 %) and 4 March (3.9 %);
+  the control of the last two is high too (1.4 and 1.6 %). 8 earthquakes of 2000 have no usable residual (fewer than 5 similar neighbours).
+* Different foci: ratio 1.00, 0.9 % of the cells above the 99 % level (1 % expected): nothing located. The residual is 0.3-1.5 times the signal (median delay 0.1-0.3 s): crust, upper mantle and inner core
+  are in it. Next: take out one delay per station and per earthquake before the gradient.
+
+### More years (31 Dec 2026, afternoon)
+
+* `2025pkp`: 3 earthquakes deeper than 100 km among the 38 of July-August 2025 already downloaded. `PART=ncpum bash chainYear.sh .../2025pkp .../2000pkp .../2010pkp`; all years in `2025pkp_all`. For a new
+  half-year: list of ids, `momentTensors.py`, `events.csv`, links to the raw waveforms, `make_envelopes.py`, `prepareData.py`, `chainYear.sh`.
+* On stella the partition `ncpum` (512 GB per node, open to all) can be free when `ncpu` is full: set `PART=ncpum`.
