@@ -124,6 +124,8 @@ julia scripts/update_julia.jl              # does them, after asking you (--yes 
 
 The script installs Julia 1.13 beside your present version, installs the recorded package versions, and runs the control benchmarks. It never removes Julia 1.12, modifies no file of the repository, and leaves your default `julia` as it is unless you add `--set-default`. Add `--kernel` for the Jupyter kernel.
 
+On a cluster, if flexOPT stops while loading with `could not load library ... libmpifort.so ... undefined symbol`, the MPI library of a module loaded at login (Intel MPI, for example) is taken instead of the one Julia installs. Put `unset LD_LIBRARY_PATH` before `julia` in the job script.
+
 ## Check your installation (control benchmarks)
 
 After a new download, or before you build on a modified version, check that your copy of flexOPT computes what it should:

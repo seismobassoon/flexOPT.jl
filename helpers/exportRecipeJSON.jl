@@ -63,6 +63,19 @@ function _monomialTerms(c, shape)
     return terms
 end
 
+# Recipes built by the current engine (recipeForm = :affine) hold AffineCoefficientRecipe coefficients,
+# already numbers: constant + Σ weight × (node value). Each weight is a one-factor monomial.
+function _monomialTerms(c::flexOPT.AffineCoefficientRecipe, shape)
+    terms = Any[]
+    iszero(c.constant) || push!(terms, Dict("c" => Float64(c.constant), "m" => Any[]))
+    for (s, w) in zip(c.vars, c.weights)
+        iszero(w) && continue
+        base, idx = _baseAndIndex(s)
+        push!(terms, Dict("c" => Float64(w), "m" => Any[Any[base, idx == 0 ? nothing : _offsetOf(idx, shape), 1]]))
+    end
+    return terms
+end
+
 """
     recipeToDict(recipe, params) -> Dict   (JSON-ready)
 
