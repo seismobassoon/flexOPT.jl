@@ -75,12 +75,14 @@ const NODE = parse(Float64, S_("node", "0.3"))
 const NB = haskey(opt, "nodes") ? [(string(r[1]), Float64(r[2]), Float64(r[3])) for r in eachrow(readdlm(opt["nodes"], ','))] : NTuple{3,Any}[]
 nodal(ev_, la, lo) = any(b -> b[1] == ev_ && distAz(la, lo, b[2], b[3])[1] < deg2rad(0.8), NB)
 idx(Δ) = clamp(round(Int, rad2deg(Δ) * 50) + 1, 1, nθ)
+# noise=16.5: control, the data difference is the waveform 36.5 to 20 s before PKIKP (before any precursor) moved into the precursor window
+const SHIFT = round(Int, 10 * parse(Float64, S_("noise", "0")))
 function event!(e, js, S, D)
     t0 = time(); la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3]); M = Tuple(Float64.(ev[e, 7:12]) ./ 1e18); rs = R - ev[e, 4]
     Sr, Si = split2(S); Dr, Di = D; g = zeros(Float32, length(fine), nr, 2); h = zeros(Float32, length(coarse), nr)
     src(G) = map(p -> (a = distAz(la, lo, p...); (idx(a[1]), Float32.(moment4(turned(M, a[2]))))), G); sf, sc = src(fine), src(coarse)
     tref = Float64.(col("tref")[js]); sh = Float64.(col("shift")[js]); τ = -40.0 .+ 0.1 .* (0:nt-1); τp = -20.0:0.5:-3.5
-    X = [Float64.(waves[:, j]) for j in js]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(X, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
+    X = [Float64.(waves[:, j]) for j in js]; Y = SHIFT == 0 ? X : [[n > SHIFT ? x[n-SHIFT] : 0.0 for n in eachindex(x)] for x in X]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(Y, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
     kept = []                                                                     # test only: station and time factors of each trace
     used = 0; nM = sqrt(M[1]^2 + M[4]^2 + M[6]^2 + 2 * (M[2]^2 + M[3]^2 + M[5]^2)) / sqrt(3); Mx = (nM, 0.0, 0.0, nM, 0.0, nM)
     for (n, j) in enumerate(js)
@@ -92,7 +94,7 @@ function event!(e, js, S, D)
         NODE > 0 && maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
         used += 1
         F = wavelet(X[n], t, tx, u, tu, ωs, ωI, rp)
-        B = windowSpectrum(X[n], t, -20.0, -3.5, tx, ωs, ωI, 1)
+        B = windowSpectrum(Y[n], t, -20.0, -3.5, tx, ωs, ωI, 1)
         if inject                                                                 # test: the precursor of one point scatterer at fine[p0], radius 2
             aR = idx(distAz(sla, slo, fine[p0]...)[1]); iS, m = sf[p0]
             Z = [-mod2[2] * sum(m[c] * complex(Sr[k, c, iS, 2], Si[k, c, iS, 2]) for c in 1:4) * complex(Dr[k, aR, 2], Di[k, aR, 2]) for k in 1:nk]

@@ -27,3 +27,15 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * J changes sign every few km: coarse blocks would cancel. Full H is affordable for a patch (5° x 5° at 6 km) or 3° blocks, not for the global 6 km grid.
 * Run on stella: `bash dev/cmbSGT/inv/chainWaveform.sh BASIS_JOBS REF_JOBS DATA_JOB`; figures in `figures_waveform/`, `SUMMARY_waveform.txt`.
 * Open: the PKIKP residual uses a mean wavelet of 25 similar stations; the inversion of the phase residuals (PKIKP, PcP, ScS, SKS) is not written yet.
+
+### First result, 31 Dec 2026 (19 earthquakes of 2010, 40 km above the CMB)
+
+* `gradient.jl noise=16.5` is the control: same calculation, δd = the waveform 36.5 to 20 s before PKIKP. `plotControl.py OUT` compares both (`SUMMARY_control.txt`).
+  |g / incoherent size| > 3: 3.25 % of the points with the precursors, 0.35 % with the noise (0.27 % expected). 7.6 % of the 1° cells are above the 99 % level of the control.
+* The agreement is in two patches, Australia and off Peru-Chile, and comes mostly from three Andean earthquakes (4 March 22:39, 23 May, 12 July). Western Siberia is
+  high in the control too: not to be trusted.
+* `arrayStack.py`: Warramunga stacks of 4 March and 12 July (same focus, 115 km deep): amplitude 1.0–1.5 % of PKIKP 15 to 7 s before it, about 7 times the noise; correlation of the
+  two precursors 0.84, against at most 0.69 for precursor against noise (sd 0.25). The signal is real and repeats.
+* Not located: between earthquakes of different focus the stack is what no agreement gives (ratio 1.0–1.1), and the source side and the station side are equally good. The correlation of the two
+  gradient maps (0.55) is weak evidence alone: the noise maps give -0.38 and -0.20.
+* Next: more earthquakes at different foci recorded by the same dense arrays (crossing paths), then the damped step on 5° patches with the full H.
