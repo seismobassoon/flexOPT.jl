@@ -96,6 +96,8 @@ do `scripts/run_flat_free_surface_convergence.jl` and `scripts/plot_flat_free_su
 products are ignored and must be computed again. The four benchmarks where the free surface is an option keep FD3 for
 the full space, with a warning when `applyFreeSurface = true`.
 
+A correction is proposed in `fd3Proposal/` (not applied, waits for N. Fuji's OK).
+
 Where the free surface of `src/elasticWave2D.jl` is still used (read only, nothing changed):
 
 * `dev/kirishima_oct2026` (step 3, flat surface), `dev/freeSurfacePlaneWave`, `dev/freeSurfacePointSource`

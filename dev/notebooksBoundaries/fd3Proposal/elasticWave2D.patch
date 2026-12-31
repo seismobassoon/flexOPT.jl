@@ -1,0 +1,144 @@
+--- a/src/elasticWave2D.jl
++++ b/src/elasticWave2D.jl
+@@ -26,6 +26,7 @@
+     σxx::A
+     σzz::A
+     σxz::A
++    σzx::A
+     material::BitMatrix
+     damping::A
+     spacing::NTuple{2,T}
+@@ -88,9 +89,10 @@
+     prepare_elastic_wave_2d(model, spacing; material_mask, boundary_conditions)
+ 
+ Prepare a three-point, three-time-level plane-strain elastic simulation.
+-Cerjan cells are appended outside the physical model. At material/air faces,
+-the finite-volume stress flux is zero, which supplies a staircase
+-traction-free surface. Smooth-normal symbolic conditions remain available
++Cerjan cells are appended outside the physical model. The free surface passes
++through the outermost material nodes: only grid cells whose four corners are
++material carry stress, so the surface is traction-free (staircase where it is
++not aligned with the grid). Smooth-normal symbolic conditions remain available
+ through `famousBoundaryConditions("elasticTractionFree2D")`.
+ """
+ function prepare_elastic_wave_2d(
+@@ -132,30 +134,66 @@
+     ElasticWaveState2D(
+         copy(zeroarray), copy(zeroarray), copy(zeroarray), copy(zeroarray),
+         copy(zeroarray), copy(zeroarray), ρ, λ, μ,
+-        copy(zeroarray), copy(zeroarray), copy(zeroarray),
++        copy(zeroarray), copy(zeroarray), copy(zeroarray), copy(zeroarray),
+         material, damping, (dx, dz), padding, timestep, zero(T), 0, config,
+     )
+ end
+ 
+-@inline _d1(field, material, i1, k1, i0, k0, h) =
+-    material[i1, k1] ? (field[i1, k1] - field[i0, k0]) / h : zero(eltype(field))
++# Elastic cell with lower corner (i, k): active when its four corners are material.
++@inline _cell(material, i, k) =
++    material[i,k] & material[i+1,k] & material[i,k+1] & material[i+1,k+1]
++
++# Fraction (0, 1/4, ..., 1) of the nodal area dx*dz that belongs to active cells: 1 inside, 1/2 on a flat surface.
++@inline _nodal_fraction(material, i, k) =
++    (_cell(material, i, k) + _cell(material, i-1, k) +
++     _cell(material, i, k-1) + _cell(material, i-1, k-1)) / 4
++
++"""
++    step_elastic_wave_2d!(state)
+ 
++One explicit step. The strain energy is summed over the active cells with the
++trapezoidal rule (strains at each corner from the two cell edges that meet
++there) and the forces are its derivatives. Inside, this is the conventional
++three-point scheme: u(i+1) - 2u(i) + u(i-1) for the second derivatives, four
++points for the mixed ones. Next to the void the missing cells give σ⋅n = 0
++without ever reading u in the void. The operator is symmetric.
++"""
+ function step_elastic_wave_2d!(state::ElasticWaveState2D{T}) where T
+     (; ux, uz, ux_previous, uz_previous, ux_next, uz_next,
+-       ρ, λ, μ, σxx, σzz, σxz, material, damping) = state
++       ρ, λ, μ, σxx, σzz, σxz, σzx, material, damping) = state
+     dx, dz = state.spacing
+     nx, nz = size(ux)
+-    fill!(σxx, 0); fill!(σzz, 0); fill!(σxz, 0)
+-    @threads for k in 2:nz-1
+-        for i in 2:nx-1
++    fill!(σxx, 0); fill!(σzz, 0); fill!(σxz, 0); fill!(σzx, 0)
++    # σxx, σxz: traction across x, at (i+1/2, k); σzx, σzz: traction across z, at (i, k+1/2).
++    @threads for k in 1:nz
++        for i in 1:nx
+             material[i, k] || continue
+-            ux_x = (ux[i+1,k] - ux[i-1,k]) / (2dx)
+-            uz_z = (uz[i,k+1] - uz[i,k-1]) / (2dz)
+-            ux_z = (ux[i,k+1] - ux[i,k-1]) / (2dz)
+-            uz_x = (uz[i+1,k] - uz[i-1,k]) / (2dx)
+-            σxx[i,k] = (λ[i,k] + 2μ[i,k]) * ux_x + λ[i,k] * uz_z
+-            σzz[i,k] = λ[i,k] * ux_x + (λ[i,k] + 2μ[i,k]) * uz_z
+-            σxz[i,k] = μ[i,k] * (ux_z + uz_x)
++            if i < nx && material[i+1, k]
++                ux_x = (ux[i+1,k] - ux[i,k]) / dx
++                uz_x = (uz[i+1,k] - uz[i,k]) / dx
++                M = (λ[i,k] + λ[i+1,k]) + 2 * (μ[i,k] + μ[i+1,k])
++                G = μ[i,k] + μ[i+1,k]
++                for s in (-1, 1)                  # cells below and above the edge
++                    (1 <= k + s <= nz && _cell(material, i, min(k, k+s))) || continue
++                    σxx[i,k] += (M * ux_x + (λ[i,k] * (uz[i,k+s] - uz[i,k]) +
++                        λ[i+1,k] * (uz[i+1,k+s] - uz[i+1,k])) * s / dz) / 4
++                    σxz[i,k] += (G * uz_x + (μ[i,k] * (ux[i,k+s] - ux[i,k]) +
++                        μ[i+1,k] * (ux[i+1,k+s] - ux[i+1,k])) * s / dz) / 4
++                end
++            end
++            if k < nz && material[i, k+1]
++                ux_z = (ux[i,k+1] - ux[i,k]) / dz
++                uz_z = (uz[i,k+1] - uz[i,k]) / dz
++                M = (λ[i,k] + λ[i,k+1]) + 2 * (μ[i,k] + μ[i,k+1])
++                G = μ[i,k] + μ[i,k+1]
++                for s in (-1, 1)                  # cells left and right of the edge
++                    (1 <= i + s <= nx && _cell(material, min(i, i+s), k)) || continue
++                    σzz[i,k] += (M * uz_z + (λ[i,k] * (ux[i+s,k] - ux[i,k]) +
++                        λ[i,k+1] * (ux[i+s,k+1] - ux[i,k+1])) * s / dx) / 4
++                    σzx[i,k] += (G * ux_z + (μ[i,k] * (uz[i+s,k] - uz[i,k]) +
++                        μ[i,k+1] * (uz[i+s,k+1] - uz[i,k+1])) * s / dx) / 4
++                end
++            end
+         end
+     end
+ 
+@@ -164,17 +202,11 @@
+     @threads for k in 2:nz-1
+         for i in 2:nx-1
+             material[i, k] || continue
+-            # A material/air face has zero stress flux: σ⋅n = 0.
+-            σxx_r = material[i+1,k] ? (σxx[i,k] + σxx[i+1,k]) / 2 : zero(T)
+-            σxx_l = material[i-1,k] ? (σxx[i,k] + σxx[i-1,k]) / 2 : zero(T)
+-            σxz_t = material[i,k+1] ? (σxz[i,k] + σxz[i,k+1]) / 2 : zero(T)
+-            σxz_b = material[i,k-1] ? (σxz[i,k] + σxz[i,k-1]) / 2 : zero(T)
+-            σxz_r = material[i+1,k] ? (σxz[i,k] + σxz[i+1,k]) / 2 : zero(T)
+-            σxz_l = material[i-1,k] ? (σxz[i,k] + σxz[i-1,k]) / 2 : zero(T)
+-            σzz_t = material[i,k+1] ? (σzz[i,k] + σzz[i,k+1]) / 2 : zero(T)
+-            σzz_b = material[i,k-1] ? (σzz[i,k] + σzz[i,k-1]) / 2 : zero(T)
+-            ax = ((σxx_r - σxx_l) / dx + (σxz_t - σxz_b) / dz) / ρ[i,k]
+-            az = ((σxz_r - σxz_l) / dx + (σzz_t - σzz_b) / dz) / ρ[i,k]
++            fraction = T(_nodal_fraction(material, i, k))
++            fraction > 0 || continue              # node attached to no cell: stays at rest
++            mass = ρ[i,k] * fraction
++            ax = ((σxx[i,k] - σxx[i-1,k]) / dx + (σzx[i,k] - σzx[i,k-1]) / dz) / mass
++            az = ((σxz[i,k] - σxz[i-1,k]) / dx + (σzz[i,k] - σzz[i,k-1]) / dz) / mass
+             damp = damping[i,k]
+             ux_next[i,k] = damp * (2ux[i,k] - ux_previous[i,k] + dt2 * ax)
+             uz_next[i,k] = damp * (2uz[i,k] - uz_previous[i,k] + dt2 * az)
+@@ -200,10 +232,12 @@
+         amplitude * ricker
+     elseif source_kind === :force
+         # A 2-D simulation represents a unit-thickness slice. `amplitude`
+-        # is therefore a line force in N/m and rho*dx*dz is the lumped
+-        # nodal mass per metre out of plane.
++        # is therefore a line force in N/m and rho*dx*dz (half of it on a flat
++        # surface) is the lumped nodal mass per metre out of plane.
+         dx, dz = state.spacing
+-        amplitude * ricker / (state.ρ[index] * dx * dz)
++        fraction = _nodal_fraction(state.material, Tuple(index)...)
++        fraction > 0 || throw(ArgumentError("source node is attached to no elastic cell"))
++        amplitude * ricker / (state.ρ[index] * dx * dz * fraction)
+     else
+         throw(ArgumentError("source_kind must be :acceleration or :force"))
+     end
