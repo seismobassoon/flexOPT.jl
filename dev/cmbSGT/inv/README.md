@@ -169,5 +169,11 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * At 130-150° the kernel of the peak is not that of the PKIKP ray (inner core 14.7 s against 32.8 at 130°, -5.3 against 49.3 at 135°): PKiKP (and PKPbc at 150°) is in the pulse and does not cross the inner core.
   **At our distances a delay of the peak is not a PKIKP delay**: the ray buffer must take both phases, or the kernel of the peak.
 * Cost: basis of the core for 0.5-1 Hz, every 2nd frequency: 4.2e5 systems, about 8 core-hours, 5.8 GB. Gradient (46 earthquakes, 4 radii near the CMB: 199 core-hours), scaled by the area and 4 km between radii, not
-  measured: inner core about 600 core-hours, outer core about 13 000. Mantle, 30 layers above D'': about 2000. None launched, needs the OK of N. Fuji. The inner core cannot arrive before PKIKP, so nothing of this is
+  measured: inner core about 600 core-hours, outer core about 13 000. Mantle, 30 layers above D'': about 2400. None launched, needs the OK of N. Fuji. The inner core cannot arrive before PKIKP, so nothing of this is
   needed for the precursors.
+
+### 2000 + 2010 + 2025, deeper than 100 km (`2025pkp_all`, 31 Dec 2026; no ellipticity)
+
+* 49 earthquakes, 38 foci (3 new earthquakes, 1338 traces). Points above 3: 2.18 % (noise 0.36 %; 29 Jul 2025 is as high in the noise, 1.33 %, as in the precursors, 1.66 %). 7.0 % of the cells above the 99 % noise level.
+* Between foci: ratio 1.001 (noise 0.991), 1.8 % of the cells above the 99 % noise level (1 % expected); correlation of the energy between foci 0.021 (noise 0.032). Nothing located.
+* Test of 26 S 83 W: the new foci do not see the point (0 of the 8 needed): not concluded.
