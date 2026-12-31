@@ -178,3 +178,8 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Between foci: ratio 1.001 (noise 0.991), 1.8 % of the cells above the 99 % noise level (1 % expected); correlation of the energy between foci 0.021 (noise 0.032). Nothing located.
 * The patches of 2000 + 2010 stay. Two new ones, Arctic north of Europe and Fiji-Samoa (the two ends of the same paths), come with the 2025 earthquakes; the noise is raised in both places too: not a result.
 * Test of 26 S 83 W: the new foci do not see the point (0 of the 8 needed): not concluded.
+
+### Cores per job on Stella (remark of N. Fuji, 31 Dec 2026)
+
+* Nodes of `ncpu`/`ncpum` have 2 processors of 64 cores (128). A job does not take the whole node (Slurm gives cores and memory; checked: 5 of my jobs on one node), but it must divide it: **use 32 (or 16, 64) cores,
+  not 24**, which leaves 8 cores empty and splits a job over the two processors. The gradient uses about 75 % of 24 cores; more threads per job would lose more.
