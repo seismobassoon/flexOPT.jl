@@ -80,3 +80,16 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   Siberia (high in the noise too). The patch of western Canada is gone: it came from the leak. 4 March, 23 May and 12 July 2010 still carry most of it (9.7, 16.2 and 5.8 %).
 * Different foci: ratio 1.00 (noise 0.99), 1.2 % of the cells above the 99 % level of the noise. By energy without the sign: correlation between foci 0.025, noise 0.025. **Nothing is located.**
 * Lead, not a result: off northern Chile (26 S, 83 W) 5 of 6 foci have more energy than their own average; the noise does not.
+
+### Cleaning by coherence with the clean window (31 Dec 2026)
+
+* `coh=1`, 2000 + 2010, 40 km: share above 3 is 1.61 % (2.03 % before), noise 0.15 % (0.24 %); cells above the 99 % level of the noise 5.3 % (6.3 %). Both go down, the noise more in the share of
+  points; the patches off Peru-Chile, Australia and western Mexico stay. Different foci: 1.0 % of the cells above the 99 % level (1 % expected): still nothing located. Kept as an option, not the default.
+
+### Point fixed in advance: 26 S, 83 W, 40 km (written on 31 Dec 2026, before any 2025 data were used)
+
+* Found after looking at 2000 + 2010 (5 of 6 foci with L > 0), so those years cannot test it. Test: `testPoint.py`, on foci without any earthquake of 2000 or 2010 that light the cell of the point.
+* U = share of the cells lit by the focus with a lower L than this cell (window -20 to -7 s, 1.5° circles, no coherence weighting, earthquakes deeper than 100 km, M < 6.95, the same settings as
+  before). U is uniform without structure; L > 0 alone would not do, its distribution is skewed. Fisher combination, one-sided.
+* Decision once, with the first 8 new foci: p < 0.05 for the precursors and not for the noise = supported; otherwise the hint is dropped. Fewer than 8 foci: no conclusion.
+* July-December 2025 has only 5 earthquakes deeper than 100 km (3 downloaded on 31 Dec), so this needs several more half-years. `momentTensors.py` gets the tensors.

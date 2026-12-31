@@ -51,4 +51,4 @@ for x, v, t in ((ax[0], a, "Precursors"), (ax[1], b, "Control: noise before the 
         q = np.array([[float(z) for z in u.split()[:2]] for u in l.splitlines()[1:] if u.strip() and u[0] != "#"])
         if len(q) > 1: q[:, 0] = (q[:, 0] + 180) % 360 - 180; q = np.insert(q, np.where(np.abs(np.diff(q[:, 0])) > 90)[0] + 1, np.nan, 0); x.plot(q[:, 0], q[:, 1], "k", lw=.5)
     x.set_aspect("equal"); x.set_xlim(-180, 180); x.set_ylim(-90, 90)
-f.suptitle(f"Foci combined by the energy of their gradient, 40 km above the CMB, {len(grp)} foci (grey: fewer than 3 foci)"); f.tight_layout(rect=(0, 0, 1, .98)); f.savefig(f"{F}/12_energy_of_foci.png", dpi=140); np.savez(f"{F}/energy_foci.npz", signal=a, control=b)
+f.suptitle(f"Foci combined by the energy of their gradient, 40 km above the CMB, {len(grp)} foci (grey: fewer than 3 foci)"); f.tight_layout(rect=(0, 0, 1, .98)); f.savefig(f"{F}/12_energy_of_foci.png", dpi=140); np.savez(f"{F}/energy_foci.npz", signal=a, control=b, S=S, N=N, foci=np.array([" ".join(m) for m in grp]), lat=c[:, 0], lon=c[:, 1])
