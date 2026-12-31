@@ -122,3 +122,34 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   it, since the timing alone does not separate the top of the core from the base of the mantle.
 * The **PKIKP residual** is different: PKIKP crosses the inner core, its structure and attenuation go straight into the residual. Kernels there, or a correction, are needed. The basis is stored at
   3480-4480 km only; the liquid and the inner core need another run. Not started, waiting for his decision.
+
+### Ellipticity (asked by N. Fuji, 31 Dec 2026)
+
+* Each trace is aligned on its own PKIKP peak, so the ellipticity of PKIKP itself (-1.6 to +1.3 s for our traces) was already absorbed, in the windows and in δd. Not absorbed: leg from the source to the
+  scatterer + leg to the station - PKIKP, up to ±0.28 s (90 % between -0.18 and +0.10 s), i.e. up to about 80° of phase at 0.75 Hz.
+* `ellipticity.jl`: first order along the ray of the sphere, hydrostatic ε(r) from Clairaut's equation and the density of PREM (1/390.6 at the CMB, 1/411 at the ICB). `gradient.jl ell=1` delays the kernel at
+  every point by this difference. `ellipticityTest.jl`: sizes and reciprocity.
+* `make_envelopes.py` is not changed: its windows are recentred on the peak later (±6 s search).
+* CMB topography is left to a final 2.5-D test (N. Fuji).
+
+### How to present the maps (N. Fuji, 31 Dec 2026)
+
+* The gradient is a **migration image**: it shows interfaces and edges (borders of LLVPs and ULVZs), not smooth bodies. Seeing interfaces is already the aim. Captions and text of the paper should say so.
+
+### Buffer of coarse voxels above D'' (question of 31 Dec 2026)
+
+* For the precursors a whole-mantle buffer is not needed: with single scattering, rays and the window -20 to -7 s, the mantle more than about 600 km above the CMB cannot contribute (`scattererTiming.py`).
+  The stored basis reaches 1000 km above the CMB, so the buffer can be made with what exists.
+* Coarse voxels everywhere, as a buffer for the main phases (idea of N. Fuji, 31 Dec 2026; estimates, not tested): 5° and about 60 layers are 1e5 unknowns (< 1 MB; full H 40 GB; ray paths of 1e6 traces about
+  1 GB). Full wave kernels there would need the fields of the whole mantle at 1 Hz (0.5-1 TB) and a fine integration inside every coarse voxel. Proposed: ray theory delays of PKIKP, PcP, ScS... in the
+  coarse voxels (core and inner core included), full kernels near the CMB only. Voxels without rays stay at zero and are shown in grey.
+* Test of `ell=1` (point scatterer in the data of 24 May 2010): with the real delay (-0.05 s) g / diag H is 0.92 without the correction, 1.01 with it. With the delay made 6 times larger (-0.24 s):
+  0.08 and 1.5° away without, 1.04 and 0.1° away with it. Runs: `g_ell`, `n_ell` (2000 + 2010).
+
+### PREM or ak135 (question of N. Fuji, 31 Dec 2026; not decided)
+
+* `modelTest.jl`: PKIKP is 2.6 to 2.8 s later in ak135 (absorbed by the alignment). Scattered path minus PKIKP: ak135 is 0 to 0.53 s earlier than PREM, depending on the place, up to 140° of phase at 0.75 Hz:
+  as important as the ellipticity.
+* No new basis for a first comparison: `gradient.jl ell=1 vmod=ak135` delays the PREM kernels by the difference of ray times (amplitudes and pulse shapes stay those of PREM). A basis in ak135 limited to
+  0.5-1 Hz and every 2nd frequency would cost about 90 core-hours and 250 GB (PREM, complete: 205 core-hours, 678 GB). Not launched, needs his OK.
+* To choose: the model in which different foci agree better, on data not used to choose.

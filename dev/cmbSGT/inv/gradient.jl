@@ -10,8 +10,10 @@
 # It holds everything along PKIKP (crust, mantle, inner core), not only the CMB region. swap=1: control, residuals exchanged between stations with their weight.
 # coh=1 (idea of N. Fuji, 31 Dec 2026): each data trace times its phase coherence with the stations within 1.5° (phase stack without the trace itself, 2 s mean);
 # weights from the raw traces; stations with fewer than 4 neighbours unchanged. Neighbours that agree are favoured by construction: only to be read against the control treated alike.
+# ell=1 (asked by N. Fuji, 31 Dec 2026): ellipticity. PKIKP itself is absorbed by the alignment on its peak; the kernel is delayed at every point by the rest,
+# leg from the source + leg to the station - PKIKP (ellipticity.jl, up to 0.3 s = 80 degrees of phase). ellin=1 with inject: the scatterer's precursor with that delay.
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
-include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl"))
+include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl")); include(joinpath(@__DIR__, "ellipticity.jl"))
 using DelimitedFiles, Random
 opt = Dict(split(a, "="; limit=2) for a in ARGS); S_(k, d) = get(opt, k, d); O = S_("out", "/gpfs/scratch/nobuaki/cmb_inv/2010pkp"); GR = joinpath(O, S_("gr", "gradient")); mkpath(GR)
 const tlen = 2048.0; const ωI = log(1e4) / tlen; const R = 6371.0
@@ -27,18 +29,18 @@ fine, coarse = grid(0.1), grid(1.0)
 split2(A) = (real.(A), imag.(A))
 
 "One trace: g[point, radius, 1] += its gradient c, g[point, radius, 2] += c². V: data times amplitude, wavelet and weight."
-function correlate!(g, near, Sr, Si, Dr, Di, sp, iR, V, mod2)
+function correlate!(g, near, Sr, Si, Dr, Di, sp, iR, V, mod2, iE)
     nk = size(Sr, 1); vr, vi = V
     Threads.@threads for ch in 1:8Threads.nthreads()
         for n in ch:8Threads.nthreads():length(near)
-            p = near[n]; iS, m = sp[p]; q = iR[n]; m1, m2, m3, m4 = m
+            p = near[n]; iS, m = sp[p]; q = iR[n]; e = iE[n]; m1, m2, m3, m4 = m
             for r in 1:size(g, 2)
                 a = 0f0
                 @inbounds @simd for k in 1:nk
                     x = m1 * Sr[k, 1, iS, r] + m2 * Sr[k, 2, iS, r] + m3 * Sr[k, 3, iS, r] + m4 * Sr[k, 4, iS, r]
                     y = m1 * Si[k, 1, iS, r] + m2 * Si[k, 2, iS, r] + m3 * Si[k, 3, iS, r] + m4 * Si[k, 4, iS, r]
                     c = Dr[k, q, r]; d = Di[k, q, r]
-                    a += (x * c - y * d) * vr[k] - (x * d + y * c) * vi[k]
+                    a += (x * c - y * d) * vr[k, e] - (x * d + y * c) * vi[k, e]
                 end
                 g[p, r, 1] -= mod2[r] * a; g[p, r, 2] += (mod2[r] * a)^2
             end
@@ -75,6 +77,21 @@ function injectPoint(e, x)
 end
 const inject = haskey(opt, "inject"); const p0 = inject ? injectPoint(findfirst(==(opt["event"]), evid), parse(Float64, opt["inject"])) : 1
 angles(sla, slo, G, n) = (o = zeros(Int, length(n)); Threads.@threads for i in eachindex(n); o[i] = idx(distAz(sla, slo, G[n[i]]...)[1]); end; o)
+const ELL = S_("ell", "0") == "1"; const ELLIN = S_("ellin", "0") == "1"; const ELLX = parse(Float64, S_("ellx", "1"));            # ellx: exaggeration, tests only
+const EPK, EP, EK = ellipticityLeg(model, R, :pkikp), ellipticityLeg(model, 3520.0, :down), ellipticityLeg(model, 3520.0, :core)
+# vmod=ak135: test of another 1-D model without a new basis: the kernel of PREM is delayed by the difference of ray times of the same combination of legs (needs ell=1)
+const VMOD = S_("vmod", ""); const OTHER = VMOD == "" ? nothing : let m = planet1D.getSet1Dmodel!(Symbol(VMOD)), c = maximum(r for (r, s) in zip(m.topRadius, m.solid_or_fluid) if s == "F" && r > 3000)
+    map((EPK, EP, EK), (ellipticityLeg(m, R, :pkikp), ellipticityLeg(m, c + 40, :down), ellipticityLeg(m, c + 40, :core))) do a, b
+        k = findall(isfinite.(a.T .+ b.T)); [b.T[q] - a.T[q] for q in (k[argmin(abs.(k .- n))] for n in eachindex(a.T))]; end; end
+modelTime(i, Δ) = OTHER === nothing ? 0.0 : OTHER[i][clamp(round(Int, rad2deg(Δ) * 10) + 1, 1, length(OTHER[i]))]
+"delay (s) of source -> p -> station relative to PKIKP due to the ellipticity (and to the other model)"
+function ellDelay(la, lo, sla, slo, p)
+    a, b = distAz(la, lo, p...), distAz(sla, slo, p...); near, far = a[1] < b[1] ? (EP, EK) : (EK, EP)
+    return ELLX * (ellipticityTime(near, la, a...) + ellipticityTime(far, sla, b...) - ellipticityTime(EPK, la, distAz(la, lo, sla, slo)...)) +
+           modelTime(2, min(a[1], b[1])) + modelTime(3, max(a[1], b[1])) - modelTime(1, distAz(la, lo, sla, slo)[1])
+end
+const EST = -1.0:0.02:1.0                                                         # delays of the table of rotated data
+ellIndex(la, lo, sla, slo, G, n) = (o = ones(Int, length(n)); ELL && Threads.@threads(for i in eachindex(n); o[i] = clamp(round(Int, (ellDelay(la, lo, sla, slo, G[n[i]]) + 1) * 50) + 1, 1, length(EST)); end); o)
 const NODE = parse(Float64, S_("node", "0.3"))
 # nodes=FILE (event,lat,lon of station boxes, from checkWeights.py): boxes whose predicted scattering over PKIKP is above 3 times the median of their distance
 const NB = haskey(opt, "nodes") ? [(string(r[1]), Float64(r[2]), Float64(r[3])) for r in eachrow(readdlm(opt["nodes"], ','))] : NTuple{3,Any}[]
@@ -153,10 +170,10 @@ function event!(e, js, S, D)
         if inject                                                                 # test: the precursor of one point scatterer at fine[p0], radius 2
             aR = idx(distAz(sla, slo, fine[p0]...)[1]); iS, m = sf[p0]
             Z = [-mod2[2] * sum(m[c] * complex(Sr[k, c, iS, 2], Si[k, c, iS, 2]) for c in 1:4) * complex(Dr[k, aR, 2], Di[k, aR, 2]) for k in 1:nk]
-            y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, WA, WB, tx, ωs, ωI, 1)
+            ELLIN && (dE = ellDelay(la, lo, sla, slo, fine[p0]); Z .*= cis.(-ωs .* dE); used < 4 && println("  delay of the scatterer: $(round(dE; digits=3)) s")); y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, WA, WB, tx, ωs, ωI, 1)
         end
-        V = split2(ComplexF32.(amp .* F .* B .* w[q])); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
-        correlate!(g, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
+        V1 = amp .* F .* B .* w[q]; V = split2(ComplexF32.(ELL ? V1 .* cis.(-ωs .* EST') : reshape(V1, :, 1))); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
+        correlate!(g, nf, Sr, Si, Dr, Di, sf, iR, V, mod2, ellIndex(la, lo, sla, slo, fine, nf))
         nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, WA, WB)) for k in 1:nk, s in τp]
         inject && (τq = WA-0.5:0.1:WB+0.5; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, WA, WB)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[q]))))   # same tapered window and step as g
         diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[q]))
