@@ -73,3 +73,10 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Foci combined by the energy of g without its sign (`energyFoci.py`, old window): correlation between pairs of foci 0.02, noise 0.03: no common places. To be redone with the new window.
 * 0.2-0.5 Hz: the stored waveforms are already filtered above 0.5 Hz, so the raw data must be processed again, with a causal filter (zero phase leaks 1-2 % from -12 to -5 s there). The kernels
   need no separate filter: the wavelet f comes from the PKIKP of the same filtered trace, so J * f has the filter of the data; its window must then hold the whole causal tail.
+
+### Final maps of 31 Dec 2026, window -20 to -7 s (46 earthquakes, 36 foci, 40 km)
+
+* |g / incoherent size| > 3: 2.03 % of the points, noise 0.24 %; 6.3 % of the 1° cells above the 99 % level of the noise. Patches: off Peru-Chile, Australia, off western Mexico, small ones in
+  Siberia (high in the noise too). The patch of western Canada is gone: it came from the leak. 4 March, 23 May and 12 July 2010 still carry most of it (9.7, 16.2 and 5.8 %).
+* Different foci: ratio 1.00 (noise 0.99), 1.2 % of the cells above the 99 % level of the noise. By energy without the sign: correlation between foci 0.025, noise 0.025. **Nothing is located.**
+* Lead, not a result: off northern Chile (26 S, 83 W) 5 of 6 foci have more energy than their own average; the noise does not.

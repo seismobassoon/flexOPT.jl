@@ -45,7 +45,7 @@ if what == "howto":
 else:
     G = f"{O}/{sys.argv[3] if len(sys.argv) > 3 else 'gradient'}"; p = np.fromfile(f"{G}/fine.bin", np.float32).reshape(-1, 2); c = np.loadtxt(f"{G}/coarse.csv", delimiter=","); n, nc = len(p), len(c); fs = sorted(glob.glob(f"{G}/g_*.bin")); g = np.zeros((n, 4, 2), np.float64); h = np.zeros((nc, 4)); LOG = open(F.replace("figures", "SUMMARY") + ".txt", "w")
     def say(*a): print(*a); print(*a, file=LOG)
-    for x in fs: g += np.fromfile(x, np.float32).reshape(n, 4, 2, order="F"); h += np.fromfile(x.replace("g_", "h_"), np.float32).reshape(nc, 4, order="F")
+    for x in fs: g += np.fromfile(x, np.float32).reshape(n, 4, 2, order="F"); h += np.fromfile(os.path.join(os.path.dirname(x), "h_" + os.path.basename(x)[2:]), np.float32).reshape(nc, 4, order="F")
     lat = np.round(c[:, 0], 3); ul = np.unique(lat); i0 = np.searchsorted(lat, ul); cnt = np.diff(np.append(i0, nc)); k = np.clip(np.floor(p[:, 0] + 90).astype(int), 0, 179); cell = i0[k] + np.clip(np.floor((p[:, 1] + 180) / 360 * cnt[k]).astype(int), 0, cnt[k] - 1)
     P = np.array([[np.bincount(cell, g[:, r, 0] ** 2 if q == 0 else g[:, r, 1], nc) for q in (0, 1)] for r in range(4)]); N = np.bincount(cell, minlength=nc); X = np.stack([np.cos(np.radians(c[:, 0])) * np.cos(np.radians(c[:, 1])), np.cos(np.radians(c[:, 0])) * np.sin(np.radians(c[:, 1])), np.sin(np.radians(c[:, 0]))], 1)
     from scipy.spatial import cKDTree
