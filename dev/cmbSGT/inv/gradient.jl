@@ -86,7 +86,7 @@ function event!(e, js, S, D)
         V = Tuple(split2(ComplexF32.(amp .* F .* b .* w[n])) for b in (B, B2)); nf = near42(la, lo, sla, slo, fine); iR = [idx(distAz(sla, slo, fine[p]...)[1]) for p in nf]
         correlate!(g, fine, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
         nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * s) * exp(ωI * s) for k in 1:nk, s in tx .+ τp]
-        inject && push!(kept, (sla, slo, real.(E), imag.(E), Float32(0.5 * w[n])))
+        inject && (τq = -20.5:0.1:-3.0; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[n]))))   # same tapered window and step as g
         diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[n]))
         n == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
     end
@@ -104,7 +104,7 @@ function event!(e, js, S, D)
             nx = near42(la, lo, a, b, pts); diagH!(hx, nx, Sr, Si, Dr, Di, sx, [idx(distAz(a, b, pts[p]...)[1]) for p in nx], Er, Ei, mod2, wdt)
         end
         c = g[cand, 2, 1] ./ sqrt.(max.(hx[:, 2], 1f-30) .* hx[1, 2]); m = argmax(c)
-        @printf("TEST exact diag H: g/diag H at the scatterer %.3f (1 expected, the edges of the time window differ); correlation at the scatterer %.3f, largest of %d points %.3f, %.2f deg away\n", g[p0, 2, 1] / hx[1, 2], c[1], length(c), c[m], rad2deg(distAz(fine[p0]..., pts[m]...)[1]))
+        @printf("TEST exact diag H: g/diag H at the scatterer %.3f (1 expected); correlation at the scatterer %.3f, largest of %d points %.3f, %.2f deg away\n", g[p0, 2, 1] / hx[1, 2], c[1], length(c), c[m], rad2deg(distAz(fine[p0]..., pts[m]...)[1]))
         save(joinpath(GR, "test_g_$(evid[e]).bin"), g); return
     end
     save(joinpath(GR, "g_$(evid[e]).bin"), g); save(joinpath(GR, "h_$(evid[e]).bin"), h)

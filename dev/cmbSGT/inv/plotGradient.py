@@ -4,7 +4,7 @@
 import glob, os, sys, csv
 import numpy as np, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-O, what = sys.argv[1:3]; F = f"{O}/figures_waveform"; os.makedirs(F, exist_ok=True); H = f"{O}/howto"; HERE = os.path.dirname(os.path.abspath(__file__))
+O, what = sys.argv[1:3]; F = f"{O}/figures_waveform"; F += "" if len(sys.argv) < 4 else "_" + sys.argv[3]; os.makedirs(F, exist_ok=True); sub = sys.argv[3] if len(sys.argv) > 3 else "howto"; H = f"{O}/{sub}"; HERE = os.path.dirname(os.path.abspath(__file__))
 rd = lambda n, *s: np.fromfile(f"{H}/{n}.bin", np.float32).reshape(s, order="F")
 def coast(ax):
     s = []
@@ -24,7 +24,7 @@ if what == "howto":
     f, a = plt.subplots(6, 2, figsize=(11, 17)); side = [xp < D / 2, xp >= D / 2]
     for k in range(6):
         for s in (0, 1): sym(a[k, s], xp[side[s]], yp, plan[side[s], :, k].T); a[k, s].plot([0, D][s], 0, ["k*", "k^"][s], ms=10); a[k, s].set_aspect("equal"); a[k, s].set_title(f"{['source', 'station'][s]} side, {tm[k]:+d} s from the PKIKP peak", fontsize=9)
-    f.suptitle(f"Same kernel in map view, {i[12] - 3480:.0f} km above the CMB (degrees along and across the path)"); f.tight_layout(); f.savefig(f"{F}/2_kernel_snapshots_map.png", dpi=140); plt.close(f)
+    f.suptitle(f"Same kernel in map view, {i[12] - 3480:.0f} km above the CMB (degrees along and across the path)"); f.tight_layout(rect=(0, 0, 1, .985)); f.savefig(f"{F}/2_kernel_snapshots_map.png", dpi=140); plt.close(f)
     tr = rd("trace", 601, 4); g = rd("gsec", nr, nx, 2); f, a = plt.subplots(4, 1, figsize=(12, 12)); w = (tr[:, 0] > -30) & (tr[:, 0] < 15); t = tr[w, 0]
     a[0].plot(t, tr[w, 1], "k", lw=.9, label="observed"); a[0].plot(t, tr[w, 2], "r", lw=.9, label="1-D synthetic (mean wavelet of similar stations)"); a[0].plot(t, tr[w, 3], "b", lw=.7, alpha=.7, label="residual"); a[0].axvspan(-20, -3.5, color="orange", alpha=.2); a[0].axvspan(-3, 8, color="green", alpha=.12); a[0].legend(fontsize=8); a[0].set_xlabel("time from the PKIKP peak (s)"); a[0].set_title("One 2010 trace. Orange: precursor window, data difference = observed. Green: phase window, data difference = observed - synthetic", fontsize=10)
     p = tr[w, 1]; m = np.abs(p[(t > -20) & (t < -3.5)]).max(); a[1].plot(t, p, "k", lw=.9); a[1].set_xlim(-30, -2); a[1].set_ylim(-1.3 * m, 1.3 * m); a[1].set_title("Precursor window enlarged", fontsize=10); a[1].set_xlabel("time from the PKIKP peak (s)")
@@ -37,7 +37,7 @@ if what == "howto":
     for x in a[0]: x.set_xlabel("time from the PKIKP peak (s)")
     for k, (n, l) in enumerate((("grad_1", "1 station"), ("grad_10", "10 stations"), ("grad_all", f"{nst} stations"))): sym(a[1, k], pa, pa, rd(n, npa, npa).T, q=100); a[1, k].plot(0, 0, "k+", ms=12); a[1, k].set_aspect("equal"); a[1, k].set_title(f"g summed over {l}"); a[1, k].set_xlabel("deg along the path"); a[1, k].set_ylabel("deg across")
     f.suptitle("From correlation to gradient: scatterer at the cross, real 2010 stations"); f.tight_layout(); f.savefig(f"{F}/4_correlation_to_gradient.png", dpi=140); plt.close(f)
-    f, a = plt.subplots(1, 3, figsize=(16, 5.2)); sym(a[0], pa, pa, rd("Hpatch1", npa, npa), q=100); a[0].set_title("Contribution of one trace: J^T J"); q = sym(a[1], pa, pa, rd("Hpatch", npa, npa), q=100); a[1].set_title(f"H after {nst} traces"); plt.colorbar(q, ax=a[1])
+    f, a = plt.subplots(1, 3, figsize=(16, 5.2)); q = sym(a[0], pa, pa, rd("Hpatch1", npa, npa), q=100); plt.colorbar(q, ax=a[0]); a[0].set_title("Contribution of one trace: J^T J"); q = sym(a[1], pa, pa, rd("Hpatch", npa, npa), q=100); a[1].set_title(f"H after {nst} traces"); plt.colorbar(q, ax=a[1])
     for x in a[:2]: x.set_aspect("equal"); x.set_xlabel("position on a line (deg)"); x.set_ylabel("position on a line (deg)")
     gb = lambda n: n * (n + 1) / 2 * 4 / 1e9; fine = int(4 * np.pi * (180 / np.pi) ** 2 / .01)
     a[2].axis("off"); a[2].text(0, .98, "\n".join(["For each trace i:", "   J_i computed from the SGTs, used, then dropped", "   g += J_i^T w_i dd_i      H += J_i^T w_i J_i", "", "Stored: g and the upper triangle of H (Float32)", f"   3 deg cells, 1 layer    4 584 unknowns      {gb(4584):.2f} GB", f"   3 deg cells, 3 layers  13 752 unknowns      {gb(13752):.1f} GB", f"   6 km patch 5 x 5 deg   2 601 unknowns      {gb(2601):.3f} GB", f"   6 km global, 1 radius  {fine/1e6:.1f} M unknowns   {gb(fine)/1e3:.0f} TB: not possible,", "                          only g and diag(H) are kept", "", "Update every K traces:", "   dm = (H + lambda C^-1)^-1 g   (Cholesky)", "   fine global grid: dm = g / (diag H + lambda)"]), va="top", family="monospace", fontsize=9)
