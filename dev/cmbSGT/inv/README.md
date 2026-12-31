@@ -54,3 +54,13 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   `ref` with higher l (slowness up to about 200 s/rad).
 * **ScS, SKS, SKKS** (Vs, 0.05-1 Hz): not started. They need the full strain on (r, θ) from the basis (the tables here hold the dilatation only, which is blind to Vs), horizontal
   components for the receiver, and the band 0.05-0.3 Hz for ScS. The basis has what is needed.
+
+### 2000 and 2010 together (31 Dec 2026): 46 earthquakes, 36 foci
+
+* 40 km: |g / incoherent size| > 3 for 2.64 % of the points (noise 0.25 %); 8.1 % of the cells above the 99 % level of the noise. 2000 alone: 0.26 % against 0.06 %, 6.0 % of the cells:
+  weaker, with fewer traces per earthquake. New patches off western Mexico and in western Canada, from 2000.
+* `betweenEvents.py OUT`: where at least 2 foci count, the ratio of the stack over foci to no agreement is 0.99, the same as with the noise; 0.6 % of the cells above its 99 % level.
+  **No structure is located by crossing paths.** The coherent precursors are inside single earthquakes. A likely reason, not tested: the sign of g changes every few km (P wavelength 14 km), so
+  a time error of a few tenths of a second between two paths is enough to lose the agreement.
+* To try: combine the foci by the energy of g over a few wavelengths (no sign), a lower band (0.2-0.5 Hz, basis available), a travel-time correction per station and per earthquake.
+* Idea of N. Fuji (31 Dec 2026): clean the noise by coherence, `gradient.jl coh=1`, always with the same weighting on the noise control (`gradient_coherence_clean`, `gradient_noise_clean`).
