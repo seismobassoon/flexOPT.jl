@@ -102,8 +102,33 @@ Checked in the cloud with shortened runs on a 500 m grid, corrected FD3 as the c
 (it was -1); at 10 km the S peak is 1.46 for OPT3, 1.16 for FD3, and 1.61 for FD3 refined to 62.5 m.
 HeterogeneousElastic2DBenchmark: correlation 0.999, raw difference 3 to 5 %. SimuKirishima 2-D runs to the end, **but OPT3
 and convFD3 still differ by 60 to 116 % at the surface** (synthetic relief, 1.6 Hz, 200 m, 10 s): ten points per median S
-wavelength are too few next to the slow surface. Not checked against SPECFEM2D: KirishimaElastic2DBenchmark could not run
-here. To try on the Mac: OPT5 (`runHigherOrderOPT2D = true`) or a lower frequency.
+wavelength are too few next to the slow surface. See the next section for OPT5 against SPECFEM2D on the Mac.
+
+## Runs on the Mac against SPECFEM2D (31 Dec 2026)
+
+Julia 1.13.4, Metal, real GMT / NIED data, version dd7bd09, full-size notebooks run from top to bottom. Raw traces, no
+amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
+
+| Notebook | OPT5 | OPT3 | convFD3 | FD3 (corrected) |
+|---|---|---|---|---|
+| HomogeneousElastic2DBenchmark_DC | | 0.9985-0.9997 / 2.8-6.3 % | 3-10 % | 4.6-6.9 % |
+| HeterogeneousElastic2DBenchmark, uz, mean | | 0.998 / 7.7 % | 0.997 / 8.9 % | 0.997 / 8.3 % |
+| ..._FreeSurface, uz, z = 0 | 1.7 % | 2.3-6.5 % | 5.5-10.9 % | |
+| ..._FreeSurface, uz, 10 km deep | 0.9996 / 3.0 % | 0.974 / 22.9 % | 0.944 / 32.3 % | |
+| KirishimaElastic2DBenchmark (flat), vz, mean | 0.968 / 26 % | 0.847 / 76 % | 0.341 / 154 % | |
+| the same, above the source | 5.8 % | 8 % | 21 % | |
+
+* ElasticLHSOperatorAudit: OPT3, OPT5 and convFD3 accepted, OPT4 refused (3.1e-6, Float32).
+* FreeSurface: the error of OPT3 is not largest at the surface (mean 5 % at z = 0, 39 % at 5 km, 7 % at 15 km).
+* Heterogeneous, x = 0 km: 16 %, a peak too strong. It is the grid: FD3 gives 0.01100, 0.01033, 0.01008 at 250, 125, 62.5 m,
+  SPECFEM2D 0.01026.
+* Kirishima, 1.85 Hz, 8 to 9 points per S wavelength at the surface: use OPT5 or a lower frequency. Propagation: SPECFEM2D
+  233 s, convFD3 475 s, OPT3 480 s, OPT5 1283 s. After 13 s OPT3 and OPT5 share arrivals that SPECFEM2D does not have
+  (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (not explained).
+* Elastic2DtopoBenchmark_sep2026: stage 1 ran (87 min, 38 GB), then the notebook stopped at stage 2, because its loading
+  cells included the same modules a second time and every exported name became ambiguous. Those cells now load a module
+  only if it is missing. Checked in the cloud: stage 1 set-up, then stage 2 up to the materials, in one session.
+* Not run: SimuAso. Not compared with SPECFEM2D: SimuKirishima with topography and in 3-D.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
