@@ -21,7 +21,7 @@ Asked by N. Fuji, 30 Dec 2026: the older notebooks still used old boundary condi
 | SimuAso | height guessed from the mask | true height |
 | ElasticLHSOperatorAudit | - | `variationalForm = :strong` for the collocation recipe |
 
-The ordinary three-point FD (FD3, src/) keeps its own stair-step free surface: see the last section.
+The ordinary three-point FD (FD3, src/) keeps a stair-step free surface, corrected on 31 Dec 2026: see the last section.
 
 ## Limits
 
@@ -79,9 +79,36 @@ the cells work together, not that the full-size results are right.
 * Memory: the flat stage of Elastic2DtopoBenchmark_sep2026 at full size (three operators, 721 x 721 nodes)
   was killed at 14 GB.
 
+## Corrected after the runs on the Mac (31 Dec 2026)
+
+The Julia-upgrade thread ran the notebooks on the Mac with SPECFEM2D and the real GMT / NIED data. Errors of the notebooks
+themselves (all older than this work except the frequency of SimuKirishima), corrected without touching `src/`:
+
+* **ElasticLHSOperatorAudit**: on Metal (Float32) OPT4 misses the λ/μ threshold (3.1e-6 for 2.4e-6), and the file was then not
+  written for any scheme. Now one verdict per scheme, always written; a notebook refuses only the schemes it uses that
+  failed. The threshold is unchanged.
+* **HomogeneousElastic2DBenchmark_DC**: the OPT source had the opposite sign. The entry in `famousEquations` has the source
+  +∇·m, while the force equivalent to a moment tensor is -∇·(M δ): m = -M δ.
+* **HeterogeneousElastic2DBenchmark**: OPT had velocity anomalies half as strong as FD3 and SPECFEM2D. Same numbers now.
+* **SimuKirishima 2-D / KirishimaElastic2DBenchmark**: SPECFEM2D used its own Ricker (another delay, no common time
+  origin) while OPT used a Ricker cut at t = 0; receivers were all at the mean height; the velocity came from
+  displacements sampled every 0.1 s, i.e. three samples per period. Now the same whole Ricker, the same receivers, the same
+  time difference for all, samples every 0.05 s. The frequency is ten points per median S wavelength of the solvers' grid
+  (200 m) instead of the model grid (100 m), so half of what it was. Bundles must be exported again, and SPECFEM2D runs
+  again in a new folder (`..._sameSource`).
+* **Elastic2DtopoBenchmark_sep2026**: same whole Ricker (it was cut at t = 0).
+
+Checked in the cloud with shortened runs on a 500 m grid, corrected FD3 as the comparison: _DC OPT3-FD3 correlation +0.995
+(it was -1); at 10 km the S peak is 1.46 for OPT3, 1.16 for FD3, and 1.61 for FD3 refined to 62.5 m.
+HeterogeneousElastic2DBenchmark: correlation 0.999, raw difference 3 to 5 %. SimuKirishima 2-D runs to the end, **but OPT3
+and convFD3 still differ by 60 to 116 % at the surface** (synthetic relief, 1.6 Hz, 200 m, 10 s): ten points per median S
+wavelength are too few next to the slow surface. Not checked against SPECFEM2D: KirishimaElastic2DBenchmark could not run
+here. To try on the Mac: OPT5 (`runHigherOrderOPT2D = true`) or a lower frequency.
+
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
-Not changed (src/). Read in the code and seen in the runs:
+**Corrected in `src/elasticWave2D.jl` on 31 Dec 2026 with N. Fuji's OK**: change and tests in `fd3Proposal/`. What follows, and
+the FD3 lines of the table above, describe the version before.
 
 1. **Free surface.** At a surface node the stress is computed with a centred difference that reads u = 0 in the void
    above. The error does not decrease when the grid is refined (table above).
@@ -89,16 +116,14 @@ Not changed (src/). Read in the code and seen in the runs:
    one node out of two in each direction. In SimuKirishima 2-D the amplitudes of FD3 were then 3 to 5 times those of
    OPT3; the source spread over several nodes in the benchmarks hides it.
 
-FD3 is therefore not a reference near a free surface, nor for a force on one node. Since then the notebooks with a
+That FD3 was therefore not a reference near a free surface, nor for a force on one node. Since then the notebooks with a
 free surface (HomogeneousElastic2DBenchmark_FreeSurface, Elastic2DtopoBenchmark_sep2026, SimuKirishima 2-D, and through
 its bundles KirishimaElastic2DBenchmark) compare OPT with **convFD3 and the same ghosts** instead, on the same grid. So
 do `scripts/run_flat_free_surface_convergence.jl` and `scripts/plot_flat_free_surface_diagnostics.jl`; their older
 products are ignored and must be computed again. The four benchmarks where the free surface is an option keep FD3 for
-the full space, with a warning when `applyFreeSurface = true`.
+the full space and, since its correction, with a free surface.
 
-A correction is proposed in `fd3Proposal/` (not applied, waits for N. Fuji's OK).
-
-Where the free surface of `src/elasticWave2D.jl` is still used (read only, nothing changed):
+Where the free surface of `src/elasticWave2D.jl` is still used (they now get the corrected scheme; their older FD3 results must be computed again):
 
 * `dev/kirishima_oct2026` (step 3, flat surface), `dev/freeSurfacePlaneWave`, `dev/freeSurfacePointSource`
   (`runWithReferences*.jl`): as it is.
