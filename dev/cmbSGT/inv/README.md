@@ -153,3 +153,21 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * No new basis for a first comparison: `gradient.jl ell=1 vmod=ak135` delays the PREM kernels by the difference of ray times (amplitudes and pulse shapes stay those of PREM). A basis in ak135 limited to
   0.5-1 Hz and every 2nd frequency would cost about 90 core-hours and 250 GB (PREM, complete: 205 core-hours, 678 GB). Not launched, needs his OK.
 * To choose: the model in which different foci agree better, on data not used to choose.
+
+### Coarse voxels, first result (`buffer.jl`, 31 Dec 2026)
+
+* PKIKP only, 10 004 delays (2000, 2010, 2025, 40-100 km variant), 5° voxels in 36 layers (liquid core left out), rays exact and checked against TauP (same slope; constant 0.45 s, absorbed by the earthquake term).
+* Delays of stations left out (5 folds of 2° cells), error 0.6 s: earthquake and distance terms only 4.1 %, + top 100 km 8.7 %, + inner core 11.1 %, + mantle 16.3 %, all 16.9 %. The mantle and the crust help, the
+  inner core adds nothing once they are there. 0.98 s left of 1.08 s (median 0.52 s): real but small, **not yet a correction of the CMB maps**. A neighbouring cell can share a voxel with the station left out: part of
+  the gain is local.
+* Not the cycle skips I expected: the histogram of the delays is smooth, no bump at ±1.3 s. PKiKP is in the same pulse (0.7 to 2.0 s after PKIKP at 130-139°, TauP). To do: other phases (PcP, ScS, SKS), better picks.
+
+### Kernels in the core (`coreKernel.jl`, `plotCore.py`, 31 Dec 2026)
+
+* Checks: displacement continuous at the CMB (0.9999); one solution per (ω, l) whatever the load (7e-11); time in the core from the kernel against TauP where PKIKP is alone: inner core 194.4 / 194.6 s at 165°,
+  208.4 / 207.9 s at 170°; outer core 495.1 / 495.1 and 487.1 / 487.5 s.
+* At 130-150° the kernel of the peak is not that of the PKIKP ray (inner core 14.7 s against 32.8 at 130°, -5.3 against 49.3 at 135°): PKiKP (and PKPbc at 150°) is in the pulse and does not cross the inner core.
+  **At our distances a delay of the peak is not a PKIKP delay**: the ray buffer must take both phases, or the kernel of the peak.
+* Cost: basis of the core for 0.5-1 Hz, every 2nd frequency: 4.2e5 systems, about 8 core-hours, 5.8 GB. Gradient (46 earthquakes, 4 radii near the CMB: 199 core-hours), scaled by the area and 4 km between radii, not
+  measured: inner core about 600 core-hours, outer core about 13 000. Mantle, 30 layers above D'': about 2000. None launched, needs the OK of N. Fuji. The inner core cannot arrive before PKIKP, so nothing of this is
+  needed for the precursors.
