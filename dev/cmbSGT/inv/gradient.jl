@@ -1,6 +1,8 @@
 # dev/cmbSGT/inv/gradient.jl   (Claude, 31 Dec 2026; method of N. Fuji: for precursors δd is the precursor itself, the 1-D synthetic has none)
 # g(x) = Σ_i w_i ∫ [J_i(x, t) * f_i(t)] δd_i(t) dt,  J: waveform partial of δlnVp (0.5-1 Hz), f_i: source wavelet from the PKIKP of trace i,
 # δd_i: waveform 20 to 3.5 s before the PKIKP peak, over the square root of the PKIKP energy, w_i = 1/(rms² + median rms²).
+# Left out: beyond 139° (PKPbc in the PKIKP window) and stations near a node of the PKIKP radiation (synthetic below 0.3 of an explosion of the same
+# moment tensor norm): dividing by a tiny PKIKP would give a few traces all the weight (10 of 3091 boxes had 98 %, 31 Dec 2026).
 # Grid: 0.1° (6 km) at four radii, up to 42° from the source and from the station. Second map with the precursors exchanged between
 # stations (control: what noise alone gives). diag(H) = Σ w_i ∫ (J_i * f_i)² dt on a 1° grid.
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
@@ -13,7 +15,7 @@ ramp(f) = f < 0.5 ? 0.0 : f < 0.6 ? 0.5 - 0.5cospi((f - 0.5) / 0.1) : f <= 0.9 ?
 rp = ramp.(ks ./ tlen); amp = 2 .* rp .* (2 / tlen); radF = [3492.0, 3520, 3570, 3640]; nθ = 9001; nk = length(ks); nr = length(radF)
 rd(T, f, dims...) = (A = Array{T}(undef, dims...); open(io -> read!(io, A), f); A); save(f, A) = (open(io -> write(io, A), f * ".part", "w"); mv(f * ".part", f; force=true))
 ev, _ = readdlm(joinpath(O, "moment_tensors.csv"), ','; header=true); evid = string.(ev[:, 1]); nev = length(evid)
-tr, hd = readdlm(joinpath(O, "data", "waves.csv"), ','; header=true); col(n) = tr[:, findfirst(==(n), vec(hd))]; names = string.(col("event")); nt = 601; waves = rd(Float32, joinpath(O, "data", "waves.bin"), nt, size(tr, 1))
+tr, hd = readdlm(joinpath(O, "data", "waves.csv"), ','; header=true); col(n) = tr[:, findfirst(==(n), vec(hd))]; names = string.(col("event")); names[Float64.(col("dist")).>139.0] .= "too far"; nt = 601; waves = rd(Float32, joinpath(O, "data", "waves.bin"), nt, size(tr, 1))
 model = planet1D.getSet1Dmodel!(:PREM); mod2 = Float32[(q = findfirst(i -> model.bottomRadius[i] <= r <= model.topRadius[i], 1:model.nzone); 2 * real(elasticMaterials(model, q, r / R).A)) for r in radF]
 grid(d) = (p = NTuple{2,Float64}[]; for la in -90+d/2:d:90; n = max(1, round(Int, 360 / d * cosd(la))); for j in 1:n; push!(p, (la, -180 + 360 * (j - 0.5) / n)); end; end; p)
 fine, coarse = grid(0.1), grid(1.0)
@@ -54,7 +56,11 @@ function diagH!(h, near, Sr, Si, Dr, Di, sp, iR, Er, Ei, mod2, wdt)
     end
 end
 refs = [(n = joinpath(O, "ref", @sprintf("w%05d.bin", k)); L = filesize(n) ÷ (16 * 16 * nev); permutedims(rd(ComplexF64, n, nev, 16, L), (2, 3, 1))) for k in ks]
-near42(la, lo, sla, slo, G) = findall(p -> distAz(la, lo, p...)[1] < deg2rad(42) || distAz(sla, slo, p...)[1] < deg2rad(42), G)
+function near42(la, lo, sla, slo, G)
+    c = collect(Iterators.partition(eachindex(G), cld(length(G), 8Threads.nthreads()))); o = Vector{Vector{Int}}(undef, length(c))
+    Threads.@threads for i in eachindex(c); o[i] = [n for n in c[i] if distAz(la, lo, G[n]...)[1] < deg2rad(42) || distAz(sla, slo, G[n]...)[1] < deg2rad(42)]; end
+    return reduce(vcat, o)
+end
 "grid point `x` degrees from the source towards the station nearest to 141 degrees"
 function injectPoint(e, x)
     la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3]); js = findall(==(evid[e]), names)[1:min(end, parse(Int, S_("maxtr", "100000")))]
@@ -63,6 +69,8 @@ function injectPoint(e, x)
     return argmin([distAz(c, b, p...)[1] for p in fine])
 end
 const inject = haskey(opt, "inject"); const p0 = inject ? injectPoint(findfirst(==(opt["event"]), evid), parse(Float64, opt["inject"])) : 1
+angles(sla, slo, G, n) = (o = zeros(Int, length(n)); Threads.@threads for i in eachindex(n); o[i] = idx(distAz(sla, slo, G[n[i]]...)[1]); end; o)
+const NODE = 0.3
 idx(Δ) = clamp(round(Int, rad2deg(Δ) * 50) + 1, 1, nθ)
 function event!(e, js, S, D)
     t0 = time(); la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3]); M = Tuple(Float64.(ev[e, 7:12]) ./ 1e18); rs = R - ev[e, 4]
@@ -72,10 +80,14 @@ function event!(e, js, S, D)
     X = [Float64.(waves[:, j]) for j in js]; rms = [sqrt(sum(abs2, x .* win.(τ .- s, -20.0, -3.5)) / 155) for (x, s) in zip(X, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms)[(end+1)÷2]^2)
     kept = []                                                                     # test only: station and time factors of each trace
     other = let o = randperm(MersenneTwister(e), length(js)); o; end
+    used = 0; nM = sqrt(M[1]^2 + M[4]^2 + M[6]^2 + 2 * (M[2]^2 + M[3]^2 + M[5]^2)) / sqrt(3); Mx = (nM, 0.0, 0.0, nM, 0.0, nM)
     for (n, j) in enumerate(js)
         sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = zeros(ComplexF64, nk)
         Threads.@threads for i in 1:nk; U[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, M; l1=round(Int, ωs[i] * 126), l2=10^6); end
         u = synthTime(U, amp, t, ωs, ωI); pk = abs.(u); c = findall(abs.(τ) .<= 6); tu = t[c[argmax(pk[c])]]; tx = tref[n] + sh[n]
+        V0 = zeros(ComplexF64, nk); Threads.@threads for i in 1:nk; V0[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, Mx; l1=round(Int, ωs[i] * 126), l2=10^6); end
+        maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
+        used += 1
         F = wavelet(X[n], t, tx, u, tu, ωs, ωI, rp)
         B = windowSpectrum(X[n], t, -20.0, -3.5, tx, ωs, ωI, 1); o = other[n]; tm = t .+ (sh[n] - sh[o]); B2 = windowSpectrum(X[o], tm, -20.0, -3.5, tx, ωs, ωI, 1)
         if inject                                                                 # test: the precursor of one point scatterer at fine[p0], radius 2
@@ -83,12 +95,12 @@ function event!(e, js, S, D)
             Z = [-mod2[2] * sum(m[c] * complex(Sr[k, c, iS, 2], Si[k, c, iS, 2]) for c in 1:4) * complex(Dr[k, aR, 2], Di[k, aR, 2]) for k in 1:nk]
             y = synthTime(Z .* F, amp, t, ωs, ωI); B = windowSpectrum(y, t, -20.0, -3.5, tx, ωs, ωI, 1)
         end
-        V = Tuple(split2(ComplexF32.(amp .* F .* b .* w[n])) for b in (B, B2)); nf = near42(la, lo, sla, slo, fine); iR = [idx(distAz(sla, slo, fine[p]...)[1]) for p in nf]
+        V = Tuple(split2(ComplexF32.(amp .* F .* b .* w[n])) for b in (B, B2)); nf = near42(la, lo, sla, slo, fine); iR = angles(sla, slo, fine, nf)
         correlate!(g, fine, nf, Sr, Si, Dr, Di, sf, iR, V, mod2)
-        nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * s) * exp(ωI * s) for k in 1:nk, s in tx .+ τp]
+        nc = near42(la, lo, sla, slo, coarse); E = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τp]
         inject && (τq = -20.5:0.1:-3.0; Ew = ComplexF32[amp[k] * F[k] * cis(ωs[k] * (tx + s)) * exp(ωI * (tx + s)) * sqrt(win(s, -20.0, -3.5)) for k in 1:nk, s in τq]; push!(kept, (sla, slo, real.(Ew), imag.(Ew), Float32(0.1 * w[n]))))   # same tapered window and step as g
         diagH!(h, nc, Sr, Si, Dr, Di, sc, [idx(distAz(sla, slo, coarse[p]...)[1]) for p in nc], real.(E), imag.(E), mod2, Float32(0.5 * w[n]))
-        n == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
+        used == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
     end
     if inject
         q = argmax(g[:, 2, 1]); d = rad2deg(distAz(fine[p0]..., fine[q]...)[1]); @printf("TEST scatterer %s: largest g at %s, %.2f deg away; g there %.3e, g at the scatterer %.3e, rms of g %.1e\n", fine[p0], fine[q], d, g[q, 2, 1], g[p0, 2, 1], sqrt(sum(abs2, g[:, 2, 1]) / size(g, 1)))
@@ -108,7 +120,7 @@ function event!(e, js, S, D)
         save(joinpath(GR, "test_g_$(evid[e]).bin"), g); return
     end
     save(joinpath(GR, "g_$(evid[e]).bin"), g); save(joinpath(GR, "h_$(evid[e]).bin"), h)
-    @printf("event %s: %d traces, %.0f s, finite %s\n", evid[e], length(js), time() - t0, all(isfinite, g) && all(isfinite, h)); flush(stdout)
+    @printf("event %s: %d of %d traces used, %.0f s, finite %s\n", evid[e], used, length(js), time() - t0, all(isfinite, g) && all(isfinite, h)); flush(stdout)
 end
 chunk, nchunk = parse(Int, S_("chunk", "0")), parse(Int, S_("nchunk", "1")); cnt(e) = count(==(evid[e]), names)
 todo = sort([e for e in 1:nev if cnt(e) > 0]; by=cnt, rev=true)[1+chunk:nchunk:end]; D = split2(rd(ComplexF32, joinpath(O, "f_recv.bin"), nk, nθ, nr))

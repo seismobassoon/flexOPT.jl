@@ -28,7 +28,9 @@ for ie, e in enumerate(evs):
             for lag in range(-3, 11): A[b, iW[t - lag]] += pulse[ie, iT[lag]] / len(tt)
     for a, i in enumerate(j): G[i * nb:(i + 1) * nb] = (A @ np.asarray(K[:, :, a], float)).astype(np.float32)
 for b, tt in enumerate(bins): D[:, b] = np.nanmean(d47[:, [iT[t] for t in tt]], axis=1)
-ok = np.isfinite(D).all(1) & np.isfinite(G).reshape(len(tr), -1).all(1); say("boxes used:", ok.sum())
+ok = np.isfinite(D).all(1) & np.isfinite(G).reshape(len(tr), -1).all(1); pr = G.reshape(len(tr), nb, nu)[:, -4:, :nc].sum((1, 2)).astype(float)
+# near a node of the PKIKP radiation the kernel over PKIKP explodes (10 boxes had 98 % of the weight); beyond 139 deg PKPbc enters the PKIKP window
+node = pr > 3 * np.array([np.median(pr[ok & (np.abs(dist - q) < 1.5)]) for q in dist]); say("left out: near a PKIKP node", (ok & node).sum(), ", beyond 139 deg", (ok & (dist > 139)).sum()); ok &= ~node & (dist <= 139); say("boxes used:", ok.sum())
 # standard deviation: noise, plus the speckle of scattered power (as large as the power itself), over the number of stations
 med = np.zeros((len(tr), nb))
 for a in range(118, 143): k = (np.abs(dist - a - .5) < 2) & ok; med[(dist >= a) & (dist < a + 1)] = np.maximum(np.median(D[k] - noise[k, None], axis=0), 0)

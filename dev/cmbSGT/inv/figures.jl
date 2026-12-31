@@ -59,7 +59,7 @@ cut(j, d) = (x = waves[:, js[j]]; c = shift[j] + d; [(q = clamp((c + v + 40) / 0
 aligned = map(near_) do j
     b = cut(jm, 0.0); cc = [(a = cut(j, d); dot(a, b) / (norm(a) * norm(b))) for d in -3:0.05:3]; m = argmax(cc); (j, (-3:0.05:3)[m], cc[m])
 end
-good = filter(a -> a[3] > 0.7, aligned); good = good[1:min(end, 25)]; println("mean wavelet: $(length(good)) of $(length(near_)) neighbours with correlation > 0.7"); length(good) >= 5 || error("too few similar stations")
+good = filter(a -> a[3] > parse(Float64, S_("cc", "0.7")), aligned); good = good[1:min(end, 25)]; println("mean wavelet: $(length(good)) of $(length(near_)) neighbours with correlation > $(S_("cc", "0.7"))"); length(good) >= 5 || error("too few similar stations")
 Fs = map(good) do (j, d, _); U, u, t, tu = synthetic(j); (wavelet(Float64.(waves[:, js[j]]), t, st[j][3] + shift[j], u, tu, ωs, ωI, rp), st[j][3] + shift[j] + d - tu); end
 Dm = sort(last.(Fs))[(end+1)÷2]; Fm = sum(F .* cis.(ωs .* (D - Dm)) for (F, D) in Fs) ./ length(Fs); println("delay of this station against its neighbours: $(round(txj - tuj - Dm; digits=2)) s")
 filt(x) = (X = windowSpectrum(x, tj, -39.0, 59.0, tj[1] + 39.5, ωs, ωI, -1); synthTime(X, amp, tj, ωs, ωI)); xb = filt(xj); syn = synthTime(Uj .* Fm, amp, tj, ωs, ωI); res = xb .- syn
