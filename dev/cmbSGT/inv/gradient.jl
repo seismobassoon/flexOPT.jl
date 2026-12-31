@@ -89,7 +89,14 @@ function event!(e, js, S, D)
         n == 1 && (println("  first trace $(time() - t0) s"); flush(stdout))
     end
     if inject
-        q = argmax(g[:, 2, 1]); d = rad2deg(distAz(fine[p0]..., fine[q]...)[1]); @printf("TEST scatterer %s: largest g at %s, %.2f deg away; g there %.3e, g at the scatterer %.3e, rms of g %.1e\n", fine[p0], fine[q], d, g[q, 2, 1], g[p0, 2, 1], sqrt(sum(abs2, g[:, 2, 1]) / size(g, 1))); return
+        q = argmax(g[:, 2, 1]); d = rad2deg(distAz(fine[p0]..., fine[q]...)[1]); @printf("TEST scatterer %s: largest g at %s, %.2f deg away; g there %.3e, g at the scatterer %.3e, rms of g %.1e\n", fine[p0], fine[q], d, g[q, 2, 1], g[p0, 2, 1], sqrt(sum(abs2, g[:, 2, 1]) / size(g, 1)))
+        # same after division by sqrt(diag H) (nearest coarse point), and the largest |g| within 10 degrees of the scatterer
+        nl = [max(1, round(Int, 360cosd(la))) for la in -89.5:1:89.5]; i0 = cumsum(vcat(0, nl))
+        hc(p) = (b = clamp(floor(Int, p[1] + 90) + 1, 1, 180); h[i0[b]+clamp(floor(Int, (p[2] + 180) / 360 * nl[b]) + 1, 1, nl[b]), 2])
+        hm = maximum(h[:, 2]); gn = [(v = hc(fine[i]); v > 1e-3hm ? g[i, 2, 1] / sqrt(v) : 0f0) for i in eachindex(fine)]; qn = argmax(gn)
+        near = findall(p -> distAz(fine[p0]..., p...)[1] < deg2rad(10), fine); qa = near[argmax(g[near, 2, 1])]
+        @printf("TEST g/sqrt(diag H): largest at %s, %.2f deg away, %.3e against %.3e at the scatterer; largest g within 10 deg: %.2f deg away\n", fine[qn], rad2deg(distAz(fine[p0]..., fine[qn]...)[1]), gn[qn], gn[p0], rad2deg(distAz(fine[p0]..., fine[qa]...)[1]))
+        save(joinpath(GR, "test_g_$(evid[e]).bin"), g); return
     end
     save(joinpath(GR, "g_$(evid[e]).bin"), g); save(joinpath(GR, "h_$(evid[e]).bin"), h)
     @printf("event %s: %d traces, %.0f s, finite %s\n", evid[e], length(js), time() - t0, all(isfinite, g) && all(isfinite, h)); flush(stdout)
