@@ -8,7 +8,7 @@
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
 include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl"))
 using DelimitedFiles, Random
-opt = Dict(split(a, "="; limit=2) for a in ARGS); S_(k, d) = get(opt, k, d); O = S_("out", "/gpfs/scratch/nobuaki/cmb_inv/2010pkp"); GR = joinpath(O, "gradient"); mkpath(GR)
+opt = Dict(split(a, "="; limit=2) for a in ARGS); S_(k, d) = get(opt, k, d); O = S_("out", "/gpfs/scratch/nobuaki/cmb_inv/2010pkp"); GR = joinpath(O, S_("gr", "gradient")); mkpath(GR)
 const tlen = 2048.0; const ωI = log(1e4) / tlen; const R = 6371.0
 ks = haskey(opt, "ks") ? parse.(Int, split(opt["ks"], ",")) : collect(1024:2:2048); ωs = 2π .* ks ./ tlen
 ramp(f) = f < 0.5 ? 0.0 : f < 0.6 ? 0.5 - 0.5cospi((f - 0.5) / 0.1) : f <= 0.9 ? 1.0 : f < 1.0 ? 0.5 + 0.5cospi((f - 0.9) / 0.1) : 0.0
@@ -70,7 +70,10 @@ function injectPoint(e, x)
 end
 const inject = haskey(opt, "inject"); const p0 = inject ? injectPoint(findfirst(==(opt["event"]), evid), parse(Float64, opt["inject"])) : 1
 angles(sla, slo, G, n) = (o = zeros(Int, length(n)); Threads.@threads for i in eachindex(n); o[i] = idx(distAz(sla, slo, G[n[i]]...)[1]); end; o)
-const NODE = 0.3
+const NODE = parse(Float64, S_("node", "0.3"))
+# nodes=FILE (event,lat,lon of station boxes, from checkWeights.py): boxes whose predicted scattering over PKIKP is above 3 times the median of their distance
+const NB = haskey(opt, "nodes") ? [(string(r[1]), Float64(r[2]), Float64(r[3])) for r in eachrow(readdlm(opt["nodes"], ','))] : NTuple{3,Any}[]
+nodal(ev_, la, lo) = any(b -> b[1] == ev_ && distAz(la, lo, b[2], b[3])[1] < deg2rad(0.8), NB)
 idx(Δ) = clamp(round(Int, rad2deg(Δ) * 50) + 1, 1, nθ)
 function event!(e, js, S, D)
     t0 = time(); la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3]); M = Tuple(Float64.(ev[e, 7:12]) ./ 1e18); rs = R - ev[e, 4]
@@ -85,8 +88,9 @@ function event!(e, js, S, D)
         sla, slo = geocentric(col("stlat")[j]), Float64(col("stlon")[j]); Δ, az = distAz(la, lo, sla, slo); t = tref[n] .+ τ; U = zeros(ComplexF64, nk)
         Threads.@threads for i in 1:nk; U[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, M; l1=round(Int, ωs[i] * 126), l2=10^6); end
         u = synthTime(U, amp, t, ωs, ωI); pk = abs.(u); c = findall(abs.(τ) .<= 6); tu = t[c[argmax(pk[c])]]; tx = tref[n] + sh[n]
-        V0 = zeros(ComplexF64, nk); Threads.@threads for i in 1:nk; V0[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, Mx; l1=round(Int, ωs[i] * 126), l2=10^6); end
-        maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
+        nodal(evid[e], Float64(col("stlat")[j]), slo) && continue
+        V0 = zeros(ComplexF64, nk); NODE > 0 && Threads.@threads for i in 1:nk; V0[i] = verticalFromForce(view(refs[i], :, :, e), rs, R, Δ, az, Mx; l1=round(Int, ωs[i] * 126), l2=10^6); end
+        NODE > 0 && maximum(pk[c]) < NODE * maximum(abs, synthTime(V0, amp, t[c], ωs, ωI)) && continue
         used += 1
         F = wavelet(X[n], t, tx, u, tu, ωs, ωI, rp)
         B = windowSpectrum(X[n], t, -20.0, -3.5, tx, ωs, ωI, 1); o = other[n]; tm = t .+ (sh[n] - sh[o]); B2 = windowSpectrum(X[o], tm, -20.0, -3.5, tx, ωs, ωI, 1)

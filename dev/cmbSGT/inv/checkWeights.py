@@ -9,6 +9,8 @@ obs = np.nansum(d[:, (T >= -17) & (T <= -8)], 1) - noise * ((T >= -17) & (T <= -
 print("distance: boxes, predicted per unit strength (10, 50, 90, 99 %), observed median, median strength = observed/predicted")
 for a in range(118, 143, 3):
     k = (dist >= a) & (dist < a + 3) & np.isfinite(p) & np.isfinite(obs); q = np.percentile(p[k], [10, 50, 90, 99]); print(f"{a}-{a+3}: {k.sum():4d}  " + " ".join(f"{x:.2e}" for x in q) + f"  {np.median(obs[k]):.2e}  {np.median(obs[k] / p[k]):.2e}")
+mb0 = np.array([np.nanmedian(p[(np.abs(dist - x) < 1.5) & np.isfinite(p)]) for x in dist]); bad = p > 3 * mb0
+open(f"{O}/node_boxes.csv", "w").writelines(f"{tr[i]['event']},{tr[i]['stlat']},{tr[i]['stlon']}\n" for i in np.where(bad)[0]); print("near a node:", bad.sum(), "boxes -> node_boxes.csv")
 print("event: boxes, median and largest of predicted/median of its distance bin")
 mb = np.array([np.nanmedian(p[np.abs(dist - x) < 1.5]) for x in dist]); r = p / mb
 for e in sorted(set(names)): k = names == e; print(e, k.sum(), f"{np.nanmedian(r[k]):.2f} {np.nanmax(r[k]):.1f}")
