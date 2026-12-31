@@ -1,10 +1,10 @@
-# Checks of the FD3 proposal (elasticWave2D.jl beside this file) against src/elasticWave2D.jl. flexOPT is not loaded.
+# Checks of the corrected FD3 (src/elasticWave2D.jl) against the version before (elasticWave2D_before.jl). flexOPT is not loaded.
 #   julia -t4 dev/notebooksBoundaries/fd3Proposal/check.jl
 # 1. exact Rayleigh packet over 3 wavelengths (as rayleigh2D.jl)  2. symmetry and positivity of the operator, CFL
 # 3. long march without sponge on a rough surface  4. force on one node: decoupled nodes or not
 using LinearAlgebra, Printf, Random
-module Old; include(joinpath(@__DIR__, "..", "..", "..", "src", "elasticWave2D.jl")); end
-module New; include(joinpath(@__DIR__, "elasticWave2D.jl")); end
+module Old; include(joinpath(@__DIR__, "elasticWave2D_before.jl")); end
+module New; include(joinpath(@__DIR__, "..", "..", "..", "src", "elasticWave2D.jl")); end
 const vp, vs, h = 6000.0, 3464.0, 500.0
 uniform(n, m) = (o = ones(n, m); (ρ=2.7o, Vpv=vp / 1e3 .* o, Vsv=vs / 1e3 .* o))
 prepare(M, model, solid; dt=nothing, cerjan=nothing) = M.elasticWave2D.prepare_elastic_wave_2d(model, (h, h);
