@@ -127,3 +127,22 @@ function verticalFromForce(rad, rs, R, θ, az, M; l1, l2)
     end
     return u
 end
+
+# ---- waveforms: the source wavelet is the observed PKIKP of the trace itself (or a mean over the event) ----
+"cosine-edged window (1 s ramps) over [a, b]"
+win(t, a, b) = t < a || t > b ? 0.0 : min(1.0, 0.5 - 0.5cospi(min(1.0, t - a)), 0.5 - 0.5cospi(min(1.0, b - t)))
+"Σ_t x(t) w(t) e^{∓(iω + ω_I)t} dt: sg = -1 spectrum of x (its synthesis is Re Σ X e^{(iω+ω_I)t}), sg = +1 weights B with ∫ y x w dt = Re Σ Y B"
+function windowSpectrum(x, t, a, b, tc, ωs, ωI, sg)
+    X = zeros(ComplexF64, length(ωs)); dt = t[2] - t[1]
+    for n in eachindex(t)
+        w = win(t[n] - tc, a, b); w == 0 && continue
+        q = x[n] * w * dt * exp(sg * ωI * t[n]); for k in eachindex(ωs); X[k] += q * cis(sg * ωs[k] * t[n]); end
+    end
+    return X
+end
+synthTime(U, amp, t, ωs, ωI) = [(z = 0.0im; for k in eachindex(ωs); z += amp[k] * U[k] * cis(ωs[k] * s); end; real(z) * exp(ωI * s)) for s in t]
+"Filter F taking the synthetic PKIKP (time series u) to the observed one (x), both windowed -4..+9 s about their peaks; rp: band ramp."
+function wavelet(x, t, tcx, u, tcu, ωs, ωI, rp)
+    W = windowSpectrum(x, t, -4.0, 9.0, tcx, ωs, ωI, -1) .* rp; U = windowSpectrum(u, t, -4.0, 9.0, tcu, ωs, ωI, -1)
+    return W .* conj.(U) ./ (abs2.(U) .+ 0.03 * sum(abs2, U) / length(U))
+end

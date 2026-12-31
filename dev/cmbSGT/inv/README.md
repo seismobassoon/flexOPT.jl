@@ -16,3 +16,13 @@ First map from the 2010 data. `src/` is not touched.
   amplitude, hence the absolute strength; conversion to rms δVp/Vp is an order of magnitude (exponential medium, 8 km, 40°).
 
 Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results in `/gpfs/scratch/nobuaki/cmb_inv/2010pkp/` (`SUMMARY.txt`, `figures/`, `model.npz`).
+
+## Waveform gradient (method of N. Fuji, 31 Dec 2026: this is the main route; the power map above is a side product)
+
+* The 1-D synthetic has no precursor, so δd = the observed precursor (20 to 3.5 s before the PKIKP peak). For the phases themselves δd = observed - synthetic.
+* `figures.jl` + `plotGradient.py OUT howto`: snapshots of J(x, t), correlation to gradient, precursor and PKIKP residual side by side, storage of H.
+* `gradient.jl` + `plotGradient.py OUT map`: g = Σ w ∫ (J * f) δd dt on a 0.1° (6 km) grid at 12, 40, 90, 160 km above the CMB, f = wavelet from the PKIKP of
+  the same trace; control with the precursors exchanged between stations; diag(H) on 1°. `inject=17`: test with the precursor of one point scatterer.
+* J changes sign every few km: coarse blocks would cancel. Full H is affordable for a patch (5° x 5° at 6 km) or 3° blocks, not for the global 6 km grid.
+* Run on stella: `bash dev/cmbSGT/inv/chainWaveform.sh BASIS_JOBS REF_JOBS DATA_JOB`; figures in `figures_waveform/`, `SUMMARY_waveform.txt`.
+* Open: the PKIKP residual uses a mean wavelet of 25 similar stations; the inversion of the phase residuals (PKIKP, PcP, ScS, SKS) is not written yet.

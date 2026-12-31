@@ -11,6 +11,8 @@ ks = haskey(opt, "ks") ? parse.(Int, split(opt["ks"], ",")) : collect(1024:2:204
 rad_km = [3492.0, 3516, 3542, 3566, 3592, 3616, 3642, 3666, 3730, 3830, 3930, 4030, 4130, 4230, 4330, 4430]; wrad = [fill(25.0, 8); fill(100.0, 8)]
 layerOf = [fill(1, 8); fill(2, 4); fill(3, 4)]
 ev, _ = readdlm(joinpath(O, "moment_tensors.csv"), ','; header=true); evid = string.(ev[:, 1]); nev = length(evid); depth = Float64.(ev[:, 4])
+fineset = S_("set", "power") == "fine"; pre = fineset ? "f_" : ""                  # set=fine: 0.02° and four radii near the CMB, for gradient.jl
+if fineset; global θg = collect(0.0:0.02:180.0); global rad_km = [3492.0, 3520, 3570, 3640]; end
 ramp(f) = f < 0.5 ? 0.0 : f < 0.6 ? 0.5 - 0.5cospi((f - 0.5) / 0.1) : f <= 0.9 ? 1.0 : f < 1.0 ? 0.5 + 0.5cospi((f - 0.9) / 0.1) : 0.0
 save(f, A) = (open(io -> write(io, A), f * ".part", "w"); mv(f * ".part", f; force=true))
 rd(T, f, dims...) = (A = Array{T}(undef, dims...); open(io -> read!(io, A), f); A)
@@ -50,7 +52,8 @@ if stage == "tables"
         RR[:, i, :] .= r; SS[:, i, :, :, :] .= s
         Threads.atomic_add!(n, 1) % 32 == 0 && (@printf("  %d/%d, %.0f s\n", n[], length(ks), time() - t0); flush(stdout))
     end
-    save(joinpath(O, "recv.bin"), RR); for e in 1:nev; save(joinpath(O, "src_$(evid[e]).bin"), SS[:, :, :, :, e]); end
+    lay(A, p...) = fineset ? permutedims(A, p) : A                                # fine: frequency first
+    save(joinpath(O, pre * "recv.bin"), lay(RR, 2, 3, 1)); for e in 1:nev; save(joinpath(O, pre * "src_$(evid[e]).bin"), lay(SS[:, :, :, :, e], 2, 4, 3, 1)); end
     println("tables done in $(time() - t0) s, finite: $(all(isfinite, RR) && all(isfinite, SS))")
 elseif stage == "ref"
     h = F_("h", 0.25); sys = sgtSystems("PREM", "OPT5", h; nearRows=:clippedFamily); gamma = sourceGammaStencils(only(filter(c -> c.name == "OPT5", shConfigs)); verbose=false)

@@ -12,7 +12,7 @@ MAXMAG, DIST, MINSNR = 6.95, (118.0, 143.0), 4.0
 T = np.arange(-34, 13); FIT = (T >= -32) & (T <= -6)
 mts = {r["id"]: r for r in csv.DictReader(open(mtf))}
 def ramp(f): return np.where(f < .5, 0, np.where(f < .6, .5 - .5 * np.cos(np.pi * (f - .5) / .1), np.where(f <= .9, 1, np.where(f < 1, .5 + .5 * np.cos(np.pi * (f - .9) / .1), 0))))
-rows, P, why = [], [], {}
+rows, P, W, why = [], [], [], {}
 def no(k): why[k] = why.get(k, 0) + 1
 for fn in sorted(glob.glob(os.path.join(src, "*.h5"))):
     ev = os.path.basename(fn)[:-3]
@@ -42,9 +42,14 @@ for fn in sorted(glob.glob(os.path.join(src, "*.h5"))):
         row = dict(event=ev, id=k, dist=dist, az=az, stlat=la, stlon=lo, tpeak=tref + tp, shift=tp, snr=snr, noise=noise / E)
         if key in seen and seen[key][0] >= snr: no("second sensor"); continue
         if key in seen: no("second sensor")
-        seen[key] = (snr, row, q / E)
-    for s, row, q in seen.values(): rows.append(row); P.append(q)
+        row['tref'] = tref; seen[key] = (snr, row, q / E, (w / np.sqrt(E)).astype(np.float32))
+    for s, row, q, w in seen.values():
+        rows.append(row); P.append(q)
+        if len(w) == 601: W.append((row, w))
 P = np.array(P)
+with open(os.path.join(out, "waves.csv"), "w") as g:                      # single waveforms, over the square root of the PKIKP energy (0.5-1 Hz)
+    c = list(W[0][0]); g.write(",".join(c) + "\n"); [g.write(",".join(f"{r[x]:.7g}" if isinstance(r[x], float) else str(r[x]) for x in c) + "\n") for r, _ in W]
+np.array([w for _, w in W], np.float32).tofile(os.path.join(out, "waves.bin"))
 # stations of one event within the same 1 deg box: mean power (USArray and dense nets), one kernel per box
 box = {}
 for i, r in enumerate(rows): box.setdefault((r["event"], int(np.floor(r["stlat"])), int(np.floor(r["stlon"] * np.cos(np.radians(np.floor(r["stlat"]) + .5))))), []).append(i)
