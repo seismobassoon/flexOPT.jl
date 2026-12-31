@@ -106,3 +106,10 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * `2025pkp`: 3 earthquakes deeper than 100 km among the 38 of July-August 2025 already downloaded. `PART=ncpum bash chainYear.sh .../2025pkp .../2000pkp .../2010pkp`; all years in `2025pkp_all`. For a new
   half-year: list of ids, `momentTensors.py`, `events.csv`, links to the raw waveforms, `make_envelopes.py`, `prepareData.py`, `chainYear.sh`.
 * On stella the partition `ncpum` (512 GB per node, open to all) can be free when `ncpu` is full: set `PART=ncpum`.
+
+### Variant with earthquakes 40-100 km deep (written on 31 Dec 2026, before its first result)
+
+* Asked: 30 km or deeper. No phase of PREM (TauP, 31 phases, 118-143 deg, sources 30-100 km) falls between -38 and -6.5 s before PKIKP, so neither window is touched. But pPKIKP comes 9.3 s after PKIKP
+  at 30 km (14 s at 50 km), at the end of the wavelet window (+8 s), and 46 of the 66 earthquakes of 2000 between 30 and 100 km are at 33 km, the default when the depth is not known.
+  **Limit taken: 40 km.** `mid40`: 16 earthquakes of 2000 and 3 of 2025 (2010 was downloaded for depths above 100 km only). Everything else is unchanged.
+* The point 26 S, 83 W: the test above stays as written (deeper than 100 km, `2025pkp_all`). With the 40-100 km earthquakes of the new years (`mid40_all`) it is a second test, reported apart, at p < 0.025.
