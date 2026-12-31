@@ -8,6 +8,8 @@
 # phase=PKIKP: the same with δd = observed - synthetic in the phase window (-3 to +8 s); synthetic = 1-D response * mean wavelet of similar stations of the
 # event (aligned by correlation, their median delay kept), so the residual is relative to the neighbours. |delay| > 0.5 s left out (cycle skips).
 # It holds everything along PKIKP (crust, mantle, inner core), not only the CMB region. swap=1: control, residuals exchanged between stations with their weight.
+# coh=1 (idea of N. Fuji, 31 Dec 2026): each data trace times its phase coherence with the stations within 1.5° (phase stack without the trace itself, 2 s mean);
+# weights from the raw traces; stations with fewer than 4 neighbours unchanged. Neighbours that agree are favoured by construction: only to be read against the control treated alike.
 #   julia --project=. -t N dev/cmbSGT/inv/gradient.jl out=... chunk=0 nchunk=4        needs tables with set=fine
 include(joinpath(@__DIR__, "..", "env.jl")); include(joinpath(@__DIR__, "..", "lib", "seismograms.jl")); include(joinpath(@__DIR__, "scatterKernels.jl"))
 using DelimitedFiles, Random
@@ -80,6 +82,23 @@ nodal(ev_, la, lo) = any(b -> b[1] == ev_ && distAz(la, lo, b[2], b[3])[1] < deg
 idx(Δ) = clamp(round(Int, rad2deg(Δ) * 50) + 1, 1, nθ)
 # noise=16.5: control, the data difference is the waveform 36.5 to 20 s before PKIKP (before any precursor) moved into the precursor window
 const SHIFT = round(Int, 10 * parse(Float64, S_("noise", "0")))
+const COH = S_("coh", "0") == "1"
+function coherent(Y, sh, st, τ)
+    N = length(Y); Z = zeros(ComplexF64, length(τ), N)                              # unit phasors, time from the PKIKP peak of each trace
+    Threads.@threads for n in 1:N
+        X = windowSpectrum(Y[n], τ, -39.5, 19.5, 0.0, ωs, ωI, -1)
+        for (i, a) in enumerate(τ); s = a + sh[n]; z = 0.0im; for k in 1:nk; z += amp[k] * X[k] * cis(ωs[k] * s); end; Z[i, n] = abs(z) > 0 ? z / abs(z) : 0; end
+    end
+    out = copy(Y); q = zeros(N)
+    Threads.@threads for n in 1:N
+        j = [m for m in 1:N if m != n && distAz(st[n]..., st[m]...)[1] < deg2rad(1.5)]; length(j) < 4 && (q[n] = NaN; continue)
+        c0 = [real(conj(Z[i, n]) * sum(Z[i, m] for m in j)) / length(j) for i in eachindex(τ)]
+        c = [(a = max(1, i - 10); b = min(length(c0), i + 10); max(0.0, sum(view(c0, a:b)) / (b - a + 1))) for i in eachindex(c0)]
+        out[n] = [y * c[round(Int, clamp((a - sh[n] + 40) / 0.1 + 1, 1, length(τ)))] for (y, a) in zip(Y[n], τ)]
+        i = findall(WA .<= τ .<= WB); q[n] = sum(c[i]) / length(i)
+    end
+    return out, q
+end
 const PH = S_("phase", "precursor"); const WA, WB = PH == "PKIKP" ? (-3.0, 8.0) : (-20.0, -3.5); const MAXDELAY = parse(Float64, S_("maxdelay", "0.5"))
 "PKIKP of every trace minus the 1-D synthetic with the mean wavelet of its neighbours: (residual or nothing, wavelet, delay, residual/observed) per trace"
 function residuals(US, X, tref, sh, da, τ)
@@ -116,6 +135,10 @@ function event!(e, js, S, D)
         S_("swap", "0") == "1" && (from[k] = k[randperm(MersenneTwister(e), length(k))])       # the residual (time from its own PKIKP peak) and weight of another station
     end
     rms = [sqrt(sum(abs2, x .* win.(τ .- s, WA, WB)) / (10 * (WB - WA - 1))) for (x, s) in zip(Y, sh)]; w = 1 ./ (rms .^ 2 .+ sort(rms[ok])[(end+1)÷2]^2)
+    if COH
+        Y, qc = coherent(Y, sh, [(geocentric(col("stlat")[j]), Float64(col("stlon")[j])) for j in js], τ); fq = filter(isfinite, qc)
+        @printf("event %s: %d of %d traces with 4 neighbours, mean coherence factor %.2f\n", evid[e], length(fq), length(qc), sum(fq) / max(1, length(fq)))
+    end
     kept = []                                                                     # test only: station and time factors of each trace
     used = 0; nM = sqrt(M[1]^2 + M[4]^2 + M[6]^2 + 2 * (M[2]^2 + M[3]^2 + M[5]^2)) / sqrt(3); Mx = (nM, 0.0, 0.0, nM, 0.0, nM)
     for (n, j) in enumerate(js)
