@@ -72,7 +72,7 @@ elseif stage == "kernels"
     area = [deg2rad(c[4] - c[3]) * (sind(c[2]) - sind(c[1])) / 16 for c in cells]
     nr, nθ, nk = length(rad_km), length(θg), length(ks); f = ks ./ tlen; tw = collect(-46.0:1.0:6.0); nt = length(tw); RR = rd(ComplexF32, joinpath(O, "recv.bin"), nr, nk, nθ)
     refs = [(rdim = filesize(joinpath(O, "ref", @sprintf("w%05d.bin", k))) ÷ (16 * 16 * nev); permutedims(rd(ComplexF64, joinpath(O, "ref", @sprintf("w%05d.bin", k)), nev, 16, rdim), (2, 3, 1))) for k in ks]
-    chunk, nchunk = Int(F_("chunk", 0)), Int(F_("nchunk", 1)); todo = [e for e in 1:nev if any(==(evid[e]), names) && !isfile(joinpath(O, "K_$(evid[e]).bin"))][1+chunk:nchunk:end]
+    chunk, nchunk = Int(F_("chunk", 0)), Int(F_("nchunk", 1)); todo = filter(e -> !isfile(joinpath(O, "K_$(evid[e]).bin")), [e for e in 1:nev if any(==(evid[e]), names)][1+chunk:nchunk:end])   # chunks first: they may start at different times
     df = 2 / tlen; amp = Float32.(2 .* ramp.(f) .* df)                                # analytic signal of Σ_k over positive frequencies
     for e in todo
         t0 = time(); S = rd(ComplexF32, joinpath(O, "src_$(evid[e]).bin"), nr, nk, nθ, 4); M = Tuple(Float64.(ev[e, 7:12]) ./ 1e18); la, lo = geocentric(ev[e, 2]), Float64(ev[e, 3])
