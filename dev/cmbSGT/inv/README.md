@@ -113,3 +113,12 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
   at 30 km (14 s at 50 km), at the end of the wavelet window (+8 s), and 46 of the 66 earthquakes of 2000 between 30 and 100 km are at 33 km, the default when the depth is not known.
   **Limit taken: 40 km.** `mid40`: 16 earthquakes of 2000 and 3 of 2025 (2010 was downloaded for depths above 100 km only). Everything else is unchanged.
 * The point 26 S, 83 W: the test above stays as written (deeper than 100 km, `2025pkp_all`). With the 40-100 km earthquakes of the new years (`mid40_all`) it is a second test, reported apart, at p < 0.025.
+
+### Outer and inner core: do the precursors need their kernels? (question of N. Fuji, 31 Dec 2026)
+
+* `scattererTiming.py` (PREM, rays, single P scattering, 125-143 deg): a scatterer in the **inner core or on its boundary never arrives before PKIKP**. In the window -20 to -7 s the mantle can only
+  contribute from its lowest ~600 km; crust and upper mantle near the source or the station cannot. So no inner core kernel is needed for the precursors.
+* The **outer core can** by timing (all radii above ~1400 km). Only physics excludes it: a well mixed liquid should have far too small variations. Say so in the paper, with a reference; kernels cannot decide
+  it, since the timing alone does not separate the top of the core from the base of the mantle.
+* The **PKIKP residual** is different: PKIKP crosses the inner core, its structure and attenuation go straight into the residual. Kernels there, or a correction, are needed. The basis is stored at
+  3480-4480 km only; the liquid and the inner core need another run. Not started, waiting for his decision.
