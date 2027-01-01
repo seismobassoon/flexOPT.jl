@@ -157,6 +157,28 @@ second grows as 1/dt. With the usual 0.0053 and the small steps of these noteboo
 `elasticWave3D.jl`: it damps the displacement, also at every step), and the 3 cells of SimuKirishima 3-D OPT, which are too
 few. Runs of other projects that use 0.0053 with a small step should be checked.
 
+### Kirishima with these edges, then at half the frequency
+
+Correlation / RMS difference with SPECFEM2D, **full 30 s**, 200 m grid, mean of 5 receivers. (The 26 / 76 / 154 % of the table above
+stop before any wave can come back from the edges: 5.6 to 8.9 s, often before the surface wave arrives. The edges do not
+change them.)
+
+| vz, flat (KirishimaElastic2DBenchmark) | OPT5 | OPT3 | convFD3 |
+|---|---|---|---|
+| 1.85 Hz, old edges | 0.84 / 66 % | 0.76 / 118 % | 0.23 / 220 % |
+| 1.85 Hz, new edges | 0.94 / 35 % | 0.80 / 101 % | 0.23 / 205 % |
+| 0.92 Hz, new edges (48 cells) | 0.997 / 8 % | 0.989 / 15 % | 0.89 / 48 % |
+
+| uz at 1.86 Hz (Elastic2DtopoBenchmark_sep2026, stage 2) | OPT5 | OPT3 | convFD3 |
+|---|---|---|---|
+| flat, old / new edges | 67 / 46 % | 103 / 91 % | 152 / 144 % |
+| topography, old / new edges | 83 / 68 % | 86 / 73 % | 164 / 157 % |
+
+So what was left on the flat model was the grid: 8.7 points per S wavelength at the surface at 1.85 Hz, 17.5 at 0.92 Hz. Both Kirishima
+notebooks now take 20 points per median S wavelength and 48 cells of sponge. **With topography this lower frequency has not been
+compared yet.** SPECFEM2D has small late arrivals, at both frequencies, that OPT does not have (not explained).
+KirishimaElastic2DBenchmark now puts the frequency in the name of the SPECFEM2D folder, so old traces are not read again.
+
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
 **Corrected in `src/elasticWave2D.jl` on 31 Dec 2026 with N. Fuji's OK**: change and tests in `fd3Proposal/`. What follows, and
