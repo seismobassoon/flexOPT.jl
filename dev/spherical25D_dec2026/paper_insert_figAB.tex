@@ -1,0 +1,28 @@
+% dev/spherical25D_dec2026/paper_insert_figAB.tex -- proposed addition to geodynamica-sub-tem.tex (1 Jan 2027).
+% Only additions: to be pasted just before "\subsection{Neutrinos: complementary observations of the future}",
+% after the figure fig:galPaulSeis. Not yet in the Overleaf .tex (waiting for N. Fuji's OK).
+% Figures (Dropbox figs/): compareA_thrust30_3comp_v2.png, compareB_PREM_m012_f20_wi1e-2.png, compareB_PREM_vs_sb11_m012.png.
+
+\subsection{2.5-D spherical waves}
+Before the thermochemical models of the previous figure can be compared in the three-dimensional sense, the 2.5-D spherical solver itself must reproduce the whole-Earth wavefield of a spherically symmetric Earth. The 2.5-D formulation expands the field in azimuthal orders $m$ about the axis through the source, so that each order is a two-dimensional problem on a meridian half-disc, solved with cut cells, the $\sigma\cdot n=0$ ghosts at the free surface and Nitsche-OPT at the core--mantle and inner-core boundaries. Figure~\ref{fig:benchmarkA} compares it, in the frequency and in the time domain, with the flexOPT 1-D spherical solution and with DSM for PREM with its attenuation and a $30^\circ$ thrust at 590\,km depth. Figure~\ref{fig:benchmarkB} repeats the test for a shallower source (200\,km) on a finer grid and sums the orders $m=0$, 1 and 2, which together represent the moment tensor exactly: the summed 2.5-D time march follows the 1-D solution over 2500\,s with a relative $L^2$ misfit of about 5\,\% on the three components. Once this is established, replacing PREM by a model derived from mantle convection is a change of input only: Fig.~\ref{fig:benchmarkBsb11} shows the same experiment, order by order, in a radial model of P.~Tackley (sb11), in which the surface waves arrive 5 to 20\,s later than in PREM while the body waves nearly overlay. The interpretation of these phase differences is left to a dedicated study.
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/compareA_thrust30_3comp_v2.png}
+\caption{Benchmark A: PREM with PREM attenuation, $30^\circ$ thrust at 590\,km depth (point source), profile at $\phi=30^\circ$, one station every $5^\circ$, ground velocity $v_r$, $v_\theta$, $v_\phi$, causal Butterworth band-pass 2--20\,mHz (order 4). Black: flexOPT 1-D spherical (frequency domain, reference); blue: 2.5-D frequency domain; red dashed: 2.5-D time-domain viscoelastic march; grey: DSM. 2.5-D grid $\Delta x=25$\,km. Each station and component is divided by the maximum of the flexOPT 1-D trace (same factor for the four traces). Relative $L^2$ misfit against flexOPT 1-D over $t\le2500$\,s, raw traces ($v_r$ / $v_\theta$ / $v_\phi$): 2.5-D time (Nitsche-OPT at the CMB and ICB) 0.10 / 0.08 / 0.06; 2.5-D frequency 0.14 / 0.17 / 0.15; DSM 0.05 / 0.03 / 0.004.}
+\label{fig:benchmarkA}
+\end{figure*}
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/compareB_PREM_m012_f20_wi1e-2.png}
+\caption{Benchmark B: 2.5-D time-domain viscoelastic march against the flexOPT 1-D spherical solution in PREM with PREM attenuation. Source: $30^\circ$ thrust (dip $30^\circ$, rake $90^\circ$) at 200\,km depth, Gaussian source time function ($\tau=7.5$\,s); profile at $\phi=30^\circ$, one station every $5^\circ$. Black: flexOPT 1-D spherical (OPT5, $h=2.5$\,km, frequency domain, full moment tensor). Red dashed: sum of the azimuthal orders $m=0$, 1 and 2 of the 2.5-D OPT5 march, $\Delta x=8.3$\,km, free surface by $\sigma\cdot n=0$ ghosts, Nitsche-OPT at the CMB and ICB, five standard linear solids; the order-$m$ trace is multiplied by $\cos m\phi$ ($\sin m\phi$ for $v_\phi$). Ground velocity $v_r$, $v_\theta$, $v_\phi$, causal Butterworth band-pass 2--20\,mHz (order 4) applied to both. Each trace is divided by the maximum of the flexOPT 1-D trace at that station. Relative $L^2$ misfit over $t\le2500$\,s, raw traces: 0.052 ($v_r$), 0.050 ($v_\theta$), 0.052 ($v_\phi$). The 1-D synthesis uses an imaginary frequency with $\omega_I T=\ln 100$. Above 40\,mHz the 2.5-D traces show grid dispersion of crustal waves (about 5 points per S wavelength in the upper crust at 80\,mHz).}
+\label{fig:benchmarkB}
+\end{figure*}
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{figs/compareB_PREM_vs_sb11_m012.png}
+\caption{The experiment of Fig.~\ref{fig:benchmarkB} in two radial Earth models, shown order by order ($m=0$, 1, 2 from top to bottom): Voigt-isotropic PREM with its attenuation (black) and the radial model sb11 of P.~Tackley (red dashed), with their difference sb11 $-$ PREM (blue). 2.5-D time-domain viscoelastic march, $\Delta x=12.5$\,km, same source, stations and 2--20\,mHz band-pass; each station is divided by the maximum of its PREM trace. The surface waves arrive later in sb11, by about 5\,s at $30^\circ$ and 20\,s at $75^\circ$, while the P waves nearly overlay.}
+\label{fig:benchmarkBsb11}
+\end{figure*}
