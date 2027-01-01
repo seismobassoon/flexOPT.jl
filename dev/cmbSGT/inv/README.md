@@ -210,6 +210,25 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Between foci: ratio 1.002 (noise 0.996), 0.7 % of the cells above the 99 % noise level (1 % expected): still nothing located. Energy: 0.018 +- 0.006 (noise 0.013 +- 0.005); 12 strongest foci 0.079 +- 0.034 (noise 0.014 +- 0.023), not significant.
 * Test of 26 S 83 W (87 earthquakes): 1 new focus of the 8 needed, not concluded.
 
+### Automatic update, catch-up of data centres, horizontals (1 Jan 2027)
+
+Three chains on Stella, each queues its next step itself and follows the download arrays (one half-year per task, from 2025 backwards):
+
+* `autoUpdate.sh ARRAY T`: after each PKP task, takes the new earthquakes, their tensors, `chainAll.sh`, then `mapAll.sh` for the map with everything (all, and without the noisy earthquakes). One dated line per update in `cmb_inv/auto/UPDATES.txt`, figures in `history/`. `CATCHUP=1`: catch-up of that half-year before the gradient.
+* `catchNext.sh FAMILY ARRAY T` (`catchup.py`): asks again the centres that failed or timed out during the download. Writes only into `/gpfs/scratch/nobuaki/cmb_precursors_catchup`; summary in `CATCHUP.txt` there. The ObsPy mass downloader never asks again after a time-out, and cannot read the station list of GeoNet.
+* `finishNext.sh FAMILY ARRAY T` (`finishHalfYear.py`), for SKS, SKKS and ScS: horizontals of events that have the vertical only, and events left by the 48 h limit; then the envelopes of these events again.
+
+Why the horizontals were missing: the mass downloader takes the first channel pattern that matches, and the list began with BHZ. In `phases.py` (branch `cmb/precursors-scripts`, changed on Stella only, old copy `*.before_horizontals_20270101`) the patterns are now `BH[ZNE12],HH[ZNE12]` for the three families. In `make_envelopes.py` the rotation is done station by station: one wrong orientation in the metadata lost the whole event.
+Test on 2 earthquakes (SKS, 6 and 8 Dec 2025): 447 -> 954 and 494 -> 1419 traces, 8 and 11 min, 54 -> 134 MB, no vertical file changed. About 90 events per half-year: 11 to 17 h, so the 48 h limit holds.
+
+Checks of the automatic update (2 earthquakes of 2025 done again from the envelopes): with the same traces the gradients and diag(H), precursor and noise windows, are identical to the earlier ones, bit for bit.
+It was not so at first: the boxes near a node of the PKIKP radiation were cut relative to the median of the earthquakes of the same lot (12 traces instead of 13 in a lot of 2). `checkWeights.py OUT REFERENCE.csv` now takes the medians from a fixed set (`cmb_inv/node_reference.csv`, the 3264 boxes of `2025more`), used by `chainAll.sh`. The lots before 1 Jan 2027 17:30 keep their own medians (688 to 3264 boxes).
+With the official envelopes these two earthquakes have 5 traces more (204 instead of 199): the gradient of the small one (27 traces) changes by 39 %, of the other (177) by 8 %; the map does not change (1.537 %, noise 0.199 %), because the test map took the older files of earthquakes present twice. `mapAll.sh` now takes the newest lot.
+Open: about 13 % of the envelopes of the horizontals test stay on N, E or 1 (not rotated to R and T): to treat or leave out before the inversion of SKS, SKKS, ScS.
+
+Centres still missing: GFZ/GEOFON (no answer from Stella nor from the Mac), Hi-net (`hinet.sh` is ready; it needs HinetPy, the win32 tools and the NIED account, which only N. Fuji types).
+The data on scratch are temporary: to be cleaned when the paper is finished (N. Fuji, 1 Jan 2027), with a list and his yes first.
+
 ### Cores per job on Stella (remark of N. Fuji, 31 Dec 2026)
 
 * Nodes of `ncpu`/`ncpum` have 2 processors of 64 cores (128). A job does not take the whole node (Slurm gives cores and memory; checked: 5 of my jobs on one node), but it must divide it: **use 32 (or 16, 64) cores,

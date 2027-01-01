@@ -1,5 +1,6 @@
 #!/usr/bin/env python
-"""Do a few boxes dominate? Predicted precursor power for uniform scattering, 0-200 km, over the PKIKP energy, box by box (Claude, 31 Dec 2026).  python checkWeights.py OUT"""
+"""Do a few boxes dominate? Predicted precursor power for uniform scattering, 0-200 km, over the PKIKP energy, box by box (Claude, 31 Dec 2026).  python checkWeights.py OUT [REFERENCE.csv]
+Writes OUT/node_reference.csv (distance, predicted power). With REFERENCE.csv (that file of a large set) the medians come from there, so the boxes cut for an earthquake do not depend on the other earthquakes of OUT."""
 import sys, csv, numpy as np
 O = sys.argv[1]; tr = list(csv.DictReader(open(f"{O}/data/traces.csv"))); nc = len(np.loadtxt(f"{O}/cells.csv", delimiter=",")); names = np.array([r["event"] for r in tr]); dist = np.array([float(r["dist"]) for r in tr]); d = np.load(f"{O}/data/power.npy"); T = np.load(f"{O}/data/times.npy"); noise = np.array([float(r["noise"]) for r in tr])
 p = np.full(len(tr), np.nan)
@@ -9,7 +10,8 @@ obs = np.nansum(d[:, (T >= -17) & (T <= -8)], 1) - noise * ((T >= -17) & (T <= -
 print("distance: boxes, predicted per unit strength (10, 50, 90, 99 %), observed median, median strength = observed/predicted")
 for a in range(118, 143, 3):
     k = (dist >= a) & (dist < a + 3) & np.isfinite(p) & np.isfinite(obs); q = np.percentile(p[k], [10, 50, 90, 99]); print(f"{a}-{a+3}: {k.sum():4d}  " + " ".join(f"{x:.2e}" for x in q) + f"  {np.median(obs[k]):.2e}  {np.median(obs[k] / p[k]):.2e}")
-mb0 = np.array([np.nanmedian(p[(np.abs(dist - x) < 1.5) & np.isfinite(p)]) for x in dist]); bad = p > 3 * mb0
+np.savetxt(f"{O}/node_reference.csv", np.c_[dist, p], delimiter=",", fmt="%.17g"); dr, pr = np.loadtxt(sys.argv[2], delimiter=",").T if len(sys.argv) > 2 else (dist, p)
+mb0 = np.array([np.nanmedian(pr[(np.abs(dr - x) < 1.5) & np.isfinite(pr)]) for x in dist]); bad = p > 3 * mb0
 open(f"{O}/node_boxes.csv", "w").writelines(f"{tr[i]['event']},{tr[i]['stlat']},{tr[i]['stlon']}\n" for i in np.where(bad)[0]); print("near a node:", bad.sum(), "boxes -> node_boxes.csv")
 print("event: boxes, median and largest of predicted/median of its distance bin")
 mb = np.array([np.nanmedian(p[np.abs(dist - x) < 1.5]) for x in dist]); r = p / mb
