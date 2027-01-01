@@ -185,6 +185,7 @@ for (c, label) in enumerate(("ux", "uy", "uz"))
         isfile(file(scheme)) || continue
         d = load(file(scheme)); d["receivers"] == position.(receivers) && d["frequency"] == frequency || continue
         keep = d["times"] .<= duration
+        maximum(abs, d["u"][keep, c, :]) > 5size1 && (println("$scheme $label left out of the figure: too large"); continue)
         for r in eachindex(receivers)
             lines!(axis, d["times"][keep], r .+ 0.8 .* d["u"][keep, c, r] ./ size1; color=colours[scheme], linewidth=scheme == "SPECFEM" ? 2 : 1,
                 linestyle=scheme == "OPT3" ? :dash : :solid, label=r == 1 ? scheme : nothing)

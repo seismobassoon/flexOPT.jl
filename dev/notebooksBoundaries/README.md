@@ -204,6 +204,35 @@ KirishimaElastic2DBenchmark (flat, 0.92 Hz, 30 s), run again with the real densi
 0.894 / 47 %; vx (without the receiver above the source, where it is almost zero) 6, 14 and 35 %. The small late arrivals are there now.
 What is left grows with the distance to the source, more for OPT3 and convFD3, as dispersion does.
 
+## Three dimensions: Kirishima and Aso against SPECFEM3D (1 Jan 2027, `volcano3D.jl`)
+
+Model and relief of SimuKirishima and SimuAso (NIED / planet1D, GMT) around the summit, one vertical force 4 cells below it, 11 receivers
+2 to 3 cells under the ground. OPT3 with the ghost free surface on the real relief and an implicit march; SPECFEM3D
+(`helpers/specfem3DVolume.jl`) reads the same nodal model as a tomography file. Raw displacements, all receivers together,
+correlation / RMS difference / amplitude:
+
+| | grid, frequency, duration | ux | uy | uz |
+|---|---|---|---|---|
+| Kirishima OPT3 | 41 x 41 x 26 nodes of 400 m, 0.396 Hz, 12.3 s | 0.989 / 14.9 % / 0.956 | 0.988 / 15.4 % / 0.965 | 0.999 / 4.6 % / 0.992 |
+| Aso OPT3 | 41 x 41 x 27 nodes of 250 m, 0.640 Hz, 7.4 s | 0.991 / 13.4 % / 0.991 | 0.991 / 13.8 % / 0.966 | 0.997 / 7.9 % / 1.027 |
+| Kirishima FD3 (`src/elasticWave3D.jl`) | same | 253 % | 340 % | 57 % |
+| Aso FD3 | same | diverges | diverges | diverges |
+
+* uz is 10 to 20 times larger than ux and uy. For Kirishima most of the difference in ux and uy is at the end of the traces; for Aso half of
+  it is in the main arrival, mostly above the source. Not separated: the grid, the 20 cells of sponge (one median S wavelength; about
+  4 to 6 % of a Rayleigh wave comes back in 2-D with 12 cells at 12 points per wavelength), and SPECFEM3D itself (one element size only, 2 cells).
+* 20 points per median S wavelength, as in 2-D. About 33 min and 37 GB per case on an M1 Max; SPECFEM3D takes 50 s.
+* FD3 has a zero normal gradient on a stair-step instead of σ·n = 0. On a small synthetic relief its first vertical arrivals agree with OPT3,
+  not its horizontal ones. Why it grows on Aso was not looked into; `src/` is unchanged.
+* SimuAso had no wave propagation. The 3-D part of SimuKirishima is only an illustration: 2 Hz on a 1 km grid, 3 cells of sponge, each
+  result normalised by its own peak.
+
+**Rows of void (`voidRows.jl`).** The first Kirishima run gave half the amplitude (uz 60 %): the box stops 338 m above the summit, one
+row of 400 m. The cut test functions of the first void row need the row above it too. With one row less than needed the equations are
+incomplete and nothing said so. Needed above the highest solid node: 2 rows for OPT3, 3 for OPT5; more changes nothing (difference 0).
+`ghostFreeSurface` now refuses less, and the box of SimuKirishima goes up to 3 km (its 3-D OPT grid of 1 km had one row; its 2-D OPT5
+at 200 m had two: 6e-4 on the equations in a small test, against 5e-2 for OPT3 with one). The model of SimuKirishima is computed again at its next run.
+
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
 **Corrected in `src/elasticWave2D.jl` on 31 Dec 2026 with N. Fuji's OK**: change and tests in `fd3Proposal/`. What follows, and
@@ -231,4 +260,4 @@ Where the free surface of `src/elasticWave2D.jl` is still used (they now get the
 * `application/`: only listed in the loader. `dev/new_Paul_models`: only in the `_patch/backup` folders.
 * `helpers/cmame` (figures of the OPT paper): **not used**. Its FD3 curves are 1-D and 2-D strong-form recipes.
 
-`src/elasticWave3D.jl` is another scheme (compact second derivatives) and was not tested; SimuKirishima 3-D still uses it.
+`src/elasticWave3D.jl` is another scheme (compact second derivatives): see the 3-D comparison above. SimuKirishima 3-D still uses it.
