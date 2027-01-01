@@ -5,7 +5,8 @@
 # function (strong form, three-point collocation), same grid, same ghosts, same march;
 # SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
 # ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
-# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
+# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT,
+# MODEL (JLD2 file of the notebook's model: written if missing, read otherwise, for a machine without NIED files, e.g. stella). OPT7: trial. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
 import Pkg
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
 Pkg.activate(flexopt_root)
@@ -26,6 +27,9 @@ if volcano == "synthetic"                                     # small test witho
     field(a, b) = a .+ b .* (1 .- exp.(-deep ./ 4000))
     full = (x=axisX, y=axisX, z=axisZ, relief=relief, rho=field(2400.0, 400.0), vp=field(4200.0, 1800.0), vs=field(2400.0, 1000.0))
     defaults = (stride=1, half=10, depth=14, pad=8)
+elseif isfile(get(ENV, "MODEL", ""))
+    full, defaults = load(ENV["MODEL"], "full", "defaults")
+    load(ENV["MODEL"], "volcano") == volcano || error("$(ENV["MODEL"]) is not the model of $volcano")
 else
     include(joinpath(flexopt_root, "src", "planet1D.jl")); planet1D.configure_input!()
     include(joinpath(flexopt_root, "src", "GeoPoints.jl")); using .planet1D, .GeoPoints
@@ -47,6 +51,7 @@ else
     C = box.allGridsInCartesian
     full = (x=[p.xyz[1] for p in C[:, 1, 1]], y=[p.xyz[2] for p in C[1, :, 1]], z=[p.xyz[3] for p in C[1, 1, :]],
         relief=boxSurfaceHeight(box; precisionInKm=0.1), rho=model.ρ .* 1e3, vp=model.Vpv .* 1e3, vs=model.Vsv .* 1e3)
+    haskey(ENV, "MODEL") && jldsave(ENV["MODEL"]; volcano, full=map(collect, full), defaults)
 end
 
 # ---- grid of the solvers: every `stride` nodes, around the summit column
@@ -141,7 +146,7 @@ function runOPT(scheme)
         u3[m+1, :, :] .= now[at]
         m % max(5, steps ÷ 10) == 0 && (@printf("  step %d / %d, %d iterations, max|u| %.2e, %.0f s\n", m, steps, used, maximum(abs, now), time() - start); flush(stdout))
     end
-    println("  at most $most iterations"); (0:steps) .* dt, u3
+    @printf("  at most %d iterations, peak memory %.1f GB\n", most, Sys.maxrss() / 1e9); (0:steps) .* dt, u3
 end
 
 for scheme in split(get(ENV, "SCHEMES", volcano == "synthetic" ? "OPT3,convFD3" : "SPECFEM,convFD3,OPT3"), ","; keepempty=false)
@@ -155,10 +160,11 @@ end
 
 # ---- raw comparison at the times of each scheme
 referenceName = isfile(file("SPECFEM")) ? "SPECFEM" : "OPT3"
+isfile(file(referenceName)) || (println("no reference run in $output: nothing to compare"); exit())
 reference = load(file(referenceName))
 if reference["receivers"] == position.(receivers) && reference["frequency"] == frequency
     at(t, u, s) = (k = clamp(searchsortedlast(t, s), 1, length(t) - 1); w = clamp((s - t[k]) / (t[k+1] - t[k]), 0, 1); (1 - w) * u[k] + w * u[k+1])
-    for scheme in ("OPT5", "OPT3", "convFD3")
+    for scheme in ("OPT7", "OPT5", "OPT3", "convFD3")
         (scheme == referenceName || !isfile(file(scheme))) && continue
         d = load(file(scheme)); d["receivers"] == reference["receivers"] && d["frequency"] == frequency || continue
         t = filter(<=(min(duration, last(reference["times"]))), d["times"])
@@ -179,12 +185,12 @@ end
 
 # ---- record section: raw displacements, one scale for all traces of a component
 using CairoMakie
-colours = Dict("SPECFEM" => :black, "OPT3" => :red, "OPT5" => :blue, "convFD3" => (:gray, 0.8))
+colours = Dict("SPECFEM" => :black, "OPT3" => :red, "OPT5" => :blue, "OPT7" => :green, "convFD3" => (:gray, 0.8))
 figure = Figure(size=(1300, 700))
 for (c, label) in enumerate(("ux", "uy", "uz"))
     axis = Axis(figure[1, c]; title="$volcano 3-D, $label (raw)", xlabel="time (s)", ylabel=c == 1 ? "receiver" : "")
     size1 = maximum(abs, reference["u"][:, c, :])
-    for scheme in ("convFD3", "SPECFEM", "OPT5", "OPT3")
+    for scheme in ("convFD3", "SPECFEM", "OPT7", "OPT5", "OPT3")
         isfile(file(scheme)) || continue
         d = load(file(scheme)); d["receivers"] == position.(receivers) && d["frequency"] == frequency || continue
         keep = d["times"] .<= duration
