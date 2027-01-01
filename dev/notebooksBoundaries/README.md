@@ -124,7 +124,7 @@ amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
   SPECFEM2D 0.01026.
 * Kirishima, 1.85 Hz, 8 to 9 points per S wavelength at the surface: use OPT5 or a lower frequency. Propagation: SPECFEM2D
   233 s, convFD3 475 s, OPT3 480 s, OPT5 1283 s. After 13 s OPT3 and OPT5 share arrivals that SPECFEM2D does not have
-  (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (not explained).
+  (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (see the density below).
 * Elastic2DtopoBenchmark_sep2026, stage 1 (homogeneous, flat free surface, 14 s, 86 min, 38 GB), uz, 56 receivers from the
   surface to 25 km: OPT5 0.9999 / 1.4 %, OPT3 0.996 / 7.7 %, convFD3 0.992 / 11.6 %. At the surface, 30 km from the
   epicentre: 2.3, 15.7 and 18.7 %. These numbers are taken at the stored times; `waveform_metrics` interpolates between them and
@@ -175,7 +175,7 @@ change them.)
 | topography, old / new edges | 83 / 68 % | 86 / 73 % | 164 / 157 % |
 
 So what was left on the flat model was the grid: 8.7 points per S wavelength at the surface at 1.85 Hz, 17.5 at 0.92 Hz. Both Kirishima
-notebooks now take 20 points per median S wavelength and 48 cells of sponge. SPECFEM2D has small late arrivals, at both frequencies, that OPT does not have (not explained).
+notebooks now take 20 points per median S wavelength and 48 cells of sponge. SPECFEM2D had small late arrivals that OPT did not have: the constant density of the OPT model (corrected below).
 KirishimaElastic2DBenchmark now puts the frequency in the name of the SPECFEM2D folder, so old traces are not read again.
 
 With topography (Elastic2DtopoBenchmark_sep2026, stage 2b, 200 m grid, 0.93 Hz, 30 s, mean of 5 receivers), for three element sizes of SPECFEM2D:
@@ -191,6 +191,18 @@ SPECFEM2D itself changes by 11 % (ux) from 800 to 200 m, and by 4 % from 400 to 
 **Force and density (corrected after these runs).** OPT5 and OPT3 were 7 to 13 % too strong at every receiver. ρ, λ and μ
 are divided by a reference density, so the force must be divided by the same density; both Kirishima notebooks divided it by the
 density at the source, which is lower. SimuKirishima 2-D also had a constant density. Both are corrected; the numbers above are from before.
+With the force corrected (the stored traces times 2600 / 2900, both read in the model, nothing fitted), against the 200 m elements:
+
+| | OPT5 | OPT3 | convFD3 |
+|---|---|---|---|
+| ux | 0.994 / 10.7 % | 0.993 / 10.7 % | 0.940 / 29.2 % |
+| uz | 0.998 / 6.6 % | 0.996 / 8.9 % | 0.848 / 52.7 % |
+
+The amplitude of OPT5 is then within 1 % of SPECFEM2D on average. The corrected notebook itself was not run again at this size.
+
+KirishimaElastic2DBenchmark (flat, 0.92 Hz, 30 s), run again with the real density: vz OPT5 0.998 / 6 %, OPT3 0.990 / 14 %, convFD3
+0.894 / 47 %; vx (without the receiver above the source, where it is almost zero) 6, 14 and 35 %. The small late arrivals are there now.
+What is left grows with the distance to the source, more for OPT3 and convFD3, as dispersion does.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
