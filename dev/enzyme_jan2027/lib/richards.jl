@@ -14,8 +14,8 @@ end
 @inline θ(s, h) = s.θr + (s.θs - s.θr) * saturation(s, h)
 @inline function Kr(s::VanGenuchten, h)
     h >= 0 && return one(h)
-    m = 1 - 1 / s.n; S = saturation(s, h)
-    return sqrt(S) * (1 - (1 - S^(1 / m))^m)^2
+    S = saturation(s, h)                                  # Mualem: √S (1 - (1 - S^(1/m))^m)², here without the 0·∞ of its derivative at h = 0
+    return sqrt(S) * (1 - (-s.α * h)^(s.n - 1) * S)^2
 end
 @inline Kr(s::Gardner, h) = saturation(s, h)
 
