@@ -20,6 +20,10 @@ Actually flexOPT.jl can read various types of Earth and planet 1D models, pictur
 
 The notebooks in `notebooks/` provide demos and exploratory workflows.
 
+The neutrino oscillation module (`src/Neurthino/`) is adapted from [Neurthino.jl](https://github.com/KM3NeT/Neurthino.jl) by Johannes Schumann and Tamas Gal (MIT License, see [`LICENSES/Neurthino-MIT.md`](LICENSES/Neurthino-MIT.md)).
+
+To ask a question, report a problem or propose a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## How to cite flexOPT.jl
 
 If you use flexOPT.jl in any work (article, thesis, report, poster, talk), please include the following sentence in your methods section, completing the bracket with what you computed, and cite both references below:

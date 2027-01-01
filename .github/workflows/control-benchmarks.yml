@@ -1,0 +1,44 @@
+# Control benchmarks (test/runtests.jl, quick level) on every pull request to main and every push on main.
+# The full level can be started by hand from the Actions tab.
+name: Control benchmarks
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'test/**', 'Project.toml', 'Manifest.toml', '.github/workflows/control-benchmarks.yml']
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'test/**', 'Project.toml', 'Manifest.toml', '.github/workflows/control-benchmarks.yml']
+  workflow_dispatch:
+    inputs:
+      level:
+        description: Level of the benchmarks
+        type: choice
+        options: [quick, full]
+        default: quick
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # GLMakie and GMT may not compile on a machine without a screen; runtests.jl then loads flexOPT without them
+      JULIA_PKG_PRECOMPILE_AUTO: '0'
+      LEVEL: ${{ inputs.level || 'quick' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+      - name: Install the recorded package versions
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+      - name: Run the control benchmarks
+        run: julia --project=. -t auto test/runtests.jl "$LEVEL"
