@@ -91,7 +91,9 @@ function load_results()
     files = isdir(DATA_DIRECTORY) ? sort(filter(
         file -> endswith(file, ".jld2"), readdir(DATA_DIRECTORY; join=true))) : String[]
     isempty(files) && error("no convergence data in $DATA_DIRECTORY")
-    sort([load(file, "result") for file in files]; by=r -> r.spacing_m, rev=true)
+    results = filter(r -> hasproperty(r, :convFD3), [load(file, "result") for file in files])
+    isempty(results) && error("only products of the former free surfaces: rerun run_flat_free_surface_convergence.jl")
+    sort(results; by=r -> r.spacing_m, rev=true)
 end
 
 function station_label(receiver)
@@ -172,13 +174,13 @@ end
 function plot_cross_method_finest(results)
     result = last(results)
     figure = Figure(size=(1200, 230 * length(result.receivers)))
-    colors = Dict(:FD3 => :dodgerblue, :OPT3 => :darkorange,
+    colors = Dict(:convFD3 => :dodgerblue, :OPT3 => :darkorange,
         :SPECFEM2D => :black)
     for (station, receiver) in pairs(result.receivers)
         axis = Axis(figure[station, 1]; xlabel="time (s)",
             ylabel="normalized displacement",
             title="finest grid, u_z, station $station: $(station_label(receiver))")
-        for method in (:FD3, :OPT3, :SPECFEM2D)
+        for method in (:convFD3, :OPT3, :SPECFEM2D)
             candidate = trace(result, method, :z, station)
             lines!(axis, candidate.time, normalized(candidate.values);
                 color=colors[method], label=String(method))
@@ -196,8 +198,8 @@ end
 
 function plot_absolute_all_methods(results; component=:z)
     receivers = last(results).receivers
-    methods = (:FD3, :OPT3, :SPECFEM2D)
-    colors = Dict(:FD3 => :dodgerblue, :OPT3 => :darkorange,
+    methods = (:convFD3, :OPT3, :SPECFEM2D)
+    colors = Dict(:convFD3 => :dodgerblue, :OPT3 => :darkorange,
         :SPECFEM2D => :black)
     figure = Figure(size=(1450, 225 * length(receivers)))
     for (row, receiver) in pairs(receivers), (column, result) in pairs(results)
@@ -223,8 +225,8 @@ end
 
 function plot_late_absolute_finest(results; component=:z)
     result = last(results)
-    methods = (:FD3, :OPT3, :SPECFEM2D)
-    colors = Dict(:FD3 => :dodgerblue, :OPT3 => :darkorange,
+    methods = (:convFD3, :OPT3, :SPECFEM2D)
+    colors = Dict(:convFD3 => :dodgerblue, :OPT3 => :darkorange,
         :SPECFEM2D => :black)
     figure = Figure(size=(1200, 225 * length(result.receivers)))
     for (station, receiver) in pairs(result.receivers)
@@ -272,7 +274,7 @@ function plot_coupled_space_time_convergence(results)
             xlabel="spatial spacing Δx or mean GLL interval (m)",
             ylabel="global relative RMS to finest",
             title="coupled Δx–Δt convergence, u$(component)")
-        for (method, color, marker) in ((:FD3, :dodgerblue, :circle),
+        for (method, color, marker) in ((:convFD3, :dodgerblue, :circle),
                 (:OPT3, :darkorange, :rect), (:SPECFEM2D, :black, :diamond))
             candidates = results[1:end-1]
             spacings = [method === :SPECFEM2D ?

@@ -29,7 +29,7 @@ julia +1.13 -e 'using Pkg; Pkg.add("Pluto")'  # once, in your default environmen
 julia +1.13 -e 'using Pluto; Pluto.run()'     # then open application/InverseLab/pluto/<notebook>.jl
 ```
 * Notebooks 00, 01 and 08 are self-contained: Pluto's own package manager installs PlutoUI and Plots.
-* The others include `LabSetup.jl`, which activates flexOPT's environment (Manifest-v1.13.toml on
+* The others include `LabSetup.jl`, which activates flexOPT's environment (Manifest.toml on
   Julia 1.13, Manifest-v1.12.toml on 1.12) and stacks `plotenv/` (PlutoUI + Plots) next to the notebooks.
   If the notebook is not inside the repository, set `ENV["FLEXOPT_DIR"]`.
 * The recipes are read from `helpers/famousOperators/` (`famousOperator(name)` builds and stores a

@@ -43,7 +43,6 @@ function run_worker(spacing; long_opt5=false)
         ENV["FLEXOPT_RUN_OPT5"] = "true"
         ENV["FLEXOPT_CASE_SUFFIX"] = "_long14s_opt5"
     end
-    ENV["FLEXOPT_RUN_TAKEUCHI_A90"] = "false"
     ENV["FLEXOPT_LOAD_SPECFEM_WAVEFIELD"] = "false"
     case_prefix = "homogeneous_flat_free_surface"
     case_spacing = long_opt5 ? spacing / 2 : spacing
@@ -59,7 +58,7 @@ function run_worker(spacing; long_opt5=false)
     # These are the computational cells only. Plotting/error/video cells are
     # deliberately excluded; the saved product is a small viewer data set.
     cell_ids = (
-        "bootstrap", "configuration", "fd-propagation", "opt-recipes",
+        "bootstrap", "configuration", "opt-recipes",
         "opt-operator", "opt-propagation", "source-plot", "traces",
     )
     for id in cell_ids
@@ -85,18 +84,12 @@ function run_worker(spacing; long_opt5=false)
         function _collect_flat_surface_convergence(specfem_wall_time)
             sampler = waveformQuantity === :velocity ?
                 velocity_traces_at_points : displacement_traces_at_points
-            fd_x = sampler(uxFD, fdTimes,
-                fdCoordinates.x, fdCoordinates.z, receiverGrid)
-            fd_z = sampler(uzFD, fdTimes,
-                fdCoordinates.x, fdCoordinates.z, receiverGrid)
+            conv_x = sampler(uxConvFD, convFDTimes, xOPT, zOPT, receiverGrid)
+            conv_z = sampler(uzConvFD, convFDTimes, xOPT, zOPT, receiverGrid)
             opt_x = sampler(uxOPT, optTimes, xOPT, zOPT, receiverGrid)
             opt_z = sampler(uzOPT, optTimes, xOPT, zOPT, receiverGrid)
-            shifted_x = sampler(uxOPTShifted, optShiftedTimes,
-                xOPT, zOPT, receiverGrid)
-            shifted_z = sampler(uzOPTShifted, optShiftedTimes,
-                xOPT, zOPT, receiverGrid)
             result = (
-                schema_version=1,
+                schema_version=2,
                 created_at=string(now()),
                 spacing_m=Float64(dx),
                 source=(position=sourcePosition, frequency_hz=sourceFrequency,
@@ -105,13 +98,10 @@ function run_worker(spacing; long_opt5=false)
                 receivers=collect(receiverGrid),
                 duration_s=duration,
                 waveform_quantity=waveformQuantity,
-                FD3=(x=compact_trace(fd_x), z=compact_trace(fd_z),
-                    dt=Float64(fd.dt)),
+                convFD3=(x=compact_trace(conv_x), z=compact_trace(conv_z),
+                    dt=Float64(dtOPT)),
                 OPT3=(x=compact_trace(opt_x), z=compact_trace(opt_z),
                     dt=Float64(dtOPT), timing=propagationOPT.timing),
-                OPT3_shifted_full=(x=compact_trace(shifted_x),
-                    z=compact_trace(shifted_z), dt=Float64(dtOPT),
-                    timing=propagationOPTShifted.timing),
                 SPECFEM2D=(
                     x=[compact_trace(trace) for trace in specfemGridWaveformsX],
                     z=[compact_trace(trace) for trace in specfemGridWaveformsZ],
@@ -162,12 +152,13 @@ function repair_existing_results()
     isempty(files) && error("no convergence files found in $OUTPUT_DIRECTORY")
     for file in files
         result = load(file, "result")
+        hasproperty(result, :convFD3) || continue # product of the former free surfaces
         result.waveform_quantity === :velocity || continue
         repaired = merge(result, (
             waveform_quantity=:displacement,
-            FD3=merge(result.FD3, (
-                x=velocity_to_displacement(result.FD3.x),
-                z=velocity_to_displacement(result.FD3.z),
+            convFD3=merge(result.convFD3, (
+                x=velocity_to_displacement(result.convFD3.x),
+                z=velocity_to_displacement(result.convFD3.z),
             )),
             OPT3=merge(result.OPT3, (
                 x=velocity_to_displacement(result.OPT3.x),

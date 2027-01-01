@@ -6,7 +6,7 @@ of convergence. Nothing is plotted, nothing is read from `data/` (recipes are al
 
 ## Run
 
-From the root of the repository, with Julia 1.12:
+From the root of the repository, with Julia 1.13:
 
 ```bash
 julia --project=. test/runtests.jl                    # quick level

@@ -51,7 +51,7 @@ FLEXOPT_LAB_ONLY=SH,helmholtz julia --project=. dev/inverseLab_jan2027/run.jl op
 * 2026-12-09: code written in the cloud **without running Julia** (none available there). First run
   on the Mac expected to surface small API mismatches; report the first error.
 * 2026-12-30: Julia 1.13.4 installed in the cloud (conda-forge). flexOPT loads on 1.13 after updating
-  DIVAnd 2.7.12 → 2.7.14 in `Manifest-v1.13.toml` (2.7.12 defines a function named `include`, which
+  DIVAnd 2.7.12 → 2.7.14 in `Manifest-v1.13.toml`, since replaced by `Manifest.toml` (2.7.12 defines a function named `include`, which
   1.13 refuses) and `SHA = "0.7.0, 1"` in the compat of `Project.toml` (SHA is 1.0 in 1.13). Symbolics
   stays at 6.58.0, so recipes are unchanged; `Manifest-v1.12.toml` was not touched.
   The Pluto lab is now one notebook per task (`application/InverseLab/pluto/00_…` to `10_MonEquation.jl`);

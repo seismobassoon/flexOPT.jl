@@ -410,9 +410,10 @@ function constructLocalBox(p1::GeoPoint,p2::GeoPoint,Δx::Float64,Δy::Float64,�
 
     pCentre = SVector(0.0,0.0,0.0) # This is the default centre of the planet to measure the local vertical vectors
 
-    Nx = Int64((rightLimit-leftLimit) ÷ Δx+1) 
-    Ny = Int64((奥行きMax-奥行きMin) ÷ Δy +1)
-    Nz = Int64((altMax-altMin) ÷ Δz + 1 ) 
+    # 1e-6 of a step: L ÷ (L/(N-1)) can round down to N-2 and lose the last grid point
+    Nx = floor(Int64, (rightLimit-leftLimit)/Δx + 1e-6) + 1
+    Ny = floor(Int64, (奥行きMax-奥行きMin)/Δy + 1e-6) + 1
+    Nz = floor(Int64, (altMax-altMin)/Δz + 1e-6) + 1
 
 
     allGridsInGeoPoints = Array{GeoPoint,3}(undef, Nx, Ny, Nz)
