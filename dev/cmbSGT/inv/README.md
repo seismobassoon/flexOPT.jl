@@ -235,3 +235,10 @@ The data on scratch are temporary: to be cleaned when the paper is finished (N. 
 
 * Nodes of `ncpu`/`ncpum` have 2 processors of 64 cores (128). A job does not take the whole node (Slurm gives cores and memory; checked: 5 of my jobs on one node), but it must divide it: **use 32 (or 16, 64) cores,
   not 24**, which leaves 8 cores empty and splits a job over the two processors. The gradient uses about 75 % of 24 cores; more threads per job would lose more.
+
+## What the globes show, g and the damped step (question of N. Fuji, 1 Jan 2027)
+
+* `11_globes.png` is not g nor H⁻¹g: both rows are C(x) = log10 [Σ_x' g(x')² / Σ_x' Σ_i g_i(x')²], x' within 2.5° of x, i over all traces of all earthquakes, g_i = w_i ∫ W (J_i * f_i) δd_i dt. Top: δd = precursors (-20 to -7 s);
+  bottom: noise, -36.5 to -23.5 s since the window ends at -7 s ("36.5 to 20 s" above is for the old end at -3.5 s), weights from its own rms. Grey: diag H (mean of the four radii) below 1e-3 of its 99 % value. diag H is used for nothing else there.
+* `plotStep.py OUT`: g and g / (diag H + λ) with their signs, λ = 0.1 of the median diag H, points of 6 km, and the same for the noise (`13_gradient_and_step.png`, `13b_..._noise.png`).
+  Fringes of alternating sign, not structures. g follows the coverage; the step is largest at the badly sampled edges. Only diag H, so no amplitude can be read. C stays the map to interpret.
