@@ -1,0 +1,20 @@
+# Relief operator alone on small periodic blocks (random seafloor over several cells, steps): symmetry, 2D - A > 0, largest eigenvalue of the march (stable below 4), rigid motions, against the flat floor on a plane.   reliefEig.jl [cases]
+include("relief.jl"); using Printf, Random; BLAS.set_num_threads(2)
+dense(S, R) = (n = 3 * length(R.zs) * R.nl; m = zeros(n, n); e = zeros(3, size(R.zs)..., R.nl); for i in 1:n; e[i] = 1; m[:, i] = vec(apply(S, e, R)); e[i] = 0; end; m)
+cfl = parse(Float64, get(ENV, "CFL", "0.3")); crust(i, j, z) = (r = 2.9; (r, r * (6.6^2 - 2 * 3.7^2), r * 3.7^2)); sed = (1.9, 1.9 * (1.9^2 - 2 * 0.5^2), 1.9 * 0.5^2); mantle = (3.38, 3.38 * (8.08^2 - 2 * 4.49^2), 3.38 * 4.49^2)
+function check(nm, zs, mat, nz; theta=0.1, sea=0.0, hs=0.0, kb=1, h=5.0, quiet=false)     # sea = height of the sea level in planes (0: no water)
+    dt = cfl * h / 8.08; s2 = (cfl / 8.08)^2; m(i, j, z) = (q = mat(i, j, z); (q[1], q[2] * s2, q[3] * s2)); w = sea > 0 ? seaLoads(max.(0.0, (sea .- zs) .* h .- hs), fill(hs, size(zs)); dt, h, rho0=1.0) : (load=nothing, osc=nothing, skin=nothing)
+    R = relief(zs, m, kb, nz; theta, w.load, w.osc, w.skin); K, M, Db = dense(R.K, R), dense(R.M, R), massBlocks(R)[1]; u = findall(vec([R.ext[I] == 0 for c in 1:3, I in CartesianIndices(R.ext)])); N = size(K, 1); Lc = zeros(N, N); dm = Inf
+    for (q, I) in enumerate(CartesianIndices(R.ext)); J = 3q-2:3q; b = Symmetric(Db[:, :, I]); dm = min(dm, eigmin(b)); eigmin(b) <= 0 && return (@printf("%-46s mass block not positive (%.3f)\n", nm, eigmin(b)); Inf); Lc[J, J] .= inv(cholesky(b).L); end
+    if sea > 0; nw = length(R.zs); G = zeros(N, nw); for (q, I) in enumerate(CartesianIndices(R.zs)); l, f, gx, gy = R.sea[I]; for (a, wa) in ((0, 1 - f), (1, f)), (c, g) in enumerate((gx, gy, 1.0)); G[3*((I[2]-1)*size(R.zs, 1)+I[1]-1+(l+a-1)*nw)+c, q] += wa * g; end; end
+        E = zeros(N, N); e = zeros(3, size(R.zs)..., R.nl); for i in 1:N; e[i] = 1; E[:, i] = vec(extend!(copy(e), R)); e[i] = 0; end; G = E' * G; kw = vec(R.osc[1]); w2 = vec(R.osc[2]); mo = [w2[i] > 0 ? kw[i] / w2[i] : 1.0 for i in 1:nw]; else; nw = 0; G = zeros(N, 0); kw = mo = zeros(0); end
+    as = max(maximum(abs, K - K') / maximum(abs, K), maximum(abs, M - M') / maximum(abs, M)); L = Lc[u, u]; A = Symmetric(L * (M + K / 12)[u, u] * L'); a = eigvals(A); nu = length(u); a[end] >= 2 && return (@printf("%-46s D^-1 A up to %.2f: UNSTABLE\n", nm, a[end]); Inf)
+    Kt = zeros(nu + nw, nu + nw); Gu = L * G[u, :]; Kt[1:nu, 1:nu] = L * K[u, u] * L' + Gu * Diagonal(kw) * Gu'; O = Diagonal(1 ./ sqrt.(mo)); Kt[1:nu, nu+1:end] = -Gu * Diagonal(kw) * O; Kt[nu+1:end, 1:nu] = Kt[1:nu, nu+1:end]'; Kt[nu+1:end, nu+1:end] = O * Diagonal(kw) * O      # solid and oscillators
+    Bt = Matrix(1.0I, nu + nw, nu + nw); Bt[1:nu, 1:nu] = 2.0I(nu) - A; U = cholesky(Symmetric(Bt)).U; v = eigvals(Symmetric(U * Symmetric(Kt) * U')); quiet || @printf("%-46s unknowns %4d, tied %3d, asymmetry %.0e, D^-1 A in [%.2f, %.2f] (< 2), eigenvalues of the march %.0e to %.2f (0 to 4): %s\n", nm, nu ÷ 3, count(>(0), R.ext), as, a[1], a[end], v[1], v[end], v[1] > -1e-6 && v[end] < 4 ? "stable" : "UNSTABLE"); v[end]
+end
+if abspath(PROGRAM_FILE) == @__FILE__
+    for f in (0.0, 0.05, 0.2, 0.5, 0.8); check("flat, plane + $f", fill(4.0 + f, 4, 4), crust, 6); check("flat, plane + $f, water, sediment", fill(4.0 + f, 4, 4), crust, 6; sea=5.8, hs=0.5); end
+    st = fill(2.4, 6, 4); st[4:6, :] .= 5.3; check("cliff of 2.9 cells", st, crust, 7); check("cliff of 2.9 cells, water, sediment", st, crust, 7; sea=6.0, hs=0.5)
+    for amp in (1.0, 2.0, 3.9), (nm, sea, hs) in (("dry", 0.0, 0.0), ("water", 6.0, 0.0), ("water, sediment", 6.0, 0.5)), s in 1:4; Random.seed!(s); check("random over $amp cells, seed $s, $nm", 2 .+ amp .* rand(4, 4), crust, 6; sea, hs); end
+    w = Float64[]; for s in 11:50; Random.seed!(s); push!(w, check("seed $s", 2 .+ 3.9 .* rand(4, 4), crust, 6; sea=6.0, hs=0.5, quiet=true)); end; @printf("40 more random reliefs over 3.9 cells with water and sediment: largest eigenvalue %.2f (< 4), unstable %d\n", maximum(filter(isfinite, w)), count(!(<(4)), w))
+end

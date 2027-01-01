@@ -1,0 +1,36 @@
+# Checks 2, 3, 4: small box in SH with the source OUTSIDE. u0 from the sphere (sphereTable.jl), window 1100 x 1000 km around DMID; total field inside, diffracted field outside.
+# H_KM grid; TP Ricker peak (s); SDT sampling of u0 and of the force (s); ANOM=0.03: Vs anomaly (Gaussian, 500 km wide at half height, 700 km deep); FULL=1: also the large box with the source inside (same grid, reference of the anomaly and of u0)
+include("setup.jl")
+println("model: ", MODEL, "; anomaly: ", get(ENV, "ANOM", "0") == "0" ? "none" : "dVs/Vs = $(ENV["ANOM"]), smooth, inside the window"); FF, HH = marchFunctions("OPT3", Float32; degree=2), halfFunctions(Float32); en(a, b) = parse(Float64, get(ENV, a, b))
+const TPs = en("TP", "70"); const ts0 = 2TPs; const TM = en("TMAX", "1300"); ST = ceil(Int, TM / dt); m = max(1, round(Int, en("SDT", "4") / dt)); dkm = pi / 180 * R / h; mid = en("DMID", "25"); wx, wy = round(Int, 1100 / 2h), round(Int, 1000 / 2h); gap, L = ceil(Int, en("GAP", "250") / h), round(Int, 600 / h)
+n = (2wx + 1 + 2gap + 2L, 2wy + 1 + 2gap + 2L); I, J = L+gap+1:L+gap+2wx+1, L+gap+1:L+gap+2wy+1; cx, cy = L + gap + wx + 1, L + gap + wy + 1; X0 = round(Int, mid * dkm) - cx                      # source at node (-X0, cy) of the small box
+tb = deserialize(joinpath(@__DIR__, "outputs", "u0_h$(round(h; digits=1))$(QON ? "_Q" : "")_2_45.jls")); st = strips(I, J); ns = (ST - 1) ÷ m + 4; dD = tb.Ds[2] - tb.Ds[1]; Sw = [sum(ricker(t, 1 / TPs, ts0) * cis(-(w - im * tb.wI) * t) for t in 0:0.25:4TPs) * 0.25 for w in tb.ws]; dw = tb.ws[2]
+"time samples of u0 on nodes (i in ri, j in rj), all planes, every m steps: horizontal, across the direction of the source"
+function sample(ri, rj, ns, m; ks=1:nz)
+    Fq = ComplexF32[(q == 1 ? 0.5 : 1.0) * Sw[q] * cis(tb.ws[q] * (s - 1) * m * dt) * dw / pi * exp(tb.wI * (s - 1) * m * dt) * 1e6 for q in eachindex(tb.ws), s in 1:ns]; S = zeros(Float32, 3, length(ri), length(rj), length(ks), ns); Lk = (x -> (-(x) * (x - 1) * (x - 2) / 6, (x + 1) * (x - 1) * (x - 2) / 2, -(x + 1) * x * (x - 2) / 2, (x + 1) * x * (x - 1) / 6))
+    Threads.@threads for b in eachindex(rj); for (a, i) in enumerate(ri); x, y = (i + X0) * h, (rj[b] - cy) * h; D = hypot(x, y); p = (D / R - tb.Ds[1]) / dD + 1; q = floor(Int, p); c = Lk(p - q); g = zeros(ComplexF32, length(ks), length(tb.ws)); for o in 1:4; g .+= Float32(c[o]) .* view(tb.G, q + o - 2, ks, :); end
+        t = real.(g * Fq); S[1, a, b, :, :] .= -y / D .* t; S[2, a, b, :, :] .= x / D .* t; end; end; S
+end
+dev(a) = (b = KA.allocate(KAM, eltype(a), size(a)); copyto!(b, a); b); rec(o=0) = vec([CartesianIndex(i + o, j, nz) for i in 1+L:n[1]-L, j in 1+L:n[2]-L]); lay = (pml=(L, L), zmax=0.8dt, shift=en("SHIFT", "0") * dt, mix=en("MIX", "0")); strip(a, b, s, g) = runBox(FF, HH, KAM, (a, b), s; hook=g)      # SH: layer without shift
+an = en("ANOM", "0"); kz0 = nz - 700 / h; anom(o) = an == 0 ? nothing : (i, j, z) -> (e = ((i - o - cx)^2 + (j - cy)^2 + (z - kz0)^2) * h^2 / 250^2 * log(2); e > 12 ? 0.0 : ((1 + an * exp(-e))^2 - 1)); w = [i in I && j in J for i in 1+L:n[1]-L, j in 1+L:n[2]-L]
+fr = 0:1/4TM:1/25; tt = (1:ST) .* dt; lowp(T) = [f < 1 / T ? 1.0 : f < 1.25 / T ? cos((f * T - 1) / 0.25 * pi / 2)^2 : 0.0 for f in fr]; Ef = ComplexF32[cis(-2pi * f * s) for s in tt, f in fr]
+filt(x, T) = (y = reshape(x, :, ST); reshape(2 * Float32(dt * (fr[2] - fr[1])) .* real.(((y * Ef) .* transpose(Float32.(lowp(T)))) * adjoint(Ef)), 3, size(w)..., ST))          # low pass, T >= 50 s
+function inject(S; label)
+    t0 = time(); f = forces(strip, KAM, Float32, st, S, I, J, nz, ST; m, mf=m, memory=QON); KA.synchronize(KAM); tf = time() - t0; r = runBox(FF, HH, KAM, n, ST; lay..., hook=injector(KAM, Float32, st, f, n; mf=m), receivers=rec(), anom=anom(0)); @printf("%s: box %d x %d x %d = %.1f M nodes, %d steps, %.1f ms/step; forces computed in %.0f s, u0 on the strips %.2f GB, forces %.2f GB (sampling %.2f s)\n", label, n..., nz, prod(n) * nz / 1e6, ST, 1e3r.seconds / (ST - 5), tf, bytes(S) / 1e9, bytes(f) / 1e9, m * dt); flush(stdout); r
+end
+rms(a, b, W) = 100sqrt(sum(abs2, (a.-b)[:, W, :]) / sum(abs2, b[:, W, :])); worst(a, b, W) = maximum(100sqrt(sum(abs2, a[:, c, :] .- b[:, c, :]) / sum(abs2, b[:, c, :])) for c in findall(W))
+@printf("h %.2f km, dt %.3f s, window %d x %d nodes, source %.1f deg from its centre, %.0f km from its edge, outside the box\n", h, dt, 2wx + 1, 2wy + 1, mid, (X0 + first(I)) * h); t0 = time(); S = [dev(sample(q.grid..., ns, m)) for q in st]; @printf("u0 of the sphere on the strips: %.0f s; the table itself (spectra) %.0f MB per source depth\n", time() - t0, sizeof(tb.G) / 1e6)
+sur = dropdims(sample(1+L:n[1]-L, 1+L:n[2]-L, ST + 1, 1; ks=nz:nz); dims=4)[:, :, :, 2:end]; field(r) = reshape(r.traces, 3, size(w)..., ST); out = 1:0
+r1 = inject(S; label="sphere outside"); v = field(r1); u0 = filt(sur, 50); vf = filt(v, 50)
+if an == 0
+    @printf("CHECK 2, surface, T >= 50 s: inside the window, box / sphere, rms %.2f %%, worst node %.2f %%; diffracted field outside (should be 0): rms %.2f %%, largest value %.2f %% of the largest u0\n", rms(vf, u0, w), worst(vf, u0, w), 100sqrt(sum(abs2, vf[:, .!w, :]) / sum(abs2, u0[:, .!w, :])), 100maximum(abs, vf[:, .!w, :]) / maximum(abs, u0))
+end
+if get(ENV, "FULL", "0") == "1"                                       # large box: source inside, same grid
+    ox = L + ceil(Int, 500 / h) + X0 + 0; nb = (n[1] + ox, n[2]); src = (nodes=torque(ox - X0, cy, nz - round(Int, tb.zf / h), Atorque), values=[ricker((s - 3 + k) * dt, 1 / TPs, ts0) for s in 1:ST, k in 1:3])
+    S2, hk = recorder(KAM, Float32, st, (ox, 0), nb, nz, ST, m); b0 = runBox(FF, HH, KAM, nb, ST; lay..., source=src, receivers=rec(ox), hook=hk); g0 = filt(field(b0), 50); @printf("large box %d x %d x %d = %.1f M nodes, %.1f ms/step\n", nb..., nz, prod(nb) * nz / 1e6, 1e3b0.seconds / (ST - 5))
+    @printf("large box without anomaly against the sphere, same nodes: rms %.2f %%\n", rms(g0, u0, w)); r2 = inject([cat(x, x[:, :, :, :, end:end]; dims=5)[:, :, :, :, 1:end-1] for x in S2]; label="same grid outside"); v2 = filt(field(r2), 50)
+    if an != 0; b1 = runBox(FF, HH, KAM, nb, ST; lay..., source=src, receivers=rec(ox), anom=anom(ox)); g1 = filt(field(b1), 50); d = g1 .- g0; q(a) = @sprintf("%.2f", a); @printf("CHECK 3, anomaly: diffracted field %.2f %% of u0 inside, %.2f %% outside (rms)\n", rms(g1, g0, w), 100sqrt(sum(abs2, d[:, .!w, :]) / sum(abs2, g0[:, .!w, :])))
+        for (nm, x, base) in (("sphere outside", vf, u0), ("same grid outside", v2, g0)); println("  $nm: total field inside against the large box ", q(rms(x, g1, w)), " %; diffracted field, error inside ", q(100sqrt(sum(abs2, (x .- base .- d)[:, w, :]) / sum(abs2, d[:, w, :]))), " %, outside ", q(100sqrt(sum(abs2, (x .- d)[:, .!w, :]) / sum(abs2, d[:, .!w, :]))), " %"); end
+        serialize(joinpath(@__DIR__, "outputs", "anomaly_h$(round(h; digits=1)).jls"), (; model=MODEL * ", Vs anomaly $an", dt, h, g0=g0[:, :, cy-L, :], g1=g1[:, :, cy-L, :], v=vf[:, :, cy-L, :], v2=v2[:, :, cy-L, :], u0=u0[:, :, cy-L, :], w=w[:, cy-L], dist=((1+L:n[1]-L) .+ X0) ./ dkm))
+    else; @printf("same grid outside, no anomaly: inside against the large box rms %.3f %%, outside %.3f %%\n", rms(v2, g0, w), 100sqrt(sum(abs2, v2[:, .!w, :]) / sum(abs2, g0[:, .!w, :]))); end
+end

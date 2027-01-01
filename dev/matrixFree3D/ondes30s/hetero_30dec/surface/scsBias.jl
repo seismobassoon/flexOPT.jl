@@ -1,0 +1,3 @@
+# Is the ScS difference between box and scheme a common delay and amplitude, or something added? ENV as edges.jl; scsBias.jl tag
+src = read(joinpath(@__DIR__, "edges.jl"), String); a = copy(ARGS); empty!(ARGS); include_string(Main, src[1:findfirst("@printf(\"%-14s", src)[1]-1], joinpath(@__DIR__, "edges.jl")); b = o("boxCMB_h$H$(a[1]).jls")
+for j in 1:4; x, y = lp(b.box[:, j])[w], C[j][w]; d = [0; (y[3:end] .- y[1:end-2]) ./ 2dt; 0]; p = [y d] \ x; r = x .- [y d] * p; @printf("%2d deg: amplitude %+.2f %%, delay %+.3f s, left after removing both %.2f %% (all: %.2f %%)\n", 4 + 4j, 100(p[1] - 1), -p[2] / p[1], 100norm(r) / norm(y), 100norm(x .- y) / norm(y)); end

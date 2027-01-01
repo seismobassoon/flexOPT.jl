@@ -1,0 +1,5 @@
+# Growth with the ellipsoid (gap heights varying along the path), random start, thin box. stabEll.jl steps ; ENV as regionBox.jl plus MODE=SH (u_y, PML on x) or ALL (three components, true lambda, no PML, water oscillator if OCEAN=1)
+SETUP = 1; ENV["THIN"] = "1"; ALLC = get(ENV, "MODE", "SH") == "ALL"; ALLC && (ENV["LAM"] = "1"); include("regionBox.jl"); using Random; Random.seed!(5); steps = parse(Int, ARGS[1]); F, H = marchFunctions("OPT3", Float32; degree=2), halfFunctions(Float32)
+u0 = zeros(Float32, nx, ny, nz, 3); ALLC ? (u0 .= randn(Float32, nx, ny, nz, 3)) : (u0[:, :, :, 2] .= randn(Float32, nx, 1, nz)); ld, os = ALLC && OCEAN ? water(:osc, 3.0; dt, h, rho0) : (0.0, nothing)
+r = Base.invokelatest(layerMarch, F, H, mods, steps; gaps, aniso, special, atten, load=ld, osc=os, backend=KAM, P=(0, 0, 0, 0), init=(u0, u0), pml=(ALLC ? 0 : npml, 0), periodicXY=true, zmax=zr * dt, shift=0.05dt, report=steps ÷ 20)
+@printf("%s, %d steps, %.0f s: max|u| at 20 times: %s\n", ALLC ? "three components, no PML" * (os === nothing ? "" : ", water oscillator") : "SH, PML", steps, r.seconds, join((@sprintf("%.1e", a) for a in r.amps), " "))

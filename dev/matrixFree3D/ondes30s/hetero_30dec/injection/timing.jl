@@ -1,0 +1,3 @@
+# Time per step with and without the injection (same box, 23.3 km), three times each, alternating.   H_KM=23.35 timing.jl
+ENV["ANOM"] = "0"; ENV["TMAX"] = "240"; s = read(joinpath(@__DIR__, "sphereRun.jl"), String); include_string(Main, s[1:findfirst("function inject(S", s)[1]-1], joinpath(@__DIR__, "sphereRun.jl"))
+f = [KA.zeros(KAM, Float32, 3, length(q.rows[1]), length(q.rows[2]), nz, ns) for q in st]; for k in 1:3, inj in (false, true); r = runBox(FF, HH, KAM, n, ST; lay..., hook=inj ? injector(KAM, Float32, st, f, n; mf=m) : nothing); @printf("%s: %.1f ms/step (%d steps, %.1f M nodes)\n", inj ? "with injection" : "without", 1e3r.seconds / (ST - 5), ST, prod(n) * nz / 1e6); end

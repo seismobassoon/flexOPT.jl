@@ -1,0 +1,4 @@
+# Where two edge treatments differ: box minus scheme without edges in time windows, T >= 30 s, % of the largest direct wave; and the correlation of the two differences.   pairs.jl tag1 tag2
+using Serialization, Printf, LinearAlgebra; src = read(joinpath(@__DIR__, "edges.jl"), String); a = copy(ARGS); empty!(ARGS); include_string(Main, src[1:findfirst("for tag in ARGS", src)[1]-1], joinpath(@__DIR__, "edges.jl"))
+B = [(b = o("boxCMB_h14.0$tag.jls"); [lp(b.box[:, j]) for j in 1:4]) for tag in a]
+for j in 1:4; D = [b[j] .- C[j] for b in B]; m = maximum(abs, C[j]); @printf("%2d deg", 4 + 4j); for (x, y) in ((80, 400), (400, 600), (600, 800), (800, 920), (920, 980), (980, 1050), (1050, 1150)); q = findall(s -> x < s < y, t); @printf(" | %d-%d: %s (corr %.2f)", x, y, join((@sprintf("%.2f", 100maximum(abs, d[q]) / m) for d in D), " "), dot(D[1][q], D[end][q]) / norm(D[1][q]) / norm(D[end][q])); end; println(); end

@@ -1,0 +1,5 @@
+# Check 3, second reading: diffracted field = injection with the anomaly minus injection WITHOUT it (both from the sphere), against large box with minus without; line through the centre, T >= 50 s.   H_KM=23.35 baseline.jl (after sphereRun.jl FULL=1 ANOM=0.03)
+ENV["ANOM"] = "0"; s = read(joinpath(@__DIR__, "sphereRun.jl"), String); include_string(Main, s[1:findfirst("rms(a, b, W) =", s)[1]-1], joinpath(@__DIR__, "sphereRun.jl"))
+o = deserialize(joinpath(@__DIR__, "outputs", "anomaly_h$(round(h; digits=1)).jls")); S = [dev(sample(q.grid..., ns, m)) for q in st]; r = inject(S; label="sphere outside, no anomaly"); b = filt(reshape(r.traces, 3, size(w)..., ST), 50)[:, :, cy-L, :]; d = o.g1 .- o.g0; x = o.v .- b; y = o.v2 .- o.g0 .* reshape(o.w, 1, :, 1)
+for (nm, q) in (("inside the window", o.w), ("outside", .!o.w)); @printf("%s, against the diffracted field of the large box: from the sphere %.2f %%, from the same grid %.2f %%\n", nm, 100norm((x.-d)[:, q, :]) / norm(d[:, q, :]), 100norm((y.-d)[:, q, :]) / norm(d[:, q, :])); end
+serialize(joinpath(@__DIR__, "outputs", "baseline_h$(round(h; digits=1)).jls"), (; model=MODEL, d, x, y, o.w, o.dist, dt, g0=o.g0))

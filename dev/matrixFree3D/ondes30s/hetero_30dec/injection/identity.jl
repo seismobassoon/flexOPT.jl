@@ -1,0 +1,7 @@
+# Check 1: u0 recorded in a larger 3-D march, injected in a smaller box without anomaly: u0 inside, zero outside.   H_KM=140 [Q=1] identity.jl
+include("setup.jl"); println("model: ", MODEL, @sprintf("; h %.1f km, %d planes, dt %.3f s", h, nz, dt)); ker(T) = (marchFunctions("OPT3", T; degree=2), halfFunctions(T))
+L = 6; N1 = (54, 34); n = (34, 30); off = (16, 2); I, J = 11:24, 11:20; ST = parse(Int, get(ENV, "STEPS", "600")); st = strips(I, J); lay = (pml=(L, L), zmax=0.8 * 6 / L * dt * min(1, 14 / h * 4), shift=0.05dt, mix=0.003); vals = [ricker((s - 3 + k) * dt, 1 / 30dt, 60dt) for s in 1:ST, k in 1:3]
+for (T, B) in ((Float64, KA.CPU()), (Float32, KAM)); FF, HH = ker(T)
+    S, hk = recorder(B, T, st, off, N1, nz, ST, 1); big = runBox(FF, HH, B, N1, ST; lay..., source=(nodes=torque(11, 17, nz - 20, Atorque), values=vals), hook=hk, keepField=true)
+    f = forces((a, b, s, g) -> runBox(FF, HH, B, (a, b), s; hook=g), B, T, st, S, I, J, nz, ST; memory=QON); r = runBox(FF, HH, B, n, ST; lay..., hook=injector(B, T, st, f, n), keepField=true)
+    u0 = Float64.(big.field[off[1]+1:off[1]+n[1], off[2]+1:off[2]+n[2], :, :]); v = Float64.(r.field); w = [i in I && j in J for i in 1:n[1], j in 1:n[2]]; m = maximum(abs, u0[I, J, :, :]); @printf("%s, %d steps: largest error inside %.1e, largest field outside %.1e (largest u0 inside = 1)\n", T, ST, maximum(abs, (v.-u0) .* w) / m, maximum(abs, v .* .!w) / m); flush(stdout); end

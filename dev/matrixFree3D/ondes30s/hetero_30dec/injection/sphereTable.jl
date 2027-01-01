@@ -1,0 +1,17 @@
+# u0 outside the box: SH response of PREM (no ocean, elastic; Q=1: PREM Q_mu) on the sphere to the torque of surface/sphere30.jl, at ALL planes of the box and on a fine grid of distances; code of dev/spherical1Delastic.
+# Kept: spectra (distance, plane, frequency) of W R / r sqrt(sin D / D), the field of the flattened box (surface/box30.jl).   [Q=1] H_KM=14 julia --project=. -t N sphereTable.jl Dmin Dmax (deg)
+ENV["CMB"] = "1"; get!(ENV, "SPH_H", "4"); sdir = joinpath(@__DIR__, "..", "surface"); src = replace(read(joinpath(sdir, "sphere30.jl"), String), "@__DIR__" => repr(sdir), "fmax = 0.08" => "fmax = 0.045")
+include_string(Main, src[1:findfirst("@time Threads", src)[1]-1], "sphere30"); using LinearAlgebra, Printf; BLAS.set_num_threads(4)
+zc = -R * log(prem.bottomRadius[first(zs)] / R); N = 55round(Int, zc / parse(Float64, get(ENV, "H_KM", "14")) / 55); hz = zc / N; rk = [R * exp((k - 1 - N) * hz / R) for k in 1:N+1]; D1, D2 = parse.(Float64, ARGS[1:2]); Ds = collect(range(deg2rad(D1), deg2rad(D2); step=0.6hz / R))
+grid = elasticRadialGrid(prem; h=hs, region=:outerSolid)       # linear interpolation of W between the radial nodes
+ip = map(rk) do r; r = clamp(r, prem.bottomRadius[first(zs)], R); s = last([s for s in eachindex(grid.segments) if prem.bottomRadius[grid.segments[s].zone] <= r + 1e-9]); iz = grid.segments[s].zone; n = size(sh.dofmap[s], 2) - 1; x = (r - prem.bottomRadius[iz]) / (prem.topRadius[iz] - prem.bottomRadius[iz]) * n; a = clamp(floor(Int, x), 0, n - 1); (sh.dofmap[s][1, a+1], sh.dofmap[s][1, a+2], x - a); end
+lx = lm(ws[end]); Dl = zeros(lx, length(Ds)); Threads.@threads for j in eachindex(Ds); t = normalisedLegendre(lx, 1, Ds[j]); for l in 1:lx; Dl[l, j] = t.D[l+1, 1]; end; end
+# at the depth of the source the sum over l does not decay: cut sharply it leaves a ringing at every distance (285 % of the second difference on that plane, residual.jl). Smooth end over the last 300 l, all evanescent and felt near the source only
+tpr(l, n) = l <= n - 300 ? 1.0 : cos((l - n + 300) / 300 * pi / 2)^2
+G = zeros(ComplexF32, length(Ds), N + 1, length(ws)); t0 = time()
+for i in 2:length(ws); n = lm(ws[i]); Wl = zeros(ComplexF64, N + 1, n)
+    Threads.@threads for l in 1:n; x = lu(opQ(ws[i] - im * wI, l)) \ b; c = sqrt((2l + 1) / 4π) / rs / 2 * tpr(l, n); for (k, (a, d, f)) in enumerate(ip); Wl[k, l] = -c * ((1 - f) * x[a] + f * x[d]); end; end
+    G[:, :, i] .= transpose((Wl * complex.(Dl[1:n, :])) .* (R ./ rk)) .* sqrt.(sin.(Ds) ./ Ds); end
+f = joinpath(@__DIR__, "outputs", "u0_h$(round(hz; digits=1))$(QON ? "_Q" : "")_$(ARGS[1])_$(ARGS[2]).jls"); serialize(f, (; G, Ds, ws, wI, hz, zf, model="PREM without ocean (crust to the surface), isotropic Voigt mean, " * (QON ? "with Q_mu (reference period 1 s)" : "elastic") * ", sphere"))
+@printf("%s: %d distances, %d planes, %d frequencies to %.3f Hz, %.0f s, %.0f MB\n", basename(f), length(Ds), N + 1, length(ws), ws[end] / 2pi, time() - t0, sizeof(G) / 1e6)
+i = argmin(abs.(ws .- 2pi / 50)); old = deserialize(joinpath(sdir, "outputs", QON ? "sphereCMBQ_ext.jls" : "sphereCMB_ext.jls")); for (j, d) in enumerate(old.deg); D = deg2rad(d); D1 <= d <= D2 || continue; q = searchsortedlast(Ds, D); a = (D - Ds[q]) / step(range(deg2rad(D1), deg2rad(D2); step=0.6hz / R)); v = (1 - a) * G[q, end, i] + a * G[min(q + 1, end), end, i]; @printf("  %2.0f deg, 50 s, surface: ratio to the extrapolated table %.4f\n", d, abs(v / (old.U[i, j] * sqrt(sin(D) / D)))); end
