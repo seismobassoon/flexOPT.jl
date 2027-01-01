@@ -10,7 +10,7 @@ with the OPT5 operators of flexOPT:
 These are the 20 + 10 functions of Zhao & Chevrot (2011). The kernel at a point is the product of the two strains with the derivative of the
 elastic moduli. SH and P-SV waves and their cross terms are all kept, on the three components.
 
-Status: **new** (December 2026 and January 2027, Claude-authored at N. Fuji's request). `src/` is only called, never changed.
+Status: **new** (December 2026 and January 2027, Claude-authored at N. Fuji's request). Runs with Julia 1.12 and 1.13. `src/` is only called, never changed.
 
 ## Run
 
@@ -42,10 +42,10 @@ Results go to `outputs/<task>/` (ignored by git), or to `out=folder`.
 * `trace.csv`: the filtered seismogram in the window.
 
 **`waveforms`** reads four tables in `data` (see `example/`): `events.csv`, `traces.csv`, `windows.csv` (component and time window of each trace) and
-`blocks.csv` (limits of the blocks in degrees). Moments are in N m. For each event `e` it writes little-endian Float32 arrays, first index fastest:
-* `derivatives_e.f32`: [parameter (ln Vsh, ln Vsv, ln 1/Qμ, ln Vp); layer (16); block; sample], displacement in mm;
+`blocks.csv` (limits of the blocks in degrees). Moments are in N m. **Latitudes are geocentric** everywhere: convert the geographic ones first. For each event `e` it writes little-endian Float32 arrays, first index fastest:
+* `derivatives_e.f32`: [parameter (ln Vsh, ln Vsv, ln 1/Qμ, ln Vp); layer (16); block; sample], displacement in m;
 * `samples_e.csv`: trace, window, component and time of each sample;
-* `synthetics_e.f32`: [time (2048 samples, every 2 s from the origin time); Z, R, T; trace], displacement in mm.
+* `synthetics_e.f32`: [time (2048 samples, every 2 s from the origin time); Z, R, T; trace], displacement in m.
 
 R points away from the source and T = up at the source × direction of the station: it points to the **left** when looking along the path.
 The usual convention of data centres (T clockwise from R) has the opposite sign: change the sign of T data, or of these arrays, before comparing.
@@ -78,7 +78,7 @@ and the non-axial part of the SH scattering also reach the T component. Look at 
 ## Limits
 
 * First order (Born) and 1-D reference model only. Not compared with a 3-D simulation.
-* Kernels tested at 50 and 30 s; at 20 s only the seismograms. Memory and time grow quickly with 1/period. With 4 threads, 30 s takes about 3 minutes of tables per event, then about
+* Kernels tested at 50 and 30 s; at 20 s only the seismograms. Memory and time grow quickly with 1/period. With 4 threads, 30 s takes 3 to 5 minutes of tables per event, then about
   10 s per trace, and about 8 GB.
 * Weak derivatives are less accurate in relative terms (up to 30 % where the signal is close to zero).
 * Density kernels hold Vp, Vsv and Vsh fixed. Discontinuity depths are not included.
