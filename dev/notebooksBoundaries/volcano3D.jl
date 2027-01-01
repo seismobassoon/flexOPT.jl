@@ -4,7 +4,7 @@
 # surface σ·n = 0 on the real relief, implicit march (BiCGStab); the explicit FD3 of src/elasticWave3D.jl on the same grid;
 # SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
 # ENV: SCHEMES="OPT3,FD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
-# wavelength), DURATION (s), ELEMENT (m), TOLERANCE, OUTPUT. Each scheme is written as soon as it is finished.
+# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT (m), TOLERANCE, OUTPUT. Each scheme is written as soon as it is finished.
 import Pkg
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
 Pkg.activate(flexopt_root)
@@ -21,7 +21,7 @@ number(name, default) = parse(typeof(default), get(ENV, name, string(default)))
 # ---- model of the notebook: axes and relief (m), rho, vp, vs (SI), summit
 if volcano == "synthetic"                                     # small test without GMT, NIED and SPECFEM3D
     axisX = collect(-10:10) .* 400.0; axisZ = collect(-16:5) .* 400.0
-    relief = [300 + 900exp(-(x^2 + y^2) / 2000^2) for x in axisX, y in axisX]
+    relief = [300 + (number("PEAK", 1200.0) - 300) * exp(-(x^2 + y^2) / 2000^2) for x in axisX, y in axisX]
     deep = [max(relief[i, j] - z, 0) for i in eachindex(axisX), j in eachindex(axisX), z in axisZ]
     field(a, b) = a .+ b .* (1 .- exp.(-deep ./ 4000))
     full = (x=axisX, y=axisX, z=axisZ, relief=relief, rho=field(2400.0, 400.0), vp=field(4200.0, 1800.0), vs=field(2400.0, 1000.0))
@@ -30,7 +30,7 @@ else
     include(joinpath(flexopt_root, "src", "planet1D.jl")); planet1D.configure_input!()
     include(joinpath(flexopt_root, "src", "GeoPoints.jl")); using .planet1D, .GeoPoints
     key = nied_velocity_source_key(DEFAULT_NIED_VELOCITY_SOURCE[])
-    if volcano == "Kirishima"                                 # as SimuKirishima
+    if volcano == "Kirishima"                                 # as SimuKirishima (its first box, 2 km high)
         box = constructLocalBox(GeoPoint(dmsToDecimal(31, 56, 03), dmsToDecimal(130, 51, 42)), 200.0, 200.0, 200.0, -40e3, 40e3, -40e3, 40e3, -40e3, 2e3)
         name = "seismicModel3D_Kirishima_$(join(size(box.allGridsInGeoPoints), 'x'))_d$(box.Δx)_$(box.Δy)_$(box.Δz)_NIED_$key"
         defaults = (stride=2, half=20, depth=18, pad=20)
@@ -53,12 +53,14 @@ end
 stride, half, depth, pad = number("STRIDE", defaults.stride), number("HALF", defaults.half), number("DEPTH", defaults.depth), number("PAD", defaults.pad)
 centre(a) = argmin(abs.(a)); around(a) = (c = centre(a); [i for i in c-half*stride:stride:c+half*stride if checkbounds(Bool, a, i)])
 ix, iy = around(full.x), around(full.y); h = (full.x[2] - full.x[1]) * stride
-ground = full.relief[ix, iy]; kTop = findfirst(>=(maximum(ground) + 1.01h), full.z)
-kTop === nothing && (kTop = length(full.z))
-iz = reverse(kTop:-stride:max(1, kTop - stride * (depth + ceil(Int, (full.z[kTop] - minimum(ground)) / h))))
-x, y, z = full.x[ix], full.y[iy], full.z[iz]; z = z[1] .+ h .* (0:length(z)-1); x = x[1] .+ h .* (0:length(x)-1); y = y[1] .+ h .* (0:length(y)-1)
+ground = full.relief[ix, iy]
+# at least VOID cells (OPT3 needs 2, OPT5 3: voidRows.jl) of void above the summit, also where the model of the notebook stops lower; z stays on the model's nodes
+fine = full.z[2] - full.z[1]; kTop = ceil(Int, (maximum(ground) + number("VOID", 3.0) * h - full.z[1]) / fine - 1e-6) + 1
+kz = reverse(kTop:-stride:max(1, kTop - stride * (depth + ceil(Int, (full.z[1] + (kTop - 1) * fine - minimum(ground)) / h))))
+iz = min.(kz, length(full.z)); z = full.z[1] .+ (kz .- 1) .* fine
+x, y = full.x[ix], full.y[iy]; z = z[1] .+ h .* (0:length(z)-1); x = x[1] .+ h .* (0:length(x)-1); y = y[1] .+ h .* (0:length(y)-1)
 height = surfaceHeight(x, y, ground)
-solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && full.z[k] <= full.relief[i, j] for i in ix, j in iy, k in iz]
+solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && q <= full.relief[i, j] for i in ix, j in iy, (k, q) in zip(iz, z)]
 rho, vp, vs = extendIntoVoid((full.rho[ix, iy, iz], full.vp[ix, iy, iz], full.vs[ix, iy, iz]), solid)      # rock continued above the ground
 frequency = median(vs[solid]) / (number("POINTS", 20.0) * h); delay = 1.5 / frequency
 ricker(t) = (a = (π * frequency * (t - delay))^2; (1 - 2a) * exp(-a))
@@ -72,6 +74,7 @@ source = node(x[cx], y[cy], height(x[cx], y[cy]) - 4h)
 far = half - 2; receivers = [(i = clamp(cx + a, 1, length(x)); j = clamp(cy + b, 1, length(y)); node(x[i], y[j], ground[i, j] - 2h))
     for (a, b) in ((0, 0), (far ÷ 3, 0), (2far ÷ 3, 0), (far, 0), (-far ÷ 2, 0), (-far, 0), (0, far ÷ 2), (0, far), (0, -far), (far ÷ 2, far ÷ 2), (-far ÷ 2, -far ÷ 2))]
 position(I) = (x[I[1]], y[I[2]], z[I[3]])
+@printf("top of the grid %.2f cells above the summit\n", (z[end] - maximum(ground)) / h)
 @printf("%s: %d x %d x %d nodes of %.0f m, relief %.0f to %.0f m, Vs %.0f to %.0f m/s, f = %.3f Hz, %.1f points per slowest S wavelength, %.1f s, dt %.4f s, %d steps\n",
     volcano, length(x), length(y), length(z), h, extrema(ground)..., extrema(vs[solid])..., frequency, minimum(vs[solid]) / frequency / h, duration, dt, steps)
 println("source ", position(source), ", rho at the source ", rho[source])
