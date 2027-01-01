@@ -27,6 +27,7 @@ for a, b in zip(B[:-1], B[1:]):
         m = np.median(P, 0); ax[1].semilogy(t, m, label=f"{a}-{b}°, {len(P)} traces"); r = lambda u, v: np.median(np.mean(P[:, (t >= u) & (t < v)], 1)); L.append(f"{c0} {a}-{b} deg: {len(P)} traces, median power over the peak: -38..-30 s {r(-38, -30):.1e}, -30..-20 s {r(-30, -20):.1e}, -20..-10 s {r(-20, -10):.1e}, -10..-5 s {r(-10, -5):.1e}")
 ax[1].axvline(0, color="0.7", lw=.8); ax[1].set(xlabel=f"time from {fam} (PREM), s", ylabel="median envelope² / peak²", title=f"{fam}, {c0} component"); ax[1].legend(fontsize=8); fig.tight_layout(); fig.savefig(f"{out}/{fam}_kept_and_power.png", dpi=160)
 E = {}; [E.setdefault(z["e"], []).append(z) for z in K[c0]]; best = max(E, key=lambda e: len({round(z["d"], 1) for z in E[e]})); q = sorted(E[best], key=lambda z: z["d"]); fig, ax = plt.subplots(1, 2, figsize=(11, 8), sharey=True); A = np.median([z["peak"] for z in q])
+bad = {z["k"][:-1] for c in (c0, other) for z in K[c] if z["e"] == best and np.abs(z["w"][:N]).max() > 30 * A}; q = [z for z in q if z["k"][:-1] not in bad]; L.append(f"record section: {len(bad)} stations left out, amplitude above 30 times the median peak (wrong gain or drift): {' '.join(sorted(bad))}")
 sel = []; [sel.append(z) for z in q if not sel or z["d"] - sel[-1]["d"] > (q[-1]["d"] - q[0]["d"]) / 60]; sc = (q[-1]["d"] - q[0]["d"]) / 45 / A
 for i, c in enumerate((c0, other)):
     O = {z["k"][:-1]: z for z in K[c] if z["e"] == best}
