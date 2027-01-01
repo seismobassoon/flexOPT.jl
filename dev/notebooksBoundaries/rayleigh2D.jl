@@ -3,15 +3,16 @@
 # A Rayleigh wave packet in a homogeneous half-space (sum of harmonics, no dispersion) starts from its exact values at
 # two time levels and runs along the surface; raw difference with the exact packet at the end, down to one wavelength.
 # ENV: SCHEME=OPT3|OPT5|FD3 (FD3 = src/elasticWave2D.jl with its own free surface, flat on the nodes only), STRONG=1 (collocation), CASES="tilt:offset,...", RES (1 = 12 points per wavelength at k0),
-# HALF (half-width in cells), PATH_LENGTH (distance travelled, in wavelengths)
+# CFL (0.2), GHOST_DEGREE, GHOST_RADIUS, GHOST_SIGMA (fit of the ghosts, default 2, 3.5, 2), HALF (half-width in cells), PATH_LENGTH (distance travelled, in wavelengths)
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
 include(joinpath(@__DIR__, "..", "cutCells", "env.jl"))
 include(joinpath(@__DIR__, "..", "..", "helpers", "ghostFreeSurface.jl"))
 using LinearAlgebra, Printf
 scheme = get(ENV, "SCHEME", "OPT3"); strong = get(ENV, "STRONG", "0") == "1"
 const vp, vs = 6000.0, 3464.0
+ghostFit = flexOPT.GhostFit(q=parse(Int, get(ENV, "GHOST_DEGREE", "2")), radius=parse(Float64, get(ENV, "GHOST_RADIUS", "3.5")), sigma=parse(Float64, get(ENV, "GHOST_SIGMA", "2")))
 res = parse(Int, get(ENV, "RES", "1")); half = parse(Int, get(ENV, "HALF", string(50res)))
-h = 500.0; dt = 0.2h / (sqrt(2) * vp); Λ = 12res * h; distance = parse(Float64, get(ENV, "PATH_LENGTH", "3")) * Λ
+h = 500.0; dt = parse(Float64, get(ENV, "CFL", "0.2")) * h / (sqrt(2) * vp); Λ = 12res * h; distance = parse(Float64, get(ENV, "PATH_LENGTH", "3")) * Λ
 itpl = (ptsSpace=1, ptsTime=1, offsetSpace=1.0, offsetTime=1, YorderBspace=-1, YorderBtime=-1)
 scheme == "FD3" && include(joinpath(flexopt_root, "src", "elasticWave2D.jl"))
 parameters = scheme == "FD3" ? nothing : schemeParameters(Dict{String,Any}("famousEquationType" => "2DsismoTimeIsoHeteroSingleForce",
@@ -42,7 +43,7 @@ function run((θ, offset))
     φ(p, q) = p * n[1] + q * n[2] - offset * h
     one2D = ones(length(x), length(x))
     models = [one2D, (vp^2 - 2vs^2) * (dt / h)^2 .* one2D, vs^2 * (dt / h)^2 .* one2D]
-    s = ghostFreeSurface(recipe, parameters, models, φ, (x, x); strong)
+    s = ghostFreeSurface(recipe, parameters, models, φ, (x, x); strong, fit=ghostFit)
     NP = s.NpointsSpace; points = vec([(p, q) for p in x, q in x])
     field(t) = (u = zeros(NP, 2); for (l, (p, q)) in enumerate(points)
         d = -φ(p, q); d > -5h || continue

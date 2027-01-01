@@ -64,6 +64,27 @@ difference with the exact packet, down to one wavelength:
 | FD3 (its own free surface) | 12 | 54.7 % | - | - |
 | FD3 (its own free surface) | 24 | 61.4 % | - | - |
 
+### OPT7 and the slope of the surface (1 Jan 2027, `rayleigh2D.jl`, `ghostFitScan.jl`)
+
+Trial of OPT7 (7 points, `SCHEME=OPT7`) in 2-D with the cut surface: it runs with the recipe, cut rows and ghosts of `src/` as they are.
+Same packet, 12 points per wavelength, surface 0.3 Δx off the nodes:
+
+| slope | OPT3 | OPT5 | OPT7 |
+|---|---|---|---|
+| 0° | 3.7 % | 3.7 % | 2.1 % |
+| 10° | 12.0 % | 5.0 % | 4.4 % |
+| 20° | 15.6 % | 2.8 % | 2.1 % |
+| 35° | 24.3 % | 3.4 % | 3.2 % |
+| 45° | 25.7 % | 1.6 % | 1.2 % |
+
+* Flat, 24 points: 2.2 / 1.7 / 1.1 %, about first order for the three schemes; halving the time step changes nothing. The surface limits
+  OPT5 and OPT7: OPT5 is worth its cost on a relief, OPT7 adds little as long as the ghosts are what they are.
+* Fit of the ghosts (degree, radius, Gaussian width in cells; default 2, 3.5, 2). Width 1 or 1.5 is better on the flat surface (OPT3 2.0 %,
+  OPT5 2.0 % with 1) but worse at 20° (OPT5 2.9 % with 2, 26 % with 1.5, 6.0 % with 1). Degree 3 with width 2 is worse on the flat surface
+  and unstable with width 1. The default stays.
+* Growth of the free modes of a small disk (`GROWTH=1`), default fit: 2.4e-3 (OPT3), 2.8e-3 (OPT5), 2.8e-3 vs/Δx (OPT7), at angular
+  frequencies above 3 vs/Δx, i.e. at 2 points per S wavelength or less.
+
 ## Notebooks run in the cloud (30-31 Dec 2026, Julia 1.13, Linux CPU)
 
 Shortened (1 to 3 s of signal, smaller boxes) and with a synthetic relief instead of GMT / NIED, so these runs show that
@@ -221,6 +242,17 @@ correlation / RMS difference / amplitude:
 * uz is 10 to 20 times larger than ux and uy. For Kirishima most of the difference in ux and uy is at the end of the traces; for Aso half of
   it is in the main arrival, mostly above the source. Not separated: the grid, the 20 cells of sponge (one median S wavelength; about
   4 to 6 % of a Rayleigh wave comes back in 2-D with 12 cells at 12 points per wavelength), and SPECFEM3D itself (one element size only, 2 cells).
+* **Edges and mesh of SPECFEM3D** (Kirishima, later on 1 Jan 2027). The same OPT3 run against other SPECFEM3D runs, RMS ux / uy / uz:
+
+  | SPECFEM3D | RMS | of which the end of the traces |
+  |---|---|---|
+  | margin 8 km, elements of 800 m (table above) | 14.9 / 15.4 / 4.6 % | 12.3 / 11.7 / 2.8 % |
+  | margin 16 km, 800 m | 11.9 / 12.8 / 4.5 % | 8.4 / 7.9 / 2.8 % |
+  | margin 16 km, 400 m | 11.9 / 11.5 / 4.5 % | 8.2 / 8.0 / 2.8 % |
+
+  The first reference had its edges too close for the end of the traces. SPECFEM3D itself changes by 3.9 / 4.2 / 0.7 % from 800 to 400 m.
+  Use `MARGIN=16000`; the sponge of OPT3 is not tested yet.
+* **convFD3** (Kirishima, against the first SPECFEM3D): 24.1 / 44.0 / 9.7 %, mostly in the main arrival; stable.
 * 20 points per median S wavelength, as in 2-D. About 33 min and 37 GB per case on an M1 Max; SPECFEM3D takes 50 s.
 * FD3 has a zero normal gradient on a stair-step instead of σ·n = 0. On a small synthetic relief its first vertical arrivals agree with OPT3,
   not its horizontal ones. Why it grows on Aso was not looked into; `src/` is unchanged.

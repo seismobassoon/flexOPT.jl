@@ -35,11 +35,12 @@ CUT_VARIANT = CUT_GEOMETRY == "cut" ? CUT_SCHEME : "$(CUT_SCHEME)_zigzag"     # 
 "The OPT5 variant of an OPT3 parameter Dict, exactly as dev/freeSurfacePointSource/run.jl builds it."
 function schemeParameters(opt3::Dict, scheme::AbstractString)
     scheme == "OPT3" && return opt3
+    points = scheme == "OPT7" ? 7 : 5                        # OPT7: trial only (dev/notebooksBoundaries/opt7.md)
     p = copy(opt3)
     p["orderBspace"] = 1
-    p["pointsInSpace"] = 5
-    p["fieldItpl"] = merge(opt3["fieldItpl"], (offsetSpace=2.0,))
-    p["materItpl"] = merge(opt3["materItpl"], (offsetSpace=2.0,))
+    p["pointsInSpace"] = points
+    p["fieldItpl"] = merge(opt3["fieldItpl"], (offsetSpace=(points - 1) / 2,))
+    p["materItpl"] = merge(opt3["materItpl"], (offsetSpace=(points - 1) / 2,))
     return p
 end
 
