@@ -1,5 +1,7 @@
 # flexOPT.jl
 
+<p align="center"><img src="assets/flexOPT_logo.gif" alt="flexOPT.jl" width="400"></p>
+
 > [!IMPORTANT]
 > **Using flexOPT.jl? Please cite it, and come and talk to us.**
 >
