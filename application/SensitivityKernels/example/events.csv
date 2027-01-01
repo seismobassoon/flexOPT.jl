@@ -1,0 +1,2 @@
+event,lat,lon,depth_km,half_duration_s,Mrr,Mtt,Mpp,Mrt,Mrp,Mtp
+1,10.0,140.0,150.0,4.0,0.3e18,0.5e18,-0.8e18,0.4e18,-0.6e18,0.7e18
