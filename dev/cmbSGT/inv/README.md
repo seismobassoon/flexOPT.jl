@@ -200,6 +200,16 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Between foci: ratio 0.998 (noise 0.991), 0.9 % of the cells above the 99 % noise level (PREM 1.1 %, 1 % expected); correlation of the energy 0.029 ± 0.010, noise 0.023 ± 0.009 (PREM 0.024, 0.024).
 * Both models are at the level of chance between foci: these data cannot choose between PREM and ak135. Suggestion: keep PREM as reference and give ak135 as the test of robustness. Decision: N. Fuji.
 
+### All data available on 1 Jan 2027, ellipticity (`all_current_all`, `all_quiet_all`; `chainAll.sh`, 1 Jan 2027)
+
+* 87 earthquakes, 64 foci, 40 km and deeper, M < 7: 43 of 2000, 19 of 2010 (deeper than 100 km only), 25 of 2025 (1 Jan-22 Apr and Jul-Dec; May-June not downloaded yet).
+* With the 87, the noise is high: points above 3 2.11 % (noise 0.59 %). It comes from 2025-04-13 20:03 (noise window alone 14.0 %) and 2025-01-01 13:48 (7.7 %). **Main map = `all_quiet_all`: without the 3 earthquakes
+  whose noise window has more than 1 % of points above 3** (these two and 2025-07-29 17:53, 1.33 %). The limit was chosen after seeing the maps, but uses the noise window only, not the precursors. Why this noise is coherent is not known.
+* 84 earthquakes, 62 foci: points above 3 1.54 % (noise 0.20 %); 6.5 % of the cells above the 99 % noise level; correlation with `mid40_all` 0.94. The patches of Australia, Chile-Nazca, off Mexico and north Germany-Baltic stay;
+  those of the South Atlantic, Arctic and Fiji-Samoa disappear with the 3 earthquakes: they were not reliable.
+* Between foci: ratio 1.002 (noise 0.996), 0.7 % of the cells above the 99 % noise level (1 % expected): still nothing located. Energy: 0.018 +- 0.006 (noise 0.013 +- 0.005); 12 strongest foci 0.079 +- 0.034 (noise 0.014 +- 0.023), not significant.
+* Test of 26 S 83 W (87 earthquakes): 1 new focus of the 8 needed, not concluded.
+
 ### Cores per job on Stella (remark of N. Fuji, 31 Dec 2026)
 
 * Nodes of `ncpu`/`ncpum` have 2 processors of 64 cores (128). A job does not take the whole node (Slurm gives cores and memory; checked: 5 of my jobs on one node), but it must divide it: **use 32 (or 16, 64) cores,
