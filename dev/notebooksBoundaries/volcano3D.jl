@@ -5,7 +5,8 @@
 # function (strong form, three-point collocation), same grid, same ghosts, same march;
 # SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
 # ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
-# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT,
+# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, REFINE (model file of SPECFEM3D, nodes per node, 1),
+# SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
 # MODEL (JLD2 file of the notebook's model: written if missing, read otherwise, for a machine without NIED files, e.g. stella). OPT7: trial. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
 import Pkg
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
@@ -151,21 +152,21 @@ end
 
 for scheme in split(get(ENV, "SCHEMES", volcano == "synthetic" ? "OPT3,convFD3" : "SPECFEM,convFD3,OPT3"), ","; keepempty=false)
     seconds = @elapsed times, u = scheme == "SPECFEM" ?
-        specfem3DForce(joinpath(flexopt_root, "data", "specfem3d_benchmarks", "$(volcano)_force_el$(round(Int, number("ELEMENT", 2h)))m"),
+        specfem3DForce(joinpath(get(ENV, "SPECFEM_RUNS", joinpath(flexopt_root, "data", "specfem3d_benchmarks")), "$(volcano)_force_el$(round(Int, number("ELEMENT", 2h)))m$(get(ENV, "LABEL", ""))"),
             get(ENV, "SPECFEM3D_ROOT", normpath(joinpath(flexopt_root, "..", "othersPackages", "specfem3d"))), (x, y, z), (rho, vp, vs), height;
-            source=position(source), force, signal=ricker, receivers=position.(receivers), duration, element=number("ELEMENT", 2h), margin=number("MARGIN", pad * h)) :
+            source=position(source), force, signal=ricker, receivers=position.(receivers), duration, element=number("ELEMENT", 2h), margin=number("MARGIN", pad * h), refine=number("REFINE", 1)) :
         runOPT(String(scheme))
-    save(scheme, collect(times), u, seconds)
+    save(scheme * get(ENV, "LABEL", ""), collect(times), u, seconds)
 end
 
 # ---- raw comparison at the times of each scheme
-referenceName = isfile(file("SPECFEM")) ? "SPECFEM" : "OPT3"
+referenceName = get(ENV, "REFERENCE", isfile(file("SPECFEM")) ? "SPECFEM" : "OPT3")
+saved = [m[1] for m in match.(Regex("^$(volcano)_(.+)\\.jld2\$"), readdir(output)) if m !== nothing && m[1] != referenceName]
 isfile(file(referenceName)) || (println("no reference run in $output: nothing to compare"); exit())
 reference = load(file(referenceName))
 if reference["receivers"] == position.(receivers) && reference["frequency"] == frequency
     at(t, u, s) = (k = clamp(searchsortedlast(t, s), 1, length(t) - 1); w = clamp((s - t[k]) / (t[k+1] - t[k]), 0, 1); (1 - w) * u[k] + w * u[k+1])
-    for scheme in ("OPT7", "OPT5", "OPT3", "convFD3")
-        (scheme == referenceName || !isfile(file(scheme))) && continue
+    for scheme in saved
         d = load(file(scheme)); d["receivers"] == reference["receivers"] && d["frequency"] == frequency || continue
         t = filter(<=(min(duration, last(reference["times"]))), d["times"])
         for (c, label) in enumerate(("ux", "uy", "uz"))
@@ -173,11 +174,11 @@ if reference["receivers"] == position.(receivers) && reference["frequency"] == f
             line(f) = join((@sprintf("%7.3f", f(p, q)) for (p, q) in zip(a, b)), " ")
             together(f) = f(reduce(vcat, a), reduce(vcat, b))
             rms(p, q) = norm(p - q) / norm(q); same(p, q) = dot(p, q) / (norm(p) * norm(q)); slope(p, q) = dot(p, q) / dot(q, q)
-            @printf("RESULT %s %s %s against %s: all receivers together: correlation %.4f, RMS %.1f %%, amplitude %.3f\n", volcano, scheme, label, referenceName, together(same), 100together(rms), together(slope))
+            @printf("RESULT %s %s %s against %s: all receivers together: correlation %.4f, RMS %.2f %%, amplitude %.3f\n", volcano, scheme, label, referenceName, together(same), 100together(rms), together(slope))
             # main arrival: up to one period after the largest uz of the reference; the rest is the end of the trace
             uzmax = [reference["times"][argmax(abs.(reference["u"][:, 3, r]))] + 1 / frequency for r in eachindex(receivers)]
             part(keep) = 100norm(reduce(vcat, (p .- q)[keep.(t, e)] for (p, q, e) in zip(a, b, uzmax))) / norm(reduce(vcat, b))
-            @printf("    of which main arrival %.1f %%, end of the traces %.1f %% (same norm)\n", part(<=), part(>))
+            @printf("    of which main arrival %.2f %%, end of the traces %.2f %% (same norm)\n", part(<=), part(>))
             println("    correlation ", line(same), "\n    RMS         ", line(rms), "\n    max|ref|/max ", join((@sprintf("%7.3f", maximum(abs, q) / maximum(abs, reference["u"])) for q in b), " "))
         end
     end
@@ -190,14 +191,13 @@ figure = Figure(size=(1300, 700))
 for (c, label) in enumerate(("ux", "uy", "uz"))
     axis = Axis(figure[1, c]; title="$volcano 3-D, $label (raw)", xlabel="time (s)", ylabel=c == 1 ? "receiver" : "")
     size1 = maximum(abs, reference["u"][:, c, :])
-    for scheme in ("convFD3", "SPECFEM", "OPT7", "OPT5", "OPT3")
-        isfile(file(scheme)) || continue
+    for scheme in sort([saved; referenceName]; by=s -> findfirst(startswith.(s, ("convFD3", "SPECFEM", "OPT7", "OPT5", "OPT3"))))
         d = load(file(scheme)); d["receivers"] == position.(receivers) && d["frequency"] == frequency || continue
         keep = d["times"] .<= duration
         maximum(abs, d["u"][keep, c, :]) > 5size1 && (println("$scheme $label left out of the figure: too large"); continue)
         for r in eachindex(receivers)
-            lines!(axis, d["times"][keep], r .+ 0.8 .* d["u"][keep, c, r] ./ size1; color=colours[scheme], linewidth=scheme == "SPECFEM" ? 2 : 1,
-                linestyle=scheme == "OPT3" ? :dash : :solid, label=r == 1 ? scheme : nothing)
+            lines!(axis, d["times"][keep], r .+ 0.8 .* d["u"][keep, c, r] ./ size1; color=colours[match(r"^[A-Za-z0-9]+", scheme).match], linewidth=startswith(scheme, "SPECFEM") ? 2 : 1,
+                linestyle=startswith(scheme, "OPT3") ? :dash : :solid, label=r == 1 ? scheme : nothing)
         end
     end
     c == 3 && axislegend(axis; position=:lt)

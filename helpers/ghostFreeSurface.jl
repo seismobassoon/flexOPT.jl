@@ -57,6 +57,8 @@ fixed damping, a small time step turns it into a wall. Here a wave that crosses 
 """
 spongeDamping(width, courant; reflection=1e-3) = 3 * courant * log(1 / reflection) / width^3
 
+include(joinpath(@__DIR__, "cutRowsVariable.jl"))
+
 "Foot point on {φ = 0}, unit outward normal, signed distance: Newton on φ, then sliding along Γ."
 function _ghostFootPoint(φ, p::NTuple{N,Real}, h; iterations=30) where {N}
     e = 1e-3h
@@ -170,7 +172,7 @@ function ghostFreeSurface(recipe, parameters, models, φ, axes::NTuple{N,Abstrac
         probe = interior[argmin(view(level.φ, interior))]
         selfCheck = maximum(values(flexOPT.cutCellSelfCheck(scheme, volume, materials, probe)))
         selfCheck < selfCheckTolerance || error("cut rows of an uncut node differ from the volume rows: $selfCheck")
-        system = flexOPT.installRows(volume, flexOPT.cutCellRows(scheme, cuts, cutList, materials, volume))
+        system = flexOPT.installRows(volume, variableCutCellRows(scheme, cuts, cutList, materials, volume))
         rowMask = flexOPT.supportRowMask(cuts; side=:minus)
     end
 
