@@ -260,4 +260,5 @@ Where the free surface of `src/elasticWave2D.jl` is still used (they now get the
 * `application/`: only listed in the loader. `dev/new_Paul_models`: only in the `_patch/backup` folders.
 * `helpers/cmame` (figures of the OPT paper): **not used**. Its FD3 curves are 1-D and 2-D strong-form recipes.
 
-`src/elasticWave3D.jl` is another scheme (compact second derivatives): see the 3-D comparison above. SimuKirishima 3-D still uses it.
+`src/elasticWave3D.jl` (another scheme, explicit, written as a stopgap) was removed on 1 Jan 2027 at N. Fuji's request: convFD3, the OPT recipe with a
+delta as test function, replaces it in SimuKirishima and `volcano3D.jl`.
