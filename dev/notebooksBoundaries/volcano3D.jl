@@ -4,7 +4,7 @@
 # surface σ·n = 0 on the real relief, implicit march (BiCGStab); convFD3 = the same recipe with a delta as test
 # function (strong form, three-point collocation), same grid, same ghosts, same march;
 # SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
-# ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
+# ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), REFLECTION (left by the sponge in theory, 1e-3: larger = softer), POINTS (per median S
 # wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, SOURCE_DEPTH (cells under the summit, 4; a point
 # force is not resolved by the grid within a few cells: 10 to judge 1 %), REFINE (model file of SPECFEM3D, nodes per node, 1),
 # SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
@@ -123,7 +123,7 @@ end
 function runOPT(scheme)
     strong = scheme == "convFD3"; setup = strong ? conventionalSetup() : cutCell3DSetup(; scheme); reference = median(rho[solid]); c = (dt / h)^2 / reference
     models = [rho ./ reference, c .* rho .* (vp .^ 2 .- 2 .* vs .^ 2), c .* rho .* vs .^ 2]
-    cerjan = CerjanBoundarySpec((pad, pad, pad), (pad, pad, 0); damping=spongeDamping(pad, median(vs[solid]) * dt / h))
+    cerjan = CerjanBoundarySpec((pad, pad, pad), (pad, pad, 0); damping=spongeDamping(pad, median(vs[solid]) * dt / h; reflection=number("REFLECTION", 1e-3)))
     s = ghostFreeSurface(setup.recipe, setup.parameters, models, (a, b, d) -> d - height(a, b), (x, y, z); cerjan, strong, name="$(volcano)3D")
     NP, NF = s.NpointsSpace, s.NField; n = NP * NF; LI = LinearIndices(Tuple(s.spaceShape)); shift = CartesianIndex(pad, pad, pad)
     at = [LI[I+shift] + (f - 1) * NP for f in 1:3, I in receivers]

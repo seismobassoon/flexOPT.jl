@@ -259,6 +259,24 @@ correlation / RMS difference / amplitude:
 * SimuAso had no wave propagation. The 3-D part of SimuKirishima is only an illustration: 2 Hz on a 1 km grid, 3 cells of sponge, each
   result normalised by its own peak.
 
+**Towards 1 % (1 Jan 2027, N. Fuji: elastic Kirishima is accepted when OPT5 is under 1 % of a SPECFEM3D in a wider medium).**
+
+* *SPECFEM3D as a reference.* Kirishima, 400 m elements: 16 instead of 32 km of margin changes 0.16 / 0.20 / 0.11 %, a model file four times
+  finer 0.1 %. Small synthetic relief: 400 against 267 m elements 0.40 / 0.38 / 0.23 %, 800 m about 3 %. So 400 m and 16 km are enough to judge
+  1 % on that relief; 200 m on Kirishima still to do.
+* *OPT on that relief*, source 10 cells under the summit, RMS ux / uy / uz:
+
+  | | first 5 s | whole trace (8 s) |
+  |---|---|---|
+  | OPT5, 20 cells of sponge | 0.47 / 0.51 / 0.30 % | 4.3 / 4.7 / 4.0 % |
+  | OPT5, 12 cells | - | 16.3 / 17.6 / 11.5 % |
+  | OPT3, 20 cells | 2.8 / 2.8 / 1.9 % | 6.3 / 6.7 / 4.5 % |
+
+  OPT5 is under 1 % until the sponge matters. The rest grows when the traces with 12 and 20 cells separate; a wider sponge has to confirm it.
+* *Source.* With the source 4 cells deep, receivers 2 or 3 cells away are wrong by several % in amplitude: the grid does not resolve a point force there.
+* `helpers/cutRowsVariable.jl`: cut rows in a variable material without the full Taylor matrices, equal to `flexOPT.cutCellRows` to 4e-15
+  (`cutRowsVariableCheck.jl`). OPT5 on 7618 cut nodes: 35 min in all with 32 cores requested, 92 GB.
+
 **Rows of void (`voidRows.jl`).** The first Kirishima run gave half the amplitude (uz 60 %): the box stops 338 m above the summit, one
 row of 400 m. The cut test functions of the first void row need the row above it too. With one row less than needed the equations are
 incomplete and nothing said so. Needed above the highest solid node: 2 rows for OPT3, 3 for OPT5; more changes nothing (difference 0).
