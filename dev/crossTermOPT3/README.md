@@ -1,9 +1,10 @@
 # crossTermOPT3 — fourth-order cross terms for the elastic OPT3 operator, 2-D P-SV and 3-D (Claude, Jan 2027)
 
-Status: tested in `dev/`; `src/` is not modified. Proposed change of `src/`: last section, waiting for N. Fuji.
+Status: in `src/motorsOPT/crossTermOPT3.jl` since 1 Jan 2027 (approved by N. Fuji), loaded by flexOPT, called by nothing: present results are unchanged.
 
 ## Use
 ```julia
+using flexOPT; const CrossTermOPT3 = flexOPT.CrossTermOPT3
 C = CrossTermOPT3.correction((ρ, λ, μ), h)          # values at the nodes, h = (Δx, Δz) or (Δx, Δy, Δz)
 M .+= C.M;  K .+= C.K                               # per unit volume: (-ω² M + K) ũ = Γ f'
 f' = CrossTermOPT3.source(C, f);  u = CrossTermOPT3.field(C, ũ)
@@ -13,7 +14,7 @@ an error of order h² stays in the amplitudes.
 
 | file | content |
 |---|---|
-| `crossTermOPT3.jl` | the correction, no dependence on flexOPT |
+| `src/motorsOPT/crossTermOPT3.jl` | the correction; needs nothing else from flexOPT |
 | `opt3.jl` | K, M, Γ of plain OPT3 from the recipe of `src/` (read only), for the tests |
 | `test.jl [dim] [supplementaryOrder]` | all the tests (about one minute) |
 | `march.jl` | 2-D traces at Vp/Vs = 4.33 against the exact ones |
@@ -74,7 +75,3 @@ Vp/Vs = 4.33, homogeneous, 10 / 20 / 40 nodes per S wavelength, `supplementaryOr
 - `autoCross/` is more general: it finds S from any equation (21 constants, Rayleigh-Bénard, induction), by a regularised fit.
   Its patch for `src/` must not be applied as it is: at Courant 0.3 it falls back to order 2, because of ε = 0.03 (its README); ε = 0.003 gives order 4 there,
   but its tests were not finished. Here α is solved exactly, without ε, for isotropic elasticity only.
-
-## Proposed change of `src/` (NOT applied)
-`srcProposal.patch`: one new file, `src/motorsOPT/crossTermOPT3.jl` (this module), and one `include` line in `src/flexOPT.jl`. Nothing calls it: every present
-result is unchanged. Apply with `git apply dev/crossTermOPT3/srcProposal.patch`.

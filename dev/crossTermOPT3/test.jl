@@ -8,8 +8,8 @@
 # supplementaryOrder = 2 (most scripts of dev/ and helpers/): its weights differ slightly and depend on Δt, a small error of
 # order 2 is left; only the gain is tested.
 using Test, Printf, Random, LinearAlgebra, SparseArrays
-include("crossTermOPT3.jl"); include("opt3.jl")
-const X = CrossTermOPT3
+include("opt3.jl")
+const X = flexOPT.CrossTermOPT3
 const DIMS = isempty(ARGS) ? (2, 3) : (parse(Int, ARGS[1]),)
 const SUPPLEMENTARY = length(ARGS) < 2 ? (0, 2) : (parse(Int, ARGS[2]),)
 const RATIOS = (sqrt(3), 3.0, 4.33, 6.0)                                  # Vp/Vs

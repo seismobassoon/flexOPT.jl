@@ -6,8 +6,8 @@
 # Homogeneous periodic box, Vs = 1, Δx = 1, Ricker of central frequency 0.1: 10 points per S wavelength. Reference: exact solution,
 # wavenumber by wavenumber. Implicit march, and explicit march with the lumped predictor and two corrections.
 using LinearAlgebra, SparseArrays, Printf, DelimitedFiles
-include("crossTermOPT3.jl"); include("opt3.jl")
-const X = CrossTermOPT3
+include("opt3.jl")
+const X = flexOPT.CrossTermOPT3
 
 const N, RATIO, F0, T = 120, 4.33, 0.1, 75.0
 const DT = 0.5 / RATIO

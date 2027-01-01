@@ -1,6 +1,6 @@
-# dev/crossTermOPT3/crossTermOPT3.jl   (Claude-authored, Jan 2027; does not modify src/)
+# src/motorsOPT/crossTermOPT3.jl   (Claude-authored, Jan 2027)
 #
-# Fourth-order cross terms for the isotropic elastic OPT3 operator, 2-D P-SV and 3-D. Derivation: README.md.
+# Fourth-order cross terms for the isotropic elastic OPT3 operator, 2-D P-SV and 3-D. Derivation and tests: dev/crossTermOPT3/.
 #
 #   C = CrossTermOPT3.correction((ρ, λ, μ), h)             ρ, λ, μ at the nodes, h = (Δx, Δz) or (Δx, Δy, Δz)
 #   M .+= C.M;  K .+= C.K                                  per unit volume: (-ω² M + K) ũ = Γ f'
