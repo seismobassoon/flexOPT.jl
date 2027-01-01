@@ -5,7 +5,8 @@
 # function (strong form, three-point collocation), same grid, same ghosts, same march;
 # SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
 # ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
-# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, REFINE (model file of SPECFEM3D, nodes per node, 1),
+# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, SOURCE_DEPTH (cells under the summit, 4; a point
+# force is not resolved by the grid within a few cells: 10 to judge 1 %), REFINE (model file of SPECFEM3D, nodes per node, 1),
 # SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
 # MODEL (JLD2 file of the notebook's model: written if missing, read otherwise, for a machine without NIED files, e.g. stella). OPT7: trial. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
 import Pkg
@@ -76,7 +77,7 @@ dt = 0.32h / (sqrt(3) * maximum(vp[solid])); steps = ceil(Int, duration / dt)
 node(p, q, s) = CartesianIndex(argmin(abs.(x .- p)), argmin(abs.(y .- q)), argmin(abs.(z .- s)))
 # nodes, so that nothing is interpolated in flexOPT; receivers at 1.5 to 2.5 cells under the ground
 top = Tuple(argmax(ground[2:end-1, 2:end-1])) .+ 1; cx, cy = (length(x) + 1) ÷ 2, (length(y) + 1) ÷ 2
-source = node(x[cx], y[cy], height(x[cx], y[cy]) - 4h)
+source = node(x[cx], y[cy], height(x[cx], y[cy]) - number("SOURCE_DEPTH", 4.0) * h)
 far = half - 2; receivers = [(i = clamp(cx + a, 1, length(x)); j = clamp(cy + b, 1, length(y)); node(x[i], y[j], ground[i, j] - 2h))
     for (a, b) in ((0, 0), (far ÷ 3, 0), (2far ÷ 3, 0), (far, 0), (-far ÷ 2, 0), (-far, 0), (0, far ÷ 2), (0, far), (0, -far), (far ÷ 2, far ÷ 2), (-far ÷ 2, -far ÷ 2))]
 position(I) = (x[I[1]], y[I[2]], z[I[3]])
