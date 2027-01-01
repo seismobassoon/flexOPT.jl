@@ -175,9 +175,22 @@ change them.)
 | topography, old / new edges | 83 / 68 % | 86 / 73 % | 164 / 157 % |
 
 So what was left on the flat model was the grid: 8.7 points per S wavelength at the surface at 1.85 Hz, 17.5 at 0.92 Hz. Both Kirishima
-notebooks now take 20 points per median S wavelength and 48 cells of sponge. **With topography this lower frequency has not been
-compared yet.** SPECFEM2D has small late arrivals, at both frequencies, that OPT does not have (not explained).
+notebooks now take 20 points per median S wavelength and 48 cells of sponge. SPECFEM2D has small late arrivals, at both frequencies, that OPT does not have (not explained).
 KirishimaElastic2DBenchmark now puts the frequency in the name of the SPECFEM2D folder, so old traces are not read again.
+
+With topography (Elastic2DtopoBenchmark_sep2026, stage 2b, 200 m grid, 0.93 Hz, 30 s, mean of 5 receivers), for three element sizes of SPECFEM2D:
+
+| | 800 m | 400 m | 200 m |
+|---|---|---|---|
+| ux OPT5 / OPT3 / convFD3 | 23 / 21 / 32 % | 18 / 17 / 30 % | 17 / 16 / 31 % |
+| uz OPT5 / OPT3 / convFD3 | 15 / 15 / 56 % | 14 / 14 / 57 % | 14 / 15 / 58 % |
+
+SPECFEM2D itself changes by 11 % (ux) from 800 to 200 m, and by 4 % from 400 to 200 m: the notebook now uses elements of two cells
+(400 m here) instead of four, because straight 800 m elements cut the relief by up to 85 m.
+
+**Force and density (corrected after these runs).** OPT5 and OPT3 were 7 to 13 % too strong at every receiver. ρ, λ and μ
+are divided by a reference density, so the force must be divided by the same density; both Kirishima notebooks divided it by the
+density at the source, which is lower. SimuKirishima 2-D also had a constant density. Both are corrected; the numbers above are from before.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
