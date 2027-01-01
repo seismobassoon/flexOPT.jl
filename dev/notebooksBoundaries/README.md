@@ -132,11 +132,30 @@ amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
 * The same notebook used to stop at stage 2: its loading cells included the same modules a second time and every exported name
   became ambiguous. Those cells now load a module only if it is missing (checked on the Mac after stage 1).
 * Stage 2 (Kirishima, flat then with topography) at its size (100 m, 30 s, 34 253 steps, three schemes) would take 14 to 22 h on
-  the Mac (estimate).
+  the Mac (estimate). On 200 m (1.86 Hz, 2 h 38, 41 GB), uz, mean of 5 receivers, before the correction of the edges below:
+  flat OPT5 0.86 / 67 %, OPT3 0.73 / 103 %, convFD3 0.42 / 152 %; topography OPT5 0.80 / 83 %, OPT3 0.78 / 86 %,
+  convFD3 0.34 / 164 %. P waves alone, OPT5: 12 % flat, 22 % with topography.
+* Kirishima gives the same traces in Julia 1.12.6 and 1.13.4 (1e-12 of the maximum): the version is not the cause.
 * Elastic2DtopoBenchmark_oct2026 (no free surface, 0.83 Hz, 6.4 s), uz, mean of 5 receivers, homogeneous / Kirishima model: OPT5
   2.9 / 2.7 %, OPT3 4.4 / 4.1 %, FD3 6.1 / 5.6 %, convFD3 8.6 / 7.3 %. The notebook stops convFD3 at 5.85 s in the
   Kirishima model on purpose, before the edges reflect (`runConvFDBeyondBoundarySafeTime`). 52 min, 38 GB.
 * Not run: SimuAso. Not compared with SPECFEM2D: SimuKirishima with topography and in 3-D.
+
+## Absorbing edges of the Kirishima runs (1 Jan 2027, `spongeReflection.jl`)
+
+The velocity sponge of `CerjanBoundarySpec` multiplies the velocity by exp(-damping dist²) at **every step**, so its strength per
+second grows as 1/dt. With the usual 0.0053 and the small steps of these notebooks it is a wall: an exact Rayleigh packet
+(OPT3, ghosts, 12 points per wavelength, 24 cells of sponge) comes back with 27 % of its velocity, and a thicker layer does not help.
+
+| damping, 24 cells | 5.3e-3 | 5e-4 | 1e-4 | 5.6e-5 (`spongeDamping`) | 2e-5 | 1e-5 |
+|---|---|---|---|---|---|---|
+| velocity sent back | 26.9 % | 6.2 % | 1.0 % | 0.6 % | 7.1 % | 23.2 % |
+
+`spongeDamping(width, Vs dt / h)` in `helpers/ghostFreeSurface.jl` gives the damping from the width and the time step
+(two-way amplitude 1e-3); the notebooks use it for OPT wherever a sponge can be switched on. SimuKirishima 2-D also had only
+6 cells of 200 m, now 24. Not changed: the default 0.0053 of `src/`, the sponge of the FD3 solvers (`elasticWave2D.jl`,
+`elasticWave3D.jl`: it damps the displacement, also at every step), and the 3 cells of SimuKirishima 3-D OPT, which are too
+few. Runs of other projects that use 0.0053 with a small step should be checked.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 

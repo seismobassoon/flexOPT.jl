@@ -46,6 +46,17 @@ function _hermiteWeights(t, n)
     ((max(i - 1, 1), -s0 / 2), (i, (1 + 2r) * (1 - r)^2 - s1 / 2), (i + 1, r^2 * (3 - 2r) + s0 / 2), (min(i + 2, n), s1 / 2))
 end
 
+"""
+    spongeDamping(width, courant; reflection=1e-3) -> damping of `CerjanBoundarySpec`
+
+Damping of a velocity sponge of `width` cells, for waves that travel `courant` = c dt / h cells per step. The sponge
+multiplies the velocity by exp(-damping * dist^2) at every step, so its strength per second grows as 1 / dt: with a
+fixed damping, a small time step turns it into a wall. Here a wave that crosses it and comes back keeps
+`reflection` of its amplitude. Take c = Vs, and a width of at least one or two wavelengths
+(measured in dev/notebooksBoundaries/spongeReflection.jl).
+"""
+spongeDamping(width, courant; reflection=1e-3) = 3 * courant * log(1 / reflection) / width^3
+
 "Foot point on {φ = 0}, unit outward normal, signed distance: Newton on φ, then sliding along Γ."
 function _ghostFootPoint(φ, p::NTuple{N,Real}, h; iterations=30) where {N}
     e = 1e-3h
