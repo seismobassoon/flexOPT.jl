@@ -21,10 +21,10 @@ flexOPT/
 
 ## 1. Install (once, ~15–30 min the first time)
 
-1. Install **Julia 1.12** with [juliaup](https://github.com/JuliaLang/juliaup):
+1. Install **Julia 1.13** with [juliaup](https://github.com/JuliaLang/juliaup):
    ```sh
    curl -fsSL https://install.julialang.org | sh      # macOS / Linux
-   juliaup add 1.12 && juliaup default 1.12
+   juliaup add 1.13 && juliaup default 1.13
    ```
 2. Clone the repository and instantiate the environment (versions are fixed by `Manifest.toml`):
    ```sh
