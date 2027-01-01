@@ -193,6 +193,13 @@ Run on stella: `bash dev/cmbSGT/inv/chain2010.sh BASIS_JOBS REF_JOBS`; results i
 * Second test of 26 S 83 W: 0 new foci of the 8 needed, not concluded.
 * A map job waited two hours in the full `ncpum` and ran in two minutes in `ncpu`: give `-p ncpu,ncpum`.
 
+### 2000 + 2010 with the ray times of ak135 (`g_ak`, `n_ak`, 1 Jan 2027)
+
+* Same 46 earthquakes and ellipticity; PREM kernels delayed by the difference of ray times (`vmod=ak135`), not true ak135 kernels.
+* Same map: correlation of the agreement with `g_ell` 0.997 (noise 0.976); 1191 of the 1239 cells above the 99 % noise level in PREM are so in ak135 (1220). Points above 3: 2.00 % (noise 0.24 %).
+* Between foci: ratio 0.998 (noise 0.991), 0.9 % of the cells above the 99 % noise level (PREM 1.1 %, 1 % expected); correlation of the energy 0.029 ± 0.010, noise 0.023 ± 0.009 (PREM 0.024, 0.024).
+* Both models are at the level of chance between foci: these data cannot choose between PREM and ak135. Suggestion: keep PREM as reference and give ak135 as the test of robustness. Decision: N. Fuji.
+
 ### Cores per job on Stella (remark of N. Fuji, 31 Dec 2026)
 
 * Nodes of `ncpu`/`ncpum` have 2 processors of 64 cores (128). A job does not take the whole node (Slurm gives cores and memory; checked: 5 of my jobs on one node), but it must divide it: **use 32 (or 16, 64) cores,
