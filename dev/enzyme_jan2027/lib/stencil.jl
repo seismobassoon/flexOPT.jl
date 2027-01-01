@@ -8,12 +8,16 @@ struct PoissonTables{D}
     Γ::Vector{Float64}
 end
 
-function poissonTables(D; points=3)
+function poissonParameters(D; points=3)
     itpl = (ptsSpace=1, ptsTime=1, offsetSpace=(points - 1) / 2, offsetTime=0.0, YorderBspace=-1, YorderBtime=-1)
-    p = Dict{String,Any}("famousEquationType" => "$(D)DpoissonStaticHetero", "Δ" => ntuple(_ -> 1.0, D), "orderBtime" => 0,
+    return Dict{String,Any}("famousEquationType" => "$(D)DpoissonStaticHetero", "Δ" => ntuple(_ -> 1.0, D), "orderBtime" => 0,
         "orderBspace" => 1, "pointsInSpace" => points, "pointsInTime" => 1, "supplementaryOrder" => 2,
         "fieldItpl" => itpl, "materItpl" => itpl, "nuGeometryMode" => :middle, "taylorInverseMode" => :hierarchical_constrained,
         "recipe_backend" => KernelAbstractions.CPU(), "variationalForm" => :weak)
+end
+
+function poissonTables(D; points=3)
+    p = poissonParameters(D; points)
     r = redirect_stdout(() -> makeOPTsemiSymbolic(p)["recette"], devnull)
     nodes = vec(r.nodes[1]); centre = nodes[r.centresIndices[1]]
     offsets = [ntuple(d -> Int(n[d] - centre[d]), D) for n in nodes]
