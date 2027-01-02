@@ -78,6 +78,7 @@ module flexOPT
     export velocitySponge, applyVelocitySponge!, operator_cerjan_damping
     # moment theory of the test function W (Claude-authored, Nov 2026)
     include("../src/motorsOPT/testFunctionMoments.jl")
+    include("../src/motorsOPT/crossTermOPT3.jl")     # CrossTermOPT3: fourth-order cross terms of OPT3, elastic 2-D and 3-D (on request only)
     using .TestFunctionMoments
     export bsplineTestFunction, hatTestFunction, centredBspline, mixTestFunctions,
            testFunctionMoments, predictedOrder, optimalTestFunctionWeights, flexOPTRefPoints
