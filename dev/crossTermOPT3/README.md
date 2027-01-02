@@ -2,6 +2,9 @@
 
 Status: in `src/motorsOPT/crossTermOPT3.jl` since 1 Jan 2027 (approved by N. Fuji), loaded by flexOPT, called by nothing: present results are unchanged.
 
+**For a simulation use `helpers/cellOPT3.jl`** (2 Jan 2027): same operator, written as an energy cell by cell, with the free surface in cut
+cells (ghosts σ·n = 0) and attenuation. K and M added to the OPT3 rows of `src/`, as below, grow over long marches: next section.
+
 ## Use
 ```julia
 using flexOPT; const CrossTermOPT3 = flexOPT.CrossTermOPT3
@@ -17,7 +20,53 @@ an error of order h² stays in the amplitudes.
 | `src/motorsOPT/crossTermOPT3.jl` | the correction; needs nothing else from flexOPT |
 | `opt3.jl` | K, M, Γ of plain OPT3 from the recipe of `src/` (read only), for the tests |
 | `test.jl [dim] [supplementaryOrder]` | all the tests (about one minute) |
+| `helpers/cellOPT3.jl` | the cell form: free surface, attenuation, march |
+| `growth.jl` | growth over long marches, rows of `src/` and cell form |
+| `surface.jl` | Rayleigh packet, elastic or viscoelastic, exact solution |
+| `hill3D.jl`, `figureHill.jl` | Gaussian hill against SPECFEM3D |
 | `march.jl` | 2-D traces at Vp/Vs = 4.33 against the exact ones |
+
+## Long marches, free surface, attenuation: `helpers/cellOPT3.jl`
+```julia
+include("helpers/cellOPT3.jl"); include("helpers/ghostFreeSurface.jl")          # the second one for _ghostFootPoint
+s = CellOPT3.system((ρ, λ, μ), φ, (x, z); foot=(p, h) -> _ghostFootPoint(φ, p, h), relaxation=[(Δλ₁, Δμ₁), ...])   # φ <= 0: solid
+CellOPT3.march(s, dt, steps; rates, source=m -> ricker(m * dt) .* s.force(f), each=(m, ũ) -> (u = s.field(ũ); ...))
+```
+Implicit march (conjugate gradients, 8 to 14 iterations per step at Courant 0.3), on the CPU only. Equal spacings. `cross=false`: plain OPT3.
+
+**Why another form.** The OPT3 rows of `src/` are not exactly symmetric in a variable medium, nor in cut rows. Growth per step at Courant 0.4, from
+the eigenvalues (`growth.jl rows`, 2-D / 3-D); reported first by the errorFWI project:
+| medium | OPT3 rows | with `CrossTermOPT3` |
+|---|---|---|
+| smooth, Vp/Vs √3 | 1.5e-4 / 2.6e-5 | 1.4e-4 / 7.3e-5 |
+| smooth, Vp/Vs 4.33 | 3.1e-4 / 1.1e-6 | 3.4e-4 / 1.7e-4 |
+| random at every node, Vp/Vs 4.33 | 1.5e-3 / 1.6e-3 | 9.8e-4 / 1.4e-3 |
+| water over soft sediment | 0 / 0 | **1.0e-3 / 2.8e-3** |
+
+With a free surface in cut rows, Vp/Vs = 4.33, OPT3 itself already diverges within 3 wavelengths (tilt 20°), with or without the cross terms.
+
+**What the cell form guarantees.** K and M are symmetric; K >= 0 and M > 0 in the 28 cases of `growth.jl cells calm`, with and without the cross terms (smooth, random, jump, water, box or tilted
+surface, Vp/Vs √3 and 4.33), so nothing can grow below Courant 0.63 (0.74 without the cross terms; 2-D: 0.68 and 0.87). 12,000 steps from noise, 2-D and
+3-D, relief and water: the energy of the last 1000 steps is below that of the first 1000 (`growth.jl march`).
+In 2-D, M > 0 holds cell by cell. In 3-D above Vp/Vs = √3 it does not: next to a boundary or a contrast only part of the correction is kept (`correctedPart`; 55 % at 4.33).
+The threshold of contrast (1.25) was tested, not proved.
+
+**Accuracy.** Interior, homogeneous: the rows of `src/` to 1e-14, hence the orders below. Cells cut by the surface do not have the correction.
+| raw difference | OPT3 | corrected |
+|---|---|---|
+| Rayleigh packet, Vp/Vs √3, 12 / 24 points, flat | 30.9 / 8.7 % | 20.5 / 5.6 % |
+| same, tilt 20° | 33.6 / 9.1 % | 22.1 / 5.6 % |
+| Vp/Vs 4.33, flat | 70 / 30 % | 16 / 4.4 % |
+| Vp/Vs 4.33, tilt 20° | 107 / 41 % | 38 / 8.6 % |
+| Vp/Vs √3, Q = 30, 12 points, flat / tilt 20° | 29.9 / 32.4 % | 19.7 / 21.0 % |
+| 3-D Gaussian hill against SPECFEM3D, 500 m, receivers 4 / 1 km deep | 17.7 / 18.6 % | 5.4 / 7.5 % |
+| same, Q = 50 | 16.7 / 17.6 % | 5.1 / 6.9 % |
+
+(Rayleigh: 3 wavelengths, exact solution, `surface.jl`. Hill: `hill3D.jl`, `figureHill.jl`; with Q the SPECFEM3D record is continued to complex frequencies.)
+
+**Limit: order 2 along a free surface**, so the gain on a pure Rayleigh wave is only 1.5 at Vp/Vs √3, and the cut rows of `src/` are then better on a short run (12 points: 17.7 %
+flat, 15.4 % tilted, without the cross terms). The bulk error is corrected, a surface term of order h² is left. Next to water the correction is off in the cells that touch the fluid.
+Not done: Nitsche interfaces, sponge in a real case, GPU, explicit march, free surface of the water itself.
 
 ## The error, in terms of Taylor coefficients
 With a = λ+2μ, b = λ+μ, c = μ, L = K - ω²M the exact symbol and X = Σ k_d² h_d²: every term of OPT3 comes out as itself times
@@ -66,7 +115,7 @@ Vp/Vs = 4.33, homogeneous, 10 / 20 / 40 nodes per S wavelength, `supplementaryOr
 - Jumps of μ by 20 between two nodes: no better than plain OPT3, which itself is slightly non-symmetric there. In 3-D, layer with
   Vp/Vs = 6, the correction adds a growth (imaginary part 2e-2 of ω_max, plain OPT3 2e-8); jumps by 4 show none. Such jumps belong to cut
   cells with Nitsche: give `active = cell -> false` there.
-- Not tested: free surface, cut cells, Nitsche, absorbing edges, GPU, attenuation, anisotropy, long marches, OPT5.
+- Not tested: Nitsche, absorbing edges, GPU, anisotropy, OPT5.
 
 ## Against the prototypes of 23-24 Dec (`dev/matrixFree3D/hetero/`, worktree `recursing-cray`, not in git)
 - Same K and M coefficients as `surface/crossFix.jl`, `surface/crossCells.jl` and `srcProposal/crossTerms` (equal spacings, isotropic).
