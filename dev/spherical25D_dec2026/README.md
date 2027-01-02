@@ -627,6 +627,21 @@ SPH25_OUT sets the figure folder (Documents seems iCloud-synced: a PNG save into
   Physical, not numerical: P and the first arrivals overlay; the sb11 surface waves come late, by ≈ 5 s at 30° and
   ≈ 20 s at 75° (raw and filtered traces checked per station), and the phase shift of the big arrivals makes the norm.
 
+### Correction, delay of the sb11 surface waves measured (2 Jan 2027)
+The "≈ 5 s at 30°, ≈ 20 s at 75°" above was read by eye on u_r, m = 0. Measured by cross-correlation (`xcorr_sb11.jl`,
+2–20 mHz, velocity, window ±120 s around the PREM max, lags ±40 s), delay sb11 − PREM:
+
+| | 30° | 45° | 60° | 75° |
+|---|---|---|---|---|
+| v_r, m = 0+1+2 | +2.1 s (0.994) | +9.6 s (0.974) | +11.5 s (0.989) | +12.2 s (0.995) |
+| v_θ, m = 0+1+2 | +2.9 s (0.994) | +9.8 s (0.986) | +11.5 s (0.992) | +12.1 s (0.997) |
+| v_φ, m = 0+1+2 | +2.9 s (0.918) | +2.9 s (0.657) | +6.7 s (0.926) | +8.5 s (0.961) |
+| v_r, m = 0 | +2.3 s | +9.3 s | +11.3 s | +12.0 s |
+
+(correlation in brackets). Same as the other thread (branch claude/paul25D-3comp: +2 / +10 / +12 / +12 s), no cycle
+skip; m = 0 alone gives the same, so the 20 s was a misreading. At 90° the window reaches the end of the 2500 s record.
+The Geodynamica .tex (since 1 Jan 2027) and `paper_insert_figAB.tex` still say 5–20 s: correction proposed, N. Fuji decides.
+
 ## Figure B complete, m = 0 + 1 + 2 (30 Dec 2026, N. Fuji: "Oui je veux" for m = 2)
 - m = 2 at dx 8.3 (PREM TI + Q): march alone from the 29 Dec `_sys.jld2` with the preallocated loop, 11:08–17:54,
   λmax 46.70, dt 0.219 s, 11436 steps, 1.95 s/step, peak 41 GB, no crash (the old loop crashed three times there).
