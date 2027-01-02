@@ -242,6 +242,8 @@ Causal, cells above the 95 % level of chance: entering 2 of 53 (2.7 expected; no
 
 Memory of the envelopes (2 Jan 2027): 10.4 GB for an earthquake with 10 652 traces (SKS, 14 July 2025), the jobs had 8 GB. Now 24 GB and one process per earthquake: a kill loses this earthquake only and is written as FAILED (before, `envAgain.py` waited for ever).
 
+PcP at 30-70 deg: `pcpFar.sbatch` is ready and tested without downloading (88 earthquakes for July-December 2025); **not started, waits for the yes of N. Fuji** (asked 2 Jan 2027).
+
 Centres still missing: GFZ/GEOFON (no answer from Stella nor from the Mac), Hi-net (`hinet.sh` is ready; HinetPy is in `~/venvs/hinet`; it needs `~/win32tools.tar.gz` from NIED, which it builds itself, not tested yet, and the NIED account, which only N. Fuji types).
 The data on scratch are temporary: to be cleaned when the paper is finished (N. Fuji, 1 Jan 2027), with a list and his yes first.
 
