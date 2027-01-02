@@ -64,6 +64,27 @@ difference with the exact packet, down to one wavelength:
 | FD3 (its own free surface) | 12 | 54.7 % | - | - |
 | FD3 (its own free surface) | 24 | 61.4 % | - | - |
 
+### OPT7 and the slope of the surface (1 Jan 2027, `rayleigh2D.jl`, `ghostFitScan.jl`)
+
+Trial of OPT7 (7 points, `SCHEME=OPT7`) in 2-D with the cut surface: it runs with the recipe, cut rows and ghosts of `src/` as they are.
+Same packet, 12 points per wavelength, surface 0.3 Δx off the nodes:
+
+| slope | OPT3 | OPT5 | OPT7 |
+|---|---|---|---|
+| 0° | 3.7 % | 3.7 % | 2.1 % |
+| 10° | 12.0 % | 5.0 % | 4.4 % |
+| 20° | 15.6 % | 2.8 % | 2.1 % |
+| 35° | 24.3 % | 3.4 % | 3.2 % |
+| 45° | 25.7 % | 1.6 % | 1.2 % |
+
+* Flat, 24 points: 2.2 / 1.7 / 1.1 %, about first order for the three schemes; halving the time step changes nothing. The surface limits
+  OPT5 and OPT7: OPT5 is worth its cost on a relief, OPT7 adds little as long as the ghosts are what they are.
+* Fit of the ghosts (degree, radius, Gaussian width in cells; default 2, 3.5, 2). Width 1 or 1.5 is better on the flat surface (OPT3 2.0 %,
+  OPT5 2.0 % with 1) but worse at 20° (OPT5 2.9 % with 2, 26 % with 1.5, 6.0 % with 1). Degree 3 with width 2 is worse on the flat surface
+  and unstable with width 1. The default stays.
+* Growth of the free modes of a small disk (`GROWTH=1`), default fit: 2.4e-3 (OPT3), 2.8e-3 (OPT5), 2.8e-3 vs/Δx (OPT7), at angular
+  frequencies above 3 vs/Δx, i.e. at 2 points per S wavelength or less.
+
 ## Notebooks run in the cloud (30-31 Dec 2026, Julia 1.13, Linux CPU)
 
 Shortened (1 to 3 s of signal, smaller boxes) and with a synthetic relief instead of GMT / NIED, so these runs show that
@@ -221,11 +242,64 @@ correlation / RMS difference / amplitude:
 * uz is 10 to 20 times larger than ux and uy. For Kirishima most of the difference in ux and uy is at the end of the traces; for Aso half of
   it is in the main arrival, mostly above the source. Not separated: the grid, the 20 cells of sponge (one median S wavelength; about
   4 to 6 % of a Rayleigh wave comes back in 2-D with 12 cells at 12 points per wavelength), and SPECFEM3D itself (one element size only, 2 cells).
+* **Edges and mesh of SPECFEM3D** (Kirishima, later on 1 Jan 2027). The same OPT3 run against other SPECFEM3D runs, RMS ux / uy / uz:
+
+  | SPECFEM3D | RMS | of which the end of the traces |
+  |---|---|---|
+  | margin 8 km, elements of 800 m (table above) | 14.9 / 15.4 / 4.6 % | 12.3 / 11.7 / 2.8 % |
+  | margin 16 km, 800 m | 11.9 / 12.8 / 4.5 % | 8.4 / 7.9 / 2.8 % |
+  | margin 16 km, 400 m | 11.9 / 11.5 / 4.5 % | 8.2 / 8.0 / 2.8 % |
+
+  The first reference had its edges too close for the end of the traces. SPECFEM3D itself changes by 3.9 / 4.2 / 0.7 % from 800 to 400 m.
+  Use `MARGIN=16000`; the sponge of OPT3 is not tested yet.
+* **convFD3** (Kirishima, against the first SPECFEM3D): 24.1 / 44.0 / 9.7 %, mostly in the main arrival; stable.
 * 20 points per median S wavelength, as in 2-D. About 33 min and 37 GB per case on an M1 Max; SPECFEM3D takes 50 s.
 * FD3 has a zero normal gradient on a stair-step instead of σ·n = 0. On a small synthetic relief its first vertical arrivals agree with OPT3,
   not its horizontal ones. Why it grows on Aso was not looked into; `src/` is unchanged.
 * SimuAso had no wave propagation. The 3-D part of SimuKirishima is only an illustration: 2 Hz on a 1 km grid, 3 cells of sponge, each
   result normalised by its own peak.
+
+**Towards 1 % (1 Jan 2027, N. Fuji: elastic Kirishima is accepted when OPT5 is under 1 % of a SPECFEM3D in a wider medium).**
+
+* *SPECFEM3D as a reference.* Kirishima, 400 m elements: 16 instead of 32 km of margin changes 0.16 / 0.20 / 0.11 %, a model file four times
+  finer 0.1 %. Small synthetic relief: 400 against 267 m elements 0.40 / 0.38 / 0.23 %, 800 m about 3 %. So 400 m and 16 km are enough to judge
+  1 % on that relief; 200 m on Kirishima still to do.
+* *OPT on that relief*, source 10 cells under the summit, RMS ux / uy / uz:
+
+  | | first 5 s | whole trace (8 s) |
+  |---|---|---|
+  | OPT5, 20 cells of sponge | 0.47 / 0.51 / 0.30 % | 4.3 / 4.7 / 4.0 % |
+  | OPT5, 12 cells | - | 16.3 / 17.6 / 11.5 % |
+  | OPT3, 20 cells | 2.8 / 2.8 / 1.9 % | 6.3 / 6.7 / 4.5 % |
+
+  OPT5 is under 1 % until the sponge matters. The rest grows when the traces with 12 and 20 cells separate; a wider sponge has to confirm it.
+* *Sponge.* `spongeDamping` with `reflection=5e-2` instead of 1e-3 (`REFLECTION`): too stiff a sponge sends waves back. That relief, 8 s: OPT5
+  2.0 / 2.2 / 2.2 % with 20 cells, 1.0 / 1.1 / 0.9 % with 32; OPT3 4.5 / 4.7 / 2.1 % with 32.
+* *Kirishima*, source 4 km under the summit (10 cells), 400 m, 12.3 s, against SPECFEM3D with 200 m elements:
+
+  | | first 5 s | first 8 s | whole trace | memory, time |
+  |---|---|---|---|---|
+  | SPECFEM3D, 400 m | 0.21 / 0.28 / 0.21 % | 0.39 / 0.46 / 0.20 % | 0.41 / 0.49 / 0.20 % | |
+  | OPT5, 30 cells of sponge | 1.86 / 0.98 / 0.96 % | 2.19 / 1.55 / 1.21 % | 2.99 / 3.01 / 1.90 % | 289 GB, 2 h 36 |
+  | OPT3, 40 cells of sponge | 4.30 / 3.52 / 2.02 % | 6.56 / 6.16 / 1.97 % | 6.60 / 6.22 / 2.07 % | 133 GB, 1 h 07 |
+
+  Not under 1 %. Most of the early error of OPT5 is at the receiver under the summit (without it 0.7 / 0.7 / 0.2 % over 5 s); 30 points per wavelength
+  instead of 20 help OPT3, not clearly OPT5.
+* *Where the rest comes from: the fine relief.* Same set-up, OPT5 with 20 cells of sponge, SPECFEM3D 400 m, all receivers, before the edges matter:
+
+  | | first 4 s | first 5 s | first 6 s |
+  |---|---|---|---|
+  | Kirishima | 1.51 / 0.98 / 0.79 % | 1.72 / 1.15 / 0.98 % | 2.08 / 1.62 / 1.03 % |
+  | one rock everywhere (`UNIFORM=1`) | 1.52 / 0.91 / 0.90 % | 1.76 / 1.11 / 1.10 % | 2.12 / 1.60 / 1.11 % |
+  | relief smoothed over 1.5 cells (`SMOOTH=1.5`) | 0.17 / 0.17 / 0.10 % | 0.33 / 0.34 / 0.11 % | 0.98 / 0.95 / 0.38 % |
+  | both | 0.18 / 0.18 / 0.11 % | 0.33 / 0.33 / 0.09 % | 0.94 / 0.91 / 0.37 % |
+
+  The rock plays no part. The smoothing takes up to 253 m off (summit 1451 instead of 1662 m), so this is no longer the real volcano: it says what a
+  grid of 400 m can follow. It lowers slopes and curvatures together; which of the two matters is not known
+  (steepest cell 32° before, 17° after; largest change of step between neighbouring cells, x and y added, 615 m before, 112 m after). Whole trace with the smoothed relief: running.
+* *Source.* With the source 4 cells deep, receivers 2 or 3 cells away are wrong by several % in amplitude: the grid does not resolve a point force there.
+* `helpers/cutRowsVariable.jl`: cut rows in a variable material without the full Taylor matrices, equal to `flexOPT.cutCellRows` to 4e-15
+  (`cutRowsVariableCheck.jl`). OPT5 on 7618 cut nodes: 35 min in all with 32 cores requested, 92 GB.
 
 **Rows of void (`voidRows.jl`).** The first Kirishima run gave half the amplitude (uz 60 %): the box stops 338 m above the summit, one
 row of 400 m. The cut test functions of the first void row need the row above it too. With one row less than needed the equations are
@@ -260,4 +334,5 @@ Where the free surface of `src/elasticWave2D.jl` is still used (they now get the
 * `application/`: only listed in the loader. `dev/new_Paul_models`: only in the `_patch/backup` folders.
 * `helpers/cmame` (figures of the OPT paper): **not used**. Its FD3 curves are 1-D and 2-D strong-form recipes.
 
-`src/elasticWave3D.jl` is another scheme (compact second derivatives): see the 3-D comparison above. SimuKirishima 3-D still uses it.
+`src/elasticWave3D.jl` (another scheme, explicit, written as a stopgap) was removed on 1 Jan 2027 at N. Fuji's request: convFD3, the OPT recipe with a
+delta as test function, replaces it in SimuKirishima and `volcano3D.jl`.

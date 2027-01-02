@@ -226,7 +226,7 @@ include("application/common/appBootstrap.jl")
 | `:sonification` | `sonification.jl` | traces → audio (WAV), stereo, waveform videos |
 | `:neutrinoOscillation`, `:neutrinoFlux`, `:neutrinoCrossSections`, `:neutrinoDetector` | `neutrino*.jl` | oscillation probabilities, fluxes, cross sections, detector |
 | `:seismicStations` | `seismicStations.jl` | NIED / FDSN station lists in a local box |
-| `:elasticWave2D`, `:elasticWave3D`, `:elasticGreens2D` | `elastic*.jl` | reference FD propagators and analytical 2-D Green's functions |
+| `:elasticWave2D`, `:elasticGreens2D` | `elastic*.jl` | reference FD propagators and analytical 2-D Green's functions |
 | `:specfemBenchmark` | `specfemBenchmark.jl` | prepare / run / read SPECFEM2D comparisons |
 
 Each module is loaded at most once per Julia session.

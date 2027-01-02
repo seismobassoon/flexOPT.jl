@@ -9,6 +9,7 @@
 # when it exists, else mpirun), SPECFEM3D_NPROC ("2,2": partition of the mesher).
 
 using Printf
+# needs helpers/ghostFreeSurface.jl (_hermiteWeights)
 
 _sf3(x) = @sprintf("%.6fd0", x)
 function _sf3Parameters(text, values)
@@ -19,29 +20,33 @@ function _sf3Parameters(text, values)
     end
     text
 end
-"Axis continued by the same step until it covers [low, high], with the index of each node clamped to the original axis."
-function _sf3Axis(axis, low, high)
-    h = axis[2] - axis[1]
-    before, after = max(0, ceil(Int, (axis[1] - low) / h)), max(0, ceil(Int, (high - axis[end]) / h))
-    [axis[1] + (i - 1) * h for i in 1-before:length(axis)+after], [clamp(i, 1, length(axis)) for i in 1-before:length(axis)+after]
+"Model sampled `n` times finer with the cubic interpolation of `surfaceHeight`: SPECFEM3D is linear between the nodes of its file, OPT5 is not."
+function _sf3Refine(a, axes, n)
+    n == 1 && return a
+    for d in 1:3
+        fine = [_hermiteWeights(1 + (k - 1) / n, size(a, d)) for k in 1:(size(a, d) - 1) * n + 1]
+        a = cat((sum(c * selectdim(a, d, i:i) for (i, c) in w) for w in fine)...; dims=d)
+    end
+    a
 end
 
 """
     specfem3DForce(directory, root, (x, y, z), (rho, vp, vs), height; source, force, signal, receivers, duration,
-        element, margin, run=true) -> (times, u)
+        element, margin, refine=1, run=true) -> (times, u)
 
 Displacement `u[time, component, receiver]` (m; x, y, z up) of the vertical force `force` (N) times `signal(t)` at `source`.
 Axes in metres (z up), materials in SI **without void values** (continue the rock above the ground first).
-`element`: size of the elements (m), 5 points each. `margin`: rock added on the four sides and below (edge values).
+`element`: size of the elements (m), 5 points each. `margin`: rock added on the four sides and below (edge values,
+which SPECFEM3D itself continues outside the file). `refine`: nodes of the model file per node of the model, along each axis.
 A finished run in `directory` is read again only if its parameters are the same.
 """
-function specfem3DForce(directory, root, axes, model, height; source, force, signal, receivers, duration, element, margin,
+function specfem3DForce(directory, root, axes, model, height; source, force, signal, receivers, duration, element, margin, refine::Int=1,
         nproc=Tuple(parse.(Int, split(get(ENV, "SPECFEM3D_NPROC", "2,2"), ","))), run=true)
     x, y, z = axes; rho, vp, vs = model
     all(size(m) == map(length, axes) for m in model) || throw(DimensionMismatch("model and axes differ"))
     minimum(vs) > 0 || throw(ArgumentError("void values in the model: continue the rock first"))
     span(a, n) = n * cld(a[end] - a[1] + 2margin, element * n)
-    nex, ney = Int(span(x, nproc[1])), Int(span(y, nproc[2]))
+    h = x[2] - x[1]; nex, ney = Int(span(x, nproc[1])), Int(span(y, nproc[2]))
     xmin, ymin = (x[1] + x[end] - nex * element) / 2, (y[1] + y[end] - ney * element) / 2
     xmax, ymax, zmin = xmin + nex * element, ymin + ney * element, z[1] - margin
     top = [height(xmin + i * element, ymin + j * element) for i in 0:nex, j in 0:ney]
@@ -50,7 +55,7 @@ function specfem3DForce(directory, root, axes, model, height; source, force, sig
     steps = ceil(Int, duration / dt)
     data, out = joinpath(directory, "DATA"), joinpath(directory, "OUTPUT_FILES")
     mesh, tomography = joinpath(data, "meshfem3D_files"), joinpath(data, "tomo_files")
-    description = string((; element, margin, nex, ney, nz, dt, steps, source, force, receivers, nproc,
+    description = string((; element, margin, refine, nex, ney, nz, dt, steps, source, force, receivers, nproc,
         signal=hash(signal.(0:0.05:duration)), model=hash(map(m -> round.(m; digits=3), model)), top=hash(round.(top; digits=3))))
     record, log = joinpath(directory, "description.txt"), joinpath(out, "output_solver.txt")
     finished() = isfile(log) && occursin("End of the simulation", read(log, String))
@@ -94,14 +99,15 @@ function specfem3DForce(directory, root, axes, model, height; source, force, sig
         NREGIONS                        = 1
         1  $nex  1  $ney  1  $nz  -1
         """)
-        (X, I), (Y, J), (Z, K) = _sf3Axis(x, xmin, xmax), _sf3Axis(y, ymin, ymax), _sf3Axis(z, zmin, maximum(top))
-        h = x[2] - x[1]
+        # one more node on each side, same values: SPECFEM3D extrapolates over the first cell outside the file, then keeps the edge value
+        around(n) = clamp.(0:n+1, 1, n); fine = map(model) do m; r = _sf3Refine(m, axes, refine); r[map(around, size(r))...]; end
+        X, Y, Z = map(a -> range(a[1] - h / refine, a[end] + h / refine; length=(length(a) - 1) * refine + 3), axes)
         open(joinpath(tomography, "tomography_model.xyz"), "w") do io
             @printf(io, "%.3f %.3f %.3f %.3f %.3f %.3f\n%.3f %.3f %.3f\n%d %d %d\n", X[1], Y[1], Z[1], X[end], Y[end], Z[end],
-                h, h, h, length(X), length(Y), length(Z))
-            @printf(io, "%.3f %.3f %.3f %.3f %.3f %.3f\n", extrema(vp)..., extrema(vs)..., extrema(rho)...)
-            for (k, c) in zip(K, Z), (j, b) in zip(J, Y), (i, a) in zip(I, X)
-                @printf(io, "%.3f %.3f %.3f %.3f %.3f %.3f\n", a, b, c, vp[i, j, k], vs[i, j, k], rho[i, j, k])
+                step(X), step(Y), step(Z), length(X), length(Y), length(Z))
+            @printf(io, "%.3f %.3f %.3f %.3f %.3f %.3f\n", extrema(fine[2])..., extrema(fine[3])..., extrema(fine[1])...)
+            for k in eachindex(Z), j in eachindex(Y), i in eachindex(X)
+                @printf(io, "%.3f %.3f %.3f %.3f %.3f %.3f\n", X[i], Y[j], Z[k], fine[2][i, j, k], fine[3][i, j, k], fine[1][i, j, k])
             end
         end
         write(joinpath(data, "Par_file"), _sf3Parameters(read(joinpath(root, "DATA", "Par_file"), String), Dict(

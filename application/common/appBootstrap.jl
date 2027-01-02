@@ -16,7 +16,7 @@
 # Recognised module names (dependencies are pulled in automatically):
 #   :commonBatchs  :planet1D  :GeoPoints  :flexOPT  :fieldOutput
 #   :sonification  :neutrinoOscillation  :neutrinoFlux  :neutrinoDetector
-#   :neutrinoCrossSections  :seismicStations  :elasticWave2D  :elasticWave3D
+#   :neutrinoCrossSections  :seismicStations  :elasticWave2D
 #   :elasticGreens2D  :specfemBenchmark
 #
 # GPU: the default is the CPU (KernelAbstractions.CPU()), which is what the
@@ -61,7 +61,6 @@ _APP_SRC_MODULES = Dict{Symbol,Tuple{String,Vector{Symbol}}}(
     :neutrinoCrossSections => ("neutrinoCrossSections.jl", Symbol[]),
     :seismicStations       => ("seismicStations.jl", [:GeoPoints]),
     :elasticWave2D         => ("elasticWave2D.jl", Symbol[]),
-    :elasticWave3D         => ("elasticWave3D.jl", Symbol[]),
     :elasticGreens2D       => ("elasticGreens2D.jl", Symbol[]),
     :specfemBenchmark      => ("specfemBenchmark.jl", Symbol[]),
 )

@@ -28,7 +28,8 @@ Recipe, cut-cell scheme and void-extension settings exactly as dev/cutCells (env
 ENV FLEXOPT_CPU_RECIPE=1 uses the Float64 CPU recipe entry (recommended: Float64 self-check).
 """
 function cutCell3DSetup(; scheme::AbstractString="OPT3")
-    scheme in ("OPT3", "OPT5") || error("scheme must be OPT3 or OPT5")
+    scheme in ("OPT3", "OPT5", "OPT7") || error("scheme must be OPT3, OPT5 or OPT7 (trial)")
+    half = Dict("OPT3" => 1, "OPT5" => 2, "OPT7" => 3)[scheme]
     flexOPT.set_default_form!(:weak)
     p = Dict{String,Any}(
         "famousEquationType" => "3DsismoTimeIsoHeteroForce",
@@ -40,11 +41,11 @@ function cutCell3DSetup(; scheme::AbstractString="OPT3")
         "materItpl" => (ptsSpace=1, ptsTime=1, offsetSpace=1.0, offsetTime=1, YorderBspace=-1, YorderBtime=-1),
         "recipe_backend" => backend,
     )
-    if scheme == "OPT5"                      # dev/cutCells/env.jl schemeParameters
+    if half > 1                              # dev/cutCells/env.jl schemeParameters
         p["orderBspace"] = 1
-        p["pointsInSpace"] = 5
-        p["fieldItpl"] = merge(p["fieldItpl"], (offsetSpace=2.0,))
-        p["materItpl"] = merge(p["materItpl"], (offsetSpace=2.0,))
+        p["pointsInSpace"] = 2half + 1
+        p["fieldItpl"] = merge(p["fieldItpl"], (offsetSpace=Float64(half),))
+        p["materItpl"] = merge(p["materItpl"], (offsetSpace=Float64(half),))
     end
     cacheParameters = Dict{String,Any}(k => v for (k, v) in p if k != "recipe_backend")
     cacheParameters["recipe_cache_version"] = 9
@@ -63,8 +64,8 @@ function cutCell3DSetup(; scheme::AbstractString="OPT3")
     # one BLAS thread when Julia is threaded (run3D.jl: OpenBLAS threads steal the cores)
     BLAS.set_num_threads(parse(Int, get(ENV, "FLEXOPT_BLAS_THREADS", Threads.nthreads() > 1 ? "1" : string(Sys.CPU_THREADS))))
     return (parameters=p, recipe=recipe, scheme=flexOPT.CutCellScheme(p), name=scheme,
-        reach=scheme == "OPT5" ? 2 : 1,
-        extension=Symbol(get(ENV, "FLEXOPT_CUT_EXTENSION", scheme == "OPT5" ? "cubic" : "linear")),
+        reach=half,
+        extension=Symbol(get(ENV, "FLEXOPT_CUT_EXTENSION", half > 1 ? "cubic" : "linear")),
         selfCheckTolerance=float64 ? 1e-8 : 2e-5)
 end
 
@@ -195,7 +196,7 @@ function cutCell3DSystem(setup, volume, ls, modelsWhole; geometry::Symbol=:cut,
     @printf("  condensed system: %d material nodes (%.0f s); predictor %.0f s, worst block condition %.2e\n",
         Ns, tCond, tPred, predictor.worstCondition)
     spmv = flexOPT.spmvKind()
-    radius = setup.name == "OPT5" ? 2 : 1
+    radius = setup.reach
     ArOp = flexOPT.fastSpMV(Ar, spmv; shape=Nwhole, NE=NF, radius=radius, rowPoints=solidPts, colPoints=solidPts)
     LrOp = flexOPT.fastSpMV(Lr, spmv; shape=Nwhole, NE=NF, radius=radius, rowPoints=solidPts, colPoints=1:NP)
     @printf("  sparse products: %s, %d threads; max RSS %.1f GB\n", spmv, Threads.nthreads(), Sys.maxrss() / 2^30)
