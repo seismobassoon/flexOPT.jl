@@ -51,6 +51,7 @@ function errorsOf(below, above, points, offset, half, rec)
 end
 cases = ["solid-solid" => ((1.0, 1.732, 1.0), (0.8, 1.3, 0.6)), "strong jump" => ((2.7, 1.732, 1.0), (1.8, 0.5, 0.115)), "soft-water" => ((1.8, 1.7, 0.4), (1.0, 1.5, 0.0)),
     "rock-water" => ((2.7, 1.732, 1.0), (1.0, 0.43, 0.0)), "no jump" => ((1.0, 1.732, 1.0), (1.0, 1.732, 1.0))]
+if abspath(PROGRAM_FILE) == @__FILE__()
 rec = opt3Recipe((1.0, 1.0)); counts = Tuple(parse.(Int, split(get(ENV, "POINTS", "10,20,40,80"), ",")))
 for (name, (below, above)) in cases, (offset, half) in ((0.0, false), (0.0, true), (0.5, false), (0.25, false))
     isempty(ARGS) || name in ARGS || continue
@@ -60,4 +61,5 @@ for (name, (below, above)) in cases, (offset, half) in ((0.0, false), (0.0, true
         @printf("INTERFACE %-11s offset %.2f%-5s %s %s %%   last order %.1f\n", name, offset, half ? " half" : "", scheme, join([@sprintf("%8.3f", q) for q in v], " "), log2(v[end-1] / v[end]))
     end
     flush(stdout)
+end
 end

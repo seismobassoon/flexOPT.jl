@@ -22,6 +22,8 @@ an error of order h² stays in the amplitudes.
 | `test.jl [dim] [supplementaryOrder]` | all the tests (about one minute) |
 | `helpers/cellOPT3.jl` | the cell form: free surface, attenuation, march |
 | `growth.jl` | growth over long marches, rows of `src/` and cell form |
+| `helpers/cellOPT3Interfaces.jl` | several bodies: solid-solid (Nitsche), solid-water (u-χ) |
+| `interfaceCells.jl`, `contacts.jl` | its accuracy, its stability |
 | `interface.jl` | oblique wave on an interface, solid or water, exact solution |
 | `surface.jl` | Rayleigh packet, elastic or viscoelastic, exact solution |
 | `hill3D.jl`, `figureHill.jl` | Gaussian hill against SPECFEM3D |
@@ -65,7 +67,7 @@ The threshold of contrast (1.25) was tested, not proved.
 
 (Rayleigh: 3 wavelengths, exact solution, `surface.jl`. Hill: `hill3D.jl`, `figureHill.jl`; with Q the SPECFEM3D record is continued to complex frequencies.)
 
-**Limit: interfaces.** Materials are the values at the nodes, no interface condition. Oblique S wave on a plane interface, exact solution, 10 / 20 / 40 / 80 nodes per
+**One single body across an interface is not enough.** `CellOPT3.system` takes the materials at the nodes, no interface condition. Oblique S wave on a plane interface, exact solution, 10 / 20 / 40 / 80 nodes per
 shortest S wavelength, interface on a row of nodes (`interface.jl`, also between nodes, rows of `src/`, symmetrised rows):
 | | rows of `src/` | cell form | cell form, corrected |
 |---|---|---|---|
@@ -75,11 +77,30 @@ shortest S wavelength, interface on a row of nodes (`interface.jl`, also between
 | rock, then water | 19 / 11 / 7.6 / 5.1 % | 20 / 10 / 6.2 / 3.2 % | 22 / 11 / 6.5 / 3.3 % |
 
 Solid-solid: order 1 in all forms, and the cross terms bring nothing once the jump dominates. Soft solid-water: order 0.5 (still 25 % at 320 nodes), **not usable, whatever the
-form**: nodes welded across the contact forbid the slip of the fluid. These contacts need the two-sided condition (Nitsche, u-P), which the cell form does not have yet.
+form**: nodes welded across the contact forbid the slip of the fluid. So give each body its own unknowns:
+
+### Interfaces: `helpers/cellOPT3Interfaces.jl`
+```julia
+s = CellOPT3.coupled((x, z), [(; kind=:solid, material=(ρ1, λ1, μ1), level=φ), (; kind=:water, material=(ρ2, κ2), level=(p...) -> -φ(p...), surface=top)], [(1, 2, φ)])
+CellOPT3.march(s, dt, steps; source=m -> ricker(m * dt) .* s.force(1, f), each=(m, x) -> (u, χ = s.fields(x); ...))
+```
+Cut cells on both sides. Solid-solid: symmetric Nitsche, put in the energy itself (not rows symmetrised afterwards, which loses the balance of the interface terms).
+Solid-water: χ with ρ u = ∇χ, p = -χ̈, as in `src/cutCells`; the conditions are natural, no penalty. The cross terms are left out within one cell of the contact (`clear=1`):
+up to the contact (an earlier try) the error is of order 1.
+
+Same oblique wave, 10 / 20 / 40 nodes, error in the solid below / in the body above, worst of four interfaces (flat on a node, flat at 0.5, 7° and 20°), `interfaceCells.jl`:
+| | plain OPT3 | with the cross terms |
+|---|---|---|
+| solid, Vs 1 → 0.6 | 5.1 / 1.5 / 0.37 %, 8.3 / 2.4 / 0.60 % | 2.1 / 0.44 / 0.10 %, 3.0 / 0.63 / 0.15 % |
+| soft solid (Vp/Vs 4.25), then water | 137 / 38 / 9.5 %, 261 / 61 / 15 % | 9.6 / 1.5 / 0.16 %, 14 / 2.3 / 0.30 % |
+
+Order 2 or better everywhere. Viscoelastic solid under water, 7°: 10.0 / 1.6 / 0.20 %.
+`contacts.jl`: exact fields across a sloping plane are reproduced to rounding, 2-D and 3-D (this is the only accuracy test in 3-D); ω² real and >= 0 in 84 cases (2-D and 3-D, rock, soft
+sediment, water, slopes, slivers, random materials), stable up to Courant 0.59 (welded, penalty 10) and 0.72 (water); 12,000 steps from noise without growth, 2-D and 3-D, relief and free surface.
+Not written: attenuation at a welded contact (refused with an error), water with a sloping free surface, two contacts that meet.
 
 **Limit: order 2 along a free surface**, so the gain on a pure Rayleigh wave is only 1.5 at Vp/Vs √3, and the cut rows of `src/` are then better on a short run (12 points: 17.7 %
-flat, 15.4 % tilted, without the cross terms). The bulk error is corrected, a surface term of order h² is left. Next to water the correction is off in the cells that touch the fluid.
-Not done: Nitsche interfaces, sponge in a real case, GPU, explicit march, free surface of the water itself.
+flat, 15.4 % tilted, without the cross terms). The bulk error is corrected, a surface term of order h² is left. Not done: absorbing edges in a real case, GPU, explicit march.
 
 ## The error, in terms of Taylor coefficients
 With a = λ+2μ, b = λ+μ, c = μ, L = K - ω²M the exact symbol and X = Σ k_d² h_d²: every term of OPT3 comes out as itself times
@@ -128,7 +149,7 @@ Vp/Vs = 4.33, homogeneous, 10 / 20 / 40 nodes per S wavelength, `supplementaryOr
 - Jumps of μ by 20 between two nodes: no better than plain OPT3, which itself is slightly non-symmetric there. In 3-D, layer with
   Vp/Vs = 6, the correction adds a growth (imaginary part 2e-2 of ω_max, plain OPT3 2e-8); jumps by 4 show none. Such jumps belong to cut
   cells with Nitsche: give `active = cell -> false` there.
-- Not tested: Nitsche, absorbing edges, GPU, anisotropy, OPT5.
+- Not tested: absorbing edges, GPU, anisotropy, OPT5.
 
 ## Against the prototypes of 23-24 Dec (`dev/matrixFree3D/hetero/`, worktree `recursing-cray`, not in git)
 - Same K and M coefficients as `surface/crossFix.jl`, `surface/crossCells.jl` and `srcProposal/crossTerms` (equal spacings, isotropic).

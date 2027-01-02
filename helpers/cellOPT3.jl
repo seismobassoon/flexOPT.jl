@@ -9,7 +9,7 @@
 #
 # OPT3 on one cell: bilinear shape functions with the weights (1,10,1)/12 in place of (1,4,1)/6, i.e. each average along an axis d
 # receives (h_d²/12) ∂_d ⊗ ∂_d. These terms are polynomials, integrated over the solid part like the others.
-# Interfaces: nodal materials, no Nitsche. Order 1 across a solid-solid jump; do not use at a contact with water (same README).
+# One body, smooth material. Across an interface, and always at a contact with water: helpers/cellOPT3Interfaces.jl (same README).
 # Needs flexOPT loaded.
 
 module CellOPT3
@@ -66,10 +66,10 @@ end
 `entry(cell, ids, tensor)` returns the D × D matrix of element matrices (or `nothing`), with `tensor(p, q)` the element matrix of
 ∂_p ⊗ ∂_q over the solid part of the cell, `tensor(0, 0)` that of the mass.
 """
-function assemble(entry, t::CellTables{D}, cells::Cells{D}) where {D}
+function assemble(entry, t::CellTables{D}, cells::Cells{D}; components=D) where {D}
     L = LinearIndices(cells.n); Np = length(L); corners = vec(collect(CartesianIndices(ntuple(_ -> 0:1, D)))); nc = length(corners)
     list = findall(!=(0), cells.state); parts = collect(Iterators.partition(list, 4000))
-    total, turn = spzeros(D * Np, D * Np), ReentrantLock()            # small parts, added as they come: memory
+    total, turn = spzeros(components * Np, components * Np), ReentrantLock()            # small parts, added as they come: memory
     Threads.@threads for k in eachindex(parts)
         I, J, V = Int[], Int[], Float64[]
         foreach(v -> sizehint!(v, length(parts[k]) * D^2 * nc^2 ÷ 2), (I, J, V))
@@ -77,7 +77,7 @@ function assemble(entry, t::CellTables{D}, cells::Cells{D}) where {D}
             ids = ntuple(a -> L[c+corners[a]], nc); cut = cells.state[c] == 2
             tensor(p, q) = cut ? contract(p == 0 ? t.mass : t.stiff[(p, q)], cells.moments[c]) : (p == 0 ? t.mass1 : t.stiff1[(p, q)])
             E = entry(c, ids, tensor); E === nothing && continue
-            for i in 1:D, l in 1:D
+            for i in 1:components, l in 1:components
                 E[i, l] === nothing && continue
                 for b in 1:nc, a in 1:nc
                     v = E[i, l][a, b]; v == 0 && continue
@@ -85,7 +85,7 @@ function assemble(entry, t::CellTables{D}, cells::Cells{D}) where {D}
                 end
             end
         end
-        piece = sparse(I, J, V, D * Np, D * Np)
+        piece = sparse(I, J, V, components * Np, components * Np)
         lock(() -> (total += piece), turn)
     end
     total
@@ -199,8 +199,20 @@ function cg!(x, A, b, d, w; tol=1e-10, maxit=500)
     end
     error("conjugate gradients: no convergence in $maxit iterations")
 end
-"Symmetric matrix times vector, on all threads (columns read as rows)."
+"Stabilised bi-conjugate gradients, same arguments: coupled with water the system is not symmetric."
+function bicgstab!(x, A, b, d, w; tol=1e-10, maxit=500)
+    r = similar(b); mul!(r, A, x); r .= b .- r; target = tol * norm(b); target == 0 && (x .= 0; return 0)
+    r0 = copy(r); p = copy(r); v = similar(r); s = similar(r); t = similar(r); y = similar(r); z = similar(r); rho = dot(r0, r)
+    for it in 1:maxit
+        norm(r) <= target && return it - 1
+        y .= p ./ d; mul!(v, A, y); a = rho / dot(r0, v); s .= r .- a .* v; z .= s ./ d; mul!(t, A, z); o = dot(t, s) / dot(t, t)
+        x .+= a .* y .+ o .* z; r .= s .- o .* t; new = dot(r0, r); p .= r .+ (new / rho) * (a / o) .* (p .- o .* v); rho = new
+    end
+    error("bi-conjugate gradients: no convergence in $maxit iterations")
+end
+"Matrix times vector, on all threads (columns read as rows: the transposed matrix is stored)."
 struct Sym; A::SparseMatrixCSC{Float64,Int}; end
+asRows(A, symmetric) = Sym(symmetric ? A : sparse(A'))
 function LinearAlgebra.mul!(y::AbstractVector, S::Sym, x::AbstractVector)
     r, v = rowvals(S.A), nonzeros(S.A)
     Threads.@threads :static for i in axes(S.A, 2)
@@ -221,7 +233,8 @@ function march(s, dt, steps; rates=Float64[], start=nothing, memory=nothing, sou
     N = size(s.M, 1); L = length(rates); length(s.Kl) == L || throw(ArgumentError("one rate per mechanism"))
     a = [(1 - r * dt / 2) / (1 + r * dt / 2) for r in rates]; b = [(r * dt / 2) / (1 + r * dt / 2) for r in rates]
     A = s.K ./ 12; for l in 1:L; A -= (b[l] / 12) .* s.Kl[l]; L > 1 && GC.gc(); end              # instantaneous stiffness (GC: memory in 3-D)
-    A = Sym(A + s.M ./ dt^2); diagonal = diag(A.A); M, K, Kl = Sym(s.M ./ dt^2), Sym(s.K), Sym.(s.Kl); L > 1 && GC.gc()
+    symmetric = get(s, :symmetric, true); A = asRows(A + s.M ./ dt^2, symmetric); diagonal = diag(A.A)
+    M, K, Kl = asRows(s.M ./ dt^2, symmetric), asRows(s.K, symmetric), Sym.(s.Kl); solve! = symmetric ? cg! : bicgstab!; L > 1 && GC.gc()
     old, now = start === nothing ? (zeros(N), zeros(N)) : copy.(start); new, rhs, x, y = (zeros(N) for _ in 1:4)
     wo, wn = memory === nothing ? ([zeros(N) for _ in 1:L], [zeros(N) for _ in 1:L]) : (copy.(memory[1]), copy.(memory[2]))
     ws = [zeros(N) for _ in 1:L]; work = (; r=zeros(N), z=zeros(N), p=zeros(N), q=zeros(N)); most = 0
@@ -235,7 +248,7 @@ function march(s, dt, steps; rates=Float64[], start=nothing, memory=nothing, sou
         if source !== nothing
             for (k, w) in ((m, 1), (m - 1, 10), (m - 2, 1)); g = source(k); g === nothing || (rhs .+= (w / 12) .* g); end
         end
-        new .= 2 .* now .- old; most = max(most, cg!(new, A, rhs, diagonal, work; tol))
+        new .= 2 .* now .- old; most = max(most, solve!(new, A, rhs, diagonal, work; tol))
         sponge === nothing || (new .= now .+ sponge .* (new .- now))
         for l in 1:L; wo[l] .= wn[l]; wn[l] .= ws[l] .+ b[l] .* new; end
         old, now, new = now, new, old
