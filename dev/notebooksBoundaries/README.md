@@ -284,7 +284,18 @@ correlation / RMS difference / amplitude:
   | OPT3, 40 cells of sponge | 4.30 / 3.52 / 2.02 % | 6.56 / 6.16 / 1.97 % | 6.60 / 6.22 / 2.07 % | 133 GB, 1 h 07 |
 
   Not under 1 %. Most of the early error of OPT5 is at the receiver under the summit (without it 0.7 / 0.7 / 0.2 % over 5 s); 30 points per wavelength
-  instead of 20 help OPT3, not clearly OPT5. To be separated: the relief, rough at the scale of the grid (`SMOOTH`), and the rock (`UNIFORM=1`).
+  instead of 20 help OPT3, not clearly OPT5.
+* *Where the rest comes from: the fine relief.* Same set-up, OPT5 with 20 cells of sponge, SPECFEM3D 400 m, all receivers, before the edges matter:
+
+  | | first 4 s | first 5 s | first 6 s |
+  |---|---|---|---|
+  | Kirishima | 1.51 / 0.98 / 0.79 % | 1.72 / 1.15 / 0.98 % | 2.08 / 1.62 / 1.03 % |
+  | one rock everywhere (`UNIFORM=1`) | 1.52 / 0.91 / 0.90 % | 1.76 / 1.11 / 1.10 % | 2.12 / 1.60 / 1.11 % |
+  | relief smoothed over 1.5 cells (`SMOOTH=1.5`) | 0.17 / 0.17 / 0.10 % | 0.33 / 0.34 / 0.11 % | 0.98 / 0.95 / 0.38 % |
+  | both | 0.18 / 0.18 / 0.11 % | 0.33 / 0.33 / 0.09 % | 0.94 / 0.91 / 0.37 % |
+
+  The rock plays no part. The smoothing takes up to 253 m off (summit 1451 instead of 1662 m), so this is no longer the real volcano: it says what a
+  grid of 400 m can follow. It lowers slopes and curvatures together; which of the two matters is not known. Whole trace with the smoothed relief: running.
 * *Source.* With the source 4 cells deep, receivers 2 or 3 cells away are wrong by several % in amplitude: the grid does not resolve a point force there.
 * `helpers/cutRowsVariable.jl`: cut rows in a variable material without the full Taylor matrices, equal to `flexOPT.cutCellRows` to 4e-15
   (`cutRowsVariableCheck.jl`). OPT5 on 7618 cut nodes: 35 min in all with 32 cores requested, 92 GB.
