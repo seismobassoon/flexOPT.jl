@@ -295,7 +295,8 @@ correlation / RMS difference / amplitude:
   | both | 0.18 / 0.18 / 0.11 % | 0.33 / 0.33 / 0.09 % | 0.94 / 0.91 / 0.37 % |
 
   The rock plays no part. The smoothing takes up to 253 m off (summit 1451 instead of 1662 m), so this is no longer the real volcano: it says what a
-  grid of 400 m can follow. It lowers slopes and curvatures together; which of the two matters is not known. Whole trace with the smoothed relief: running.
+  grid of 400 m can follow. It lowers slopes and curvatures together; which of the two matters is not known
+  (steepest cell 32° before, 17° after; largest change of step between neighbouring cells, x and y added, 615 m before, 112 m after). Whole trace with the smoothed relief: running.
 * *Source.* With the source 4 cells deep, receivers 2 or 3 cells away are wrong by several % in amplitude: the grid does not resolve a point force there.
 * `helpers/cutRowsVariable.jl`: cut rows in a variable material without the full Taylor matrices, equal to `flexOPT.cutCellRows` to 4e-15
   (`cutRowsVariableCheck.jl`). OPT5 on 7618 cut nodes: 35 min in all with 32 cores requested, 92 GB.
