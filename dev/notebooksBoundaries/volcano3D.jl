@@ -7,7 +7,7 @@
 # ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), REFLECTION (left by the sponge in theory, 1e-3: larger = softer), POINTS (per median S
 # wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, SOURCE_DEPTH (cells under the summit, 4; a point
 # force is not resolved by the grid within a few cells: 10 to judge 1 %), REFINE (model file of SPECFEM3D, nodes per node, 1),
-# SMOOTH (cells, Gaussian on the relief, 0), UNIFORM=1 (median rock everywhere), SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
+# SMOOTH (cells, Gaussian on the relief, 0), RELIEF_STRIDE (relief of a coarser grid, 1), FAR (farthest receiver, cells), RECEIVER_DEPTH (cells, 2), UNIFORM=1 (median rock everywhere), SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
 # MODEL (JLD2 file of the notebook's model: written if missing, read otherwise, for a machine without NIED files, e.g. stella). OPT7: trial. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
 import Pkg
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
@@ -66,12 +66,19 @@ if number("SMOOTH", 0.0) > 0                                  # Gaussian of SMOO
     rough = ground; ground = bell(size(rough, 1)) * rough * bell(size(rough, 2))'
     @printf("relief smoothed: changed by at most %.0f m, summit %.0f instead of %.0f m\n", maximum(abs, ground - rough), maximum(ground), maximum(rough))
 end
+height = surfaceHeight(collect(full.x[ix]), collect(full.y[iy]), ground)
+if number("RELIEF_STRIDE", 1) > 1                             # the relief of a coarser grid (every RELIEF_STRIDE cells around the centre), interpolated: same surface, finer grid
+    coarse(a) = (c = centre(a); m = stride * number("RELIEF_STRIDE", 1); [i for i in c-(half*stride÷m+1)*m:m:c+(half*stride÷m+1)*m if checkbounds(Bool, a, i)])
+    jx, jy = coarse(full.x), coarse(full.y)
+    height = surfaceHeight(full.x[jx], full.y[jy], full.relief[jx, jy])
+    sampled = ground; ground = [height(a, b) for a in full.x[ix], b in full.y[iy]]
+    @printf("relief of every %d cells: differs from the full one by at most %.0f m\n", number("RELIEF_STRIDE", 1), maximum(abs, ground - sampled))
+end
 # at least VOID cells (OPT3 needs 2, OPT5 3: voidRows.jl) of void above the summit, also where the model of the notebook stops lower; z stays on the model's nodes
 fine = full.z[2] - full.z[1]; kTop = ceil(Int, (maximum(ground) + number("VOID", 3.0) * h - full.z[1]) / fine - 1e-6) + 1
 kz = reverse(kTop:-stride:max(1, kTop - stride * (depth + ceil(Int, (full.z[1] + (kTop - 1) * fine - minimum(ground)) / h))))
 iz = min.(kz, length(full.z)); z = full.z[1] .+ (kz .- 1) .* fine
 x, y = full.x[ix], full.y[iy]; z = z[1] .+ h .* (0:length(z)-1); x = x[1] .+ h .* (0:length(x)-1); y = y[1] .+ h .* (0:length(y)-1)
-height = surfaceHeight(x, y, ground)
 solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && q <= ground[a, b] for (a, i) in enumerate(ix), (b, j) in enumerate(iy), (k, q) in zip(iz, z)]
 rho, vp, vs = extendIntoVoid((full.rho[ix, iy, iz], full.vp[ix, iy, iz], full.vs[ix, iy, iz]), solid)      # rock continued above the ground
 get(ENV, "UNIFORM", "0") == "1" && ((rho, vp, vs) = map(m -> fill(median(m[solid]), size(m)), (rho, vp, vs)))    # one rock, same relief
@@ -84,7 +91,7 @@ node(p, q, s) = CartesianIndex(argmin(abs.(x .- p)), argmin(abs.(y .- q)), argmi
 # nodes, so that nothing is interpolated in flexOPT; receivers at 1.5 to 2.5 cells under the ground
 top = Tuple(argmax(ground[2:end-1, 2:end-1])) .+ 1; cx, cy = (length(x) + 1) ÷ 2, (length(y) + 1) ÷ 2
 source = node(x[cx], y[cy], height(x[cx], y[cy]) - number("SOURCE_DEPTH", 4.0) * h)
-far = half - 2; receivers = [(i = clamp(cx + a, 1, length(x)); j = clamp(cy + b, 1, length(y)); node(x[i], y[j], ground[i, j] - 2h))
+far = number("FAR", half - 2); receivers = [(i = clamp(cx + a, 1, length(x)); j = clamp(cy + b, 1, length(y)); node(x[i], y[j], ground[i, j] - number("RECEIVER_DEPTH", 2.0) * h))
     for (a, b) in ((0, 0), (far ÷ 3, 0), (2far ÷ 3, 0), (far, 0), (-far ÷ 2, 0), (-far, 0), (0, far ÷ 2), (0, far), (0, -far), (far ÷ 2, far ÷ 2), (-far ÷ 2, -far ÷ 2))]
 position(I) = (x[I[1]], y[I[2]], z[I[3]])
 @printf("top of the grid %.2f cells above the summit\n", (z[end] - maximum(ground)) / h)
