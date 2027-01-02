@@ -124,7 +124,7 @@ amplitude fitting; correlation / RMS difference relative to SPECFEM2D.
   SPECFEM2D 0.01026.
 * Kirishima, 1.85 Hz, 8 to 9 points per S wavelength at the surface: use OPT5 or a lower frequency. Propagation: SPECFEM2D
   233 s, convFD3 475 s, OPT3 480 s, OPT5 1283 s. After 13 s OPT3 and OPT5 share arrivals that SPECFEM2D does not have
-  (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (not explained).
+  (probably the absorbing edges); SPECFEM2D has small arrivals at 6-11 s that OPT does not have (see the density below).
 * Elastic2DtopoBenchmark_sep2026, stage 1 (homogeneous, flat free surface, 14 s, 86 min, 38 GB), uz, 56 receivers from the
   surface to 25 km: OPT5 0.9999 / 1.4 %, OPT3 0.996 / 7.7 %, convFD3 0.992 / 11.6 %. At the surface, 30 km from the
   epicentre: 2.3, 15.7 and 18.7 %. These numbers are taken at the stored times; `waveform_metrics` interpolates between them and
@@ -175,9 +175,63 @@ change them.)
 | topography, old / new edges | 83 / 68 % | 86 / 73 % | 164 / 157 % |
 
 So what was left on the flat model was the grid: 8.7 points per S wavelength at the surface at 1.85 Hz, 17.5 at 0.92 Hz. Both Kirishima
-notebooks now take 20 points per median S wavelength and 48 cells of sponge. **With topography this lower frequency has not been
-compared yet.** SPECFEM2D has small late arrivals, at both frequencies, that OPT does not have (not explained).
+notebooks now take 20 points per median S wavelength and 48 cells of sponge. SPECFEM2D had small late arrivals that OPT did not have: the constant density of the OPT model (corrected below).
 KirishimaElastic2DBenchmark now puts the frequency in the name of the SPECFEM2D folder, so old traces are not read again.
+
+With topography (Elastic2DtopoBenchmark_sep2026, stage 2b, 200 m grid, 0.93 Hz, 30 s, mean of 5 receivers), for three element sizes of SPECFEM2D:
+
+| | 800 m | 400 m | 200 m |
+|---|---|---|---|
+| ux OPT5 / OPT3 / convFD3 | 23 / 21 / 32 % | 18 / 17 / 30 % | 17 / 16 / 31 % |
+| uz OPT5 / OPT3 / convFD3 | 15 / 15 / 56 % | 14 / 14 / 57 % | 14 / 15 / 58 % |
+
+SPECFEM2D itself changes by 11 % (ux) from 800 to 200 m, and by 4 % from 400 to 200 m: the notebook now uses elements of two cells
+(400 m here) instead of four, because straight 800 m elements cut the relief by up to 85 m.
+
+**Force and density (corrected after these runs).** OPT5 and OPT3 were 7 to 13 % too strong at every receiver. ρ, λ and μ
+are divided by a reference density, so the force must be divided by the same density; both Kirishima notebooks divided it by the
+density at the source, which is lower. SimuKirishima 2-D also had a constant density. Both are corrected; the numbers above are from before.
+With the force corrected (the stored traces times 2600 / 2900, both read in the model, nothing fitted), against the 200 m elements:
+
+| | OPT5 | OPT3 | convFD3 |
+|---|---|---|---|
+| ux | 0.994 / 10.7 % | 0.993 / 10.7 % | 0.940 / 29.2 % |
+| uz | 0.998 / 6.6 % | 0.996 / 8.9 % | 0.848 / 52.7 % |
+
+The amplitude of OPT5 is then within 1 % of SPECFEM2D on average. The corrected notebook itself was not run again at this size.
+
+KirishimaElastic2DBenchmark (flat, 0.92 Hz, 30 s), run again with the real density: vz OPT5 0.998 / 6 %, OPT3 0.990 / 14 %, convFD3
+0.894 / 47 %; vx (without the receiver above the source, where it is almost zero) 6, 14 and 35 %. The small late arrivals are there now.
+What is left grows with the distance to the source, more for OPT3 and convFD3, as dispersion does.
+
+## Three dimensions: Kirishima and Aso against SPECFEM3D (1 Jan 2027, `volcano3D.jl`)
+
+Model and relief of SimuKirishima and SimuAso (NIED / planet1D, GMT) around the summit, one vertical force 4 cells below it, 11 receivers
+2 to 3 cells under the ground. OPT3 with the ghost free surface on the real relief and an implicit march; SPECFEM3D
+(`helpers/specfem3DVolume.jl`) reads the same nodal model as a tomography file. Raw displacements, all receivers together,
+correlation / RMS difference / amplitude:
+
+| | grid, frequency, duration | ux | uy | uz |
+|---|---|---|---|---|
+| Kirishima OPT3 | 41 x 41 x 26 nodes of 400 m, 0.396 Hz, 12.3 s | 0.989 / 14.9 % / 0.956 | 0.988 / 15.4 % / 0.965 | 0.999 / 4.6 % / 0.992 |
+| Aso OPT3 | 41 x 41 x 27 nodes of 250 m, 0.640 Hz, 7.4 s | 0.991 / 13.4 % / 0.991 | 0.991 / 13.8 % / 0.966 | 0.997 / 7.9 % / 1.027 |
+| Kirishima FD3 (`src/elasticWave3D.jl`) | same | 253 % | 340 % | 57 % |
+| Aso FD3 | same | diverges | diverges | diverges |
+
+* uz is 10 to 20 times larger than ux and uy. For Kirishima most of the difference in ux and uy is at the end of the traces; for Aso half of
+  it is in the main arrival, mostly above the source. Not separated: the grid, the 20 cells of sponge (one median S wavelength; about
+  4 to 6 % of a Rayleigh wave comes back in 2-D with 12 cells at 12 points per wavelength), and SPECFEM3D itself (one element size only, 2 cells).
+* 20 points per median S wavelength, as in 2-D. About 33 min and 37 GB per case on an M1 Max; SPECFEM3D takes 50 s.
+* FD3 has a zero normal gradient on a stair-step instead of σ·n = 0. On a small synthetic relief its first vertical arrivals agree with OPT3,
+  not its horizontal ones. Why it grows on Aso was not looked into; `src/` is unchanged.
+* SimuAso had no wave propagation. The 3-D part of SimuKirishima is only an illustration: 2 Hz on a 1 km grid, 3 cells of sponge, each
+  result normalised by its own peak.
+
+**Rows of void (`voidRows.jl`).** The first Kirishima run gave half the amplitude (uz 60 %): the box stops 338 m above the summit, one
+row of 400 m. The cut test functions of the first void row need the row above it too. With one row less than needed the equations are
+incomplete and nothing said so. Needed above the highest solid node: 2 rows for OPT3, 3 for OPT5; more changes nothing (difference 0).
+`ghostFreeSurface` now refuses less, and the box of SimuKirishima goes up to 3 km (its 3-D OPT grid of 1 km had one row; its 2-D OPT5
+at 200 m had two: 6e-4 on the equations in a small test, against 5e-2 for OPT3 with one). The model of SimuKirishima is computed again at its next run.
 
 ## Found on the way: the ordinary FD3 (`src/elasticWave2D.jl`)
 
@@ -206,4 +260,4 @@ Where the free surface of `src/elasticWave2D.jl` is still used (they now get the
 * `application/`: only listed in the loader. `dev/new_Paul_models`: only in the `_patch/backup` folders.
 * `helpers/cmame` (figures of the OPT paper): **not used**. Its FD3 curves are 1-D and 2-D strong-form recipes.
 
-`src/elasticWave3D.jl` is another scheme (compact second derivatives) and was not tested; SimuKirishima 3-D still uses it.
+`src/elasticWave3D.jl` is another scheme (compact second derivatives): see the 3-D comparison above. SimuKirishima 3-D still uses it.

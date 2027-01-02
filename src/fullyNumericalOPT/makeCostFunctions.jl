@@ -614,10 +614,10 @@ function numericalOperatorConstruction(optRec,modelFam,side;absorbingBoundaries=
     Threads.@threads for c in eachindex(chunks)
         parts[c] = assembleChunk(chunks[c])
     end
-    rows = reduce(vcat, (p[1] for p in parts); init=Int32[])
-    cols = reduce(vcat, (p[2] for p in parts); init=Int32[])
+    rows = reduce(vcat, Vector{Int32}[p[1] for p in parts])   # array, not generator: allocated once
+    cols = reduce(vcat, Vector{Int32}[p[2] for p in parts])
     valType = mapreduce(p -> eltype(p[3]), promote_type, parts; init=eltype(_coefficient_vector(coefficient_type)))
-    vals = reduce(vcat, (convert(Vector{valType}, p[3]) for p in parts); init=valType[])
+    vals = reduce(vcat, Vector{valType}[p[3] for p in parts])
 
     table = CouplingTable(rows, cols, vals)
     nrow = NtypeofExpr * length(νWhole) * nTestOrderBlocks
@@ -1233,7 +1233,7 @@ function prepareNumericalOperatorGeometry(
 
     #region making a maskingField (for limited source areas, boundary conditions, etc.)
 
-    maskingField=Array{Any,newD-1}(undef,Tuple(wholeRegionPointsSpace)) # field-column mask
+    maskingField=Array{Float64,newD-1}(undef,Tuple(wholeRegionPointsSpace)) # field-column mask
     testFunctionMask = trues(Tuple(wholeRegionPointsSpace)) # residual-row mask
     champsLimité = nothing
     maskingField .= 1.0

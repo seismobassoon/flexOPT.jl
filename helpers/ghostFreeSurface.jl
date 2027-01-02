@@ -109,7 +109,8 @@ in the unit of the axes and close to a distance; vertical axis last.
   so the volume rows of the solid nodes are kept and only their stencils read the ghosts.
 * `snap`: a node closer than `snap` cells to the surface is put on it (N. Fuji, 21 Dec 2026).
 
-The grid needs at least the stencil half-width of void above the surface.
+Void needed above the highest solid node: one row more than the half-width of the stencil (OPT3: 2, OPT5: 3),
+because the cut test functions of the first void row are centred there. With one row less the result is wrong, not rough.
 Extra fields of the result: `solid`, `ghostNodes`, `cutNodes`, `selfCheck`, `extension` (E), `level`.
 """
 function ghostFreeSurface(recipe, parameters, models, φ, axes::NTuple{N,AbstractVector}; cerjan=nothing,
@@ -135,7 +136,8 @@ function ghostFreeSurface(recipe, parameters, models, φ, axes::NTuple{N,Abstrac
         @warn "the surface leaves the grid through its top: fine for a tilted plane, not for a relief"
     room = min(first(layers) ? typemax(Int) : findfirst(layers) - 1,
         last(layers) ? typemax(Int) : length(layers) - findlast(layers))
-    room >= halfWidth || throw(ArgumentError("$room rows of void outside the surface, $halfWidth needed: extend the grid"))
+    needed = strong ? halfWidth : halfWidth + 1                                  # dev/notebooksBoundaries/voidRows.jl
+    room >= needed || throw(ArgumentError("$room rows of void outside the surface, $needed needed: extend the grid"))
 
     # materials: extended over the void on the physical grid, constant into the padding
     inside = ntuple(d -> lower[d]+1:lower[d]+physical[d], N)

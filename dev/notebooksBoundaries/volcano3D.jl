@@ -1,0 +1,196 @@
+# dev/notebooksBoundaries/volcano3D.jl -- the 3-D models of SimuKirishima and SimuAso against SPECFEM3D (January 2027)
+#   julia -t8 --project=. dev/notebooksBoundaries/volcano3D.jl Kirishima|Aso|synthetic
+# The notebooks' own model and relief (NIED / planet1D, GMT), one vertical force under the summit. OPT3 (or OPT5) with the ghost free
+# surface σ·n = 0 on the real relief, implicit march (BiCGStab); the explicit FD3 of src/elasticWave3D.jl on the same grid;
+# SPECFEM3D on the same nodal model. Raw displacements, no fitting. SimuAso itself only builds the model: the run is new.
+# ENV: SCHEMES="OPT3,FD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), POINTS (per median S
+# wavelength), VOID (cells above the summit), DURATION (s), ELEMENT (m), TOLERANCE, OUTPUT. Each scheme is written as soon as it is finished.
+import Pkg
+flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(flexopt_root)
+get!(ENV, "FLEXOPT_CPU_RECIPE", "1")
+volcano = isempty(ARGS) ? "synthetic" : ARGS[1]
+using KernelAbstractions, LinearAlgebra, SparseArrays, Statistics, JLD2, Printf
+include(joinpath(flexopt_root, "src", "commonBatchs.jl")); using .commonBatchs
+include(joinpath(flexopt_root, "src", "flexOPT.jl")); using .flexOPT
+include(joinpath(flexopt_root, "src", "elasticWave3D.jl"))
+backend = KernelAbstractions.CPU()
+foreach(f -> include(joinpath(flexopt_root, "helpers", f)), ("ghostFreeSurface.jl", "surfaceTopography.jl", "cutCellElastic3D.jl", "specfem3DVolume.jl"))
+number(name, default) = parse(typeof(default), get(ENV, name, string(default)))
+
+# ---- model of the notebook: axes and relief (m), rho, vp, vs (SI), summit
+if volcano == "synthetic"                                     # small test without GMT, NIED and SPECFEM3D
+    axisX = collect(-10:10) .* 400.0; axisZ = collect(-16:5) .* 400.0
+    relief = [300 + (number("PEAK", 1200.0) - 300) * exp(-(x^2 + y^2) / 2000^2) for x in axisX, y in axisX]
+    deep = [max(relief[i, j] - z, 0) for i in eachindex(axisX), j in eachindex(axisX), z in axisZ]
+    field(a, b) = a .+ b .* (1 .- exp.(-deep ./ 4000))
+    full = (x=axisX, y=axisX, z=axisZ, relief=relief, rho=field(2400.0, 400.0), vp=field(4200.0, 1800.0), vs=field(2400.0, 1000.0))
+    defaults = (stride=1, half=10, depth=14, pad=8)
+else
+    include(joinpath(flexopt_root, "src", "planet1D.jl")); planet1D.configure_input!()
+    include(joinpath(flexopt_root, "src", "GeoPoints.jl")); using .planet1D, .GeoPoints
+    key = nied_velocity_source_key(DEFAULT_NIED_VELOCITY_SOURCE[])
+    if volcano == "Kirishima"                                 # as SimuKirishima (its first box, 2 km high)
+        box = constructLocalBox(GeoPoint(dmsToDecimal(31, 56, 03), dmsToDecimal(130, 51, 42)), 200.0, 200.0, 200.0, -40e3, 40e3, -40e3, 40e3, -40e3, 2e3)
+        name = "seismicModel3D_Kirishima_$(join(size(box.allGridsInGeoPoints), 'x'))_d$(box.Δx)_$(box.Δy)_$(box.Δz)_NIED_$key"
+        defaults = (stride=2, half=20, depth=18, pad=20)
+    elseif volcano == "Aso"                                   # as SimuAso
+        box = constructLocalBox(GeoPoint(dmsToDecimal(32, 53, 04), dmsToDecimal(131, 06, 14)), 50.0, 50.0, 50.0, -5e3, 5e3, -5e3, 5e3, -10e3, 2e3)
+        name = "seismicModel3D_Aso_NIED_$key"
+        defaults = (stride=5, half=20, depth=18, pad=20)
+    else
+        error("unknown model $volcano")
+    end
+    model = lazyProduceOrLoad(name, getParamsAndTopo, box.allGridsInGeoPoints, box.effectiveRadii, 0.1; velocity_model=:NIED,
+        nied_source=DEFAULT_NIED_VELOCITY_SOURCE[], nied_confidence_max=0.8, nied_outside=:planet1D, nied_low_confidence=:planet1D)
+    size(model.ρ) == size(box.allGridsInGeoPoints) || error("the cached model $name has another grid: compute it again")
+    C = box.allGridsInCartesian
+    full = (x=[p.xyz[1] for p in C[:, 1, 1]], y=[p.xyz[2] for p in C[1, :, 1]], z=[p.xyz[3] for p in C[1, 1, :]],
+        relief=boxSurfaceHeight(box; precisionInKm=0.1), rho=model.ρ .* 1e3, vp=model.Vpv .* 1e3, vs=model.Vsv .* 1e3)
+end
+
+# ---- grid of the solvers: every `stride` nodes, around the summit column
+stride, half, depth, pad = number("STRIDE", defaults.stride), number("HALF", defaults.half), number("DEPTH", defaults.depth), number("PAD", defaults.pad)
+centre(a) = argmin(abs.(a)); around(a) = (c = centre(a); [i for i in c-half*stride:stride:c+half*stride if checkbounds(Bool, a, i)])
+ix, iy = around(full.x), around(full.y); h = (full.x[2] - full.x[1]) * stride
+ground = full.relief[ix, iy]
+# at least VOID cells (OPT3 needs 2, OPT5 3: voidRows.jl) of void above the summit, also where the model of the notebook stops lower; z stays on the model's nodes
+fine = full.z[2] - full.z[1]; kTop = ceil(Int, (maximum(ground) + number("VOID", 3.0) * h - full.z[1]) / fine - 1e-6) + 1
+kz = reverse(kTop:-stride:max(1, kTop - stride * (depth + ceil(Int, (full.z[1] + (kTop - 1) * fine - minimum(ground)) / h))))
+iz = min.(kz, length(full.z)); z = full.z[1] .+ (kz .- 1) .* fine
+x, y = full.x[ix], full.y[iy]; z = z[1] .+ h .* (0:length(z)-1); x = x[1] .+ h .* (0:length(x)-1); y = y[1] .+ h .* (0:length(y)-1)
+height = surfaceHeight(x, y, ground)
+solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && q <= full.relief[i, j] for i in ix, j in iy, (k, q) in zip(iz, z)]
+rho, vp, vs = extendIntoVoid((full.rho[ix, iy, iz], full.vp[ix, iy, iz], full.vs[ix, iy, iz]), solid)      # rock continued above the ground
+frequency = median(vs[solid]) / (number("POINTS", 20.0) * h); delay = 1.5 / frequency
+ricker(t) = (a = (π * frequency * (t - delay))^2; (1 - 2a) * exp(-a))
+duration = number("DURATION", round(delay + 1.5 / frequency + 1.45 * half * h / (0.85minimum(vs[solid])); digits=1))
+force = 1e12                                                   # N
+dt = 0.32h / (sqrt(3) * maximum(vp[solid])); steps = ceil(Int, duration / dt)
+node(p, q, s) = CartesianIndex(argmin(abs.(x .- p)), argmin(abs.(y .- q)), argmin(abs.(z .- s)))
+# nodes, so that nothing is interpolated in flexOPT; receivers at 1.5 to 2.5 cells under the ground
+top = Tuple(argmax(ground[2:end-1, 2:end-1])) .+ 1; cx, cy = (length(x) + 1) ÷ 2, (length(y) + 1) ÷ 2
+source = node(x[cx], y[cy], height(x[cx], y[cy]) - 4h)
+far = half - 2; receivers = [(i = clamp(cx + a, 1, length(x)); j = clamp(cy + b, 1, length(y)); node(x[i], y[j], ground[i, j] - 2h))
+    for (a, b) in ((0, 0), (far ÷ 3, 0), (2far ÷ 3, 0), (far, 0), (-far ÷ 2, 0), (-far, 0), (0, far ÷ 2), (0, far), (0, -far), (far ÷ 2, far ÷ 2), (-far ÷ 2, -far ÷ 2))]
+position(I) = (x[I[1]], y[I[2]], z[I[3]])
+@printf("top of the grid %.2f cells above the summit\n", (z[end] - maximum(ground)) / h)
+@printf("%s: %d x %d x %d nodes of %.0f m, relief %.0f to %.0f m, Vs %.0f to %.0f m/s, f = %.3f Hz, %.1f points per slowest S wavelength, %.1f s, dt %.4f s, %d steps\n",
+    volcano, length(x), length(y), length(z), h, extrema(ground)..., extrema(vs[solid])..., frequency, minimum(vs[solid]) / frequency / h, duration, dt, steps)
+println("source ", position(source), ", rho at the source ", rho[source])
+output = get(ENV, "OUTPUT", joinpath(@__DIR__, "outputs", "volcano3D")); mkpath(output)
+file(scheme) = joinpath(output, "$(volcano)_$(scheme).jld2")
+save(scheme, times, u, seconds) = (jldsave(file(scheme); times, u, seconds, receivers=position.(receivers), source=position(source), frequency, h, x, y, ground);
+    @printf("%s: %.0f s, max|u| %.3e m -> %s\n", scheme, seconds, maximum(abs, u), file(scheme)); flush(stdout))
+
+"CSC of Aᵀ, multiplied by rows on all threads."
+struct ByRows; transposed::SparseMatrixCSC{Float64,Int}; end
+function ByRows(A::SparseMatrixCSC, label::String)               # entries that are zero to rounding are not multiplied
+    T = copy(A'); T = T isa SparseMatrixCSC ? T : sparse(T); before = nnz(T)
+    droptol!(T, 1e-15 * maximum(abs, nonzeros(T)))
+    println("  $label: $before entries stored, $(nnz(T)) kept"); ByRows(T)
+end
+function LinearAlgebra.mul!(out::AbstractVector, M::ByRows, v::AbstractVector)
+    T = M.transposed; r, a = rowvals(T), nonzeros(T)
+    Threads.@threads :static for i in axes(T, 2)
+        s = 0.0
+        @inbounds @simd for k in nzrange(T, i); s += a[k] * v[r[k]]; end
+        out[i] = s
+    end
+    out
+end
+
+function runOPT(scheme)
+    setup = cutCell3DSetup(; scheme); reference = median(rho[solid]); c = (dt / h)^2 / reference
+    models = [rho ./ reference, c .* rho .* (vp .^ 2 .- 2 .* vs .^ 2), c .* rho .* vs .^ 2]
+    cerjan = CerjanBoundarySpec((pad, pad, pad), (pad, pad, 0); damping=spongeDamping(pad, median(vs[solid]) * dt / h))
+    s = ghostFreeSurface(setup.recipe, setup.parameters, models, (a, b, d) -> d - height(a, b), (x, y, z); cerjan, name="$(volcano)3D")
+    NP, NF = s.NpointsSpace, s.NField; n = NP * NF; LI = LinearIndices(Tuple(s.spaceShape)); shift = CartesianIndex(pad, pad, pad)
+    at = [LI[I+shift] + (f - 1) * NP for f in 1:3, I in receivers]
+    P = cutCell3DPredictorBlocks(s.A_unknown, NF, NP, BitVector(vec(.!s.solid)))
+    R = s.R_force[:, [LI[source+shift] + 2NP + (l - 1) * s.NforcePoints * s.NForceField for l in 1:3]]
+    sponge = s.sponge
+    @printf("%s: %d unknowns, %d entries, %d cut nodes, self-check %.1e\n", scheme, n, nnz(s.A_unknown), length(s.cutNodes), s.selfCheck)
+    M, L = s.A_unknown, s.L_known; s = nothing; GC.gc()          # memory: one matrix at a time
+    @printf("  peak memory so far %.1f GB, R %s\n", Sys.maxrss() / 1e9, size(R))
+    A = ByRows(M, "A"); M = nothing; GC.gc()
+    L1 = ByRows(L[:, 1:n], "L1"); L2 = ByRows(L[:, n+1:2n], "L2"); L = nothing; GC.gc()
+    old, now, u, b, w = (zeros(n) for _ in 1:5); work = (; (k => zeros(n) for k in (:r, :rhat, :p, :v, :s, :t, :y, :z))...)
+    u3 = zeros(steps + 1, 3, length(receivers)); scale = force * dt^2 / (reference * h^3); most = 0; start = time()
+    for m in 1:steps
+        mul!(b, L1, old); mul!(w, L2, now); b .= .-b .- w
+        mul!(b, R, scale .* ricker.(((m - 2):m) .* dt), 1.0, 1.0)
+        @. u = 2now - old                                       # first guess
+        used, rest = cutCell3DBiCGStab!(u, A, b, P, work; tol=number("TOLERANCE", 1e-8), maxit=200)
+        rest < 1e-6 || error("BiCGStab stopped at $rest, step $m"); most = max(most, used)
+        flexOPT.applyVelocitySponge!(u, now, sponge, NP, NF)
+        old, now, u = now, u, old
+        u3[m+1, :, :] .= now[at]
+        m % max(5, steps ÷ 10) == 0 && (@printf("  step %d / %d, %d iterations, max|u| %.2e, %.0f s\n", m, steps, used, maximum(abs, now), time() - start); flush(stdout))
+    end
+    println("  at most $most iterations"); (0:steps) .* dt, u3
+end
+
+function runFD3()                                               # its own preliminary free surface (zero normal gradient, stair-step)
+    X, Y, Z = ([clamp(i - pad, 1, n) for i in 1:n+2pad] for n in (length(x), length(y), length(z))); Z = Z[1:length(z)+pad]
+    config = elasticWave3D.ElasticThreePointConfig(cerjan_width=pad, cerjan_strength=spongeDamping(pad, median(vs[solid]) * dt / h))
+    state = elasticWave3D.prepare_elastic_wave_3d((ρ=rho[X, Y, Z] ./ 1e3, Vpv=vp[X, Y, Z] ./ 1e3, Vsv=vs[X, Y, Z] ./ 1e3), (h, h, h);
+        material_mask=solid[X, Y, Z], dt, config, T=Float64)
+    shift = CartesianIndex(pad, pad, pad); u3 = zeros(steps + 1, 3, length(receivers))
+    for m in 1:steps
+        elasticWave3D.step_elastic_wave_3d!(state)
+        elasticWave3D.add_ricker_source!(state, source + shift; f0=frequency, t0=delay, amplitude=force / (rho[source] * h^3))
+        for (r, I) in enumerate(receivers); u3[m+1, :, r] .= (state.ux[I+shift], state.uy[I+shift], state.uz[I+shift]); end
+    end
+    (0:steps) .* dt, u3
+end
+
+for scheme in split(get(ENV, "SCHEMES", volcano == "synthetic" ? "OPT3,FD3" : "SPECFEM,FD3,OPT3"), ",")
+    seconds = @elapsed times, u = scheme == "FD3" ? runFD3() : scheme == "SPECFEM" ?
+        specfem3DForce(joinpath(flexopt_root, "data", "specfem3d_benchmarks", "$(volcano)_force_el$(round(Int, number("ELEMENT", 2h)))m"),
+            get(ENV, "SPECFEM3D_ROOT", normpath(joinpath(flexopt_root, "..", "othersPackages", "specfem3d"))), (x, y, z), (rho, vp, vs), height;
+            source=position(source), force, signal=ricker, receivers=position.(receivers), duration, element=number("ELEMENT", 2h), margin=pad * h) :
+        runOPT(String(scheme))
+    save(scheme, collect(times), u, seconds)
+end
+
+# ---- raw comparison at the times of each scheme
+referenceName = isfile(file("SPECFEM")) ? "SPECFEM" : "OPT3"
+reference = load(file(referenceName))
+if reference["receivers"] == position.(receivers) && reference["frequency"] == frequency
+    at(t, u, s) = (k = clamp(searchsortedlast(t, s), 1, length(t) - 1); w = clamp((s - t[k]) / (t[k+1] - t[k]), 0, 1); (1 - w) * u[k] + w * u[k+1])
+    for scheme in ("OPT5", "OPT3", "FD3")
+        (scheme == referenceName || !isfile(file(scheme))) && continue
+        d = load(file(scheme)); d["receivers"] == reference["receivers"] && d["frequency"] == frequency || continue
+        t = filter(<=(min(duration, last(reference["times"]))), d["times"])
+        for (c, label) in enumerate(("ux", "uy", "uz"))
+            a = [d["u"][1:length(t), c, r] for r in eachindex(receivers)]; b = [at.(Ref(reference["times"]), Ref(reference["u"][:, c, r]), t) for r in eachindex(receivers)]
+            line(f) = join((@sprintf("%7.3f", f(p, q)) for (p, q) in zip(a, b)), " ")
+            together(f) = f(reduce(vcat, a), reduce(vcat, b))
+            rms(p, q) = norm(p - q) / norm(q); same(p, q) = dot(p, q) / (norm(p) * norm(q)); slope(p, q) = dot(p, q) / dot(q, q)
+            @printf("RESULT %s %s %s against %s: all receivers together: correlation %.4f, RMS %.1f %%, amplitude %.3f\n", volcano, scheme, label, referenceName, together(same), 100together(rms), together(slope))
+            println("    correlation ", line(same), "\n    RMS         ", line(rms), "\n    max|ref|/max ", join((@sprintf("%7.3f", maximum(abs, q) / maximum(abs, reference["u"])) for q in b), " "))
+        end
+    end
+end
+
+# ---- record section: raw displacements, one scale for all traces of a component
+using CairoMakie
+colours = Dict("SPECFEM" => :black, "OPT3" => :red, "OPT5" => :blue, "FD3" => (:gray, 0.8))
+figure = Figure(size=(1300, 700))
+for (c, label) in enumerate(("ux", "uy", "uz"))
+    axis = Axis(figure[1, c]; title="$volcano 3-D, $label (raw)", xlabel="time (s)", ylabel=c == 1 ? "receiver" : "")
+    size1 = maximum(abs, reference["u"][:, c, :])
+    for scheme in ("FD3", "SPECFEM", "OPT5", "OPT3")
+        isfile(file(scheme)) || continue
+        d = load(file(scheme)); d["receivers"] == position.(receivers) && d["frequency"] == frequency || continue
+        keep = d["times"] .<= duration
+        maximum(abs, d["u"][keep, c, :]) > 5size1 && (println("$scheme $label left out of the figure: too large"); continue)
+        for r in eachindex(receivers)
+            lines!(axis, d["times"][keep], r .+ 0.8 .* d["u"][keep, c, r] ./ size1; color=colours[scheme], linewidth=scheme == "SPECFEM" ? 2 : 1,
+                linestyle=scheme == "OPT3" ? :dash : :solid, label=r == 1 ? scheme : nothing)
+        end
+    end
+    c == 3 && axislegend(axis; position=:lt)
+end
+CairoMakie.save(joinpath(output, "$(volcano)_wiggles.png"), figure; px_per_unit=2)

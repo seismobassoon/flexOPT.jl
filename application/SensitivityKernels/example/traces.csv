@@ -1,0 +1,3 @@
+trace,event,station,lat,lon
+1,1,AAA,50.0,200.0
+2,1,BBB,-35.0,150.0
