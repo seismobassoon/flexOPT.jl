@@ -9,6 +9,7 @@
 #
 # OPT3 on one cell: bilinear shape functions with the weights (1,10,1)/12 in place of (1,4,1)/6, i.e. each average along an axis d
 # receives (h_d²/12) ∂_d ⊗ ∂_d. These terms are polynomials, integrated over the solid part like the others.
+# Interfaces: nodal materials, no Nitsche. Order 1 across a solid-solid jump; do not use at a contact with water (same README).
 # Needs flexOPT loaded.
 
 module CellOPT3

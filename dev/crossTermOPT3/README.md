@@ -22,6 +22,7 @@ an error of order h² stays in the amplitudes.
 | `test.jl [dim] [supplementaryOrder]` | all the tests (about one minute) |
 | `helpers/cellOPT3.jl` | the cell form: free surface, attenuation, march |
 | `growth.jl` | growth over long marches, rows of `src/` and cell form |
+| `interface.jl` | oblique wave on an interface, solid or water, exact solution |
 | `surface.jl` | Rayleigh packet, elastic or viscoelastic, exact solution |
 | `hill3D.jl`, `figureHill.jl` | Gaussian hill against SPECFEM3D |
 | `march.jl` | 2-D traces at Vp/Vs = 4.33 against the exact ones |
@@ -63,6 +64,18 @@ The threshold of contrast (1.25) was tested, not proved.
 | same, Q = 50 | 16.7 / 17.6 % | 5.1 / 6.9 % |
 
 (Rayleigh: 3 wavelengths, exact solution, `surface.jl`. Hill: `hill3D.jl`, `figureHill.jl`; with Q the SPECFEM3D record is continued to complex frequencies.)
+
+**Limit: interfaces.** Materials are the values at the nodes, no interface condition. Oblique S wave on a plane interface, exact solution, 10 / 20 / 40 / 80 nodes per
+shortest S wavelength, interface on a row of nodes (`interface.jl`, also between nodes, rows of `src/`, symmetrised rows):
+| | rows of `src/` | cell form | cell form, corrected |
+|---|---|---|---|
+| no jump | 10.7 / 2.4 / 0.60 / 0.15 % | the same | 0.069 / 0.004 / < 0.001 % |
+| solid, Vs 1 → 0.6 | 4.3 / 4.0 / 2.1 / 1.1 % | 4.5 / 4.1 / 2.2 / 1.1 % | 12.9 / 6.2 / 2.6 / 1.2 % |
+| soft solid (Vp/Vs 4.25), then water | 123 / 79 / 60 / 47 % | 131 / 80 / 61 / 48 % | 108 / 72 / 62 / 48 % |
+| rock, then water | 19 / 11 / 7.6 / 5.1 % | 20 / 10 / 6.2 / 3.2 % | 22 / 11 / 6.5 / 3.3 % |
+
+Solid-solid: order 1 in all forms, and the cross terms bring nothing once the jump dominates. Soft solid-water: order 0.5 (still 25 % at 320 nodes), **not usable, whatever the
+form**: nodes welded across the contact forbid the slip of the fluid. These contacts need the two-sided condition (Nitsche, u-P), which the cell form does not have yet.
 
 **Limit: order 2 along a free surface**, so the gain on a pure Rayleigh wave is only 1.5 at Vp/Vs √3, and the cut rows of `src/` are then better on a short run (12 points: 17.7 %
 flat, 15.4 % tilted, without the cross terms). The bulk error is corrected, a surface term of order h² is left. Next to water the correction is off in the cells that touch the fluid.
