@@ -237,6 +237,11 @@ First look at PcP (5-30 deg, 0.5-1.5 Hz) and ScP (30-60 deg, 0.3-1.5 Hz), Z (2 J
 * Power -8 to -4 s over -18 to -10 s, ScP clean and seen: 0.57 to 1.30 from 30 to 55 deg, all compatible with 1. 55-60 deg: too few (11 traces).
 * **False precursor of the filter.** In stacks of neighbouring traces by reflection point, 10 of 23 had energy 3-7 s before ScP (1.2 expected), 3-4 % of the peak. The zero-phase filter alone puts 4.3 % there for a 2 s pulse. With a causal filter: 3 of 20 (1.0 expected); two are aligned on a late peak of a complex source, the third (10 Aug 2024, 51 N 158 E, 31 deg) is alone, its neighbours are flat. **Nothing concluded.** Noise of the best stacks: 1 to 2 % of ScP. Use a causal filter for ScP and PcP before any inversion. The PKP maps are safe: window ends at -7 s (see the section on the leak).
 
+SKS by region of the CMB (2 Jan 2027, `regionsSKS.py`, 115 earthquakes of 2000 and July 2025, 4771 R traces, cells of 10 deg where the ray enters and leaves the core): **no region with precursors.** With the zero-phase filter the power -13 to -6 s is 1.16-1.18 times the noise in the median cell; with the causal filter 1.00-1.01: the excess came from the filter.
+Causal, cells above the 95 % level of chance: entering 2 of 53 (2.7 expected; noise control 4), leaving 9 of 77 (3.9 expected; noise control 6); the strongest ones (western North America, 65 N 175 W) are high in the noise control too. The test compares cells within each earthquake only.
+
+Memory of the envelopes (2 Jan 2027): 10.4 GB for an earthquake with 10 652 traces (SKS, 14 July 2025), the jobs had 8 GB. Now 24 GB and one process per earthquake: a kill loses this earthquake only and is written as FAILED (before, `envAgain.py` waited for ever).
+
 Centres still missing: GFZ/GEOFON (no answer from Stella nor from the Mac), Hi-net (`hinet.sh` is ready; HinetPy is in `~/venvs/hinet`; it needs `~/win32tools.tar.gz` from NIED, which it builds itself, not tested yet, and the NIED account, which only N. Fuji types).
 The data on scratch are temporary: to be cleaned when the paper is finished (N. Fuji, 1 Jan 2027), with a list and his yes first.
 
