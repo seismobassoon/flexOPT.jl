@@ -273,6 +273,18 @@ correlation / RMS difference / amplitude:
   | OPT3, 20 cells | 2.8 / 2.8 / 1.9 % | 6.3 / 6.7 / 4.5 % |
 
   OPT5 is under 1 % until the sponge matters. The rest grows when the traces with 12 and 20 cells separate; a wider sponge has to confirm it.
+* *Sponge.* `spongeDamping` with `reflection=5e-2` instead of 1e-3 (`REFLECTION`): too stiff a sponge sends waves back. That relief, 8 s: OPT5
+  2.0 / 2.2 / 2.2 % with 20 cells, 1.0 / 1.1 / 0.9 % with 32; OPT3 4.5 / 4.7 / 2.1 % with 32.
+* *Kirishima*, source 4 km under the summit (10 cells), 400 m, 12.3 s, against SPECFEM3D with 200 m elements:
+
+  | | first 5 s | first 8 s | whole trace | memory, time |
+  |---|---|---|---|---|
+  | SPECFEM3D, 400 m | 0.21 / 0.28 / 0.21 % | 0.39 / 0.46 / 0.20 % | 0.41 / 0.49 / 0.20 % | |
+  | OPT5, 30 cells of sponge | 1.86 / 0.98 / 0.96 % | 2.19 / 1.55 / 1.21 % | 2.99 / 3.01 / 1.90 % | 289 GB, 2 h 36 |
+  | OPT3, 40 cells of sponge | 4.30 / 3.52 / 2.02 % | 6.56 / 6.16 / 1.97 % | 6.60 / 6.22 / 2.07 % | 133 GB, 1 h 07 |
+
+  Not under 1 %. Most of the early error of OPT5 is at the receiver under the summit (without it 0.7 / 0.7 / 0.2 % over 5 s); 30 points per wavelength
+  instead of 20 help OPT3, not clearly OPT5. To be separated: the relief, rough at the scale of the grid (`SMOOTH`), and the rock (`UNIFORM=1`).
 * *Source.* With the source 4 cells deep, receivers 2 or 3 cells away are wrong by several % in amplitude: the grid does not resolve a point force there.
 * `helpers/cutRowsVariable.jl`: cut rows in a variable material without the full Taylor matrices, equal to `flexOPT.cutCellRows` to 4e-15
   (`cutRowsVariableCheck.jl`). OPT5 on 7618 cut nodes: 35 min in all with 32 cores requested, 92 GB.

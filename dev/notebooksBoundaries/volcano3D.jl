@@ -7,7 +7,7 @@
 # ENV: SCHEMES="OPT3,convFD3,SPECFEM", STRIDE (model nodes per cell), HALF (half-width in cells), DEPTH, PAD (cells), REFLECTION (left by the sponge in theory, 1e-3: larger = softer), POINTS (per median S
 # wavelength), VOID (cells above the summit), DURATION (s), ELEMENT, MARGIN (m, SPECFEM3D), TOLERANCE, OUTPUT, SOURCE_DEPTH (cells under the summit, 4; a point
 # force is not resolved by the grid within a few cells: 10 to judge 1 %), REFINE (model file of SPECFEM3D, nodes per node, 1),
-# SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
+# SMOOTH (cells, Gaussian on the relief, 0), UNIFORM=1 (median rock everywhere), SPECFEM_RUNS (folder of the SPECFEM3D runs), LABEL (added to the name of the saved scheme, e.g. _el200), REFERENCE (saved run that the others are compared with, SPECFEM),
 # MODEL (JLD2 file of the notebook's model: written if missing, read otherwise, for a machine without NIED files, e.g. stella). OPT7: trial. Each scheme is written as soon as it is finished; SCHEMES="" only compares.
 import Pkg
 flexopt_root = normpath(joinpath(@__DIR__, "..", ".."))
@@ -61,14 +61,20 @@ stride, half, depth, pad = number("STRIDE", defaults.stride), number("HALF", def
 centre(a) = argmin(abs.(a)); around(a) = (c = centre(a); [i for i in c-half*stride:stride:c+half*stride if checkbounds(Bool, a, i)])
 ix, iy = around(full.x), around(full.y); h = (full.x[2] - full.x[1]) * stride
 ground = full.relief[ix, iy]
+if number("SMOOTH", 0.0) > 0                                  # Gaussian of SMOOTH cells on the relief, for the solvers and SPECFEM3D alike
+    bell(n) = (w = [exp(-((i - j) / number("SMOOTH", 0.0))^2 / 2) for i in 1:n, j in 1:n]; w ./ sum(w; dims=2))
+    rough = ground; ground = bell(size(rough, 1)) * rough * bell(size(rough, 2))'
+    @printf("relief smoothed: changed by at most %.0f m, summit %.0f instead of %.0f m\n", maximum(abs, ground - rough), maximum(ground), maximum(rough))
+end
 # at least VOID cells (OPT3 needs 2, OPT5 3: voidRows.jl) of void above the summit, also where the model of the notebook stops lower; z stays on the model's nodes
 fine = full.z[2] - full.z[1]; kTop = ceil(Int, (maximum(ground) + number("VOID", 3.0) * h - full.z[1]) / fine - 1e-6) + 1
 kz = reverse(kTop:-stride:max(1, kTop - stride * (depth + ceil(Int, (full.z[1] + (kTop - 1) * fine - minimum(ground)) / h))))
 iz = min.(kz, length(full.z)); z = full.z[1] .+ (kz .- 1) .* fine
 x, y = full.x[ix], full.y[iy]; z = z[1] .+ h .* (0:length(z)-1); x = x[1] .+ h .* (0:length(x)-1); y = y[1] .+ h .* (0:length(y)-1)
 height = surfaceHeight(x, y, ground)
-solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && q <= full.relief[i, j] for i in ix, j in iy, (k, q) in zip(iz, z)]
+solid = [full.vs[i, j, k] > 0 && full.rho[i, j, k] > 10 && q <= ground[a, b] for (a, i) in enumerate(ix), (b, j) in enumerate(iy), (k, q) in zip(iz, z)]
 rho, vp, vs = extendIntoVoid((full.rho[ix, iy, iz], full.vp[ix, iy, iz], full.vs[ix, iy, iz]), solid)      # rock continued above the ground
+get(ENV, "UNIFORM", "0") == "1" && ((rho, vp, vs) = map(m -> fill(median(m[solid]), size(m)), (rho, vp, vs)))    # one rock, same relief
 frequency = median(vs[solid]) / (number("POINTS", 20.0) * h); delay = 1.5 / frequency
 ricker(t) = (a = (π * frequency * (t - delay))^2; (1 - 2a) * exp(-a))
 duration = number("DURATION", round(delay + 1.5 / frequency + 1.45 * half * h / (0.85minimum(vs[solid])); digits=1))
